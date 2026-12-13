@@ -1,0 +1,3753 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Branch access by operation · Abdin documentation</title><style>
+*{box-sizing:border-box}html{scroll-padding-top:1rem}body{margin:0;background:#f9f7f3;color:#302c27;font:16px/1.55 system-ui,sans-serif}aside{position:fixed;inset:0 auto 0 0;width:265px;background:#42251d;color:white;padding:22px;overflow:auto}aside strong{display:block;border-bottom:1px solid #936952;padding-bottom:16px}nav a{display:block;color:#fff0df;padding:7px 4px;font-size:14px}a{color:#88401f;text-decoration:none}a:hover{text-decoration:underline}main{margin-left:265px;padding:24px clamp(16px,4vw,65px);max-width:1540px;min-width:0}.top{font-size:14px;color:#674835}h1,h2{line-height:1.2;color:#512b1e}h1{font-size:clamp(32px,4vw,54px)}section{margin:36px 0}details,.search{background:white;border:1px solid #ddd1c7;border-radius:8px;padding:12px 16px;margin:8px 0}summary{cursor:pointer;font-weight:650;color:#743a24}table{border-collapse:collapse;width:100%;font-size:14px;background:white}.scroll{overflow:auto;margin:12px 0}th,td{text-align:left;padding:9px;border-bottom:1px solid #e3dad1;vertical-align:top;overflow-wrap:anywhere}th{background:#f2e3d2}tr:hover{background:#fff8ef}input{font:inherit;width:min(100%,36rem);padding:8px}code{overflow-wrap:anywhere}button{font:inherit}#menu{display:none}@media(max-width:800px){aside{position:static;width:100%}nav{display:none}nav.open,#menu{display:block}main{margin:0}}@media print{aside,.search,.top{display:none}main{margin:0;padding:0}}</style>
+<aside><strong>Abdin documentation</strong><button id="menu" aria-expanded="false">Sections</button><nav><a href="#configure-a-terminal-and-an-employee">Configure a terminal and an employee</a><a href="#branch-operations">Branch operations</a><a href="#stock-transfers-desk-ab-transfer">Stock Transfers desk (ab_transfer)</a><a href="#branch-central">Branch → Central</a><a href="#call-center-branch">Call Center → Branch</a><a href="#reading-the-access-index">Reading the access index</a><a href="#sales-checkout-and-delivery">Sales, checkout and delivery</a><a href="#inventory-transfers-and-purchasing">Inventory, transfers and purchasing</a><a href="#accounting-cash-and-taxes">Accounting, cash and taxes</a><a href="#employee-access-and-identity">Employee access and identity</a><a href="#branch-api-replication-and-integrations">Branch API, replication and integrations</a><a href="#reporting-and-exports">Reporting and exports</a><a href="#interface-printing-and-announcements">Interface, printing and announcements</a><a href="#development-and-maintenance">Development and maintenance</a></nav></aside><main><div class="top">Documentation / Branch 19 &nbsp; · &nbsp; <a href="pos-access-by-operation.md">Markdown edition</a> &nbsp; · &nbsp; <a href="tables-registry/branch-schema.html">Tables registry</a></div><h1>Branch access by operation</h1>
+<p>Use this guide to provision the custom Abdin POS and look up declared access across all 69 addons tracked on <code>branch19</code>. Start with the operation, then consult the ACL index below for the underlying models. The Branch terminal login, the employee entering a PIN, and the owner of a destination API key can be three different people or accounts.</p><div class="search"><label>Find an operation, module or permission<br><input id="q" type="search" placeholder="Search this guide"></label><div id="status" aria-live="polite"></div></div><section id="configure-a-terminal-and-an-employee"><h2>Configure a terminal and an employee</h2><ol>
+<li>In Settings → Users, configure an internal terminal user and its companies. On the active Branch replica, include the store in <strong>Allowed Sales Stores</strong>. The store must be active and enabled for sales. If it has a POS service user, use that login. Settings administrators bypass the service-user match.</li>
+<li>In <strong>POS HR → Configuration → Roles</strong>, enable the required screens and actions. Use <strong>Employees</strong> to enable POS login, configure the employee PIN, role and allowed stores. <strong>Job Role Mappings</strong> supplies roles from jobs during synchronization. Check the employee's actual profile, especially when custom permissions are enabled. Custom profiles take their screen permissions from the profile and their Branch stock permissions from the assigned role when present.</li>
+<li>Sign in with the employee PIN for the selected store. In the matrix, <strong>terminal</strong> means this internal user and <strong>POS</strong> means effective employee permission <code>allow_pos_screen</code>. Cashier PIN login also calls POS employee login, so enable POS even for a cashier who only collects payments.</li>
+</ol>
+<p><a href="../ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py">Store and login checks</a> · <a href="../ab_employee_access_sales/models/ab_employee_access.py">Effective permissions</a> · <a href="../ab_employee_access_sales/views/menus.xml">Configuration menus</a></p>
+<p>The shared Branch stock gate also requires read access to the sales header and store and runs the installed sales-prevention check. The session must be active for this exact Odoo login, employee and store. <a href="../ab_sales/models/purchase_receipt.py">Shared authorization check</a></p></section><section id="branch-operations"><h2>Branch operations</h2><div class="scroll"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Odoo user</th>
+<th>Employee permission and operational check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open POS, change store, start a draft</td>
+<td>Terminal</td>
+<td>POS, valid PIN and eligible store. Draft edits and deletion precede any stock posting.</td>
+</tr>
+<tr>
+<td>Submit sale</td>
+<td>Terminal</td>
+<td>POS and active store session. Successful validation commits Pending, verified stock deductions and sync work together. An approved shortage leaves the missing quantity awaiting reconciliation.</td>
+</tr>
+<tr>
+<td>Check Bill after uncertain submission</td>
+<td>Terminal, with read access to open the invoice</td>
+<td>Look up the original token on Branch. An existing invoice opens under normal record access. Restore draft editing only after Branch confirms absence and the submission has finished.</td>
+</tr>
+<tr>
+<td>View returns and find an original sale</td>
+<td>Terminal</td>
+<td>POS + <code>allow_return_screen</code>.</td>
+</tr>
+<tr>
+<td>Submit a return</td>
+<td>Terminal</td>
+<td>Also enable <code>allow_return</code>. Return submission and cashier refund are distinct operations.</td>
+</tr>
+<tr>
+<td>Open cashier, list pending documents, inspect or print a bill</td>
+<td>Internal terminal in PIN mode</td>
+<td>POS + <code>allow_cashier_screen</code>; session must belong to the logged-in user and eligible store. Base cashier entry without the PIN extension accepts Cashier, Sales Manager or Settings.</td>
+</tr>
+<tr>
+<td>Collect payment, split tender, issue refund</td>
+<td>Terminal in PIN mode</td>
+<td>Same cashier permissions. Settle the pending sale or return for the session store. Settlement of an approved short sale does not deduct stock again.</td>
+</tr>
+<tr>
+<td>Count drawer, stage and confirm handover, retry close delivery</td>
+<td>Terminal in PIN mode</td>
+<td>Store-bound cashier session and active employee with POS login. Use the original close reference for recovery.</td>
+</tr>
+<tr>
+<td>Configure drawer opening</td>
+<td>Settings (<code>base.group_system</code>)</td>
+<td>The opening endpoint checks the Odoo user and drawer store directly.</td>
+</tr>
+<tr>
+<td>List shortage bills and reconcile missing stock</td>
+<td>Terminal</td>
+<td>POS + <code>allow_reconcile_shortage_stock</code>. Reconcile outstanding quantity against available stock at the bill’s store. Payment state is independent.</td>
+</tr>
+<tr>
+<td>View purchase receipts / approve receipt</td>
+<td>Terminal</td>
+<td>POS + <code>allow_purchase_receipt_screen</code>; approval additionally needs <code>allow_purchase_receipt_approve</code>.</td>
+</tr>
+<tr>
+<td>Browse transfers, list, inspect detail</td>
+<td>Terminal</td>
+<td>POS + <code>allow_transfer_screen</code> and an enrolled store. Central must be reachable.</td>
+</tr>
+<tr>
+<td>Request / cancel a transfer</td>
+<td>Terminal</td>
+<td>Transfer screen + <code>allow_transfer_request</code>. Product search accepts request or dispatch permission.</td>
+</tr>
+<tr>
+<td>Dispatch / decline / select batches</td>
+<td>Terminal</td>
+<td>Transfer screen + <code>allow_transfer_dispatch</code>.</td>
+</tr>
+<tr>
+<td>Receive a transfer</td>
+<td>Terminal</td>
+<td>Transfer screen + <code>allow_transfer_receive</code>. A view-only employee can inspect the transfer but fails the receive action check. Central also checks its own scope and document.</td>
+</tr>
+<tr>
+<td>Direct stock operator posting</td>
+<td>Sales Stock Operator + store in user's inventory stores, or Settings</td>
+<td>User-authorized path. POS employee operations instead validate the session for the specific store and purpose.</td>
+</tr>
+<tr>
+<td>Maintain roles, employees, mappings / inspect monitoring</td>
+<td>POS HR Manager for configuration; Manager or Auditor for monitoring</td>
+<td>Administrative Odoo access. An employee sales role alone grants neither menu.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_employee_access_sales/models/ab_sales_pos_api.py">POS submit</a> · <a href="../ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py">Return gates</a> · <a href="../ab_sales_cashier/models/ab_sales_cashier_api.py">Cashier entry</a> · <a href="../ab_employee_access_sales_cashier/models/ab_sales_cashier_api.py">Cashier PIN</a> · <a href="../ab_sales_cashier/models/journal_workflow.py">Drawer and handover</a> · <a href="../ab_sales_cashier/models/handover.py">Wallet</a> · <a href="../ab_sales_transfer/models/transfer.py">Transfers and action map</a> · <a href="../ab_sales/models/purchase_receipt.py">Receipt</a> · <a href="../ab_sales/models/shortage_reconciliation.py">Shortage</a> · <a href="../ab_sales/models/stock_ledger.py">Stock operator</a></p>
+<p><strong>Discounts, price changes, cancellations and manager approval.</strong> The base employee profile exposes custom flags and discount limits. The sales role extension returns a narrower permission payload. No consumer of those four flags was found in the inspected sales and POS employee Python or JavaScript paths. Treat them as profile settings with unverified enforcement. The employee receipt and shortage actions above use the named employee permissions even though the Odoo group with XML ID <code>ab_sales.group_purchase_receiver</code> is labeled <strong>Confirm Stock Shortages</strong>. <a href="../ab_employee_access/models/ab_employee_access.py">Profile fields</a> · <a href="../ab_employee_access_sales/models/ab_employee_access_sales_role.py">Sales role payload</a></p></section><section id="stock-transfers-desk-ab-transfer"><h2>Stock Transfers desk (ab_transfer)</h2><p>Open <strong>Stock Transfers → Transfer POS</strong> for backend access. From <strong>Sales POS → Transfer POS</strong>, the employee session supplies the origin and operator. The table gives the minimum backend group and the corresponding employee permissions for entry through Sales POS. For every employee route, also enable POS login and the POS screen.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Backend Odoo group</th>
+<th>Sales POS employee permissions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inspect incoming transfers or outgoing history</td>
+<td>Transfer Reader</td>
+<td>View Transfers</td>
+</tr>
+<tr>
+<td>Search available batches, save draft, submit or dispatch from origin</td>
+<td>Transfer Operator</td>
+<td>View Transfers + Dispatch Transfers</td>
+</tr>
+<tr>
+<td>Cancel before receipt, confirm physical return, refresh a document’s status</td>
+<td>Transfer Operator</td>
+<td>View Transfers + Dispatch Transfers</td>
+</tr>
+<tr>
+<td>Receive or report a count discrepancy at destination</td>
+<td>Stock Receiver</td>
+<td>View Transfers + Receive Transfers</td>
+</tr>
+<tr>
+<td>Inspect pending purchases</td>
+<td>Transfer Reader</td>
+<td>View Purchase Receipts</td>
+</tr>
+<tr>
+<td>Approve, reject or deliver a purchase receipt</td>
+<td>Stock Receiver</td>
+<td>View Purchase Receipts + Approve Purchase Receipts</td>
+</tr>
+<tr>
+<td>View transfer costs</td>
+<td>Transfer Manager</td>
+<td>Costs are hidden in employee-session mode</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Which transfer permission to assign.</strong> The request/cancel rows in the earlier Branch table apply to the live transfer API in <code>ab_sales_transfer</code>. On the <code>ab_transfer</code> desk, saving and submitting an outgoing draft use <strong>Dispatch Transfers</strong>, as does cancelling it. <strong>Request Transfers</strong> alone does not authorize these actions. <a href="../ab_transfer/models/workflow.py">Desk workflow</a> · <a href="../ab_transfer/models/pending_receipt.py">Desk cost checks</a></p>
+<p><strong>Central handoff.</strong> Saving a draft keeps stock available. Submission needs a reachable Central, an enrolled store, an authorized route and verified batches. The sender reserves the outgoing quantity before confirmation. The destination counts the physical pieces and Central confirms the full receipt before they become sellable. After an uncertain response, retry the original request. After cancellation, the sender confirms physical return before releasing the reservation. <a href="../ab_transfer/README.md">Transfer lifecycle</a></p></section><section id="branch-central"><h2>Branch → Central</h2><p>Configure the Branch connection with the Central URL, destination database and a <strong>Central-issued</strong> key for Inventory Writer (<code>ab_inventory.group_inventory_writer</code>). Match replica serial, company and allowed stores. Requests identify the destination database, originating replica and existing Branch database UUID. An employee PIN identifies the local operator. It supplies no Central API rights.</p>
+<p>After the first complete stock download for a store, supported sales, returns, payments and refunds can proceed during a Central outage. Inspect pending delivery separately from Pending/Saved invoice status. For an uncertain delivery, check the original request and reuse its identity. Live transfers require a Central response and matching store ledger enrollment. Their home screen intersects employee roles with the roles Central returns. A cashier handover also has a separate delivery/retry step.</p>
+<p>The repository's environment instructions assign <strong>Connect to Central</strong> to an administrator. Exact deployed Central controller permissions and synchronization monitoring groups are unverified where the corresponding addon source is absent from this checkout. Check these on the destination before provisioning. <a href="../ab_inventory/security/security_groups.xml">Inventory groups</a> · <a href="../ab_sales_transfer/models/transfer.py">Transfer response handling</a></p></section><section id="call-center-branch"><h2>Call Center → Branch</h2><p>Use a Branch-issued bearer key owned by an active internal Branch user. Branch verifies ownership, its configured database serial, exactly one active replica, a readable active sales store in the replica's allowed list, and permitted company. When submitting source identity, the caller also needs <code>ab_sales.group_call_center</code> and a valid source replica identity. These API operations use the authenticated Branch user. They do not use the terminal employee PIN flow. The remote Call Center application's local operator roles are unverified here.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>API operation</th>
+<th>Branch-side access to check</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Capabilities, stock balances, inventory snapshot, daily sales</td>
+<td>Store scope and read access. Inventory and sales-day services check their respective models. Snapshot continuation belongs to the same owner, store and snapshot kind.</td>
+</tr>
+<tr>
+<td>Find / create customer</td>
+<td>Read customer for lookup; create customer for creation. Reuse the operation token on retry.</td>
+</tr>
+<tr>
+<td>Search bills, open details, print, update notes</td>
+<td>Call Center bill scope and readable original record. Updating notes also requires write access on that record.</td>
+</tr>
+<tr>
+<td>Submit or revise sale</td>
+<td>Read sales header, line, product and UoM. Posting checks create and write on sales header and line. Existing records remain subject to record access and workflow state. Use the original token for status or reconciliation.</td>
+</tr>
+<tr>
+<td>Submit return</td>
+<td>Same base reads plus return header and line reads. Return posting checks create and write on the return header and line.</td>
+</tr>
+<tr>
+<td>Check invoice or token status</td>
+<td>Use the store and original reference; record reads apply. Branch reachability is required to confirm the result.</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_branch_api/models/credentials.py">Credential checks</a> · <a href="../ab_branch_api/models/branch_api.py">Replica, store and business ACL checks</a> · <a href="../ab_branch_api/models/source_identity.py">Source identity</a> · <a href="../ab_branch_api/models/callcenter_services.py">Call Center services</a> · <a href="../ab_branch_api/models/native_v2.py">Posting and customer operations</a></p></section><section id="reading-the-access-index"><h2>Reading the access index</h2><p>Start with the operation above to identify the actor and store. Use the module entries below to check the model grant and record scope. <strong>R</strong> reads, <strong>W</strong> writes, <strong>C</strong> creates and <strong>D</strong> deletes. Grants add across effective groups. A blank ACL group applies to all user types. Local IDs belong to the declaring addon. A module can use a dependency’s models and rights without declaring any ACLs itself.</p>
+<p>The index covers static group, ACL and record-rule declarations loaded by each addon manifest. Menu restrictions, employee PIN checks, endpoint validation, live group assignments and installed modules are separate layers. The operation tables explain the POS and integration checks traced in this checkout.</p></section><section id="sales-checkout-and-delivery"><h2>Sales, checkout and delivery</h2><details id="ab_sales"><summary>ab_sales</summary><p>Abdin Sales · <a href="../ab_sales/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cashier</td>
+<td>group_ab_sales_cashier</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Pharmacist</td>
+<td>group_ab_sales_pharmacist</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Manager</td>
+<td>group_ab_sales_manager</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Marketing</td>
+<td>group_ab_sales_marketing</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Assistant</td>
+<td>group_ab_sales_assistant</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cosmetics Salesman</td>
+<td>group_ab_sales_cosmetics</td>
+<td>—</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[ (4, ref('ab_sales.group_ab_sales_cashier')), (4, ref('ab_sales.group_ab_sales_pharmacist')), (4, ref('ab_sales.group_ab_sales_manager')), ]</td>
+</tr>
+<tr>
+<td>Call Center</td>
+<td>group_call_center</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Sales Stock Operator</td>
+<td>group_sales_stock_operator</td>
+<td>[Command.link(ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Confirm Stock Shortages</td>
+<td>group_purchase_receiver</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_sales_stock_operator</td>
+<td>ab_product_source.model_ab_product_source</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_balance_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_unavailable_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_unavailable_wizard_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_unavailable_wizard</td>
+<td>RW</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_unavailable_wizard_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_ui_api</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_return_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_return_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_inventory</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_inventory</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_inventory_report</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_per_day</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_per_day</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_per_day_sync_state</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_pos_api</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_product_rank</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_rank</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_pos_settings</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_pos_settings</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_pos_draft_cache</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_pos_replication_turn</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_pos_replication_turn</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_printer</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_store.see_stores_ips</td>
+<td>model_ab_printer</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_product_metadata</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_metadata</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_pos_draft_scope</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_store_totals_snapshot</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales return batches in assigned stores</td>
+<td>ab_product_source.model_ab_product_source</td>
+<td>[Command.link(ref('group_sales_stock_operator'))]</td>
+<td>[('sales_inventory_move_ids.store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Sales Header: CRUD not saved</td>
+<td>model_ab_sales_header</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+<td>[('status', 'not in', ['saved', 'pending', 'cancelled'])]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales Header: Readonly saved</td>
+<td>model_ab_sales_header</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+<td>[('status', 'in', ['saved', 'pending', 'cancelled'])]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Sales Line: CRUD not saved</td>
+<td>model_ab_sales_line</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+<td>[('header_id.status', 'not in', ['saved', 'pending', 'cancelled'])]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales Line: Readonly saved</td>
+<td>model_ab_sales_line</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+<td>[('header_id.status', 'in', ['saved', 'pending', 'cancelled'])]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Sales Header: CRUD not saved (user)</td>
+<td>model_ab_sales_header</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('status', 'not in', ['saved', 'pending', 'cancelled'])]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales Header: Readonly saved (user)</td>
+<td>model_ab_sales_header</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('status', 'in', ['saved', 'pending', 'cancelled'])]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Sales Line: CRUD not saved (user)</td>
+<td>model_ab_sales_line</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('header_id.status', 'not in', ['saved', 'pending', 'cancelled'])]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales Line: Readonly saved (user)</td>
+<td>model_ab_sales_line</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('header_id.status', 'in', ['saved', 'pending', 'cancelled'])]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>POS Settings: user own records</td>
+<td>model_ab_sales_pos_settings</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('user_id', '=', user.id)]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>POS Settings: system full access</td>
+<td>model_ab_sales_pos_settings</td>
+<td>[(4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>POS Draft Cache: user own records</td>
+<td>model_ab_sales_pos_draft_cache</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[('user_id', '=', user.id)]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>POS Draft Cache: system full access</td>
+<td>model_ab_sales_pos_draft_cache</td>
+<td>[(4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales/security/groups_sales.xml">groups_sales.xml</a> · <a href="../ab_sales/security/purchase_receipts.xml">purchase_receipts.xml</a> · <a href="../ab_sales/security/rules_sales.xml">rules_sales.xml</a> · <a href="../ab_sales/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_cashier"><summary>ab_sales_cashier</summary><p>Abdin Sales Cashier · <a href="../ab_sales_cashier/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_cashier_api</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_cashier_api</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_cashier_account</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_cashier_account</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_cashier_header</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_cashier_header</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_cashier_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_cashier_line</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_sales_cashier_account store scope</td>
+<td>model_ab_sales_cashier_account</td>
+<td>Global</td>
+<td>[(1,'=',1)] if user.has_group('base.group_system') else (['|',('store_ids','=',False),('store_ids','in',user.inventory_store_ids.ids)] if user.inventory_store_ids else [(0,'=',1)])</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_sales_cashier_header store scope</td>
+<td>model_ab_sales_cashier_header</td>
+<td>Global</td>
+<td>[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_sales_cashier_line store scope</td>
+<td>model_ab_sales_cashier_line</td>
+<td>Global</td>
+<td>[(1,'=',1)] if user.has_group('base.group_system') else [('store_id','in',user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_cashier/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_sales_cashier/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_channel"><summary>ab_sales_channel</summary><p>Abdin Sales Channel · <a href="../ab_sales_channel/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_channel</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_channel</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_channel</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_channel/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_contract"><summary>ab_sales_contract</summary><p>Abdin Sales Contract · <a href="../ab_sales_contract/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_contract_product_origin</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_contract</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_contract_product_origin</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_contract</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_contract_product_origin</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_contract/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_delivery_tracking"><summary>ab_sales_delivery_tracking</summary><p>Abdin Sales Delivery Tracking · <a href="../ab_sales_delivery_tracking/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manager</td>
+<td>group_ab_sales_delivery_tracking_manager</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('ab_sales_delivery_tracking.group_ab_sales_delivery_tracking_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_sales_delivery_tracking.group_ab_sales_delivery_tracking_manager</td>
+<td>model_ab_delivery_request</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delivery Requests: manager access</td>
+<td>model_ab_delivery_request</td>
+<td>[(4, ref('ab_sales_delivery_tracking.group_ab_sales_delivery_tracking_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_delivery_tracking/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_sales_delivery_tracking/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_sales_delivery_tracking/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_doctor"><summary>ab_sales_doctor</summary><p>Abdin Sales Doctor Prescription · <a href="../ab_sales_doctor/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_doctor</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_doctor</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_doctor_prescription</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_doctor/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_lead"><summary>ab_sales_lead</summary><p>Abdin Sales Lead · <a href="../ab_sales_lead/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_lead</td>
+<td>RC</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>model_ab_sales_lead</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_lead</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales Lead: users can create and read all leads</td>
+<td>model_ab_sales_lead</td>
+<td>[(4, ref('base.group_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RC</td>
+</tr>
+<tr>
+<td>Sales Lead: manager full access</td>
+<td>model_ab_sales_lead</td>
+<td>[(4, ref('ab_sales.group_ab_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales Lead: system full access</td>
+<td>model_ab_sales_lead</td>
+<td>[(4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_lead/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_sales_lead/security/rules_sales_lead.xml">rules_sales_lead.xml</a></p></details><details id="ab_sales_printing"><summary>ab_sales_printing</summary><p>Connect the Sales bill wizard to shared CUPS printing · <a href="../ab_sales_printing/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_sales_promo"><summary>ab_sales_promo</summary><p>Abdin Sales Promo · <a href="../ab_sales_promo/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_sales.group_ab_sales_marketing</td>
+<td>ab_promo_program.model_ab_promo_program</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_marketing</td>
+<td>ab_promo_program.model_ab_promo_program_wizard</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_promo/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_queue"><summary>ab_sales_queue</summary><p>Abdin Sales Queue · <a href="../ab_sales_queue/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_contract"><summary>ab_contract</summary><p>ab_contract · <a href="../ab_contract/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_contract</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_contract</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_contract/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_customer"><summary>ab_customer</summary><p>Customer · <a href="../ab_customer/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Customer Branch</td>
+<td>group_customer_branch</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Customer Marketing</td>
+<td>group_customer_marketing</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Customer Viewer</td>
+<td>group_customer_viewer</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_customer</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_customer/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_customer/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_promo_program"><summary>ab_promo_program</summary><p>Promotion Programs · <a href="../ab_promo_program/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>ab_promo_program.model_ab_promo_program</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_promo_program_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>ab_promo_program.model_ab_promo_program</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_promo_program/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section><section id="inventory-transfers-and-purchasing"><h2>Inventory, transfers and purchasing</h2><details id="ab_inventory"><summary>ab_inventory</summary><p>Abdin Inventory · <a href="../ab_inventory/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inventory User</td>
+<td>group_inventory_user</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Inventory Manager</td>
+<td>group_inventory_manager</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+</tr>
+<tr>
+<td>Inventory Writer</td>
+<td>group_inventory_writer</td>
+<td>[Command.link(ref('base.group_user'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_process</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_inventory_header</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_source_pending</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory_period_report</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_period_report</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory_period_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_period_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory_balance_report</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_balance_report</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory_balance_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_balance_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_inventory_user</td>
+<td>model_ab_inventory_period_movement_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_inventory_period_movement_line</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inventory: assigned stores</td>
+<td>model_ab_inventory</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Inventory: manager all stores</td>
+<td>model_ab_inventory</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>Inventory report: assigned stores</td>
+<td>model_ab_inventory_period_report</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Inventory report: manager all stores</td>
+<td>model_ab_inventory_period_report</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Inventory report lines: assigned stores</td>
+<td>model_ab_inventory_period_report_line</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('report_id.store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Inventory report lines: manager all stores</td>
+<td>model_ab_inventory_period_report_line</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Inventory report movements: assigned stores</td>
+<td>model_ab_inventory_period_movement_line</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('report_id.store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Inventory report movements: manager all stores</td>
+<td>model_ab_inventory_period_movement_line</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Stock balance: assigned stores</td>
+<td>model_ab_inventory_balance_report</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Stock balance: manager all stores</td>
+<td>model_ab_inventory_balance_report</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Stock balance lines: assigned stores</td>
+<td>model_ab_inventory_balance_report_line</td>
+<td>[(4, ref('group_inventory_user'))]</td>
+<td>[('report_id.store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Stock balance lines: manager all stores</td>
+<td>model_ab_inventory_balance_report_line</td>
+<td>[(4, ref('group_inventory_manager')), (4, ref('base.group_system'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_inventory/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_inventory/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_inventory/security/record_rules.xml">record_rules.xml</a></p></details><details id="ab_transfer"><summary>ab_transfer</summary><p>Branch Stock Transfers · <a href="../ab_transfer/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transfer Reader</td>
+<td>group_transfer_reader</td>
+<td>[Command.link(ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Stock Receiver</td>
+<td>group_transfer_receiver</td>
+<td>[Command.link(ref('group_transfer_reader'))]</td>
+</tr>
+<tr>
+<td>Transfer Operator</td>
+<td>group_transfer_operator</td>
+<td>[Command.link(ref('group_transfer_receiver'))]</td>
+</tr>
+<tr>
+<td>Transfer Manager</td>
+<td>group_transfer_manager</td>
+<td>[Command.link(ref('group_transfer_operator'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[Command.link(ref('group_transfer_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_transfer_reader</td>
+<td>model_ab_transfer_header</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_transfer_reader</td>
+<td>model_ab_transfer_line</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Transfers: allowed companies</td>
+<td>model_ab_transfer_header</td>
+<td>Global</td>
+<td>[('company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfer lines: allowed companies</td>
+<td>model_ab_transfer_line</td>
+<td>Global</td>
+<td>[('header_id.company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfers: assigned stores</td>
+<td>model_ab_transfer_header</td>
+<td>[Command.link(ref('group_transfer_reader'))]</td>
+<td>['|', ('from_store_id', 'in', user.inventory_store_ids.ids), ('to_store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfer lines: assigned stores</td>
+<td>model_ab_transfer_line</td>
+<td>[Command.link(ref('group_transfer_reader'))]</td>
+<td>['|', ('header_id.from_store_id', 'in', user.inventory_store_ids.ids), ('header_id.to_store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfers: manager access</td>
+<td>model_ab_transfer_header</td>
+<td>[Command.link(ref('group_transfer_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfer lines: manager access</td>
+<td>model_ab_transfer_line</td>
+<td>[Command.link(ref('group_transfer_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Transfer movements: assigned stores</td>
+<td>ab_inventory.model_ab_inventory_header</td>
+<td>Global</td>
+<td>[(1, '=', 1)] if user.has_group('ab_transfer.group_transfer_manager') else ['|', ('model_ref', '!=', 'ab_transfer_header'), '|', ('store_id', 'in', user.inventory_store_ids.ids), ('to_store_id', 'in', user.inventory_store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_transfer/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_transfer/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_transfer/security/ir.model.access.csv">ir.model.access.csv</a></p>
+<p>Readers see transfers involving an assigned inventory store in their enabled companies. Managers can read across stores in those companies. Backend workflow selection also checks replica enrollment. <a href="../ab_transfer/models/workflow.py">Store selection</a></p></details><details id="ab_branch_transfer"><summary>ab_branch_transfer</summary><p>Branch Transfers · <a href="../ab_branch_transfer/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_sales_transfer"><summary>ab_sales_transfer</summary><p>Sales Transfers · <a href="../ab_sales_transfer/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_stock_recycling"><summary>ab_stock_recycling</summary><p>ab_stock_recycling · <a href="../ab_stock_recycling/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>group_ab_stock_recycling_user</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Manager</td>
+<td>group_ab_stock_recycling_manager</td>
+<td>[(4, ref('group_ab_stock_recycling_user'))]</td>
+</tr>
+<tr>
+<td>Administrator</td>
+<td>group_ab_stock_recycling_admin</td>
+<td>[(4, ref('group_ab_stock_recycling_manager'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('group_ab_stock_recycling_admin'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_need</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_dist</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_excluded_item</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_stock_recycling_user</td>
+<td>model_ab_stock_recycling_to_cycle</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rule_ab_stock_recycling_header_user</td>
+<td>model_ab_stock_recycling_header</td>
+<td>[(4, ref('group_ab_stock_recycling_user'))]</td>
+<td>[ '|', ('create_uid', '=', False), ('create_uid', '=', user.id), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_stock_recycling_header_manager</td>
+<td>model_ab_stock_recycling_header</td>
+<td>[(4, ref('group_ab_stock_recycling_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_stock_recycling/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_stock_recycling/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_stock_recycling/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_stock_report"><summary>ab_stock_report</summary><p>Show the latest stock movements for a product from BConnect. · <a href="../ab_stock_report/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_wizard_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_cache_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_refresh_job</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_store_balance_wizard_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_store_balance_cache</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_stock_report_store_balance_job</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_stock_report/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_stock_update"><summary>ab_stock_update</summary><p>Stock Update · <a href="../ab_stock_update/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Manager</td>
+<td>group_ab_stock_update_manager</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('group_ab_stock_update_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_ab_stock_update_manager</td>
+<td>model_ab_stock_update_run</td>
+<td>RW</td>
+</tr>
+<tr>
+<td>group_ab_stock_update_manager</td>
+<td>model_ab_stock_update_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_stock_update_manager</td>
+<td>model_ab_stock_update_confirm_wizard</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_stock_update/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_stock_update/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_store"><summary>ab_store</summary><p>Short (1 phrase/line) summary of the module's purpose, used as
+        subtitle on modules listing or apps.openerp.com · <a href="../ab_store/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Login From Anywhere</td>
+<td>ab_login_from_anywhere</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>See Stores IPs</td>
+<td>see_stores_ips</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_store</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_store_ip</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_replica_db</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_replica_db</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_store/security/security_group.xml">security_group.xml</a> · <a href="../ab_store/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_supplier"><summary>ab_supplier</summary><p>Short (1 phrase/line) summary of the module's purpose, used as
+        subtitle on modules listing or apps.openerp.com · <a href="../ab_supplier/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_bracket</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_discount</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_contact</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_note</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_schedule_note</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_compensation</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_marketing</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_supplier_payment_type</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_supplier/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_supplier_claim_cycle"><summary>ab_supplier_claim_cycle</summary><p>Supplier Claim Cycle · <a href="../ab_supplier_claim_cycle/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Supplier Claim Secretary</td>
+<td>supplier_claim_group_user</td>
+<td>—</td>
+</tr>
+<tr>
+<td>supplier claim reviewer</td>
+<td>supplier_claim_group_reviewer</td>
+<td>—</td>
+</tr>
+<tr>
+<td>supplier claim admin</td>
+<td>supplier_claim_group_admin</td>
+<td>—</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('supplier_claim_group_admin'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>supplier_claim_group_user</td>
+<td>model_ab_supplier_claim_cycle</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>supplier_claim_group_admin</td>
+<td>model_ab_supplier_claim_cycle</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>supplier_claim_group_reviewer</td>
+<td>model_ab_supplier_claim_cycle</td>
+<td>R</td>
+</tr>
+<tr>
+<td>supplier_claim_group_admin</td>
+<td>ab_supplier.model_ab_supplier</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>supplier_claim_group_user</td>
+<td>ab_supplier.model_ab_supplier</td>
+<td>R</td>
+</tr>
+<tr>
+<td>supplier_claim_group_user</td>
+<td>model_ab_supplier_claim_escalation</td>
+<td>R</td>
+</tr>
+<tr>
+<td>supplier_claim_group_admin</td>
+<td>model_ab_supplier_claim_escalation</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>supplier_claim_group_reviewer</td>
+<td>model_ab_supplier_claim_escalation</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rule_suppliers_pervent</td>
+<td>ab_supplier_claim_cycle.model_ab_supplier_claim_cycle</td>
+<td>[(4, ref('ab_supplier_claim_cycle.supplier_claim_group_user'))]</td>
+<td>[(0, '=', 1 )]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_closed_allow</td>
+<td>ab_supplier_claim_cycle.model_ab_supplier_claim_cycle</td>
+<td>[(4, ref('ab_supplier_claim_cycle.supplier_claim_group_user'))]</td>
+<td>[('status', '!=', 'closed'),('user_id', '=', user.id)]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>rule_closed_status</td>
+<td>ab_supplier_claim_cycle.model_ab_supplier_claim_cycle</td>
+<td>[(4, ref('ab_supplier_claim_cycle.supplier_claim_group_user'))]</td>
+<td>[('status', '=', 'closed'), ('user_id', '=', user.id)]</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_supplier_claim_cycle/security/groups.xml">groups.xml</a> · <a href="../ab_supplier_claim_cycle/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_supplier_claim_cycle/security/record_rules.xml">record_rules.xml</a></p></details><details id="ab_product"><summary>ab_product</summary><p>Abdin Product · <a href="../ab_product/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Price Data Manager</td>
+<td>group_ab_product_price_manager</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_origin</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_usage_causes</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_card</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_scientific_group</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_tag</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_barcode</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_barcode_temp</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_group</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_company</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_usage_manner</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_uom_category</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_product_uom</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_product_management_field_rule</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_product/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_product/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_product_source"><summary>ab_product_source</summary><p>Abdin Product Source · <a href="../ab_product_source/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>ab_product_source.model_ab_product_source</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_product_source/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section><section id="accounting-cash-and-taxes"><h2>Accounting, cash and taxes</h2><details id="ab_accounting"><summary>ab_accounting</summary><p>Accounting Module · <a href="../ab_accounting/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Accountant</td>
+<td>group_ab_accounting_accountant</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Reviewer</td>
+<td>group_ab_accounting_reviewer</td>
+<td>[(4, ref('group_ab_accounting_accountant')),]</td>
+</tr>
+<tr>
+<td>Manager</td>
+<td>group_ab_accounting_manager</td>
+<td>[(4, ref('group_ab_accounting_reviewer')),]</td>
+</tr>
+<tr>
+<td>Reports</td>
+<td>group_ab_accounting_report</td>
+<td>[(4, ref('group_ab_accounting_accountant')),]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('group_ab_accounting_manager')),]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_je_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_je_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_account_guide</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_doctype</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_allowed_field</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_allowed_field_auth</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>ab_costcenter.model_ab_costcenter</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>ab_store.model_ab_store</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_account_auth</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_je_line_qry</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_account_guide</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_account_auth</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_allowed_field_auth</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_doctype</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>ab_costcenter.model_ab_costcenter</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>ab_store.model_ab_store</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_account_statement</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>base.model_ir_model_fields</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_je_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_je_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_accounting_je_line_qry</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_manager</td>
+<td>model_ab_due_salaries_payment_redirect_to</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_manager</td>
+<td>model_ab_costcenter_deduction_forbidden</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_costcenter_deduction_forbidden</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_manager</td>
+<td>model_ab_due_salaries_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_manager</td>
+<td>model_ab_costcenter_deduction_month_prevented</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_accountant</td>
+<td>model_ab_costcenter_deduction_month_prevented</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_accounting.group_ab_accounting_accountant</td>
+<td>model_ab_accounting_auth_group</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_auth_group</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_accounting_report</td>
+<td>model_ab_accounting_je_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_accounting_report</td>
+<td>model_ab_accounting_je_header</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_account_first_level</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_account_second_level</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_accounting_account</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_accounting_account_first_level</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_accounting_account_second_level</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_accounting_account</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rule_ab_accounting_je_line_prevent_all</td>
+<td>model_ab_accounting_je_line</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_accountant'))]</td>
+<td>[(0, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_line_entry_allowed_accounts</td>
+<td>model_ab_accounting_je_line</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_accountant'))]</td>
+<td>[ '|', '|', '|', ('create_uid', '=', False), ('account_id.always_show_account', '=', True), ('create_uid', '=', user.id), ('create_uid', 'in', user.responsible_for_ids.ids), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_line_qry_prevent_all</td>
+<td>model_ab_accounting_je_line_qry</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_accountant'))]</td>
+<td>[(0, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_line_qry_accountant</td>
+<td>model_ab_accounting_je_line_qry</td>
+<td>[(4, ref('group_ab_accounting_accountant'))]</td>
+<td>[ '|', '|', '|', '&amp;', ('account_id.prevent_enquiry', '=', False), ('account_id.allow_account', '=', True), ('account_id.always_show_account', '=', True), ('create_uid', '=', user.id), ('create_uid', 'in', user.responsible_for_ids.ids), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_header_prevent_all</td>
+<td>model_ab_accounting_je_header</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_accountant'))]</td>
+<td>[(0, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_header_accountant</td>
+<td>model_ab_accounting_je_header</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_accountant'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>accountant_his_own_account_statement_reports</td>
+<td>model_ab_accounting_account_statement</td>
+<td>[(4, ref('group_ab_accounting_accountant'))]</td>
+<td>[('create_uid', '=', user.id), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_line_reviewer</td>
+<td>model_ab_accounting_je_line</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_reviewer'))]</td>
+<td>[ '|', '|', '|', ('create_uid', '=', False), ('account_id.always_show_account', '=', True), ('create_uid', '=', user.id), ('create_uid', 'in', user.responsible_for_ids.ids), ]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_header_reviewer</td>
+<td>model_ab_accounting_je_header</td>
+<td>[(4, ref('ab_accounting.group_ab_accounting_reviewer'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>manager_account_header</td>
+<td>model_ab_accounting_je_header</td>
+<td>[(4, ref('group_ab_accounting_manager'))]</td>
+<td>[ (1, '=', 1), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>manager_journal_entries</td>
+<td>model_ab_accounting_je_line</td>
+<td>[(4, ref('group_ab_accounting_manager'))]</td>
+<td>[ (1, '=', 1), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>manager_journal_entries_qry</td>
+<td>model_ab_accounting_je_line_qry</td>
+<td>[(4, ref('group_ab_accounting_manager'))]</td>
+<td>[(1, '=', 1), ]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_line_report</td>
+<td>model_ab_accounting_je_line</td>
+<td>[(4, ref('group_ab_accounting_report'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>rule_ab_accounting_je_header_report</td>
+<td>model_ab_accounting_je_header</td>
+<td>[(4, ref('group_ab_accounting_report'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_accounting/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_accounting/security/security_rules.xml">security_rules.xml</a> · <a href="../ab_accounting/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_accounting_cash"><summary>ab_accounting_cash</summary><p>Abdin Branch Cash Accounting · <a href="../ab_accounting_cash/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_accounting.group_ab_accounting_accountant</td>
+<td>model_ab_accounting_cash_config</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_accounting.group_ab_accounting_manager</td>
+<td>model_ab_accounting_cash_config</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>ab_accounting.group_ab_accounting_accountant</td>
+<td>model_ab_accounting_cash_entry</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cash accounting configuration company</td>
+<td>model_ab_accounting_cash_config</td>
+<td>Global</td>
+<td>[('company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Cash accounting configuration branch</td>
+<td>model_ab_accounting_cash_config</td>
+<td>Global</td>
+<td>[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_accounting.group_ab_accounting_manager') else [('store_id', 'not in', user.store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Cash accounting entry company</td>
+<td>model_ab_accounting_cash_entry</td>
+<td>Global</td>
+<td>[('company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Cash accounting entry branch</td>
+<td>model_ab_accounting_cash_entry</td>
+<td>Global</td>
+<td>[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_accounting.group_ab_accounting_manager') else [('store_id', 'not in', user.store_ids.ids)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_accounting_cash/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_accounting_cash/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_costcenter"><summary>ab_costcenter</summary><p>Abdin Cost Centers · <a href="../ab_costcenter/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_costcenter</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_costcenter/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_taxes"><summary>ab_taxes</summary><p>ab_taxes · <a href="../ab_taxes/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Taxes</td>
+<td>group_ab_taxes_user</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Taxes Super</td>
+<td>group_ab_taxes_super</td>
+<td>[(4, ref('ab_taxes.group_ab_taxes_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[ (4, ref('ab_taxes.group_ab_taxes_user')), (4, ref('ab_taxes.group_ab_taxes_super')) ,]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_taxes</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_taxes_user</td>
+<td>model_ab_taxes</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_taxes_super</td>
+<td>model_ab_taxes</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_purchase_tax_invoices</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_taxes_user</td>
+<td>model_ab_purchase_tax_invoices</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_taxes_super</td>
+<td>model_ab_purchase_tax_invoices</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_download_tax_invoices_pdf_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_taxes_user</td>
+<td>model_ab_download_tax_invoices_pdf_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_taxes_super</td>
+<td>model_ab_download_tax_invoices_pdf_wizard</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_taxes/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_taxes/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section><section id="employee-access-and-identity"><h2>Employee access and identity</h2><details id="ab_employee_access"><summary>ab_employee_access</summary><p>Employee access profiles used by POS HR flows. · <a href="../ab_employee_access/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_employee_access</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_employee_access</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_employee_access_sales_role</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_employee_access_sales_role</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_employee_access/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_employee_access_sales"><summary>ab_employee_access_sales</summary><p>Branch service-user POS with employee PIN, roles, shifts, and audit logs. · <a href="../ab_employee_access_sales/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POS HR Manager</td>
+<td>group_ab_employee_access_sales_manager</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>POS HR Auditor</td>
+<td>group_ab_employee_access_sales_auditor</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access_sales_job_role_mapping</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_employee_access_sales_pos_api</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access_sales_role</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_auditor</td>
+<td>model_ab_employee_access_sales_role</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_auditor</td>
+<td>model_ab_employee_access</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access_sales_shift</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_auditor</td>
+<td>model_ab_employee_access_sales_shift</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access_sales_pos_session</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_auditor</td>
+<td>model_ab_employee_access_sales_pos_session</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_manager</td>
+<td>model_ab_employee_access_sales_operation_log</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_employee_access_sales.group_ab_employee_access_sales_auditor</td>
+<td>model_ab_employee_access_sales_operation_log</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>POS HR roles all for managers</td>
+<td>model_ab_employee_access_sales_role</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>POS HR employee profiles all for managers</td>
+<td>model_ab_employee_access</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>POS HR shifts all for managers</td>
+<td>model_ab_employee_access_sales_shift</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>POS HR sessions all for managers</td>
+<td>model_ab_employee_access_sales_pos_session</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>POS HR logs all for managers</td>
+<td>model_ab_employee_access_sales_operation_log</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>POS HR employee profiles read for auditors</td>
+<td>model_ab_employee_access</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_auditor'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>POS HR shifts read for auditors</td>
+<td>model_ab_employee_access_sales_shift</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_auditor'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>POS HR sessions read for auditors</td>
+<td>model_ab_employee_access_sales_pos_session</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_auditor'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+<tr>
+<td>POS HR logs read for auditors</td>
+<td>model_ab_employee_access_sales_operation_log</td>
+<td>[(4, ref('ab_employee_access_sales.group_ab_employee_access_sales_auditor'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_employee_access_sales/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_employee_access_sales/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_employee_access_sales/security/record_rules.xml">record_rules.xml</a></p></details><details id="ab_employee_access_sales_cashier"><summary>ab_employee_access_sales_cashier</summary><p>Abdin Employee Cashier Access · <a href="../ab_employee_access_sales_cashier/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_hr"><summary>ab_hr</summary><p>Replicated employees, departments, and jobs · <a href="../ab_hr/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HR Basic Data</td>
+<td>group_ab_hr_basic_data</td>
+<td>—</td>
+</tr>
+<tr>
+<td>HR Coordinator</td>
+<td>group_ab_hr_co</td>
+<td>[Command.link(ref('group_ab_hr_basic_data'))]</td>
+</tr>
+<tr>
+<td>HR Manager</td>
+<td>group_ab_hr_manager</td>
+<td>[Command.link(ref('group_ab_hr_co'))]</td>
+</tr>
+<tr>
+<td>HR Administrator</td>
+<td>group_ab_hr_admin</td>
+<td>[Command.link(ref('group_ab_hr_manager'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[Command.link(ref('group_ab_hr_admin'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_hr_employee</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_hr_department</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_hr_job</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_user</td>
+<td>ab_costcenter.model_ab_costcenter</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_hr/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_hr/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_users"><summary>ab_users</summary><p>MAIN-owned user identity placeholders for branch synchronization · <a href="../ab_users/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_users</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_users/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section><section id="branch-api-replication-and-integrations"><h2>Branch API, replication and integrations</h2><details id="ab_branch_api"><summary>ab_branch_api</summary><p>Branch API · <a href="../ab_branch_api/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_branch_api</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_branch_api_operation</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_branch_api_snapshot</td>
+<td>R</td>
+</tr>
+<tr>
+<td>ab_sales.group_ab_sales_manager</td>
+<td>ab_customer.model_ab_customer</td>
+<td>RC</td>
+</tr>
+<tr>
+<td>ab_sales.group_call_center</td>
+<td>ab_customer.model_ab_customer</td>
+<td>RC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_branch_api/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_employee_access_sales_replication"><summary>ab_employee_access_sales_replication</summary><p>ab_employee_access_sales_replication · <a href="../ab_employee_access_sales_replication/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_eplus_connect"><summary>ab_eplus_connect</summary><p>Connect to the external sales database · <a href="../ab_eplus_connect/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_odoo_connect"><summary>ab_odoo_connect</summary><p>ab_odoo_connect · <a href="../ab_odoo_connect/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_odoo_replication"><summary>ab_odoo_replication</summary><p>ab_odoo_replication · <a href="../ab_odoo_replication/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_replication</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_replication_log</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_replication_override</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_replication_override_write_rule</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_odoo_replication/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_odoo_replication_ctrl"><summary>ab_odoo_replication_ctrl</summary><p>Allow local writes on replicated databases while preserving write_date. · <a href="../ab_odoo_replication_ctrl/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_odoo_replication_upload"><summary>ab_odoo_replication_upload</summary><p>ab_odoo_replication_upload · <a href="../ab_odoo_replication_upload/__manifest__.py">Manifest</a></p>
+<p><a href="../ab_odoo_replication_upload/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_odoo_sync"><summary>ab_odoo_sync</summary><p>Shared contracts and rules for branch upload synchronization · <a href="../ab_odoo_sync/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_odoo_sync_upload"><summary>ab_odoo_sync_upload</summary><p>Queue branch records for upload to the reporting database · <a href="../ab_odoo_sync_upload/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_sync_client_token</td>
+<td>RD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_sync_upload_source</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_sync_outbox</td>
+<td>RWC</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_odoo_sync_upload/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_models_replication"><summary>ab_sales_models_replication</summary><p>ab_sales_models_replication · <a href="../ab_sales_models_replication/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_sales_odoo_sync_upload"><summary>ab_sales_odoo_sync_upload</summary><p>Sales and return source configuration for Odoo Sync Upload · <a href="../ab_sales_odoo_sync_upload/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="fastrag_connector"><summary>fastrag_connector</summary><p>Connect Odoo to a standalone FastRAG server · <a href="../fastrag_connector/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_fastrag_api_tester</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../fastrag_connector/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="integration_queue_job"><summary>integration_queue_job</summary><p>Lightweight background jobs module used as a technical dependency for VentorTech integration modules.
+Built on top of Job Queue module from OCA (https://github.com/OCA/queue). · <a href="../integration_queue_job/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job Queue Manager</td>
+<td>group_queue_job_manager</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_job</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_job_function</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_job_channel</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_requeue_job</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_jobs_to_done</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_queue_job_manager</td>
+<td>model_queue_jobs_to_cancelled</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job Queue multi-company</td>
+<td>model_queue_job</td>
+<td>Global</td>
+<td>['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../integration_queue_job/security/security.xml">security.xml</a> · <a href="../integration_queue_job/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="queue_job"><summary>queue_job</summary><p>Job Queue · <a href="../queue_job/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job Queue Manager</td>
+<td>group_queue_job_manager</td>
+<td>—</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_job</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_job_lock</td>
+<td>R</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_job_function</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_job_channel</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_requeue_job</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_jobs_to_done</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>queue_job.group_queue_job_manager</td>
+<td>queue_job.model_queue_jobs_to_cancelled</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Job Queue multi-company</td>
+<td>model_queue_job</td>
+<td>Global</td>
+<td>['|', ('company_id', '=', False), ('company_id', 'in', company_ids)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../queue_job/security/security.xml">security.xml</a> · <a href="../queue_job/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section><section id="reporting-and-exports"><h2>Reporting and exports</h2><details id="ab_sales_dashboard"><summary>ab_sales_dashboard</summary><p>Sales Dashboard · <a href="../ab_sales_dashboard/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>User</td>
+<td>group_ab_sales_dashboard_user</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>Manager</td>
+<td>group_ab_sales_dashboard_manager</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('ab_sales_dashboard.group_ab_sales_dashboard_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_snapshot</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_snapshot</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_collection_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_collection_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_user_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_user_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_item_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_item_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_invoice_line</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_invoice_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_daily_store_fact</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_daily_store_fact</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_daily_collection_fact</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_daily_collection_fact</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_daily_user_fact</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_daily_user_fact</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_daily_item_fact</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_daily_item_fact</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_sync_coverage</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_sync_coverage</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_user</td>
+<td>model_ab_sales_dashboard_fact_coverage</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_fact_coverage</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_product_sales_report</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_report_archive</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_reconciliation_job</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_reconciliation_chunk</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_report_telemetry</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_fact_decision</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_sync_state</td>
+<td>RWC</td>
+</tr>
+<tr>
+<td>group_ab_sales_dashboard_manager</td>
+<td>model_ab_sales_dashboard_sync_wizard</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales dashboard reports are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_snapshot</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard collection lines are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_collection_line</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard user lines are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_user_line</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard item lines are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_item_line</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard invoice lines are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_invoice_line</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard daily store facts are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_daily_store_fact</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard daily collection facts are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_daily_collection_fact</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard daily user facts are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_daily_user_fact</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard daily item facts are visible to dashboard users</td>
+<td>model_ab_sales_dashboard_daily_item_fact</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard sync coverage is visible to dashboard users</td>
+<td>model_ab_sales_dashboard_sync_coverage</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard fact coverage is visible to dashboard users</td>
+<td>model_ab_sales_dashboard_fact_coverage</td>
+<td>[(4, ref('group_ab_sales_dashboard_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Product sales report is visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_product_sales_report</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Archived sales dashboard reports are visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_report_archive</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard reconciliation jobs are visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_reconciliation_job</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard reconciliation chunks are visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_reconciliation_chunk</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Reporting telemetry is visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_report_telemetry</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>Sales dashboard sync states are visible to dashboard managers</td>
+<td>model_ab_sales_dashboard_sync_state</td>
+<td>[(4, ref('group_ab_sales_dashboard_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_dashboard/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_sales_dashboard/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_sales_dashboard/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_promo_report"><summary>ab_sales_promo_report</summary><p>Abdin Sales Promo Report · <a href="../ab_sales_promo_report/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales Promo Reports</td>
+<td>group_ab_sales_promo_reports</td>
+<td>[(4, ref('base.group_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[(4, ref('group_ab_sales_promo_reports'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ab_sales_promo_report.group_ab_sales_promo_reports</td>
+<td>model_ab_sales_promo_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_sales_promo_report.group_ab_sales_promo_reports</td>
+<td>model_ab_sales_promo_report_wizard</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_promo_report_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_promo_report_wizard</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sales Promo Report Lines: own records</td>
+<td>model_ab_sales_promo_report_line</td>
+<td>[(6, 0, [ref('group_ab_sales_promo_reports')])]</td>
+<td>[('create_uid', '=', user.id)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_promo_report/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_sales_promo_report/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_sales_promo_report/security/record_rules.xml">record_rules.xml</a></p></details><details id="report_xlsx"><summary>report_xlsx</summary><p>Base module to create xlsx report · <a href="../report_xlsx/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_import_export_fix"><summary>ab_import_export_fix</summary><p>Import and export fixes for Abdin custom workflows. · <a href="../ab_import_export_fix/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details></section><section id="interface-printing-and-announcements"><h2>Interface, printing and announcements</h2><details id="ab_announcement"><summary>ab_announcement</summary><p>Announcements · <a href="../ab_announcement/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_announcement</td>
+<td>R</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_announcement</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>ab_hr.group_ab_hr_co</td>
+<td>model_ab_announcement</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_announcement/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_printing"><summary>ab_printing</summary><p>Abdin Printing · <a href="../ab_printing/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="ab_widgets"><summary>ab_widgets</summary><p>Abdin Widgets · <a href="../ab_widgets/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="abdin_css"><summary>abdin_css</summary><p>This is Abdin Pharmacies CSS. · <a href="../abdin_css/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="abdin_et"><summary>abdin_et</summary><p>Extra Tools · <a href="../abdin_et/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_message_wiz</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../abdin_et/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="muk_web_appsbar"><summary>muk_web_appsbar</summary><p>Adds a sidebar to the main screen · <a href="../muk_web_appsbar/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_chatter"><summary>muk_web_chatter</summary><p>Adds options for the chatter · <a href="../muk_web_chatter/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_colors"><summary>muk_web_colors</summary><p>Customize your Odoo colors · <a href="../muk_web_colors/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_dialog"><summary>muk_web_dialog</summary><p>Adds options for the dialogs · <a href="../muk_web_dialog/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_group"><summary>muk_web_group</summary><p>Adds expand/collapse for views · <a href="../muk_web_group/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_refresh"><summary>muk_web_refresh</summary><p>Refresh list, kanban, and form views manually · <a href="../muk_web_refresh/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details><details id="muk_web_theme"><summary>muk_web_theme</summary><p>Odoo Community Backend Theme · <a href="../muk_web_theme/__manifest__.py">Manifest</a></p>
+<p>This addon declares no groups, model ACLs or record rules in its manifest data.</p></details></section><section id="development-and-maintenance"><h2>Development and maintenance</h2><details id="ab_odoo_update"><summary>ab_odoo_update</summary><p>ab_odoo_update · <a href="../ab_odoo_update/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_odoo_update</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_odoo_update/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_sales_test"><summary>ab_sales_test</summary><p>Abdin Sales Regression Tests · <a href="../ab_sales_test/__manifest__.py">Manifest</a></p>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>base.group_user</td>
+<td>model_ab_sales_test_case</td>
+<td>RW</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_sales_test_case</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_sales_test/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_template"><summary>ab_template</summary><p>ab_template · <a href="../ab_template/__manifest__.py">Manifest</a></p>
+<p><a href="../ab_template/security/ir.model.access.csv">ir.model.access.csv</a></p></details><details id="ab_test"><summary>ab_test</summary><p>Relational source models for AB Odoo Sync simulation · <a href="../ab_test/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Test User</td>
+<td>group_ab_test_user</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Test Manager</td>
+<td>group_ab_test_manager</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[Command.link(ref('group_ab_test_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_category</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_tag</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_header</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_line</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_cascade_parent</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_cascade_child</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_set_null_parent</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_set_null_child</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_restrict_parent</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_delete_restrict_child</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>model_ab_test_header_relation</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>group_ab_test_user</td>
+<td>model_ab_test_customer_reference</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AB Sync Test Category: all records</td>
+<td>model_ab_test_category</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Tag: all records</td>
+<td>model_ab_test_tag</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Header: all records</td>
+<td>model_ab_test_header</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Line: all records</td>
+<td>model_ab_test_line</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Cascade Delete Parent: all records</td>
+<td>model_ab_test_delete_cascade_parent</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Cascade Delete Child: all records</td>
+<td>model_ab_test_delete_cascade_child</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Set Null Delete Parent: all records</td>
+<td>model_ab_test_delete_set_null_parent</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Set Null Delete Child: all records</td>
+<td>model_ab_test_delete_set_null_child</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Restrict Delete Parent: all records</td>
+<td>model_ab_test_delete_restrict_parent</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Restrict Delete Child: all records</td>
+<td>model_ab_test_delete_restrict_child</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Customer Reference: all records</td>
+<td>model_ab_test_customer_reference</td>
+<td>[Command.link(ref('group_ab_test_user'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_test/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_test/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_test/security/customer_reference_rules.xml">customer_reference_rules.xml</a> · <a href="../ab_test/security/ir.model.access.csv">ir.model.access.csv</a> · <a href="../ab_test/security/customer_reference_access.xml">customer_reference_access.xml</a></p></details><details id="ab_test_sync"><summary>ab_test_sync</summary><p>Typed MAIN staging models for AB Odoo Sync simulation · <a href="../ab_test_sync/__manifest__.py">Manifest</a></p>
+<p><strong>Groups</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>XML ID</th>
+<th>Implied group declaration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sync Test Manager</td>
+<td>group_ab_test_sync_manager</td>
+<td>—</td>
+</tr>
+<tr>
+<td>base.group_system</td>
+<td>base.group_system</td>
+<td>[Command.link(ref('group_ab_test_sync_manager'))]</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Model grants</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Model reference</th>
+<th>Rights</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>group_ab_test_sync_manager</td>
+<td>model_ab_test_category__sync</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_test_sync_manager</td>
+<td>model_ab_test_tag__sync</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_test_sync_manager</td>
+<td>model_ab_test_header__sync</td>
+<td>R</td>
+</tr>
+<tr>
+<td>group_ab_test_sync_manager</td>
+<td>model_ab_test_line__sync</td>
+<td>R</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Record rules</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Model</th>
+<th>Groups</th>
+<th>Domain</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AB Sync Test Category Mirror: all records</td>
+<td>model_ab_test_category__sync</td>
+<td>[Command.link(ref('group_ab_test_sync_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Tag Mirror: all records</td>
+<td>model_ab_test_tag__sync</td>
+<td>[Command.link(ref('group_ab_test_sync_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Header Mirror: all records</td>
+<td>model_ab_test_header__sync</td>
+<td>[Command.link(ref('group_ab_test_sync_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+<tr>
+<td>AB Sync Test Line Mirror: all records</td>
+<td>model_ab_test_line__sync</td>
+<td>[Command.link(ref('group_ab_test_sync_manager'))]</td>
+<td>[(1, '=', 1)]</td>
+<td>RWCD</td>
+</tr>
+</tbody>
+</table></div>
+<p><a href="../ab_test_sync/security/security_groups.xml">security_groups.xml</a> · <a href="../ab_test_sync/security/record_rules.xml">record_rules.xml</a> · <a href="../ab_test_sync/security/ir.model.access.csv">ir.model.access.csv</a></p></details></section></main><script>
+const q=document.querySelector('#q'),sections=[...document.querySelectorAll('section')];q.oninput=()=>{let n=0;const term=q.value.trim().toLowerCase();for(const s of sections){const ds=[...s.querySelectorAll('details')],category=s.querySelector('h2').textContent.toLowerCase().includes(term);for(const d of ds){d.hidden=!category&&!d.textContent.toLowerCase().includes(term);d.open=!!term&&!d.hidden&&!category} s.hidden=ds.length?ds.every(d=>d.hidden):!s.textContent.toLowerCase().includes(term);if(!s.hidden)n++}document.querySelector('#status').textContent=term?n+' matching sections':''};const menu=document.querySelector('#menu');menu.onclick=()=>menu.setAttribute('aria-expanded',document.querySelector('nav').classList.toggle('open'));document.querySelector('nav').onclick=()=>{q.value='';q.oninput();document.querySelector('nav').classList.remove('open');menu.setAttribute('aria-expanded','false')};</script></html>
