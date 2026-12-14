@@ -10,6 +10,13 @@ class ReceiptHeader(models.Model):
     receipt_purchase_id = fields.Many2one('ab_purchase_header', compute='_compute_receipt_purchase',
                                           search='_search_receipt_purchase', groups='base.group_system')
 
+    def btn_all_to_store(self):
+        self.check_access('read')
+        headers = self.filtered(lambda header: header.model_ref == 'ab_purchase_header')
+        for line in headers.line_ids.filtered(lambda line: line.status == 'pending_main'):
+            line.btn_pending_store()
+        return True
+
     @api.depends('model_ref', 'res_id')
     def _compute_receipt_purchase(self):
         for header in self:

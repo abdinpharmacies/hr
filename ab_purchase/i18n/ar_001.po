@@ -464,3 +464,8 @@ msgstr "قسم الاستلام"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__receipt_purchase_id
 msgid "Receipt Purchase"
 msgstr "فاتورة مشتريات الإيصال"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_inventory_header_view_form_purchase
+msgid "To Store All"
+msgstr "إرسال الكل إلى الفرع"
