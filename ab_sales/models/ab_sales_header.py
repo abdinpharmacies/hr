@@ -105,17 +105,19 @@ class AbdinSalesHeader(models.Model):
 
     @api.model
     def _get_allowed_store_ids(self):
-        configs = self.env['ab_sales_branch_rpc_config'].sudo().search(
-            fields.Domain('active', '=', True))
-        stores = self.env['ab_store'].sudo().search(
-            fields.Domain('id', 'in', configs.store_id.ids)
-            & fields.Domain('active', '=', True)
-            & fields.Domain('allow_sale', '=', True), order='name, id')
-        return stores.ids
+        replica_db = self.env['ab_replica_db'].sudo().get_current_from_config()
+        if not replica_db:
+            return []
+        return replica_db.allowed_sales_store_ids.filtered(
+            lambda store: store.active and store.allow_sale).ids
 
     @api.model
     def _get_default_store_id(self):
-        return next(iter(self._get_allowed_store_ids()), False)
+        replica_db = self.env['ab_replica_db'].sudo().get_current_from_config()
+        if not replica_db:
+            return False
+        store = replica_db.default_sales_store_id
+        return store.id if store and store.active and store.id in self._get_allowed_store_ids() else False
 
     @api.model
     def _get_allowed_store_domain(self):
