@@ -1,5 +1,19 @@
 Current changes before commit:
 
+- Give the item column in generated transfers' Smart Lines tab a 350px default width so product names have more space when opening a transfer.
+
+Files changed:
+
+- ab_transfer_smart/changelog.d
+- ab_transfer_smart/views/ab_transfer_header_views.xml
+
+
+commit f44d19aad2f1981398f2d8170ed3bc61a28f3a0b
+Author: hager yasser <hageryasser2002@gmail.com>
+Date:   Tue Dec 8 13:35:29 2026 +0200
+
+    ab_transfer_smart/FEAT:  Add button to exclude all red items at once
+
 - Add Exclude All Red Items during Purchase Preparation to exclude every current quantity warning in the open transfer with one click.
 - Keep quantities and existing manual/dropout exclusions unchanged; retain excluded rows for review and individual restoration.
 - Recompute warning values from the source cache and current reservations, enforce Purchase access and stage/submission guards, and report the excluded count.
