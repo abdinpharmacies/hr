@@ -1,0 +1,82 @@
+.ab_purchase_receipt {
+    border: 1px solid var(--border-color, #dce2e8);
+    border-radius: .625rem;
+    overflow: hidden;
+    background: var(--body-bg, #fff);
+    font-variant-numeric: tabular-nums;
+
+    & + & { margin-top: 1rem; }
+
+    .ab_receipt_details {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto auto;
+        gap: .75rem 2rem;
+        padding: 1rem;
+        margin: 0;
+        background: rgba(13, 148, 136, .06);
+        border-inline-start: 4px solid #0f766e;
+        overflow-wrap: anywhere;
+
+        dt { color: var(--text-muted, #64748b); font-size: .9em; font-weight: 500; }
+        dd { margin: .15rem 0 0; font-weight: 600; font-size: 1.08em; }
+        .ab_receipt_number { color: var(--o-brand-primary, #0f766e); font-weight: 700; }
+
+        @media (max-width: 767px) {
+            grid-template-columns: 1fr 1fr;
+            gap: .75rem;
+        }
+    }
+
+    .ab_receipt_scroll {
+        max-height: 45vh;
+        overflow: auto;
+        overscroll-behavior: contain;
+
+        th, td { padding: .65rem .8rem; white-space: nowrap; }
+        thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #27394b;
+            color: #fff;
+            font-weight: 500;
+        }
+        th[scope="row"] {
+            min-width: 12rem;
+            max-width: 24rem;
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+        tbody tr:nth-child(even) { background-color: rgba(100, 116, 139, .045); }
+
+        @media (max-width: 991px) {
+            th, td { padding: .55rem; }
+            thead th:first-child, th[scope="row"] {
+                position: sticky;
+                inset-inline-start: 0;
+                min-width: 9rem;
+                max-width: 11rem;
+                border-inline-end: 1px solid var(--border-color, #dce2e8);
+            }
+            thead th:first-child { z-index: 2; }
+            th[scope="row"] { background-color: var(--body-bg, #fff); }
+        }
+    }
+
+    .ab_receipt_footer, .ab_receipt_totals {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 1rem;
+    }
+
+    .ab_receipt_footer {
+        justify-content: space-between;
+        padding: .75rem 1rem;
+    }
+
+    .ab_receipt_totals strong {
+        margin-inline-start: .35rem;
+        font-size: 1.12em;
+    }
+}

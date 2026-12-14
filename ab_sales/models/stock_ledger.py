@@ -677,12 +677,16 @@ class StockSalePOS(models.TransientModel):
         if (not isinstance(key, str) or not key.isascii() or not key.isdigit() or len(key) > 10
                 or not isinstance(revision, str) or len(revision) != 64):
             raise ValidationError(_('Invalid purchase receipt response.'))
-        token = str(uuid5(NAMESPACE_URL, f'{destination}:purchase:{store.code}:{key}'))
+        purchase_uuid = uuid5(NAMESPACE_URL, f'{destination}:purchase:{store.code}:{key}')
+        token = str(uuid5(purchase_uuid, revision))
         headers = self.env['ab_inventory_header'].sudo()
         store._sales_ledger_lock()
-        prior = headers.search([('sales_operation_id', '=', token), ('store_id', '=', store.id)], limit=1)
+        # An approval queued before partial releases used the purchase UUID alone.
+        candidates = headers.search(fields.Domain('store_id', '=', store.id)
+                                    & fields.Domain('sales_operation_id', 'in', [token, str(purchase_uuid)]))
+        prior = candidates.filtered(lambda header: (header.sales_purchase_payload or {}).get('revision') == revision)
         if action == 'deliver_purchase_receipt':
-            if not prior or prior.sales_purchase_payload['revision'] != revision:
+            if not prior:
                 return dict(store=store.code, key=key, state='changed')
             prior._deliver_sales_purchase_receipt(destination)
             state = prior.sales_purchase_state
@@ -696,8 +700,9 @@ class StockSalePOS(models.TransientModel):
             if prior and not superseded:
                 raise UserError(_('This receipt already has a branch approval.'))
             try:
+                # Central already scopes rejections by revision. Preserve their original retry token.
                 result = cache._sales_stock_rpc(
-                    action, store=store.code, receipt_key=key, revision=revision, token=token,
+                    action, store=store.code, receipt_key=key, revision=revision, token=str(purchase_uuid),
                     reason=reason.strip(), employee=values['employee'])
             except requests.RequestException as exc:
                 raise UserError(_('Central could not confirm the request. Refresh the pending receipts and try again.')) from exc
@@ -708,7 +713,7 @@ class StockSalePOS(models.TransientModel):
         if prior and not superseded:
             if prior.sales_purchase_state == 'received':
                 return dict(store=store.code, key=key, state='already_received')
-            if prior.sales_purchase_payload['revision'] != revision or prior.sales_purchase_state == 'attention':
+            if prior.sales_purchase_state == 'attention':
                 return dict(store=store.code, key=key, state='changed')
         else:
             page = self._receipt_request(store, 'pending_purchase_receipt', {

@@ -3,8 +3,10 @@
 import {Component, onMounted, onWillDestroy, useEffect, useRef, useState} from "@odoo/owl";
 import {browser} from "@web/core/browser/browser";
 import {Dialog} from "@web/core/dialog/dialog";
+import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {_t} from "@web/core/l10n/translation";
 import {useService} from "@web/core/utils/hooks";
+import {formatFloat} from "@web/core/utils/numbers";
 
 const RECEIPT_REFRESH_MS = 10 * 60 * 1000;
 const RECEIPT_SOUND_KEY = "ab_sales.purchase_receipt_sound";
@@ -112,9 +114,38 @@ export class PurchaseReceiptTag extends PendingCountTag {
     }
 }
 
+export class PurchaseReceiptTable extends Component {
+    static template = "ab_sales.PurchaseReceiptTable";
+    static props = {
+        receipt: Object,
+        invoiceDate: {type: [String, Boolean], optional: true},
+        slots: {type: Object, optional: true},
+    };
+
+    date(value) {
+        return value ? formatDate(deserializeDate(value)) : "—";
+    }
+
+    quantity(value) {
+        return formatFloat(value, {digits: [16, 6], trailingZeros: false});
+    }
+
+    unitPrice(line) {
+        // Central quotes the price per reference unit. Use the batch's recorded conversion.
+        const price = line.reference_price * line.factor;
+        if (!Number.isFinite(line.reference_price) || !(line.factor > 0)) return "—";
+        const digits = Math.round(price * 1000) % 10 ? 3 : 2;
+        return formatFloat(price, {digits: [16, digits]});
+    }
+
+    get totalPieces() {
+        return this.props.receipt.lines.reduce((total, line) => total + line.pieces, 0);
+    }
+}
+
 export class PurchaseReceiptDialog extends Component {
     static template = "ab_sales.PurchaseReceiptDialog";
-    static components = {Dialog};
+    static components = {Dialog, PurchaseReceiptTable};
     static props = {
         storeId: Number, getSessionToken: Function, isCurrent: Function, onReceived: Function,
         onReady: Function, onCount: Function, close: Function,

@@ -1,25 +1,71 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_sales.PurchaseReceiptTable">
+        <article class="ab_purchase_receipt">
+            <t t-set="receipt" t-value="props.receipt"/>
+            <dl class="ab_receipt_details">
+                <div>
+                    <dt>Invoice</dt>
+                    <dd class="ab_receipt_number"><bdi t-esc="receipt.invoice"/></dd>
+                </div>
+                <div>
+                    <dt>Supplier</dt>
+                    <dd><bdi t-esc="receipt.supplier"/></dd>
+                </div>
+                <div>
+                    <dt>Invoice date</dt>
+                    <dd><bdi t-esc="date(props.invoiceDate)"/></dd>
+                </div>
+                <div>
+                    <dt>Branch</dt>
+                    <dd><bdi t-esc="receipt.store"/></dd>
+                </div>
+            </dl>
+            <div class="ab_receipt_scroll" tabindex="0">
+                <table class="table table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th>
+                            <th scope="col">Unit</th>
+                            <th scope="col" class="text-end">Unit price</th>
+                            <th scope="col">Expiry</th>
+                            <th scope="col">Batch</th>
+                            <th scope="col" class="text-end">Quantity</th>
+                            <th scope="col" class="text-end">Bonus</th>
+                            <th scope="col" class="text-end">Pieces</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="receipt.lines" t-as="line" t-key="line.line_ref">
+                            <th scope="row">
+                                <bdi t-esc="line.product"/>
+                                <small t-if="line.product_code" class="d-block text-muted fw-normal"><bdi t-esc="line.product_code"/></small>
+                            </th>
+                            <td t-esc="line.unit"/>
+                            <td class="text-end fw-semibold"><bdi t-esc="unitPrice(line)"/></td>
+                            <td><bdi t-esc="date(line.expiry)"/></td>
+                            <td><bdi t-esc="line.batch"/></td>
+                            <td class="text-end" t-esc="quantity(line.qty)"/>
+                            <td class="text-end" t-esc="quantity(line.bonus)"/>
+                            <td class="text-end fw-bold" t-esc="quantity(line.pieces)"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <footer class="ab_receipt_footer">
+                <div class="ab_receipt_totals">
+                    <span>Lines <strong t-esc="quantity(receipt.lines.length)"/></span>
+                    <span>Pieces <strong t-esc="quantity(totalPieces)"/></span>
+                </div>
+                <t t-slot="default"/>
+            </footer>
+        </article>
+    </t>
     <t t-name="ab_sales.PurchaseReceiptDialog">
-        <Dialog title="title" size="'lg'">
+        <Dialog title="title" size="'xl'">
             <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
             <div t-if="state.busy" class="text-muted" role="status">Contacting central…</div>
-            <t t-if="receipt">
-                <dl class="row mb-3">
-                    <dt class="col-4">Invoice</dt><dd class="col-8" t-esc="receipt.invoice"/>
-                    <dt class="col-4">Supplier</dt><dd class="col-8" t-esc="receipt.supplier"/>
-                    <dt class="col-4">Branch</dt><dd class="col-8" t-esc="receipt.store"/>
-                </dl>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead><tr><th>Product</th><th>Unit</th><th>Quantity</th><th>Bonus</th><th>Batch</th><th>Expiry</th></tr></thead>
-                        <tbody><tr t-foreach="receipt.lines" t-as="line" t-key="line.line_ref">
-                            <td t-esc="line.product"/><td t-esc="line.unit"/><td t-esc="line.qty"/>
-                            <td t-esc="line.bonus"/><td t-esc="line.batch"/><td t-esc="line.expiry || '—'"/>
-                        </tr></tbody>
-                    </table>
-                </div>
-            </t>
+            <PurchaseReceiptTable t-if="receipt" receipt="receipt" invoiceDate="state.page.invoice_date"/>
             <p t-elif="state.page &amp;&amp; !state.busy &amp;&amp; !state.error" class="mb-0">No pending receipts for this branch.</p>
             <t t-set-slot="footer">
                 <div class="d-flex flex-wrap align-items-center gap-2 w-100">

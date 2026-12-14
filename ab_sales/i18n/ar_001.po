@@ -1487,6 +1487,7 @@ msgstr "سطر بدون رقم تسلسلي للمنتج في E-Plus."
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Lines"
 msgstr "السطور"
@@ -7043,3 +7044,21 @@ msgstr "تعذّر تنفيذ الطلب."
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 msgid "Use invoice details"
 msgstr "استخدم البيانات في الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Invoice date"
+msgstr "تاريخ الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Unit price"
+msgstr "سعر الوحدة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/purchase_receipt_dialog.xml:0
+msgid "Pieces"
+msgstr "القطع"
