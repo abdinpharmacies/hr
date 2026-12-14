@@ -303,22 +303,34 @@ class SalesReceiver(models.Model):
         return replica, store, self.env['ab_purchase_header'].with_context(lang='en_US')
 
     @api.model
-    def _purchase_moves(self, purchase):
-        return self.env['ab_inventory'].search([
-            ('model_ref', '=', 'ab_purchase_line'), ('store_id', '=', purchase.store_id.id),
-            ('res_id', 'in', purchase.line_ids.ids),
-        ])
+    def _pending_purchase_domain(self, store):
+        released = self.env['ab_inventory'].search(
+            fields.Domain('model_ref', '=', 'ab_purchase_line') & fields.Domain('store_id', '=', store.id)
+            & fields.Domain('status', '=', 'pending_store') & fields.Domain('qty', '>', 0))
+        return (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending')
+                & fields.Domain('branch_receipt_key', '=', False)
+                & fields.Domain('line_ids', 'in', released.mapped('res_id')))
 
     @api.model
-    def _purchase_item(self, purchase, moves):
+    def _purchase_moves(self, purchases):
+        return self.env['ab_inventory'].search(
+            fields.Domain('model_ref', '=', 'ab_purchase_line') & fields.Domain('store_id', '=', purchases.store_id.id)
+            & fields.Domain('res_id', 'in', purchases.line_ids.ids))
+
+    @api.model
+    def _purchase_snapshot(self, purchase, moves):
+        # Check the complete movement set before selecting the lines Branch can decide.
         lines = purchase.line_ids
         by_line = {move.res_id: move for move in moves}
-        if (not lines or set(by_line) != set(lines.ids) or len(moves) != len(lines)
+        released = moves.filtered(lambda move: move.status == 'pending_store')
+        if (not released or set(by_line) != set(lines.ids) or len(moves) != len(lines)
                 or not purchase.je_header_id.is_posted):
             raise _invalid()
         result = []
         for line in lines.sorted('id'):
             move = by_line[line.id]
+            if move.status in ('pending_main', 'saved'):
+                continue
             source = move.source_id
             if (move.status != 'pending_store' or source != line.source_id or move.qty <= 0 or
                     move.qty != source._to_physical(line.qty + line.bonus)):
@@ -333,18 +345,28 @@ class SalesReceiver(models.Model):
                     supplier=purchase.supplier_id.display_name, lines=result)
         if purchase.receipt_return_count:
             item['return_count'] = purchase.receipt_return_count
-        return item
+        revision = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        return item, revision, released
+
+    @api.model
+    def _pending_purchase_rows(self, purchases):
+        if not purchases:
+            return []
+        by_line = {line.id: line.header_id.id for line in purchases.line_ids}
+        moves = self._purchase_moves(purchases)
+        grouped = moves.grouped(lambda move: by_line[move.res_id])
+        rows = []
+        for purchase in purchases:
+            item, revision, _released = self._purchase_snapshot(purchase, grouped[purchase.id])
+            rows.append(dict(item, revision=revision))
+        return rows
 
     @api.model
     def pending_purchase_receipt(self, serial, origin, store, cursor=0, direction='next', count_only=False):
         _replica, selected, purchases = self._purchase_store(serial, origin, store)
         if type(cursor) is not int or cursor < 0 or direction not in ('next', 'previous', 'refresh'):
             raise _invalid()
-        released = self.env['ab_inventory'].search([
-            ('model_ref', '=', 'ab_purchase_line'), ('store_id', '=', selected.id), ('status', '=', 'pending_store'),
-        ]).mapped('res_id')
-        domain = [('store_id', '=', selected.id), ('status', '=', 'pending'), ('branch_receipt_key', '=', False),
-                  ('line_ids', 'in', released), ('line_ids', 'not any', [('id', 'not in', released)])]
+        domain = self._pending_purchase_domain(selected)
         # This endpoint exposes only released receipts for the authenticated
         # replica's store, not generic purchase or accounting read access.
         purchases = purchases.sudo()
@@ -354,13 +376,14 @@ class SalesReceiver(models.Model):
         previous = direction == 'previous'
         order = 'id desc' if previous else 'id'
         operator = '<' if previous else '>=' if direction == 'refresh' else '>'
-        doc = purchases.search(domain + [('id', operator, cursor)], order=order, limit=1)
+        doc = purchases.search(domain & fields.Domain('id', operator, cursor), order=order, limit=1)
         doc = doc or purchases.search(domain, order=order, limit=1)
-        item = self._purchase_item(doc, self._purchase_moves(doc)) if doc else None
-        revision = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-        return dict(store=store, pending_count=count, receipt=dict(item, revision=revision, cursor=doc.id) if item else False,
-                    previous=bool(doc and purchases.search_count(domain + [('id', '<', doc.id)], limit=1)),
-                    next=bool(doc and purchases.search_count(domain + [('id', '>', doc.id)], limit=1)))
+        receipt = dict(self._pending_purchase_rows(doc)[0], cursor=doc.id) if doc else False
+        # Display metadata stays outside the revision used by queued approvals.
+        return dict(store=store, pending_count=count, receipt=receipt,
+                    invoice_date=fields.Date.to_string(doc.doc_date) if doc else False,
+                    previous=bool(doc and purchases.search_count(domain & fields.Domain('id', '<', doc.id), limit=1)),
+                    next=bool(doc and purchases.search_count(domain & fields.Domain('id', '>', doc.id), limit=1)))
 
     @api.model
     def approve_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, employee=None):
@@ -375,11 +398,15 @@ class SalesReceiver(models.Model):
     @api.model
     def _decide_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, employee, reason=None):
         replica, selected, purchases = self._purchase_store(serial, origin, store, write=True)
-        if not isinstance(receipt_key, str) or not receipt_key.isascii() or not receipt_key.isdigit() or len(receipt_key) > 10:
+        if (not isinstance(receipt_key, str) or not receipt_key.isascii() or not receipt_key.isdigit()
+                or len(receipt_key) > 10 or not isinstance(revision, str) or len(revision) != 64):
             raise _invalid()
         token = _uuid(token)
         journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
-        reference = f'{store}:purchase:{receipt_key}'
+        base_reference = f'{store}:purchase:{receipt_key}'
+        decision = 'return' if reason else 'receive'
+        suffix = f'{decision}:{revision}'
+        reference = f'{base_reference}:{suffix}'
         with self.env.cr.savepoint():
             # The scoped Poster can confirm this receipt without generic
             # write access to Purchase or Inventory.
@@ -392,20 +419,20 @@ class SalesReceiver(models.Model):
             purchase.invalidate_recordset()
             if purchase.store_id != selected or purchase.branch_receipt_key:
                 return dict(store=store, key=receipt_key, state='unavailable')
-            # Keep the original token for approvals queued before this change.
-            # A return and a later approval are separate decisions about the same receipt.
-            if reason or purchase.receipt_return_count:
-                if not isinstance(revision, str) or len(revision) != 64:
-                    raise _invalid()
-                decision = 'return' if reason else 'receive'
-                suffix = f'{decision}:{revision}'
-                reference = f'{reference}:{suffix}'
+            # Older whole-purchase approvals may still need their response replayed.
+            references = [reference]
+            if not reason and purchase.status == 'saved' and not purchase.receipt_return_count:
+                references.append(base_reference)
+            prior = journal.search(fields.Domain('replica_id', '=', replica.id)
+                                   & fields.Domain('source_reference', 'in', references), limit=1)
+            if not prior or prior.source_reference == reference:
                 token = str(uuid5(UUID(token), suffix))
-            prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', reference)], limit=1)
             if prior:
-                if reason and (purchase.status != 'pending' or any(
-                        move.status != 'pending_main' for move in self._purchase_moves(purchase))):
-                    return dict(store=store, key=receipt_key, state='changed')
+                if reason:
+                    returned = {line['line_ref'] for line in prior.snapshot['lines']}
+                    at_main = {move.res_id for move in self._purchase_moves(purchase) if move.status == 'pending_main'}
+                    if purchase.status != 'pending' or not returned <= at_main:
+                        return dict(store=store, key=receipt_key, state='changed')
                 if prior.result.get('state') != ('rejected' if reason else 'received'):
                     return dict(store=store, key=receipt_key, state='unavailable')
                 if reason and reason != prior.snapshot.get('reason'):
@@ -417,23 +444,23 @@ class SalesReceiver(models.Model):
                 return dict(store=store, key=receipt_key, state='unavailable')
             moves = self._purchase_moves(purchase)
             moves.lock_for_update()
-            if not moves or any(move.status != 'pending_store' for move in moves):
+            if not any(move.status == 'pending_store' for move in moves):
                 return dict(store=store, key=receipt_key, state='unavailable')
-            item = self._purchase_item(purchase, moves)
-            digest = hashlib.sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+            item, digest, released = self._purchase_snapshot(purchase, moves)
             if digest != revision:
                 return dict(store=store, key=receipt_key, state='changed')
             if reason:
-                moves.sudo().write({'status': 'pending_main'})
+                released.sudo().write({'status': 'pending_main'})
                 purchase.receipt_return_count += 1
                 note = _('Purchase rejected by %(employee)s at %(store)s. Reason: %(reason)s',
                          employee=employee, store=selected.display_name, reason=reason)
             else:
-                moves.sudo().write({'status': 'saved'})
-                purchase.write({'status': 'saved'})
+                released.sudo().write({'status': 'saved'})
+                if all(move.status == 'saved' for move in moves):
+                    purchase.write({'status': 'saved'})
                 note = _('Purchase received by %(employee)s at %(store)s.',
                          employee=employee or replica.display_name, store=selected.display_name)
-            purchase._log_inventory_receipt(note, moves)
+            purchase._log_inventory_receipt(note, released)
             record = journal.create(dict(replica_id=replica.id, source_reference=reference, request_id=token,
                                          payload_hash=digest, snapshot=dict(item, reason=reason) if reason else item))
             result = dict(store=store, key=receipt_key, state='rejected' if reason else 'received', reference=record.id)

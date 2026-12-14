@@ -1,7 +1,4 @@
 """Read source metadata only for stock already released to an enrolled store."""
-from hashlib import sha256
-import json
-
 from odoo import api, fields, models
 
 from .receiver import _invalid
@@ -48,9 +45,7 @@ class SalesReceiptBatches(models.Model):
         ], limit=1)
         if not purchase:
             raise _invalid()
-        moves = self._purchase_moves(purchase)
-        item = self._purchase_item(purchase, moves)
-        digest = sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+        _item, digest, released = self._purchase_snapshot(purchase, self._purchase_moves(purchase))
         if digest != revision:
             raise _invalid()
-        return dict(store=store, key=receipt_key, batches=self._receipt_batch_snapshot(moves.source_id))
+        return dict(store=store, key=receipt_key, batches=self._receipt_batch_snapshot(released.source_id))
