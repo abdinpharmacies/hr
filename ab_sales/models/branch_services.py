@@ -15,8 +15,16 @@ class BranchServices(models.AbstractModel):
     _inherit = 'ab_sales_branch_client'
 
     def _stores(self):
-        ids = self.env['ab_sales_header']._get_allowed_store_ids()
-        return self.env['ab_store'].search(fields.Domain('id', 'in', ids), order='name, id')
+        configs = self.env['ab_sales_branch_rpc_config'].sudo().search(
+            fields.Domain('active', '=', True))
+        ids = set(configs.store_id.ids)
+        allowed = self.env['ab_sales_header']._get_allowed_store_ids()
+        if allowed:
+            ids &= set(allowed)
+        return self.env['ab_store'].search(
+            fields.Domain('id', 'in', list(ids))
+            & fields.Domain('active', '=', True)
+            & fields.Domain('allow_sale', '=', True), order='name, id')
 
     def _balance_snapshot(self, store, serials):
         serials = sorted({int(value) for value in serials if value})
