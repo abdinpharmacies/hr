@@ -9,6 +9,7 @@ class Purchase(models.Model):
                                           string='Receipt Returns to Main')
 
     def btn_to_store(self):
+        self._check_purchase_approval()
         self.check_access('write')
         stores = self.env['ab_replica_db'].sudo().search([
             ('active', '=', True), ('receive_branch_sales', '=', True),
