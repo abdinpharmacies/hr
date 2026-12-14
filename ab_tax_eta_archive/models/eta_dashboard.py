@@ -3,7 +3,6 @@ import pytz
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
-from .eta_sync import ETA_HISTORICAL_RECEIPT_PACKAGES_ENABLED, ETA_RECEIPT_SEARCH_DAYS
 from .eta_policy import latest_submission_day
 
 
@@ -15,7 +14,7 @@ class EtaDashboard(models.Model):
         if not self.env.user.has_group('ab_tax_eta_archive.group_eta_user'):
             raise AccessError(_('You are not allowed to view the ETA dashboard.'))
 
-        today = datetime.now(pytz.timezone('Africa/Cairo')).date()
+        today = datetime.now(pytz.utc).date()
         try:
             start = fields.Date.to_date(date_from) if date_from else today - timedelta(days=29)
             end = fields.Date.to_date(date_to) if date_to else today - timedelta(days=1)
@@ -92,8 +91,10 @@ class EtaDashboard(models.Model):
         retrieval_domain = config_domain + [('report_date', '>=', start),
                                             ('report_date', '<=', end)]
         retrievals = {'pending': 0, 'partial': 0, 'done': 0, 'error': 0}
-        for state, count in self._read_group(retrieval_domain, ['state'], ['__count']):
-            retrievals[state] = count
+        issue = fields.Domain('state', '=', 'error') | fields.Domain('error_message', '!=', False)
+        scope = fields.Domain(retrieval_domain)
+        for state, utc_day, count in self._read_group(scope & ~issue, ['state', 'utc_day'], ['__count']):
+            retrievals['pending' if state == 'done' and not utc_day else state] += count
 
         connections = self.env['ab_tax_eta_archive_config'].search([], order='name')
         scheduled_until = min(end, latest_submission_day(today))
@@ -119,19 +120,18 @@ class EtaDashboard(models.Model):
         for export in export_model.search(export_domain, order='revision desc, id desc'):
             latest.setdefault((export.config_id.id, export.report_date, export.category), export)
         files = {
-            'generated': sum(row.generation_state == 'ready' for row in latest.values()),
+            'generated': sum(row.generation_state == 'ready' and not row.generation_requested for row in latest.values()),
             'sent': sum(bool(row.telegram_sent_at) for row in latest.values()),
             'corrections': sum(row.revision > 1 for row in latest.values()),
         }
-        error_domain = retrieval_domain + [('error_message', '!=', False)]
-        if not ETA_HISTORICAL_RECEIPT_PACKAGES_ENABLED:
-            error_domain += ['|', ('kind', '!=', 'receipt'),
-                             ('report_date', '>=', today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS))]
+        error_domain = scope & issue
         recent_errors = self.search(error_domain, order='last_run_at desc, id desc', limit=5)
         retrievals['error'] = self.search_count(error_domain)
-        latest_done = self.search(retrieval_domain + [('state', '=', 'done')],
+        latest_done = self.search(scope & ~issue & fields.Domain('state', '=', 'done') &
+                                  fields.Domain('utc_day', '=', True),
                                   order='last_run_at desc, id desc', limit=1)
         return {
+            'config_id': selected_id if config_id else False,
             'period': {'from': fields.Date.to_string(start), 'to': fields.Date.to_string(end)},
             'connections': [{'id': config.id, 'name': config.name} for config in connections],
             'categories': categories,

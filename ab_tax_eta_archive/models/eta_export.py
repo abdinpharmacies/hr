@@ -7,6 +7,7 @@ import logging
 import math
 import time
 import zipfile
+import zlib
 from xml.etree import ElementTree
 from functools import partial
 from itertools import groupby
@@ -20,10 +21,11 @@ from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.utils.exceptions import IllegalCharacterError
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
-from .eta_sync import EtaRequestDeferred, eta_task_lock
+from .eta_sync import EtaRequestDeferred, eta_failure_message, eta_task_lock
 
 _logger = logging.getLogger(__name__)
 
@@ -33,7 +35,7 @@ CATEGORIES = (
     ('sent_receipt', 'Receipts sent', 'receipt', 'sent'),
     ('received_receipt', 'Receipts received', 'receipt', 'received'),
 )
-EXPORT_FORMAT_VERSION = 3
+EXPORT_FORMAT_VERSION = 4
 ETA_DETAIL_BATCH_SIZE = 80
 ETA_DETAIL_ORDER = 'report_date desc, issued_at desc NULLS LAST, id desc'
 ETA_DETAIL_ROW_ORDER = 'detail_attempt_at asc NULLS FIRST, id'
@@ -89,10 +91,21 @@ def _address(value):
 
 
 def _taxes(value):
-    totals = value if isinstance(value, list) else []
-    return {code: sum(_financial_number(item.get('amount')) for item in totals
-                      if isinstance(item, dict) and item.get('taxType') == code)
-            for code in ('T1', 'T2', 'T4', 'T12')}
+    totals = dict.fromkeys(('T1', 'T2', 'T4', 'T12'), 0)
+    for item in _object_list([] if value is None else value):
+        code = item.get('taxType')
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError(_('ETA financial amount is missing or invalid.'))
+        code = code.strip().upper()
+        if code in totals:
+            totals[code] = _financial_number(totals[code] + _financial_number(item.get('amount')))
+    return totals
+
+
+def _object_list(value):
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise ValueError(_('ETA returned an invalid JSON response.'))
+    return value
 
 
 def _financial_number(value):
@@ -108,19 +121,28 @@ def _financial_number(value):
 
 
 def _validated_detail(values):
+    if (not isinstance(values, dict) or not isinstance(values.get('taxes'), dict)
+            or not isinstance(values.get('rates', {}), dict)):
+        raise ValueError(_('ETA returned an invalid JSON response.'))
     for name in ('sales', 'net', 'total', 'discount', 'extra_discount',
                  'commercial_discount', 'items_discount', 'exchange_rate'):
-        if values.get(name) is not None:
-            values[name] = _financial_number(values[name])
+        if name == 'total' or values.get(name) is not None:
+            values[name] = _financial_number(values.get(name))
+    for key in ('taxes', 'rates'):
+        for code, value in values.get(key, {}).items():
+            if key == 'taxes' or value is not None:
+                values[key][code] = _financial_number(value)
     return values
 
 
 def _tax_rates(lines):
     result = {}
-    for line in lines if isinstance(lines, list) else []:
-        for tax in (line.get('taxableItems') or []) if isinstance(line, dict) else []:
-            if isinstance(tax, dict) and tax.get('taxType') in ('T1', 'T2', 'T4', 'T12'):
-                result.setdefault(tax['taxType'], tax.get('rate'))
+    for line in lines:
+        taxes = line.get('taxableItems')
+        for tax in _object_list([] if taxes is None else taxes):
+            code = str(tax.get('taxType') or '').strip().upper()
+            if code in ('T1', 'T2', 'T4', 'T12'):
+                result.setdefault(code, tax.get('rate'))
     return result
 
 
@@ -147,6 +169,9 @@ def _signature_name(signatures, fallback):
 
 
 def _detail_values(payload, kind, expected_uuid=None):
+    if not isinstance(payload, dict):
+        raise ValueError(_('ETA returned an invalid JSON response.'))
+    outer_uuid = payload.get('uuid')
     key = 'document' if kind == 'invoice' else 'receipt'
     body = payload.get(key)
     if not body and isinstance(payload.get('result'), dict):
@@ -165,20 +190,22 @@ def _detail_values(payload, kind, expected_uuid=None):
         raise ValueError(
             f'ETA {kind}: {key} object missing; body_type={type(body).__name__}; '
             f'response_keys={",".join(sorted(str(name) for name in payload)[:20])}')
-    if expected_uuid and any(str(value) != expected_uuid
-                             for value in (payload.get('uuid'), body.get('uuid')) if value):
+    if expected_uuid and any(value != expected_uuid
+                             for value in (outer_uuid, payload.get('uuid'), body.get('uuid')) if value is not None):
         raise ValueError(_('ETA detail UUID does not match the requested document.'))
     missing_fields = [marker for marker in markers if marker not in body]
     if missing_fields:
         raise ValueError(
             f'ETA {kind}: {key} missing fields={",".join(missing_fields)}; '
             f'body_keys={",".join(sorted(str(name) for name in body)[:20])}')
-    issuer = body.get('issuer' if kind == 'invoice' else 'seller') or {}
-    receiver = body.get('receiver' if kind == 'invoice' else 'buyer') or {}
+    issuer = body.get('issuer' if kind == 'invoice' else 'seller')
+    receiver = body.get('receiver' if kind == 'invoice' else 'buyer')
+    if kind == 'receipt' and receiver is None:
+        receiver = {}
+    lines = _object_list(body[markers[-1]])
     if not isinstance(issuer, dict) or not isinstance(receiver, dict):
-        raise ValueError('ETA detail response has invalid parties')
+        raise ValueError(_('ETA returned an invalid JSON response.'))
     if kind == 'invoice':
-        lines = body.get('invoiceLines') or []
         signatures = body.get('signatures') or []
         signature = _signature_name(signatures, payload.get('issuerName') or issuer.get('name'))
         return _validated_detail({
@@ -202,12 +229,13 @@ def _detail_values(payload, kind, expected_uuid=None):
             'delivery': (body.get('delivery') or {}).get('approach')
                         if isinstance(body.get('delivery'), dict) else None,
         })
-    document_type = body.get('documentType') or {}
+    document_type = body['documentType']
+    if not isinstance(document_type, dict):
+        raise ValueError(_('ETA returned an invalid JSON response.'))
     seller_address = issuer.get('branchAddress') or {}
     return _validated_detail({
-        'type': document_type.get('receiptTypeNameAr') or document_type.get('receiptTypeName')
-                if isinstance(document_type, dict) else None,
-        'type_code': document_type.get('receiptType') if isinstance(document_type, dict) else None,
+        'type': document_type.get('receiptTypeNameAr') or document_type.get('receiptTypeName'),
+        'type_code': document_type.get('receiptType'),
         'currency': body.get('currency'),
         'exchange_rate': body.get('exchangeRate'),
         'sales': body.get('totalSales'),
@@ -265,11 +293,11 @@ class EtaExport(models.Model):
     generation_retry_at = fields.Datetime(readonly=True)
     file_content_digest = fields.Char(readonly=True, copy=False)
     file_verified_rows = fields.Integer(string='File Rows', readonly=True, copy=False)
-    archived_count = fields.Integer(string='Archived Documents', compute='_compute_detail_status', compute_sudo=True)
-    details_ready = fields.Integer(string='Details Ready', compute='_compute_detail_status', compute_sudo=True)
-    details_pending = fields.Integer(string='Details Pending', compute='_compute_detail_status', compute_sudo=True)
-    details_failed = fields.Integer(string='Detail Errors', compute='_compute_detail_status', compute_sudo=True)
-    last_detail_error = fields.Char(string='Last Detail Error', compute='_compute_detail_status', compute_sudo=True)
+    archived_count = fields.Integer(string='Archived Documents', compute='_compute_detail_status')
+    details_ready = fields.Integer(string='Details Ready', compute='_compute_detail_status')
+    details_pending = fields.Integer(string='Details Pending', compute='_compute_detail_status')
+    details_failed = fields.Integer(string='Detail Errors', compute='_compute_detail_status')
+    last_detail_error = fields.Char(string='Last Detail Error', compute='_compute_detail_status')
     last_detail_fetch_at = fields.Datetime(string='Last Detail Attempt', readonly=True, copy=False)
     detail_fetched_rows = fields.Integer(string='Details Fetched in Last Batch', readonly=True, copy=False)
     detail_fetch_seconds = fields.Float(string='Last Batch Duration (Seconds)', readonly=True, copy=False)
@@ -297,6 +325,7 @@ class EtaExport(models.Model):
             export.detail_job_lastcall = cron.lastcall if cron else False
 
     @api.depends('config_id', 'report_date', 'category')
+    @api.depends_context('uid')
     def _compute_detail_status(self):
         for export in self:
             export.archived_count = export.details_ready = export.details_pending = export.details_failed = 0
@@ -308,6 +337,10 @@ class EtaExport(models.Model):
             model = self.env['ab_tax_eta_archive_' + kind]
             domain = (fields.Domain('config_id', 'in', exports.config_id.ids) &
                       fields.Domain('report_date', 'in', exports.mapped('report_date')))
+            if not self.env.su:
+                # Keep the user's document rules when counting protected details.
+                domain = fields.Domain('id', 'in', model._search(domain))
+                model = model.sudo()
             missing = fields.Domain('detail_json', '=', False) | fields.Domain('detail_json', '=', '')
             keys = ['config_id', 'report_date:day', 'direction']
             totals = {(config.id, day, direction): count for config, day, direction, count in
@@ -338,6 +371,8 @@ class EtaExport(models.Model):
 
     def action_fetch_details(self):
         self.check_access('write')
+        if any(not row.config_id.active or row.report_date < row.config_id.start_date for row in self):
+            raise UserError(_('Choose an active ETA connection and a date on or after its start date.'))
         deadline = time.monotonic() + 25
         with requests.Session() as session:
             for export in self:
@@ -359,11 +394,12 @@ class EtaExport(models.Model):
         try:
             content = base64.b64decode(self.file_data, validate=True)
             digest = hashlib.sha256(content).hexdigest()
-            if self.file_content_digest == digest and self.file_verified_rows == expected_count:
-                return True
+            if self.file_content_digest:
+                return self.file_content_digest == digest and self.file_verified_rows == expected_count
             column = 'W' if self.category == 'received_invoice' else 'P'
             actual_count = xlsx_data_rows(content, column)
-        except (binascii.Error, ValueError, TypeError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):
+        except (binascii.Error, ValueError, TypeError, KeyError, zipfile.BadZipFile,
+                zlib.error, EOFError, RuntimeError, ElementTree.ParseError):
             return False
         if actual_count != expected_count:
             return False
@@ -498,7 +534,7 @@ class EtaExport(models.Model):
 
     @api.model
     def _fetch_details_batch(self, kind):
-        now = datetime.now(pytz.timezone('Africa/Cairo'))
+        now = datetime.now(pytz.utc)
         today = now.date()
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
@@ -578,8 +614,7 @@ class EtaExport(models.Model):
     @api.model
     def _prepare_files_batch(self):
         self = self.with_context(eta_generation_scheduled=True)
-        cairo = pytz.timezone('Africa/Cairo')
-        today = datetime.now(cairo).date()
+        today = datetime.now(pytz.utc).date()
         cutoff = today - timedelta(days=1)
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
@@ -631,7 +666,7 @@ class EtaExport(models.Model):
 
     @api.model
     def _deliver_files_batch(self):
-        today = datetime.now(pytz.timezone('Africa/Cairo')).date()
+        today = datetime.now(pytz.utc).date()
         cutoff = today - timedelta(days=4)
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
@@ -647,6 +682,8 @@ class EtaExport(models.Model):
         if not domains:
             return
         domain = (fields.Domain.OR(domains) & fields.Domain('telegram_sent_at', '=', False) &
+                  fields.Domain('generation_state', '=', 'ready') &
+                  fields.Domain('generation_requested', '=', False) &
                   fields.Domain('file_data', '!=', False) &
                   (fields.Domain('telegram_retry_at', '=', False) |
                    fields.Domain('telegram_retry_at', '<=', fields.Datetime.now())))
@@ -666,6 +703,8 @@ class EtaExport(models.Model):
 
     def _file_source_ready(self):
         self.ensure_one()
+        if self.generation_state != 'ready' or self.generation_requested:
+            return False
         _category, _label, kind, direction = next(row for row in CATEGORIES if row[0] == self.category)
         if not self._day_complete(self.config_id, self.report_date, kind=kind, direction=direction):
             return False
@@ -730,10 +769,10 @@ class EtaExport(models.Model):
                               'generation_requested': False, 'generation_retry_at': False})
                 prepared.add(category)
                 continue
-            if (export and export.file_data and count == export.record_count and
+            if (not export.generation_requested and count == export.record_count and
                     export.source_updated_at == updated_at and
                     export.export_format_version == EXPORT_FORMAT_VERSION and
-                    export._valid_file_content(count)):
+                    not export.details_pending and export._valid_file_content(count)):
                 export.write({'generation_state': 'ready', 'generation_error': False,
                               'checked_through': self._coverage_end(config, report_date, kind, direction),
                               'generation_requested': False, 'generation_retry_at': False})
@@ -765,7 +804,7 @@ class EtaExport(models.Model):
                 with self.env.cr.savepoint():
                     current = self._prepare(config, report_date, category, kind, direction,
                                             export=export)
-            except (ValueError, TypeError, KeyError, UserError, OSError) as exc:
+            except (ValueError, TypeError, KeyError, UserError, OSError, IllegalCharacterError) as exc:
                 export.write({'generation_state': 'error',
                               'generation_error': type(exc).__name__,
                               'generation_requested': True,
@@ -797,6 +836,8 @@ class EtaExport(models.Model):
             run = by_day.get(day)
             if not run:
                 return _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day)
+            if not run.utc_day and run.state == 'done':
+                return _('Waiting for UTC submission coverage on %(date)s.', date=day)
             if run.state != 'done':
                 if not run.error_message and not run.next_attempt_at:
                     return _('Retrieval %(date)s: %(state)s. Saved submissions: %(count)s.',
@@ -811,12 +852,9 @@ class EtaExport(models.Model):
 
     @api.model
     def _coverage_end(self, config, report_date, kind=None, direction=None):
-        from .eta_policy import CAIRO, day_bounds
         # Coverage at delivery includes the four-day holding period. This is a
         # bounded snapshot, never a guarantee against future late submissions.
-        latest = config._retrieval_cutoff().astimezone(CAIRO).date()
-        if day_bounds(latest)[1] > config._retrieval_cutoff():
-            latest -= timedelta(days=1)
+        latest = config._retrieval_cutoff().date() - timedelta(days=1)
         end = min(report_date + timedelta(days=3), latest)
         if kind:
             [(received,)] = self.env['ab_tax_eta_archive_' + kind]._read_group(
@@ -825,12 +863,12 @@ class EtaExport(models.Model):
             if received:
                 # A late row from a partially imported submission day must not
                 # turn an otherwise complete old file into a partial correction.
-                end = max(end, pytz.utc.localize(received).astimezone(CAIRO).date())
+                end = max(end, received.date())
         return end
 
     @api.model
     def _day_complete(self, config, report_date, kind=None, direction=None):
-        today = datetime.now(pytz.timezone('Africa/Cairo')).date()
+        today = datetime.now(pytz.utc).date()
         if report_date < config.start_date or report_date >= today:
             return False
         from .eta_policy import day_bounds
@@ -842,6 +880,7 @@ class EtaExport(models.Model):
             ('report_date', '>=', report_date),
             ('report_date', '<=', checked_through),
             ('state', '=', 'done'),
+            ('utc_day', '=', True),
         ]
         if kind:
             domain.append(('kind', '=', kind))
@@ -857,12 +896,9 @@ class EtaExport(models.Model):
         for export in unsent:
             if not export.record_count:
                 raise UserError(_('An empty ETA file cannot be sent. Wait for saved transactions.'))
-            _category, _label, kind, direction = next(
-                row for row in CATEGORIES if row[0] == export.category)
-            if not self._day_complete(export.config_id, export.report_date,
-                                      kind=kind, direction=direction):
+            if not export.config_id.active or not export._file_source_ready():
                 raise UserError(_(
-                    'The ETA retrieval for this file must finish before sending.'))
+                    'Generate a current, complete ETA file on an active connection before sending.'))
         for export in unsent:
             export = export.try_lock_for_update().filtered_domain([
                 ('telegram_sent_at', '=', False),
@@ -878,6 +914,7 @@ class EtaExport(models.Model):
                 continue
             export.write({'telegram_send_requested': True, 'telegram_error': False,
                           'telegram_retry_at': False})
+            self._wake_cron('cron_eta_delivery')
         return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     @api.model
@@ -909,7 +946,7 @@ class EtaExport(models.Model):
         if self.env.context.get('eta_force_detail_retry'):
             missing_domain = list(base_domain)
         missing_domain += [
-            ('report_date', '<', datetime.now(pytz.timezone('Africa/Cairo')).date()),
+            ('report_date', '<', datetime.now(pytz.utc).date()),
             ('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None)),
         ]
         if record_ids is not None:
@@ -933,10 +970,10 @@ class EtaExport(models.Model):
             api_url, headers = auth_cache[key]
         except (UserError, ValueError, requests.RequestException) as exc:
             attempted_at = fields.Datetime.now()
-            missing.write({'detail_error': str(exc)[:500],
+            missing.write({'detail_error': eta_failure_message(exc)[:500],
                            'detail_attempt_at': attempted_at})
             _logger.warning('ETA UUID detail authentication failed for %s %s: %s',
-                            kind, report_date, exc)
+                            kind, report_date, type(exc).__name__)
             self._record_detail_batch(config, report_date, kind, direction,
                                       ready=0, elapsed=time.monotonic() - batch_started_at)
             if self.env.context.get('cron_id'):
@@ -982,7 +1019,7 @@ class EtaExport(models.Model):
                 self._wake_detail_cron(kind, at=datetime.fromtimestamp(resume_at, pytz.utc).replace(tzinfo=None))
                 break
             except (UserError, ValueError, requests.RequestException) as exc:
-                record.write({'detail_error': str(exc)[:500],
+                record.write({'detail_error': eta_failure_message(exc)[:500],
                               'detail_attempt_at': fields.Datetime.now()})
                 if isinstance(payload, dict) and isinstance(exc, ValueError) and not shape_logged:
                     result = payload.get('result')
@@ -1047,16 +1084,18 @@ class EtaExport(models.Model):
         source_updated_at = max(filter(None, records.mapped('write_date')), default=False)
         headers = (RECEIPT_HEADERS if kind == 'receipt' else
                    PURCHASE_HEADERS if direction == 'received' else INVOICE_HEADERS)
-        cairo = pytz.timezone('Africa/Cairo')
 
-        def local_time(value):
-            parsed = fields.Datetime.to_datetime(value) if value else None
-            return (pytz.utc.localize(parsed).astimezone(cairo).replace(tzinfo=None)
-                    if parsed else None)
+        def cached_detail(record):
+            detail = _validated_detail(json.loads(record.detail_json))
+            if ((kind == 'invoice' and 'rates' not in detail) or
+                    not isinstance(detail.get('type_code') or '', str)):
+                raise ValueError(_('ETA returned an invalid JSON response.'))
+            return detail
 
-        def export_cells(record, serial):
+        def export_cells(record, serial, detail):
             summary = json.loads(record.raw_json or '{}')
-            detail = json.loads(record.detail_json)
+            if not isinstance(summary, dict):
+                raise ValueError(_('ETA returned an invalid JSON response.'))
             long_id = detail.get('long_id')
             link = (f'https://invoicing.eta.gov.eg/documents/{quote(record.uuid, safe="")}/share/{quote(str(long_id), safe="")}'
                     if long_id and kind == 'invoice' else '')
@@ -1065,7 +1104,7 @@ class EtaExport(models.Model):
                     (detail.get('type_code') or '').lower(),
                     detail.get('type') or record.document_type)
                 return [serial, 'عرض', receipt_type,
-                        record.status, local_time(record.issued_at), local_time(record.received_at),
+                        record.status, record.issued_at or None, record.received_at or None,
                         detail.get('currency') or record.currency, detail.get('exchange_rate'),
                         detail.get('sales'), detail.get('commercial_discount'),
                         detail.get('net'), detail['taxes'].get('T1'),
@@ -1083,7 +1122,7 @@ class EtaExport(models.Model):
                                                     summary.get('documentTypeNamePrimaryLanguage') or
                                                     record.document_type)
             common = [serial, 'عرض', document_type, detail.get('version'), record.status,
-                      local_time(record.issued_at), local_time(record.received_at),
+                      record.issued_at or None, record.received_at or None,
                       record.currency,
                       detail.get('sales'), detail.get('net'), detail['taxes'].get('T1'),
                       detail['rates'].get('T1')]
@@ -1101,10 +1140,30 @@ class EtaExport(models.Model):
             return common + [detail.get('discount')] + suffix
 
         digest = hashlib.sha256()
+        invalid_ids = []
         for serial, record in enumerate(records, start=1):
-            digest.update(json.dumps(export_cells(record, serial), ensure_ascii=False,
+            try:
+                detail = cached_detail(record)
+            except (ValueError, TypeError):
+                invalid_ids.append(record.id)
+                continue
+            digest.update(json.dumps(export_cells(record, serial, detail), ensure_ascii=False,
                                      default=str).encode('utf-8'))
             digest.update(b'\n')
+        if invalid_ids:
+            # Older downloads could be marked ready despite a missing total.
+            # Invalidate only the derived cache. Retain the summary and raw
+            # response until the detail worker obtains a validated replacement.
+            model.browse(invalid_ids).write({'detail_json': False, 'detail_attempt_at': False,
+                                             'detail_error': _('ETA returned an invalid JSON response.')})
+            if export:
+                export.write({'generation_state': 'details', 'generation_requested': False,
+                              'generation_error': _('Details incomplete'),
+                              'generation_retry_at': fields.Datetime.now() + timedelta(minutes=5)})
+                export.invalidate_recordset(['archived_count', 'details_ready', 'details_pending',
+                                             'details_failed', 'last_detail_error'])
+            self._wake_detail_cron(kind)
+            return False
         source_digest = digest.hexdigest()
         if (export and export.source_digest == source_digest and export.file_data and
                 export.export_format_version == EXPORT_FORMAT_VERSION and
@@ -1129,7 +1188,10 @@ class EtaExport(models.Model):
                    14, 11.11, 17.89, 6, 12, 12.55, 10, 32.66,
                    14.44, 16.66, 50.55, 16.55, 17.33, 42.89,
                    13.89, 14.11, 16, 16.33, 50, 125.89])
+        date_columns = (5, 6) if kind == 'receipt' else (6, 7)
         for column, width in enumerate(widths[:len(headers)], start=1):
+            if column in date_columns:
+                width = 26
             sheet.column_dimensions[get_column_letter(column)].width = width
         thin = Side(style='thin', color='000000')
         border = Border(left=thin, right=thin, top=thin, bottom=thin)
@@ -1144,7 +1206,7 @@ class EtaExport(models.Model):
             cell.alignment = centered
         sheet.append(header_cells)
         for serial, record in enumerate(records, start=1):
-            cells = export_cells(record, serial)
+            cells = export_cells(record, serial, cached_detail(record))
             cells = [_excel_cell(value) if isinstance(value, str) else value for value in cells]
             row = []
             for index, value in enumerate(cells):
@@ -1152,8 +1214,8 @@ class EtaExport(models.Model):
                 cell.font = normal_font
                 cell.border = border
                 cell.alignment = centered
-                if index in ((4, 5) if kind == 'receipt' else (5, 6)):
-                    cell.number_format = 'mm-dd-yy'
+                if index + 1 in date_columns:
+                    cell.number_format = 'yyyy-mm-dd hh:mm:ss "UTC"'
                 if index == 1:
                     cell.font = detail_font
                     if kind == 'invoice' and cells[-1 if direction == 'sent' else -2]:
@@ -1184,6 +1246,9 @@ class EtaExport(models.Model):
             return export
         if export:
             values['supersedes_id'] = export.id
+            # The sent revision remains an immutable file, never outstanding work.
+            export.write({'generation_state': 'ready', 'generation_error': False,
+                          'generation_requested': False, 'generation_retry_at': False})
         return self.create(values)
 
     def _send_telegram(self, checked_through=None):
@@ -1242,7 +1307,9 @@ class EtaExport(models.Model):
                 except ValueError:
                     payload = {}
                 response.close()
-                if response.ok and isinstance(payload, dict) and payload.get('ok'):
+                result = payload.get('result') if isinstance(payload, dict) else None
+                if (response.ok and isinstance(result, dict) and payload.get('ok') is True
+                        and type(result.get('message_id')) is int):
                     break
                 detail = payload.get('description') if isinstance(payload, dict) else None
                 detail = ' '.join(str(detail or response.reason or response.status_code).split())[:300]
@@ -1275,7 +1342,7 @@ class EtaExport(models.Model):
                             self.filename, type(exc).__name__)
             return
         values = {'telegram_sent_at': fields.Datetime.now(),
-                  'telegram_message_id': str(payload.get('result', {}).get('message_id', '')),
+                  'telegram_message_id': str(result['message_id']),
                   'telegram_error': False, 'telegram_send_requested': False,
                   'telegram_retry_at': False}
         if checked_through:

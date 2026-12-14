@@ -16,7 +16,7 @@ import requests
 from odoo import fields
 from odoo.exceptions import UserError
 from odoo.addons.ab_tax_eta_archive.models.eta_policy import (
-    CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, retrieval_cutoff, split_interval)
+    UTC, TICK, api_stamp, api_inclusive_end, day_bounds, retrieval_cutoff, split_interval)
 from odoo.addons.ab_tax_eta_archive.models.eta_sync import eta_task_lock, EtaRequestDeferred
 
 
@@ -30,7 +30,7 @@ class EtaArchiveTests(unittest.TestCase):
         cls.sync = env['ab_tax_eta_archive_sync']
         cls.exports = env['ab_tax_eta_archive_export']
         cls.configs = env['ab_tax_eta_archive_config']
-        cls.today = datetime.now(CAIRO).date()
+        cls.today = datetime.now(UTC).date()
         progress = env['ir.module.module'].search([('name', '=', 'web_progress')], limit=1)
         installed = bool(progress and progress.state == 'installed')
         if env.cr.dbname == 'eta_review_clean_20261202':
@@ -57,7 +57,7 @@ class EtaArchiveTests(unittest.TestCase):
 
     def run_day(self, kind='invoice', age=3, direction='sent'):
         return self.sync.create({'config_id': self.config.id, 'report_date': self.today-timedelta(days=age),
-                                 'kind': kind, 'direction': direction})
+                                 'kind': kind, 'direction': direction, 'utc_day': True})
 
     def finish_empty_hours(self, run):
         page = self.receipt_page([], 0) if run.kind == 'receipt' else self.invoice_page([])
@@ -703,14 +703,14 @@ class EtaArchiveTests(unittest.TestCase):
         self.finish_empty_hours(run)
         self.assertEqual(run.state, 'done')
 
-    def test_cutoff_cairo_delay_dst_and_milliseconds(self):
+    def test_cutoff_utc_delay_dst_and_milliseconds(self):
         now = datetime(2026, 11, 25, 4, tzinfo=timezone.utc)
         self.assertEqual(retrieval_cutoff(12, now), now-timedelta(hours=12))
         self.assertEqual(retrieval_cutoff(0, now), day_bounds(date(2026,11,25))[0])
         self.assertLess(retrieval_cutoff(12, now), day_bounds(date(2026,11,25))[0])
         lengths = [(day_bounds(date(2026,4,day))[1]-day_bounds(date(2026,4,day))[0]).total_seconds()/3600
                    for day in range(23,26)]
-        self.assertIn(23, lengths)
+        self.assertEqual(lengths, [24, 24, 24])
         start = datetime(2026,1,1,tzinfo=timezone.utc)
         (a,b),(c,d)=split_interval(start,start+timedelta(milliseconds=2))
         self.assertEqual(b+TICK,c)
@@ -786,17 +786,115 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(cursor, end)
         self.assertEqual((run.state, run.item_count), ('done', 2))
 
-    def test_hourly_slots_follow_cairo_dst_and_partial_hour_cutoff(self):
+    def test_hourly_slots_remain_utc_across_dst_and_partial_hour_cutoff(self):
         from odoo.addons.ab_tax_eta_archive.models.eta_policy import hourly_intervals
-        for report_date, expected in ((date(2026, 4, 24), 23), (date(2026, 10, 29), 25)):
+        for report_date in (date(2026, 3, 15), date(2026, 4, 24), date(2026, 10, 29)):
             start, end = day_bounds(report_date)
             slots = list(hourly_intervals(start, end))
-            self.assertEqual(len(slots), expected)
+            self.assertEqual(len(slots), 24)
+            self.assertEqual(api_stamp(start), f'{report_date}T00:00:00.000Z')
+            self.assertEqual(api_inclusive_end(slots[-1][1]), f'{report_date}T23:59:59.9999999Z')
             self.assertEqual((slots[0][0], slots[-1][1] + TICK), (start, end))
             for previous, following in zip(slots, slots[1:]):
                 self.assertEqual(previous[1] + TICK, following[0])
             resumed = list(hourly_intervals(start + timedelta(minutes=37), end))
             self.assertEqual(resumed[0][1], start + timedelta(hours=1) - TICK)
+
+    def test_march_package_replaces_cairo_window_without_losing_history(self):
+        day = date(2026, 3, 15)
+        self.config.start_date = day
+        run = self.sync.create({'config_id': self.config.id, 'report_date': day, 'kind': 'receipt',
+                                'direction': 'sent', 'state': 'partial', 'checkpoint': {'hourly_packages': True}})
+        old = self.env['ab_tax_eta_archive_package'].create({
+            'sync_id': run.id, 'start_at': datetime(2026, 3, 14, 22), 'end_at': datetime(2026, 3, 14, 23) - TICK,
+            'package_id': 'old-package', 'imported': True, 'state': 'done', 'payload_json': '[]'})
+        self.assertTrue(run._attempt())
+        self.assertTrue(run.utc_day)
+        self.assertEqual(old.payload_json, '[]')
+        parts = (run.package_ids - old).sorted('start_at')
+        self.assertEqual(len(parts), 24)
+        self.assertEqual(parts[0].retrieval_round, 2)
+        self.assertEqual(parts[0].start_at, datetime(2026, 3, 15))
+        self.assertEqual(parts[-1].end_at + TICK, datetime(2026, 3, 16))
+        self.assertEqual(run.hourly_submissions[0]['start'], '2026-03-15 00:00:00')
+        self.assertEqual(run.hourly_submissions[-1]['end'], '23:59:59')
+        with patch.object(type(run), '_request', return_value={'packageId': 'fresh'}) as request:
+            self.assertTrue(run._attempt())
+        query = request.call_args.kwargs['json']['queryParameters']
+        self.assertEqual(query['dateFrom'], '2026-03-15T00:00:00.000+00:00')
+        self.assertEqual(query['dateTo'], '2026-03-15T00:59:59.9999999Z')
+        parts[:-1].write({'state': 'done', 'imported': True})
+        with patch.object(type(run), '_request', return_value={'packageId': 'last'}) as request:
+            self.assertTrue(run._attempt())
+        query = request.call_args.kwargs['json']['queryParameters']
+        self.assertEqual(query['dateFrom'], '2026-03-15T23:00:00.000+00:00')
+        self.assertEqual(query['dateTo'], '2026-03-15T23:59:59.9999999Z')
+
+    def test_cron_rechecks_completed_non_utc_day_before_refresh(self):
+        run = self.run_day('invoice', age=45)
+        run.write({'state': 'done', 'utc_day': False, 'last_run_at': fields.Datetime.now()})
+        with patch.object(type(run), '_ensure_run_days', return_value=True), \
+             patch.object(type(run), '_request', return_value=self.invoice_page([])) as request:
+            self.sync._cron_sync('invoice')
+        self.assertEqual(request.call_count, 24)
+        self.assertTrue(run.utc_day)
+        self.assertEqual(run.state, 'done')
+
+    def test_utc_search_restarts_old_tokens_and_rechecks_completed_days(self):
+        for kind in ('receipt', 'invoice'):
+            run = self.run_day(kind, age=1)
+            run.write({'state': 'done', 'utc_day': False, 'last_run_at': fields.Datetime.now()})
+            self.assertFalse(self.exports._day_complete(self.config, run.report_date, kind, 'sent'))
+            self.assertIn('UTC', self.exports._retrieval_reason(self.config, run.report_date, kind, 'sent'))
+            start, end = day_bounds(run.report_date)
+            run.write({'state': 'partial', 'checkpoint': {'hourly': True, 'windows': [
+                {'start': api_stamp(start - timedelta(hours=2)), 'end': api_stamp(start - TICK),
+                 'token': 'old', 'page': 2}]}})
+            page = self.invoice_page([]) if kind == 'invoice' else self.receipt_page([], 0)
+            with patch.object(type(run), '_request', return_value=page) as request:
+                self.assertTrue(run._attempt())
+                first = request.call_args.kwargs['params']
+                self.assertEqual(first.get('submissionDateFrom') or first.get('DateTimeReceivedFrom'), api_stamp(start))
+                self.assertEqual(first.get('PageNo', 1), 1)
+                self.assertNotIn('continuationToken', first)
+                for _hour in range(23):
+                    self.assertTrue(run._attempt())
+                last = request.call_args.kwargs['params']
+                self.assertEqual(last.get('submissionDateTo') or last.get('DateTimeReceivedTo'),
+                                 api_inclusive_end(end - TICK))
+            self.assertTrue(self.exports._day_complete(self.config, run.report_date, kind, 'sent'))
+
+    def test_excel_utc_issue_boundary_and_existing_details(self):
+        from openpyxl import load_workbook
+        day = self.ready_day()
+        following = day + timedelta(days=1)
+        for kind in ('invoice', 'receipt'):
+            run = self.sync.search([('config_id', '=', self.config.id), ('kind', '=', kind),
+                                    ('direction', '=', 'sent'), ('report_date', '=', day)])
+            model = self.env['ab_tax_eta_archive_' + kind]
+            item = self.item(run, 'evening', f'{following}T00:05:00Z')
+            item['dateTimeIssued'] = f'{following}T01:45:00+02:00'
+            vals = model._eta_values(item, 'sent', self.config)
+            self.assertEqual(vals['report_date'], day)
+            detail = '{"taxes":{}, "rates":{}, "total":10}'
+            row = model.create(dict(vals, report_date=following, detail_json=detail))
+            other = model.create(dict(vals, report_date=following, direction='received', detail_json=detail))
+            run.utc_day = False
+            with patch.object(type(run), '_request', return_value=(
+                    self.receipt_page([], 0) if kind == 'receipt' else self.invoice_page([]))):
+                run._attempt()
+            self.finish_empty_hours(run)
+            self.assertEqual((row.report_date, row.detail_json), (day, detail))
+            self.assertEqual(other.report_date, following)
+            self.exports._ensure_files(self.config, day)
+            report = self.exports._latest_day_files(self.config, day)['sent_' + kind]
+            book = load_workbook(io.BytesIO(base64.b64decode(report.file_data)), read_only=True)
+            cells = list(book.active.rows)[1]
+            column = 4 if kind == 'receipt' else 5
+            self.assertEqual(cells[column].value, datetime.combine(day, datetime.min.time()) + timedelta(hours=23, minutes=45))
+            self.assertEqual(cells[column + 1].value, datetime.combine(following, datetime.min.time()) + timedelta(minutes=5))
+            self.assertIn('UTC', cells[column].number_format)
+            book.close()
 
     def test_operation_lock_overlap_and_exception_recovery(self):
         run = self.run_day()
@@ -830,7 +928,7 @@ class EtaArchiveTests(unittest.TestCase):
         stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(minutes=10))
         items=[]
         for n in range(201):
-            receipt={'uuid':str(n),'dateTimeIssued':stamp,'seller':{},'documentType':{},'itemData':[]}
+            receipt={'uuid':str(n),'dateTimeIssued':stamp,'seller':{},'documentType':{},'itemData':[], 'totalAmount':10}
             items.append({'receipt':receipt,'dateTimeReceived':stamp})
         part.write({'payload_json':json.dumps(items),'full_details':True,'state':'ready'})
         run._attempt()
@@ -888,10 +986,11 @@ class EtaArchiveTests(unittest.TestCase):
     def test_real_request_keeps_zip_response_and_imports_package(self):
         run=self.run_day('receipt',age=45); run._attempt()
         part=self.first_package(run)
-        part.write({'package_id':'205882','remote_status':'2','status_checked_at':fields.Datetime.now()})
+        part.write({'package_id': '205882', 'remote_status': '2',
+                    'status_checked_at': fields.Datetime.now() - timedelta(hours=8)})
         stamp=api_stamp(day_bounds(run.report_date)[0]+timedelta(minutes=10))
         items=[{'receipt':{'uuid':'zip-receipt','dateTimeIssued':stamp,'seller':{},
-                            'documentType':{},'itemData':[]},'dateTimeReceived':stamp}]
+                            'documentType':{},'itemData':[], 'totalAmount':10},'dateTimeReceived':stamp}]
         content=io.BytesIO()
         with zipfile.ZipFile(content,'w') as archive:
             archive.writestr('receipts.json',json.dumps(items))
@@ -906,6 +1005,15 @@ class EtaArchiveTests(unittest.TestCase):
         run._attempt(); run._attempt()
         self.assertEqual(run.state,'done')
         self.assertEqual(run.item_count,1)
+        self.sync.create([{'config_id': self.config.id, 'report_date': run.report_date + timedelta(days=offset),
+                           'direction': 'sent', 'kind': 'receipt', 'utc_day': True, 'state': 'done'}
+                          for offset in (1, 2, 3)])
+        self.exports._ensure_files(self.config, run.report_date)
+        report = self.exports._latest_day_files(self.config, run.report_date)['sent_receipt']
+        self.assertEqual((report.generation_state, report.details_pending, report.file_verified_rows),
+                         ('ready', 0, 1))
+        self.assertTrue(report._file_source_ready())
+        self.assertEqual(session.request.call_count, 1)
 
     def test_real_request_returns_empty_204_without_json_parse(self):
         run=self.run_day('receipt')
@@ -1134,6 +1242,8 @@ class EtaArchiveTests(unittest.TestCase):
         view = self.env.ref('ab_tax_eta_archive.view_eta_sync_form')
         self.assertIn('Hourly submissions (UTC)', view.with_context(lang='en_US').arch_db)
         self.assertIn('التقديمات بالساعة (UTC)', view.with_context(lang='ar_001').arch_db)
+        for label in ('البحث', 'الحزمة'):
+            self.assertIn(f'string="{label}"', view.with_context(lang='ar_001').arch_db)
         descriptions=self.config.with_context(lang='ar_001').fields_get(['safety_delay_hours'])
         self.assertEqual(descriptions['safety_delay_hours']['string'],'مهلة الأمان بالساعات')
         file_labels=self.exports.with_context(lang='ar_001').fields_get(['file_verified_rows'])
@@ -1144,7 +1254,7 @@ class EtaArchiveTests(unittest.TestCase):
     def ready_day(self):
         day=self.today-timedelta(days=3)
         self.sync.create([{'config_id':self.config.id,'report_date':covered,'kind':kind,
-                          'direction':direction,'state':'done'}
+                          'direction':direction,'state':'done','utc_day':True}
                          for covered in (day, day + timedelta(days=1), day + timedelta(days=2))
                          for kind in ('invoice','receipt') for direction in ('sent','received')])
         return day
@@ -1449,7 +1559,7 @@ class EtaArchiveTests(unittest.TestCase):
         self.config.write({'telegram_start_date': day, 'telegram_bot_token': 'mock-token',
                            'telegram_chat_id': '-123'})
         self.sync.create([{'config_id': self.config.id, 'report_date': day + timedelta(days=offset),
-                           'kind': kind, 'direction': direction, 'state': 'done'}
+                           'kind': kind, 'direction': direction, 'state': 'done', 'utc_day': True}
                           for offset in range(4) for kind in ('invoice', 'receipt')
                           for direction in ('sent', 'received')])
         for category, _label, kind, direction in CATEGORIES[:count]:
@@ -1526,6 +1636,8 @@ class EtaArchiveTests(unittest.TestCase):
         self.exports._ensure_files(self.config, day)
         latest = self.exports._latest_day_files(self.config, day)['received_invoice']
         self.assertEqual(latest.revision, 2)
+        self.assertFalse(latest.supersedes_id.generation_requested)
+        self.assertFalse(latest.supersedes_id.generation_retry_at)
         dashboard = self.sync.get_dashboard_data(str(day), str(day), self.config.id)
         self.assertEqual(dashboard['files']['sent'], 0)
         self.assertEqual(dashboard['files']['generated'], 1)
@@ -1631,6 +1743,17 @@ class EtaArchiveTests(unittest.TestCase):
         amount = next(row for row in data['amounts'] if row['kind'] == 'receipt')
         self.assertEqual((amount['ready'], amount['count']), (1, 1))
         self.assertEqual(visible.with_user(reader).detail_state, 'ready')
+        run = self.run_day('receipt', age=6)
+        self.exports._queue_generation(self.config, day, 'receipt', 'sent')
+        report = self.exports._latest_day_files(self.config, day)['sent_receipt']
+        self.assertEqual((run.issue_day_rows, report.archived_count), (2, 2))
+        run, report = run.with_user(reader), report.with_user(reader)
+        self.assertEqual((run.issue_day_rows, run.issue_day_uuid_ready), (1, 1))
+        self.assertEqual((report.archived_count, report.details_ready), (1, 1))
+        hidden.write({'detail_json': False, 'detail_error': 'private diagnostic'})
+        self.env.invalidate_all()
+        self.assertFalse(report.last_detail_error)
+        self.assertEqual((report.details_pending, report.details_failed), (0, 0))
 
     def test_detail_state_cache_changes_after_same_second_writes(self):
         day = self.today - timedelta(days=6)
@@ -1738,6 +1861,303 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(self.deliver_mocked(), 0)
         failed[0].telegram_retry_at = fields.Datetime.now() - timedelta(seconds=1)
         self.assertEqual(self.deliver_mocked(), 1)
+
+    def test_delayed_package_poll_can_download_or_renew(self):
+        stale = fields.Datetime.now() - timedelta(hours=8)
+        for age, status, notice, cursor in [(45, '2', False, 0), (46, '1', stale, 0),
+                                             (47, False, False, 2), (48, '4', stale, 0)]:
+            run = self.run_day('receipt', age=age)
+            run._attempt()
+            part = self.first_package(run)
+            part.write({'package_id': 'saved-id', 'remote_status': status, 'status_checked_at': stale,
+                        'notified_at': notice, 'status_page': cursor})
+            response = requests.Response()
+            response.status_code = 204
+            response.raw = io.BytesIO()
+            with patch.object(type(run), '_request', return_value=response) as request:
+                self.assertTrue(run._attempt())
+                if status == '4':
+                    request.assert_not_called()
+                    self.assertFalse(part.package_id)
+                    self.assertEqual(part.request_history[0]['package_id'], 'saved-id')
+                else:
+                    self.assertTrue(request.call_args.args[1].endswith('/receiptpackages/saved-id'))
+                    self.assertEqual(part.remote_status, '1')
+                    self.assertEqual(part.package_id, 'saved-id')
+                self.assertFalse(part.notified_at)
+                self.assertEqual(run.state, 'partial')
+                self.assertGreater(run.next_attempt_at, fields.Datetime.now())
+
+    def test_recent_search_has_a_turn_with_hundreds_of_older_packages(self):
+        self.config.start_date = self.today - timedelta(days=260)
+        recent = self.run_day('receipt', age=5)
+        recent.last_run_at = fields.Datetime.now() - timedelta(hours=1)
+        self.sync.create([{'config_id': self.config.id, 'report_date': self.today - timedelta(days=day),
+                           'kind': 'receipt', 'direction': 'received'} for day in range(35, 245)])
+        attempted = []
+
+        def step(run):
+            attempted.append(run.report_date)
+            run.checkpoint = {'page': 1}
+
+        with patch.object(type(self.sync), '_ensure_run_days', return_value=True), \
+             patch.object(type(self.sync), '_retrieve', step), \
+             patch('odoo.addons.ab_tax_eta_archive.models.eta_retrieval.time.monotonic',
+                   lambda: 0 if len(attempted) < 2 else 100):
+            self.sync._cron_sync('receipt')
+        self.assertEqual(attempted, [recent.report_date, self.today - timedelta(days=35)])
+
+    def test_malformed_package_is_never_imported_as_zero(self):
+        run = self.run_day('receipt', age=45)
+        run._attempt()
+        part = self.first_package(run)
+        item = dict(self.item(run, 'broken'), seller={}, documentType={}, itemData=[])
+        item.pop('totalAmount')
+        for bad in (item, dict(item, seller=['invalid']), dict(item, dateTimeReceived=1), None):
+            part.payload_json = json.dumps([bad])
+            self.assertFalse(run._attempt())
+            self.assertTrue(run.error_message)
+            self.assertFalse(part.imported)
+            self.assertEqual((part.import_offset, run.item_count), (0, 0))
+
+    def test_detail_errors_are_isolated_and_block_only_their_file(self):
+        day = self.ready_day()
+        rows = [self.detail_row(day, 'bad-' + str(index)) for index in range(5)]
+        valid = self.detail_row(day, 'valid')
+        self.detail_row(day, 'invoice', kind='invoice', detail='{"taxes":{},"rates":{},"total":10}')
+        payloads = [self.detail_response(row.uuid).json() for row in rows]
+        payloads[0]['receipt'].pop('totalAmount')
+        payloads[1]['receipt']['itemData'] = 'invalid'
+        payloads[2]['receipt']['taxTotals'] = [None]
+        payloads[3] = {'uuid': 'other', 'result': payloads[3]}
+        payloads[4]['receipt']['seller'] = []
+        payloads.append(self.detail_response(valid.uuid).json())
+        with patch.object(type(self.sync), '_request', side_effect=payloads):
+            self.assertEqual(self.exports._enrich_details(self.config, 'receipt', day, 'sent'), 6)
+        self.assertTrue(all(row.detail_error and not row.detail_json for row in rows))
+        self.assertTrue(valid.detail_json)
+        self.exports._ensure_files(self.config, day)
+        latest = self.exports._latest_day_files(self.config, day)
+        self.assertEqual(latest['sent_receipt'].generation_state, 'details')
+        self.assertEqual(latest['sent_invoice'].generation_state, 'ready')
+        from odoo.addons.ab_tax_eta_archive.models.eta_export import _detail_values
+        with self.assertRaises(ValueError):
+            _detail_values({'document': {'issuer': {}, 'receiver': {}, 'invoiceLines': []}}, 'invoice')
+
+    def test_direction_timestamp_and_transport_errors_do_not_save_wrong_rows(self):
+        run = self.run_day('receipt')
+        for item in (dict(self.item(run, 1), direction='Received'),
+                     dict(self.item(run, 2), dateTimeIssued=999),
+                     dict(self.item(run, 3), uuid=[])):
+            with patch.object(type(run), '_request', return_value=self.receipt_page([item], 1)):
+                self.assertFalse(run._attempt())
+            self.assertEqual(run.item_count, 0)
+            self.assertTrue(run.error_message)
+        with patch.object(type(run), '_request', side_effect=requests.Timeout('continuationToken=secret')):
+            self.assertFalse(run._attempt())
+        self.assertNotIn('secret', run.error_message)
+        self.assertIn('Timeout', run.error_message)
+
+    def test_equal_row_count_cannot_replace_file_and_queue_stale_delivery(self):
+        from openpyxl import load_workbook
+        day = self.delivery_fixture(2)
+        self.exports._ensure_files(self.config, day)
+        files = self.exports._latest_day_files(self.config, day)
+        sent, other = files['sent_invoice'], files['received_invoice']
+        book = load_workbook(io.BytesIO(base64.b64decode(sent.file_data)))
+        book.active['N2'] = 999
+        modified = io.BytesIO()
+        book.save(modified)
+        book.close()
+        digest = sent.file_content_digest
+        sent.file_data = base64.b64encode(modified.getvalue())
+        self.assertFalse(sent._valid_file_content(1))
+        self.assertEqual(sent.file_content_digest, digest)
+        with self.assertRaises(UserError):
+            sent.action_send_telegram()
+        self.assertFalse(sent.telegram_send_requested)
+        self.assertEqual(self.deliver_mocked(), 1)
+        self.assertTrue(other.telegram_sent_at)
+        self.assertTrue(sent.generation_requested)
+        self.exports._ensure_files(self.config, day)
+        self.assertTrue(sent._file_source_ready())
+        book = load_workbook(io.BytesIO(base64.b64decode(sent.file_data)), read_only=True)
+        self.assertEqual(book.active['N2'].value, 10)
+        book.close()
+        sent.action_send_telegram()
+        self.assertTrue(sent.telegram_send_requested)
+        self.assertEqual(self.deliver_mocked(), 1)
+
+    def test_malformed_delivery_acknowledgement_keeps_file_unsent(self):
+        day = self.delivery_fixture(1)
+        self.exports._ensure_files(self.config, day)
+        report = self.exports._latest_day_files(self.config, day)['received_invoice']
+        response = Mock(ok=True, status_code=200, reason='OK')
+        response.json.return_value = {'ok': True, 'result': None}
+        with patch('requests.post', return_value=response):
+            self.exports._deliver_files_batch()
+        self.assertFalse(report.telegram_sent_at)
+        self.assertTrue(report.telegram_error)
+        self.assertTrue(report.telegram_retry_at)
+
+    def test_dashboard_partial_failure_is_counted_once(self):
+        run = self.run_day('receipt')
+        run.write({'state': 'partial', 'error_message': 'failed'})
+        self.run_day('invoice').state = 'error'
+        data = self.sync.get_dashboard_data(str(run.report_date), str(run.report_date), self.config.id)
+        self.assertEqual(data['config_id'], self.config.id)
+        self.assertEqual(data['retrievals']['partial'], 0)
+        self.assertEqual(data['retrievals']['error'], 2)
+        self.assertEqual(len(data['errors']), 2)
+
+    def test_archived_connection_rejects_manual_network_actions(self):
+        run = self.run_day('receipt')
+        self.exports._queue_generation(self.config, run.report_date, 'receipt', 'sent')
+        report = self.exports._latest_day_files(self.config, run.report_date)['sent_receipt']
+        self.config.active = False
+        for action in (run.action_retry, report.action_fetch_details):
+            with self.assertRaises(UserError):
+                action()
+
+    def test_old_invalid_detail_cache_recovers_without_losing_source(self):
+        day = self.ready_day()
+        good = self.detail_row(day, 'good', detail='{"total":10,"taxes":{}}')
+        bad = self.detail_row(day, 'repair', detail='{"taxes":{}}')
+        bad.detail_raw_json = '{"receipt":{"uuid":"repair"}}'
+        self.exports._ensure_files(self.config, day)
+        report = self.exports._latest_day_files(self.config, day)['sent_receipt']
+        self.assertEqual((report.generation_state, report.details_pending), ('details', 1))
+        self.assertFalse(report.file_data)
+        self.assertFalse(bad.detail_json)
+        self.assertEqual(bad.detail_raw_json, '{"receipt":{"uuid":"repair"}}')
+        self.assertTrue(good.detail_json)
+        with patch.object(type(self.sync), '_request', return_value=self.detail_response('repair').json()) as request:
+            self.assertEqual(self.exports._enrich_details(self.config, 'receipt', day, 'sent'), 1)
+        self.assertTrue(request.call_args.args[1].endswith('/repair/raw'))
+        self.exports._ensure_files(self.config, day)
+        self.assertEqual((report.generation_state, report.file_verified_rows), ('ready', 2))
+
+    def test_callback_is_authenticated_scoped_and_idempotent(self):
+        from odoo.addons.ab_tax_eta_archive.controllers import callback
+        other = self.config.copy({'name': 'Other callback configuration'})
+        self.config.callback_key = 'qa-callback'
+        run = self.run_day('receipt', age=40)
+        run._attempt()
+        part = self.first_package(run)
+        part.package_id = 'shared-id'
+        other_run = self.sync.create({'config_id': other.id, 'report_date': run.report_date,
+                                      'direction': 'sent', 'kind': 'receipt', 'utc_day': True})
+        other_part = self.env['ab_tax_eta_archive_package'].create({
+            'sync_id': other_run.id, 'start_at': part.start_at, 'end_at': part.end_at,
+            'package_id': part.package_id})
+        req = Mock(env=self.env)
+        req.httprequest.content_length = 160
+        req.httprequest.path = '/notifications/receiptpackages'
+        req.httprequest.headers = {}
+        req.make_json_response.side_effect = lambda body, status=200: callback.http.Response(
+            json.dumps(body), status=status, content_type='application/json')
+        msg = {'PackageId': 'shared-id', 'type': 'invalid'}
+        req.httprequest.get_json.return_value = {'type': 'ReceiptPackageDownloadReady',
+                                                 'message': [msg], 'count': 1}
+        handler = callback.EtaCallback()
+        with patch.object(callback, 'request', req):
+            self.assertEqual(handler.receive(self.config.id).status_code, 401)
+            req.httprequest.headers = {'Authorization': 'ApiKey qa-callback'}
+            self.assertEqual(handler.receive(self.config.id).status_code, 400)
+            self.assertFalse(part.notified_at)
+            msg['type'] = 'receipt-package-ready'
+            self.assertEqual(handler.receive(self.config.id).status_code, 200)
+            self.assertTrue(part.notified_at)
+            self.assertFalse(other_part.notified_at)
+            part.notified_at = fields.Datetime.now() - timedelta(hours=1)
+            original = part.notified_at
+            self.assertEqual(handler.receive(self.config.id).status_code, 200)
+            self.assertEqual(part.notified_at, original)
+            self.assertFalse(part.imported)
+            self.assertFalse(part.payload_json)
+
+    def test_package_diagnostic_names_first_unfinished_part_of_latest_round(self):
+        run = self.run_day('receipt', age=45)
+        run._attempt()
+        old = run.package_ids.sorted('start_at')
+        old[0].package_id = 'obsolete'
+        run.checkpoint = False
+        run._attempt()
+        parts = (run.package_ids - old).sorted('start_at')
+        parts[0].imported = True
+        parts[1].package_id = 'current'
+        self.assertIn('package=current ', run._checkpoint_label())
+
+    def test_auth_contracts_and_invalid_lifetime(self):
+        self.auth.stop()
+        try:
+            self.config.write({'environment': 'preproduction', 'invoice_client_id': 'qa-erp',
+                               'invoice_client_secret': 'erp-secret', 'receipt_auth_mode': 'pos',
+                               'receipt_client_id': 'qa-pos', 'receipt_client_secret': 'pos-secret',
+                               'pos_serial': 'qa-serial', 'pos_os_version': '1',
+                               'pos_model_framework': '2', 'pos_preshared_key': 'shared'})
+            with patch.object(type(self.sync), '_request', return_value={
+                    'access_token': 'qa-token', 'expires_in': 3600}) as issue:
+                self.config._eta_auth_headers('invoice')
+                self.assertEqual(issue.call_args.kwargs['auth'], ('qa-erp', 'erp-secret'))
+                self.config._eta_auth_headers('invoice')
+                self.assertEqual(issue.call_count, 1)
+                self.config._eta_auth_headers('receipt')
+                self.assertEqual(issue.call_args.kwargs['headers']['posserial'], 'qa-serial')
+                self.assertEqual(issue.call_args.kwargs['data']['client_id'], 'qa-pos')
+                issue.return_value = {'access_token': 'invalid', 'expires_in': ['bad']}
+                with self.assertRaises(UserError):
+                    self.config._eta_auth_headers('invoice', force_refresh=True)
+        finally:
+            self.auth.start()
+
+    def test_synthetic_6431_receipts_recover_details_and_xlsx(self):
+        """Reproduce the reported saved/ready counts with synthetic identifiers only."""
+        from openpyxl import load_workbook
+        from odoo.addons.ab_tax_eta_archive.models.eta_export import _detail_values
+        day = self.ready_day()
+        run = self.sync.search([('config_id', '=', self.config.id), ('report_date', '=', day),
+                                ('kind', '=', 'receipt'), ('direction', '=', 'sent')])
+        run.write({'state': 'partial', 'item_count': 6431})
+        model = self.env['ab_tax_eta_archive_receipt']
+        ready = json.dumps(_detail_values(self.detail_response('synthetic').json(), 'receipt'))
+        for start in range(0, 6431, 500):
+            batch = []
+            for number in range(start, min(start + 500, 6431)):
+                vals = model._eta_values(self.item(run, f'qa-{number}'), 'sent', self.config)
+                if number < 2915:
+                    vals['detail_json'] = ready
+                batch.append(vals)
+            model.create(batch)
+
+        self.exports._ensure_files(self.config, day)
+        report = self.exports._latest_day_files(self.config, day)['sent_receipt']
+        self.assertEqual((report.generation_state, report.archived_count,
+                          report.details_ready, report.details_pending), ('waiting', 6431, 2915, 3516))
+        self.assertFalse(report.file_data)
+        run.state = 'done'
+        self.exports._ensure_files(self.config, day)
+        self.assertEqual(report.generation_state, 'details')
+        self.assertFalse(report.file_data)
+
+        def fetch(method, url, **kwargs):
+            return self.detail_response(url.split('/')[-2]).json()
+
+        with patch.object(type(self.sync), '_request', side_effect=fetch) as raw:
+            for _batch in range(44):
+                self.exports._enrich_details(self.config, 'receipt', day, 'sent', batch_size=80)
+            self.assertEqual(raw.call_count, 3516)
+        self.exports._ensure_files(self.config, day)
+        self.assertEqual((report.generation_state, report.details_ready, report.details_pending,
+                          report.file_verified_rows), ('ready', 6431, 0, 6431))
+        self.assertTrue(report._file_source_ready())
+        book = load_workbook(io.BytesIO(base64.b64decode(report.file_data)), read_only=True)
+        try:
+            ids = [row[15] for row in book.active.iter_rows(min_row=2, values_only=True)]
+            self.assertEqual(len(ids), 6431)
+            self.assertEqual(set(ids), {f'qa-{number}' for number in range(6431)})
+        finally:
+            book.close()
 
     def test_sparse_receipt_request_count_benchmark(self):
         run=self.run_day('receipt')

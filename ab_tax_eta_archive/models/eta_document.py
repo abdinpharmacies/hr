@@ -1,6 +1,5 @@
 import json
 from datetime import datetime, timezone
-import pytz
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
@@ -30,17 +29,18 @@ def eta_datetime(value):
     if not value:
         return False
     try:
+        if not isinstance(value, str):
+            raise TypeError
         parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    except (TypeError, ValueError) as exc:
+        if parsed.tzinfo is None:
+            raise ValidationError(_('ETA returned a timestamp without a time zone.'))
+        return parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    except (TypeError, ValueError, OverflowError) as exc:
         raise ValidationError(_('ETA returned an invalid document timestamp.')) from exc
-    if parsed.tzinfo is None:
-        raise ValidationError(_('ETA returned a timestamp without a time zone.'))
-    return parsed.astimezone(timezone.utc).replace(tzinfo=None)
 
 
 def eta_report_date(value):
-    parsed = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    return parsed.astimezone(pytz.timezone('Africa/Cairo')).date()
+    return eta_datetime(value).date()
 
 
 def eta_vat_amount(detail_json):
@@ -138,7 +138,7 @@ class EtaInvoice(models.Model):
         "WHERE detail_json IS NULL OR detail_json = ''")
 
     def _eta_values(self, item, direction, config):
-        if (not isinstance(item, dict) or not item.get('uuid') or
+        if (not isinstance(item, dict) or not isinstance(item.get('uuid'), str) or not item['uuid'].strip() or
                 not item.get('dateTimeReceived') or not item.get('dateTimeIssued')):
             raise ValidationError(_('ETA returned an invoice without a UUID, issue timestamp, or received timestamp.'))
         return {
@@ -212,9 +212,13 @@ class EtaReceipt(models.Model):
         "WHERE detail_json IS NULL OR detail_json = ''")
 
     def _eta_values(self, item, direction, config):
-        if (not isinstance(item, dict) or not item.get('uuid') or
+        if (not isinstance(item, dict) or not isinstance(item.get('uuid'), str) or not item['uuid'].strip() or
                 not item.get('dateTimeReceived') or not item.get('dateTimeIssued')):
             raise ValidationError(_('ETA returned a receipt without a UUID, issue timestamp, or received timestamp.'))
+        remote_direction = str(item.get('direction') or '').strip().lower()
+        if ((remote_direction == 'received' and direction != 'received') or
+                (remote_direction in ('submitted', 'sent') and direction != 'sent')):
+            raise ValidationError(_('ETA returned a receipt for the opposite direction.'))
         return {
             'config_id': config.id, 'uuid': item['uuid'], 'receipt_number': item.get('receiptNumber'),
             'pos_serial_number': item.get('posSerialNumber') or item.get('deviceSerialNumber'),

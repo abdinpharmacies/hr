@@ -3,18 +3,16 @@ import json
 import logging
 import time
 import zipfile
-from datetime import datetime, timedelta, timezone
+import zlib
+from datetime import timedelta, timezone
 from urllib.parse import quote
-
-import requests
 
 from odoo import fields, models, _
 from odoo.exceptions import ValidationError
-from .eta_export import _detail_values
-from .eta_sync import EtaHttpError, EtaSearchLimit, EtaSearchNoResult
+from .eta_export import _detail_values, _financial_number
+from .eta_sync import EtaHttpError, EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult
 from .eta_policy import TICK, api_inclusive_end, day_bounds, hourly_intervals, split_interval
 from .eta_document import update_eta_document
-from .eta_sync import EtaRequestDeferred
 
 _logger = logging.getLogger(__name__)
 
@@ -50,7 +48,7 @@ def package_items(content):
         for item in items:
             summary = receipt_package_summary(item)
             uuid = summary.get('uuid')
-            if not uuid:
+            if not isinstance(uuid, str) or not uuid.strip():
                 raise ValueError('Package receipt has no UUID')
             if uuid in unique and unique[uuid] != item:
                 raise ValueError('Package contains conflicting copies of a receipt')
@@ -60,19 +58,23 @@ def package_items(content):
 
 def receipt_package_summary(item):
     """Convert ReceiptExtended to the same summary used by search imports."""
+    if not isinstance(item, dict):
+        raise ValueError(_('ETA receipt package download is invalid or incomplete.'))
     receipt = item.get('receipt')
     if not receipt and 'seller' in item and 'itemData' in item:
         receipt = item
     if not isinstance(receipt, dict):
         return item
-    seller = receipt.get('seller') or {}
-    buyer = receipt.get('buyer') or {}
-    doc_type = receipt.get('documentType') or {}
+    seller = receipt.get('seller', {})
+    buyer = {} if receipt.get('buyer') is None else receipt['buyer']
+    doc_type = receipt.get('documentType', {})
+    if not all(isinstance(value, dict) for value in (seller, buyer, doc_type)):
+        raise ValueError(_('ETA receipt package download is invalid or incomplete.'))
     return {
         **receipt,
         'dateTimeReceived': item.get('dateTimeReceived') or receipt.get('dateTimeReceived'),
         'dateTimeIssued': receipt.get('dateTimeIssued') or item.get('dateTimeIssued'),
-        'submissionUuid': item.get('submissionUUID') or receipt.get('submissionUuid'),
+        'submissionUuid': item.get('submissionUUID') or receipt.get('submissionUUID') or receipt.get('submissionUuid'),
         'issuerId': seller.get('sellerId'), 'issuerName': seller.get('sellerName'),
         'receiverId': buyer.get('buyerId'), 'receiverName': buyer.get('buyerName'),
         'posSerialNumber': seller.get('deviceSerialNumber'),
@@ -116,6 +118,8 @@ class EtaPackageSync(models.Model):
         match = next((row for row in rows if str(row.get('packageId')) == part.package_id), None)
         now = fields.Datetime.now()
         if match:
+            if 'isExpired' in match and type(match['isExpired']) is not bool:
+                raise ValidationError(_('ETA package status response is invalid.'))
             status = '4' if match.get('isExpired') else str(match.get('status'))
             if status not in ('1', '2', '3', '4'):
                 raise ValidationError(_('ETA package status response is invalid.'))
@@ -165,7 +169,7 @@ class EtaPackageSync(models.Model):
             return self._saved_submission_count(), set()
         if part.payload_json:
             items = json.loads(part.payload_json)
-            if not isinstance(items, list):
+            if not isinstance(items, list) or not 0 <= part.import_offset <= len(items):
                 raise ValidationError(_('ETA receipt package download is invalid or incomplete.'))
             model = self.env['ab_tax_eta_archive_receipt']
             page = items[part.import_offset:part.import_offset + 200]
@@ -173,10 +177,9 @@ class EtaPackageSync(models.Model):
             for item in page:
                 summary = receipt_package_summary(item)
                 values = model._eta_values(summary, self.direction, self.config_id)
-                received = datetime.fromisoformat(summary['dateTimeReceived'].replace('Z', '+00:00'))
-                received = received.astimezone(timezone.utc).replace(tzinfo=None)
-                if not part.start_at <= received < part.end_at + TICK:
-                    raise ValidationError(_('ETA returned a document outside the requested Cairo date.'))
+                values['total'] = _financial_number(summary.get('totalAmount'))
+                if not part.start_at <= values['received_at'] < part.end_at + TICK:
+                    raise ValidationError(_('ETA returned a document outside the requested UTC interval.'))
                 if part.full_details:
                     try:
                         detail = _detail_values(item, 'receipt', expected_uuid=values['uuid'])
@@ -221,7 +224,7 @@ class EtaPackageSync(models.Model):
                 payload = self._request('POST', f'{api_url}/api/v1.0/receiptpackages/requests',
                                         headers=headers,
                                         json={'type': 'Full', 'format': 'JSON', 'queryParameters': query},
-                        allow_no_result=True, allow_search_limit=True, request_attempts=1,
+                                        allow_no_result=True, allow_search_limit=True, request_attempts=1,
                                         refresh_auth=lambda: self.config_id._eta_auth_headers(
                                             'invoice', session=self.env.context.get('eta_request_session'),
                                             force_refresh=True)[1])
@@ -236,7 +239,7 @@ class EtaPackageSync(models.Model):
             else:
                 result = payload.get('result') if isinstance(payload.get('result'), dict) else payload
                 package_id = result.get('packageId') or result.get('requestId') or result.get('id')
-                if not package_id:
+                if type(package_id) not in (str, int) or not str(package_id).strip():
                     raise ValidationError(_('ETA receipt package request returned no package ID.'))
                 part.write({'package_id': str(package_id), 'full_details': True})
                 _logger.info('ETA historical package requested: connection=%s package=%s day=%s',
@@ -244,9 +247,9 @@ class EtaPackageSync(models.Model):
             return None
         refresh_auth = lambda: self.config_id._eta_auth_headers(
             'invoice', session=self.env.context.get('eta_request_session'), force_refresh=True)[1]
-        fresh_status = part.status_checked_at and part.status_checked_at > (
-            fields.Datetime.now() - timedelta(minutes=5))
-        if fresh_status and part.remote_status == '4':
+        # A worker may not revisit this day for hours. An available package
+        # remains downloadable until ETA deletes it, regardless of poll age.
+        if part.remote_status == '4':
             history = list(part.request_history or [])
             if len(history) >= 2:
                 raise ValidationError(_('ETA package renewal limit reached; verify the request in the ETA portal.'))
@@ -258,12 +261,15 @@ class EtaPackageSync(models.Model):
             # history and the same date window. Archived documents are untouched.
             part.write({'request_history': history, 'package_id': False,
                         'remote_status': False, 'remote_error': False,
-                        'status_checked_at': False, 'status_page': 0})
+                        'status_checked_at': False, 'status_page': 0, 'notified_at': False})
             self.next_attempt_at = fields.Datetime.now() + timedelta(minutes=5)
             return None
-        if fresh_status and part.remote_status in ('3', '4', 'missing'):
+        if part.remote_status in ('3', 'missing') and not self.error_message and not part.notified_at:
             raise ValidationError(part.remote_error)
-        if not fresh_status or part.remote_status != '2':
+        # For large request histories, new requests can push an older ID
+        # back faster than the list cursor advances. ETA also accepts the
+        # original request ID directly. Only the authenticated ZIP supplies data.
+        if part.remote_status != '2' and not part.notified_at and part.status_page < 2:
             self._poll_receipt_package(part, api_url, headers, refresh_auth)
             return None
         try:
@@ -277,13 +283,15 @@ class EtaPackageSync(models.Model):
                 raise
             # Readiness may have changed since the previous status check. Retain
             # the package ID and all saved rows; do not guess or recreate it.
+            part.notified_at = False
             if self._poll_receipt_package(part, api_url, headers, refresh_auth):
                 raise
             self.last_error = str(exc)
             return None
         with response:
             if response.status_code == 204:
-                part.write({'remote_status': '1', 'status_checked_at': fields.Datetime.now()})
+                part.write({'remote_status': '1', 'remote_error': False, 'notified_at': False,
+                            'status_page': 0, 'status_checked_at': fields.Datetime.now()})
                 self.next_attempt_at = fields.Datetime.now() + timedelta(minutes=5)
                 _logger.info('ETA historical package preparing: package=%s', part.package_id)
                 return None
@@ -298,8 +306,10 @@ class EtaPackageSync(models.Model):
                     raise ValidationError(_('ETA receipt package download is invalid or incomplete.'))
         try:
             items = package_items(content)
-        except (ValueError, zipfile.BadZipFile, UnicodeError, RuntimeError) as exc:
+        except (ValueError, zipfile.BadZipFile, zlib.error, EOFError, RuntimeError) as exc:
             raise ValidationError(_('ETA receipt package download is invalid or incomplete.')) from exc
         part.write({'payload_json': json.dumps(items, ensure_ascii=False),
+                    'remote_status': '2', 'remote_error': False, 'status_page': 0,
+                    'status_checked_at': fields.Datetime.now(),
                     'item_count': len(items), 'state': 'ready'})
         return None

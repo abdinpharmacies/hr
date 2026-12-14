@@ -1,4 +1,5 @@
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
+import math
 import secrets
 import time
 import hashlib
@@ -73,9 +74,15 @@ class EtaConfig(models.Model):
                 'POST', f'{identity_url}/connect/token', data=data,
                 request_session=session, request_attempts=1, timeout=(5, 10), **options)
             token = payload.get('access_token')
-            if not token:
+            if not isinstance(token, str) or not token.strip():
                 raise UserError(_('ETA authentication returned no access token.'))
-            expires_in = max(0, float(payload.get('expires_in') or 0) - 60)
+            try:
+                lifetime = float(payload.get('expires_in') or 0)
+            except (ValueError, TypeError, OverflowError) as exc:
+                raise UserError(_('ETA returned an invalid JSON response.')) from exc
+            if not math.isfinite(lifetime):
+                raise UserError(_('ETA returned an invalid JSON response.'))
+            expires_in = max(0, lifetime - 60)
             if self.try_lock_for_update(allow_referencing=True):
                 self.invalidate_recordset(['access_tokens'])
                 tokens = {key: value for key, value in (self.access_tokens or {}).items()
@@ -141,7 +148,7 @@ class EtaConfig(models.Model):
         string='Telegram Delivery Start Date',
         help='Automatically send unsent files with issue dates on or after this date. '
              'Leave empty to use the archive start date. Automatic delivery waits four days.',
-        default=lambda self: datetime.now(pytz.timezone('Africa/Cairo')).date() - timedelta(days=4))
+        default=lambda self: datetime.now(pytz.utc).date() - timedelta(days=4))
     telegram_scan_date = fields.Date(string='Next Telegram Scan Date', copy=False, readonly=True,
                                     groups='ab_tax_eta_archive.group_eta_manager')
     file_scan_date = fields.Date(string='Next File Generation Date', copy=False, readonly=True,
@@ -167,7 +174,7 @@ class EtaConfig(models.Model):
     @api.constrains('start_date')
     def _check_start_date(self):
         for config in self:
-            if config.start_date and config.start_date > date.today():
+            if config.start_date and config.start_date > datetime.now(pytz.utc).date():
                 raise ValidationError(_('The ETA start date cannot be in the future.'))
 
     def _base_urls(self):
@@ -194,14 +201,18 @@ class EtaConfig(models.Model):
             payload = response.json()
         except ValueError as exc:
             raise UserError(_('Telegram returned an invalid group update response.')) from exc
+        finally:
+            response.close()
         if not isinstance(payload, dict) or not payload.get('ok'):
             detail = payload.get('description') if isinstance(payload, dict) else None
             detail = ' '.join(str(detail or response.reason or response.status_code).split())[:300]
             detail = detail.replace(token, '***')
             raise UserError(_(
                 'Telegram could not list group updates: %(detail)s', detail=detail))
+        if not isinstance(payload.get('result'), list):
+            raise UserError(_('Telegram returned an invalid group update response.'))
         groups = {}
-        for update in payload.get('result', []):
+        for update in payload['result']:
             if not isinstance(update, dict):
                 continue
             for key in ('message', 'my_chat_member', 'chat_member', 'channel_post'):

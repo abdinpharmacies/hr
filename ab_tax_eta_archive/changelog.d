@@ -1,5 +1,18 @@
 Current changes before commit:
 
+- Fetch invoices and receipts in 24 UTC hours starting at midnight. Apply the same day boundaries to historical packages, the safety cutoff and delivery scheduling.
+- Recheck earlier Cairo coverage before generating UTC files. Correct issue dates from stored timestamps as each stream resumes, keeping UUID details, package history and sent revisions.
+- Group Excel rows by UTC issue date and show UTC timestamps. Restore the receipt fetch tables in separate Search and Package tabs.
+- Give recent receipt searches a turn during package backlogs. Download available packages after long scheduler delays, use authenticated ready notifications, defer HTTP 204 and renew confirmed expired requests within the existing limit.
+- Reject mismatched directions, malformed financial details and invalid package rows. Retry invalid cached details while retaining the archived source. Show the correct unfinished package when a step fails.
+- Rebuild changed workbooks even when their row count matches. Keep incomplete files out of delivery, close superseded revisions and require a Telegram message ID before recording delivery.
+- Respect reader visibility in detail counts, count failed retrievals once and keep dashboard links tied to the displayed period and connection. Complete both Arabic catalogs.
+
+Files changed: __manifest__.py, controllers/callback.py, models/eta_config.py, models/eta_dashboard.py, models/eta_document.py, models/eta_export.py, models/eta_package.py, models/eta_policy.py, models/eta_retrieval.py, models/eta_sync.py, views/eta_views.xml, static/src/js/eta_dashboard.js, static/src/xml/eta_dashboard.xml, i18n/ar.po, i18n/ar_001.po, changelog.d.
+
+a51f7b67 - yahyazakaria22 - 2026-12-15
+Resume incomplete ETA searches and UUID details and show retrieval progress in UTC
+
 - Resume pending invoice and receipt work across short scheduler runs and finish active searches before reopening completed days in the same stream.
 - Narrow unstable receipt replays and restart only the affected invoice interval when ETA repeats a continuation token. Keep archived UUIDs and require full retrieval and details before generation.
 - Show the blocking submission date and saved count on waiting files. Separate hourly progress, receipt segments and packages into tabs with UTC times, keeping Cairo reporting days.

@@ -1,11 +1,9 @@
 """UTC intervals are half-open internally; checkpoints split on milliseconds."""
 from datetime import datetime, time, timedelta, timezone
 
-import pytz
-
 
 TICK = timedelta(milliseconds=1)
-CAIRO = pytz.timezone('Africa/Cairo')
+UTC = timezone.utc
 
 
 def latest_submission_day(today):
@@ -14,14 +12,13 @@ def latest_submission_day(today):
 
 
 def day_bounds(day):
-    # Localize each midnight separately: a Cairo DST day is not always 24 hours.
-    return tuple(CAIRO.localize(datetime.combine(value, time.min)).astimezone(timezone.utc)
-                 for value in (day, day + timedelta(days=1)))
+    start = datetime.combine(day, time.min, tzinfo=UTC)
+    return start, start + timedelta(days=1)
 
 
 def retrieval_cutoff(delay_hours=12, now=None):
-    now = now or datetime.now(timezone.utc)
-    midnight, _end = day_bounds(now.astimezone(CAIRO).date())
+    now = (now or datetime.now(UTC)).astimezone(UTC)
+    midnight, _end = day_bounds(now.date())
     cutoff = min(midnight, now - timedelta(hours=delay_hours))
     return cutoff.replace(microsecond=cutoff.microsecond // 1000 * 1000)
 

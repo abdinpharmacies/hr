@@ -617,6 +617,8 @@ msgid "Received At"
 msgstr "وقت الاستلام"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_invoice__issued_at
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_receipt__issued_at
 msgid "Issued At"
 msgstr "وقت الإصدار"
 
@@ -1365,6 +1367,7 @@ msgstr "يسمح بعملية استرجاع ضريبية واحدة فقط لك
 #. module: ab_tax_eta_archive
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_package__package_id
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__package_ids
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_sync_form
 msgid "Package"
 msgstr "الحزمة"
 
@@ -1768,3 +1771,63 @@ msgstr "التقديمات المحفوظة"
 #: code:addons/ab_tax_eta_archive/static/src/xml/eta_dashboard.xml:0
 msgid "Through"
 msgstr "إلى"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_package.py:0
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "ETA returned a document outside the requested UTC interval."
+msgstr "أعادت مصلحة الضرائب مستندًا خارج النطاق الزمني المطلوب بالتوقيت العالمي المنسق (UTC)."
+
+#. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_sync_form
+msgid "Search"
+msgstr "البحث"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__utc_day
+msgid "UTC submission day"
+msgstr "يوم التقديم بالتوقيت العالمي المنسق (UTC)"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Waiting for UTC submission coverage on %(date)s."
+msgstr "بانتظار اكتمال استرجاع التقديمات ليوم %(date)s بالتوقيت العالمي المنسق (UTC)."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "Choose an active ETA connection and a date on or after its start date."
+msgstr "اختر اتصالًا نشطًا بمصلحة الضرائب وتاريخًا يوافق تاريخ بدء الاتصال أو يليه."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_document.py:0
+msgid "ETA returned a receipt for the opposite direction."
+msgstr "أعادت مصلحة الضرائب إيصالًا في الاتجاه المعاكس للاتجاه المطلوب."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid ""
+"Generate a current, complete ETA file on an active connection before "
+"sending."
+msgstr "أنشئ ملفًا ضريبيًا محدثًا ومكتملًا باستخدام اتصال نشط قبل الإرسال."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__manual_replay_pending
+msgid "Manual Replay Pending"
+msgstr "إعادة البحث اليدوي قيد الانتظار"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_segment__search_round
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__search_round
+msgid "Search Round"
+msgstr "جولة البحث"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__segment_history_ids
+msgid "Segment History"
+msgstr "سجل فترات البحث"

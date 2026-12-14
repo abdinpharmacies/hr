@@ -10,14 +10,14 @@ import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 
-from .eta_policy import (CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, hourly_intervals,
+from .eta_policy import (UTC, TICK, api_stamp, api_inclusive_end, day_bounds, hourly_intervals,
                          latest_submission_day, split_interval)
 from .eta_document import update_eta_document
 from .eta_export import _financial_number
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
                        EtaHttpError, ETA_MAX_RECEIPTS_PER_SEARCH,
                        ETA_INVOICE_SEARCH_DELAY, ETA_RECEIPT_SEARCH_DAYS,
-                       ETA_RECEIPT_SEARCH_DELAY, eta_task_lock)
+                       ETA_RECEIPT_SEARCH_DELAY, eta_failure_message, eta_task_lock)
 
 _logger = logging.getLogger(__name__)
 INVOICE_SEGMENT_ROW_LIMIT = 1000
@@ -51,9 +51,10 @@ class EtaRetrieval(models.Model):
     manual_replay_pending = fields.Boolean(compute='_compute_manual_replay_pending',
                                            store=True, prefetch=False)
     last_error = fields.Text(readonly=True, copy=False)
+    utc_day = fields.Boolean(string='UTC submission day', readonly=True, copy=False)
     hourly_submissions = fields.Json(compute='_compute_hourly_submissions')
 
-    @api.depends('config_id', 'kind', 'direction', 'report_date', 'state', 'item_count', 'checkpoint',
+    @api.depends('config_id', 'kind', 'direction', 'report_date', 'state', 'item_count', 'checkpoint', 'utc_day',
                  'package_ids.imported')
     def _compute_hourly_submissions(self):
         for run in self:
@@ -64,7 +65,7 @@ class EtaRetrieval(models.Model):
                 ('received_at', '>=', start.replace(tzinfo=None)), ('received_at', '<', end.replace(tzinfo=None)),
             ]), ['received_at:hour'], ['__count']))
             # Only expose counts and coverage, never the manager-only pagination tokens.
-            cp = run.sudo().checkpoint or {}
+            cp = (run.sudo().checkpoint or {}) if run.utc_day else {}
             windows = cp.get('windows') or []
             horizon = cp.get('planned_until') or cp.get('covered_until') or ''
             remaining = [(w['start'], w['end']) for w in windows]
@@ -78,7 +79,7 @@ class EtaRetrieval(models.Model):
             rows = []
             for left, right in hourly_intervals(start, end):
                 a, b = api_stamp(left), api_stamp(right)
-                checked = run.state == 'done' or (
+                checked = (run.utc_day and run.state == 'done') or (
                     (cp.get('hourly') or cp.get('hourly_packages')) and b < horizon and
                     not any(lo <= b and hi >= a for lo, hi in remaining))
                 rows.append({'start': left.strftime('%Y-%m-%d %H:%M:%S'),
@@ -101,7 +102,7 @@ class EtaRetrieval(models.Model):
         with eta_task_lock(self.env, 10 if kind == 'invoice' else 11) as acquired:
             if not acquired:
                 return
-            today = datetime.now(CAIRO).date()
+            today = datetime.now(UTC).date()
             deadline = min(time.monotonic() + 25,
                            self.env.context.get('cron_end_time', float('inf')) - 2)
             # Odoo can call us again with a fresh progress record but the same
@@ -125,7 +126,8 @@ class EtaRetrieval(models.Model):
                 (fields.Domain('next_attempt_at', '=', False) | fields.Domain('next_attempt_at', '<=', now)) &
                 (fields.Domain('error_message', '=', False) | fields.Domain('last_run_at', '=', False) |
                  fields.Domain('last_run_at', '<=', now - timedelta(minutes=5))) &
-                (fields.Domain('state', '!=', 'done') | fields.Domain('last_run_at', '=', False) |
+                (fields.Domain('state', '!=', 'done') | fields.Domain('utc_day', '=', False) |
+                 fields.Domain('last_run_at', '=', False) |
                  (fields.Domain('report_date', '>=', today - timedelta(
                      days=ETA_RECEIPT_SEARCH_DAYS if kind == 'receipt' else 14)) &
                   fields.Domain('last_run_at', '<', day_bounds(today)[0].replace(tzinfo=None))) |
@@ -145,15 +147,26 @@ class EtaRetrieval(models.Model):
                             return
                 for config in configs:
                     latest = min(latest_submission_day(today),
-                                 config._retrieval_cutoff().astimezone(CAIRO).date())
+                                 config._retrieval_cutoff().astimezone(UTC).date())
                     if config.start_date <= latest and not self._ensure_run_days(config, latest, kind=kind):
                         return
                 # A refresh makes a completed day partial again. Drain runnable
                 # searches in that stream first, even across short cron callbacks.
-                runs = self.search(eligible & fields.Domain('state', '!=', 'done'),
-                                   order=order, limit=199)
-                refresh_domain = eligible & fields.Domain('state', '=', 'done')
+                complete = fields.Domain('state', '=', 'done') & fields.Domain('utc_day', '=', True)
+                unfinished = eligible & ~complete
+                runs = self.search(unfinished, order=order, limit=199)
+                refresh_domain = eligible & complete
                 recent = today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS)
+                if kind == 'receipt':
+                    # A year of historical packages can fill the entire candidate
+                    # list. Reserve a turn for each API, rotating within each by
+                    # last attempt so recent searches do not age out in the queue.
+                    search_days = fields.Domain('report_date', '>=', recent)
+                    search = self.search(unfinished & search_days, order=order, limit=1)
+                    package = self.search(unfinished & ~search_days, order=order, limit=1)
+                    runs = search | package | runs
+                    if package:
+                        refresh_domain &= search_days
                 busy = {(run.config_id.id, run.direction) for run in runs
                         if not run.error_message and (kind == 'invoice' or run.report_date >= recent)}
                 for config_id, direction in busy:
@@ -246,11 +259,12 @@ class EtaRetrieval(models.Model):
         if not self.try_lock_for_update():
             raise UserError(_('Retrieval is busy. Try again after the current step.'))
         self.invalidate_recordset()
-        today = datetime.now(CAIRO).date()
+        today = datetime.now(UTC).date()
         if (self.kind != 'receipt' or not self.config_id.active or
                 not max(self.config_id.start_date, today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS))
                 <= self.report_date <= latest_submission_day(today)):
             raise UserError(_('Choose a recent receipt submission day on an active connection.'))
+        self._begin_utc_day()
         previous = self.checkpoint or {}
         if not previous.get('manual_rescan'):
             start, _end = day_bounds(self.report_date)
@@ -266,6 +280,8 @@ class EtaRetrieval(models.Model):
 
     def action_retry(self):
         self.check_access('write')
+        if any(not run.config_id.active or run.report_date < run.config_id.start_date for run in self):
+            raise UserError(_('Choose an active ETA connection and a date on or after its start date.'))
         if len(self) == 1 and self.kind == 'receipt' and self.manual_replay_pending:
             # Fetch Day Again already handed this checkpoint to the receipt cron.
             self.env.ref('ab_tax_eta_archive.cron_eta_sync_receipts')._trigger(at=self.next_attempt_at or None)
@@ -324,7 +340,7 @@ class EtaRetrieval(models.Model):
             except (requests.RequestException, UserError, ValueError, KeyError, TypeError) as exc:
                 # Page writes and its checkpoint roll back together. Earlier pages
                 # remain committed; retry starts at this exact page/window.
-                message = (self._checkpoint_label() + '\n' + str(exc))[:2000]
+                message = (self._checkpoint_label() + '\n' + eta_failure_message(exc))[:2000]
                 self.write({'state': 'partial' if self.checkpoint or self.item_count else 'error',
                             'last_run_at': fields.Datetime.now(), 'completed_at': False,
                             'error_message': message, 'last_error': message})
@@ -365,8 +381,10 @@ class EtaRetrieval(models.Model):
     def _checkpoint_label(self):
         queue = (self.checkpoint or {}).get('windows') or []
         if not queue:
-            part = self.package_ids.filtered(lambda row: row.state != 'split' and not row.imported).sorted(
-                'start_at', reverse=True)[:1]
+            parts = self.package_ids
+            current = max(parts.mapped('retrieval_round'), default=0)
+            part = parts.filtered(lambda row: row.retrieval_round == current and
+                                  row.state != 'split' and not row.imported).sorted('start_at')[:1]
             if part:
                 return 'package=%s window=%s/%s imported=%s' % (
                     part.package_id or 'not-requested', part.start_at, part.end_at, part.import_offset)
@@ -440,14 +458,46 @@ class EtaRetrieval(models.Model):
                         parent['start'], parent['end'], parent.get('page', 1),
                         parent.get('total'), observed_total, self.item_count)
 
+    def _begin_utc_day(self):
+        """Align the two issue-date boundaries touched by this stream's first UTC run."""
+        if self.utc_day:
+            return
+        model = self.env['ab_tax_eta_archive_' + self.kind]
+        scope = (fields.Domain('config_id', '=', self.config_id.id) &
+                 fields.Domain('direction', '=', self.direction))
+        affected = set()
+        for day in (self.report_date, self.report_date + timedelta(days=1)):
+            midnight = fields.Datetime.to_datetime(day)
+            # Only the previous UTC evening could have crossed Cairo midnight.
+            rows = model.search(scope & fields.Domain('report_date', '=', day) &
+                                fields.Domain('issued_at', '>=', midnight - timedelta(days=1)) &
+                                fields.Domain('issued_at', '<', midnight))
+            if rows:
+                previous = day - timedelta(days=1)
+                rows.write({'report_date': previous})
+                affected.update((day, previous))
+        exports = self.env['ab_tax_eta_archive_export']
+        for day in sorted(affected):
+            if day >= self.config_id.start_date:
+                exports._queue_generation(self.config_id, day, self.kind, self.direction)
+        # Old search tokens and package IDs only cover the original filters.
+        # Keep them for audit, but never count their windows as UTC coverage.
+        values = {'utc_day': True, 'next_receipt_window_at': False,
+                  'item_count': self._saved_submission_count()}
+        if self.checkpoint:
+            values['checkpoint'] = {'previous': self.checkpoint,
+                                    'manual_rescan': bool(self.checkpoint.get('manual_rescan'))}
+        self.write(values)
+
     def _retrieve(self, auth_cache=None):
         self.ensure_one()
         start, full_end = day_bounds(self.report_date)
         cutoff = self.config_id._retrieval_cutoff()
         end = min(full_end, cutoff)
-        today = datetime.now(CAIRO).date()
+        today = datetime.now(UTC).date()
         if self.report_date > latest_submission_day(today) or start >= end:
             return None
+        self._begin_utc_day()
         if self.kind == 'receipt' and self.report_date < today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS):
             # Do not start a historical package until its entire day is eligible.
             if full_end > cutoff:
@@ -649,7 +699,7 @@ class EtaRetrieval(models.Model):
                     self.checkpoint = checkpoint
                     return None
                 raise ValidationError('%s received_at=%s' % (
-                    _('ETA returned a document outside the requested Cairo date.'), timestamp.isoformat()))
+                    _('ETA returned a document outside the requested UTC interval.'), timestamp.isoformat()))
             if not inside and not (win.get('whole_seconds') or win.get('replay_unit')):
                 windows[0] = {'start': win['start'], 'end': win['end'], 'whole_seconds': True}
                 self.checkpoint = checkpoint

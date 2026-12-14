@@ -27,15 +27,17 @@ class EtaCallback(http.Controller):
             return request.make_json_response({'rin': config.taxpayer_rin.strip()})
         messages = payload.get('message')
         if (payload.get('type') != 'ReceiptPackageDownloadReady' or
-                not isinstance(messages, list) or len(messages) > 100 or
-                payload.get('count') != len(messages) or
-                any(not isinstance(item, dict) or not isinstance(item.get('PackageId'), (str, int))
+                not isinstance(messages, list) or not 1 <= len(messages) <= 100 or
+                type(payload.get('count')) is not int or payload['count'] != len(messages) or
+                any(not isinstance(item, dict) or item.get('type') != 'receipt-package-ready' or
+                    type(item.get('PackageId')) not in (str, int) or not str(item['PackageId']).strip()
                     for item in messages)):
             return request.make_json_response({'error': 'Invalid package notification'}, status=400)
         packages = request.env['ab_tax_eta_archive_package'].sudo().search([
             ('sync_id.config_id', '=', config.id),
             ('package_id', 'in', [str(item['PackageId']) for item in messages]),
             ('notified_at', '=', False),
+            ('imported', '=', False),
         ])
         packages.write({'notified_at': fields.Datetime.now()})
         # Notification data never becomes archived tax data. The cron downloads

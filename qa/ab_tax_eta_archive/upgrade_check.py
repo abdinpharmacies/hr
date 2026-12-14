@@ -4,7 +4,7 @@ import json
 import os
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from odoo.addons.ab_tax_eta_archive.models.eta_policy import CAIRO, day_bounds, api_stamp
+from odoo.addons.ab_tax_eta_archive.models.eta_policy import UTC, day_bounds, api_stamp
 
 assert env.cr.dbname == 'eta_review_20261125', 'Use the isolated review database only'
 snapshot_path = Path('qa/ab_tax_eta_archive/upgrade_snapshot.json')
@@ -12,7 +12,7 @@ phase = os.environ.get('ETA_QA_PHASE', 'check')
 config = env['ab_tax_eta_archive_config'].with_context(active_test=False).search([
     ('name', '=', 'Upgrade preservation fixture')])
 if phase == 'prepare' and not config:
-    day = datetime.now(CAIRO).date() - timedelta(days=10)
+    day = datetime.now(UTC).date() - timedelta(days=10)
     config = env['ab_tax_eta_archive_config'].create({
         'name': 'Upgrade preservation fixture', 'active': False, 'start_date': day})
     stamp = api_stamp(day_bounds(day)[0] + timedelta(hours=1))

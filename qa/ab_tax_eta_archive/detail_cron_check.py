@@ -4,10 +4,10 @@ from datetime import datetime, timedelta
 from unittest.mock import patch
 
 import requests
-from odoo.addons.ab_tax_eta_archive.models.eta_policy import CAIRO, api_stamp, day_bounds
+from odoo.addons.ab_tax_eta_archive.models.eta_policy import UTC, api_stamp, day_bounds
 
 assert env.cr.dbname == 'eta_review_20261125'
-today = datetime.now(CAIRO).date()
+today = datetime.now(UTC).date()
 day = today - timedelta(days=3)
 config = env['ab_tax_eta_archive_config'].create({
     'name': 'Receipt detail cron fairness fixture', 'start_date': day, 'safety_delay_hours': 0,
@@ -15,7 +15,7 @@ config = env['ab_tax_eta_archive_config'].create({
 exports = env['ab_tax_eta_archive_export']
 try:
     env['ab_tax_eta_archive_sync'].create([
-        {'config_id': config.id, 'report_date': covered, 'kind': kind, 'direction': direction, 'state': 'done'}
+        {'config_id': config.id, 'report_date': covered, 'kind': kind, 'direction': direction, 'state': 'done', 'utc_day': True}
         for covered in (day, day + timedelta(days=1), day + timedelta(days=2))
         for kind in ('invoice', 'receipt') for direction in ('sent', 'received')])
     documents = {}

@@ -18,7 +18,6 @@ ETA_MAX_RECEIPTS_PER_SEARCH = 3000
 ETA_INVOICE_SEARCH_DELAY = 2.1
 ETA_RECEIPT_SEARCH_DELAY = 0.6
 ETA_RECEIPT_SEARCH_DAYS = 29
-ETA_HISTORICAL_RECEIPT_PACKAGES_ENABLED = True
 
 
 @contextmanager
@@ -49,6 +48,13 @@ class EtaHttpError(UserError):
     def __init__(self, message, status_code):
         super().__init__(message)
         self.status_code = status_code
+
+
+def eta_failure_message(exc):
+    # Transport exceptions may include a full URL with credentials or page tokens.
+    if isinstance(exc, requests.RequestException):
+        return '%s (%s)' % (_('ETA request exhausted its retries.'), type(exc).__name__)
+    return str(exc)
 
 
 def eta_error_codes(payload):
@@ -112,11 +118,11 @@ class EtaSync(models.Model):
                              required=True, default='pending')
     item_count = fields.Integer(readonly=True)
     issue_day_rows = fields.Integer(string='Issue-Day Saved Rows',
-                                    compute='_compute_issue_day_coverage', compute_sudo=True)
+                                    compute='_compute_issue_day_coverage')
     issue_day_uuid_ready = fields.Integer(string='Issue-Day UUID Details Ready',
-                                          compute='_compute_issue_day_coverage', compute_sudo=True)
+                                          compute='_compute_issue_day_coverage')
     issue_day_uuid_pending = fields.Integer(string='Issue-Day UUID Details Pending',
-                                            compute='_compute_issue_day_coverage', compute_sudo=True)
+                                            compute='_compute_issue_day_coverage')
     last_run_at = fields.Datetime(readonly=True)
     error_message = fields.Text(readonly=True)
     next_receipt_window_at = fields.Datetime(readonly=True)
@@ -139,6 +145,7 @@ class EtaSync(models.Model):
         'Only one ETA retrieval is allowed for each day and stream.')
 
     @api.depends('config_id', 'report_date', 'kind', 'direction')
+    @api.depends_context('uid')
     def _compute_issue_day_coverage(self):
         for run in self:
             run.issue_day_rows = 0
@@ -160,9 +167,11 @@ class EtaSync(models.Model):
             for config, day, direction, count in model._read_group(domain, groupby, ['__count']):
                 for run in by_key.get((config.id, day, direction), []):
                     run.issue_day_rows = count
-            ready_domain = (domain & fields.Domain('detail_json', '!=', False) &
+            # Only inspect protected detail presence for rows visible to this user.
+            visible = fields.Domain('id', 'in', model._search(domain)) if not self.env.su else domain
+            ready_domain = (visible & fields.Domain('detail_json', '!=', False) &
                             fields.Domain('detail_json', '!=', ''))
-            for config, day, direction, count in model._read_group(
+            for config, day, direction, count in model.sudo()._read_group(
                     ready_domain, groupby, ['__count']):
                 for run in by_key.get((config.id, day, direction), []):
                     run.issue_day_uuid_ready = count
@@ -185,7 +194,7 @@ class EtaSync(models.Model):
                     if (day, stream_kind, direction) not in known:
                         missing.append({
                             'config_id': config.id, 'report_date': day,
-                            'kind': stream_kind, 'direction': direction,
+                            'kind': stream_kind, 'direction': direction, 'utc_day': True,
                         })
             day += timedelta(days=1)
         for offset in range(0, len(missing), 200):
@@ -281,7 +290,7 @@ class EtaSync(models.Model):
                 rate_config._reserve_detail_request(endpoint, deadline or float('inf'))
             request_timeout = timeout
             if deadline is not None:
-                remaining = deadline - time.monotonic()
+                remaining = deadline - time.monotonic() - (search_delay if search_owner is not None else 0)
                 if remaining <= 1:
                     raise EtaRequestDeferred()
                 if isinstance(timeout, tuple):
@@ -360,15 +369,18 @@ class EtaSync(models.Model):
                             (error_detail if isinstance(error_detail, str) else None))
                     message = str(error.get('message') or detail.get('message') or '').lower()
                     if 'page' in message and 'size' in message and 'receipts/search' in url:
+                        response.close()
                         raise EtaPageSizeError()
                     oversized_query = (code == 'ValidationError' and
                                        'query will return approximately' in message and
                                        'should be under' in message and
                                        'documents' in message)
                     if allow_search_limit and (code == 'OperationExceedsLimit' or oversized_query):
+                        response.close()
                         raise EtaSearchLimit()
                     if (allow_no_result and code == 'InvalidInput' and
                             'criteria does not return any results' in message):
+                        response.close()
                         raise EtaSearchNoResult()
             if response.status_code == 404 and allow_no_result:
                 try:
@@ -382,6 +394,7 @@ class EtaSync(models.Model):
                     message = str(error.get('message') or '').lower()
                     if (error.get('code') == 'NotFound' and
                             (error.get('target') == 'NoResult' or 'no data found' in message)):
+                        response.close()
                         raise EtaSearchNoResult()
             try:
                 response.raise_for_status()
@@ -430,7 +443,7 @@ class EtaReceiptPackage(models.Model):
     state = fields.Selection([('pending', 'Pending'), ('split', 'Split'), ('done', 'Done')],
                              required=True, default='pending')
     item_count = fields.Integer(readonly=True)
-    payload_json = fields.Text(readonly=True, groups='ab_tax_eta_archive.group_eta_manager')
+    payload_json = fields.Text(readonly=True, prefetch=False, groups='ab_tax_eta_archive.group_eta_manager')
 
     _unique_window = models.Constraint(
         'UNIQUE(sync_id, retrieval_round, start_at, end_at)',

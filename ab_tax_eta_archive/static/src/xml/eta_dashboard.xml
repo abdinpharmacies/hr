@@ -9,8 +9,8 @@
                         <td><bdi dir="ltr" t-esc="hour.start"/></td><td><bdi dir="ltr" t-esc="hour.end"/></td>
                         <td t-esc="hour.count"/>
                         <td>
-                            <span t-if="hour.checked" class="badge text-bg-success">Done</span>
-                            <span t-else="" class="badge text-bg-warning">Pending</span>
+                            <span t-if="hour.checked" class="fw-bold text-success">Done</span>
+                            <span t-else="" class="fw-bold text-warning">Pending</span>
                         </td>
                     </tr>
                 </tbody>
@@ -174,7 +174,7 @@
                         </div>
                         <div t-if="!posDevices.length" class="ab_eta_empty" t-esc="labels.noPos"/>
                         <div t-else="" class="ab_eta_pos__list">
-                            <t t-foreach="posDevices" t-as="device" t-key="device.label">
+                            <t t-foreach="posDevices" t-as="device" t-key="device.serial || 0">
                                 <div class="ab_eta_pos__row">
                                     <span t-esc="device.label"/>
                                     <div class="ab_eta_pos__track"><div t-att-style="'width: ' + device.width + '%'"/></div>

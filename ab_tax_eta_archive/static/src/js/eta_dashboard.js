@@ -118,11 +118,11 @@ class EtaDashboard extends Component {
     }
 
     formatAmount(value) {
-        return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 3 }).format(value || 0);
+        return new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 5 }).format(value || 0);
     }
 
     formatServerDateTime(value) {
-        return value ? new Date(value.replace(" ", "T") + "Z").toLocaleString() : this.labels.noneYet;
+        return value ? `${value} UTC` : this.labels.noneYet;
     }
 
     streamLabel(error) {
@@ -168,11 +168,11 @@ class EtaDashboard extends Component {
 
     openList(model, name) {
         const domain = [
-            ["report_date", ">=", this.state.dateFrom],
-            ["report_date", "<=", this.state.dateTo],
+            ["report_date", ">=", this.state.data.period.from],
+            ["report_date", "<=", this.state.data.period.to],
         ];
-        if (this.state.configId) {
-            domain.push(["config_id", "=", Number(this.state.configId)]);
+        if (this.state.data.config_id) {
+            domain.push(["config_id", "=", this.state.data.config_id]);
         }
         this.action.doAction({
             type: "ir.actions.act_window",
