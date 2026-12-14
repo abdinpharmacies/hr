@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
 import {Component, onMounted, onWillDestroy, onWillStart, useState} from "@odoo/owl";
+import {PurchaseReceiptTable} from "@ab_sales/pos/purchase_receipt_dialog";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
@@ -59,7 +60,7 @@ export class PendingTransferReceipt extends Component {
 
 class PendingStock extends Component {
     static template = "ab_transfer.PendingStock";
-    static components = {PendingTransferReceipt};
+    static components = {PendingTransferReceipt, PurchaseReceiptTable};
     static props = {
         storeId: {type: Number, optional: true},
         sessionToken: {type: String, optional: true},

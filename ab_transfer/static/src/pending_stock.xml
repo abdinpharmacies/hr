@@ -30,7 +30,7 @@
         </xpath>
     </t>
     <t t-name="ab_transfer.PendingStock">
-        <section class="container-fluid p-3">
+        <section t-att-class="props.storeId ? '' : 'container-fluid p-3'">
             <div class="d-flex align-items-center gap-2 mb-3">
                 <h3 t-if="!props.storeId" class="mb-0">Pending Stock</h3>
                 <select t-if="!props.storeId" class="form-select w-auto" aria-label="Store"
@@ -44,42 +44,43 @@
             </div>
             <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
             <p t-if="!s.stores.length and !s.busy">No authorized stores are available.</p>
-            <div t-if="s.confirmation" class="alert alert-info">
-                <strong t-if="s.confirmation.reject">Reject Purchase</strong>
-                <strong t-else="">Confirm Purchase Receipt</strong>:
-                <span t-esc="s.confirmation.row.invoice"/>
-                <label t-if="s.confirmation.reject" class="d-block my-2">
-                    Reason for rejection
-                    <textarea class="form-control" rows="3" required="required" t-model="s.confirmation.reason"
-                              t-att-disabled="s.busy"/>
-                </label>
-                <button type="button" t-att-class="s.confirmation.reject ? 'btn btn-danger mx-2' : 'btn btn-primary mx-2'"
-                        t-att-disabled="s.busy || (s.confirmation.reject &amp;&amp; !s.confirmation.reason.trim())"
-                        t-on-click="confirm">Confirm</button>
-                <button type="button" class="btn btn-secondary" t-att-disabled="s.busy"
-                        t-on-click="() => s.confirmation = null">Back</button>
-            </div>
-            <section t-foreach="s.groups" t-as="group" t-key="group.store.id" class="border rounded p-3 mb-3">
+            <section t-foreach="s.groups" t-as="group" t-key="group.store.id"
+                     t-att-class="props.storeId ? '' : 'border rounded p-3 mb-3'">
                 <h4 t-if="group.store.name" t-esc="group.store.name"/>
                 <t t-set="purchase" t-value="group.pages.purchase"/>
                 <t t-if="purchase?.enabled || purchase?.error">
                     <h5>Purchase Receipts</h5>
                     <div t-if="purchase.error" class="alert alert-warning" role="alert" t-esc="purchase.error"/>
                     <p t-if="purchase.enabled and !purchase.rows.length">No pending purchase receipts.</p>
-                    <article t-foreach="purchase.rows || []" t-as="row" t-key="row.key" class="border-top py-2">
-                        <strong t-esc="row.invoice"/> · <span t-esc="row.supplier"/>
-                        <ul class="mb-2">
-                            <li t-foreach="row.lines" t-as="item" t-key="item.line_ref">
-                                <t t-esc="item.product"/> · #<t t-esc="item.batch"/> · +<t t-esc="item.pieces"/>
-                            </li>
-                        </ul>
-                        <button t-if="purchase.rights.approve" type="button" class="btn btn-outline-primary"
-                                t-att-disabled="s.busy"
-                                t-on-click="() => s.confirmation = {store: group.store, row}">Receive Purchase</button>
-                        <button t-if="purchase.rights.approve" type="button" class="btn btn-outline-danger ms-2"
-                                t-att-disabled="s.busy"
-                                t-on-click="() => s.confirmation = {store: group.store, row, reject: true, reason: ''}">Reject Purchase</button>
-                    </article>
+                    <PurchaseReceiptTable t-foreach="purchase.rows || []" t-as="row" t-key="row.key"
+                                          receipt="row" invoiceDate="row.invoice_date">
+                        <t t-if="purchase.rights.approve">
+                            <div t-if="s.confirmation?.row.key === row.key &amp;&amp; s.confirmation.store.id === group.store.id"
+                                 class="w-100 border-top pt-3" role="group">
+                                <strong t-if="s.confirmation.reject">Reject Purchase</strong>
+                                <strong t-else="">Confirm Purchase Receipt</strong>
+                                <span class="ms-2" t-esc="row.invoice"/>
+                                <label t-if="s.confirmation.reject" class="d-block mt-2">
+                                    Reason for rejection
+                                    <textarea class="form-control mt-1" rows="2" required="required"
+                                              t-model="s.confirmation.reason" t-att-disabled="s.busy"/>
+                                </label>
+                                <div class="d-flex gap-2 justify-content-end mt-2">
+                                    <button type="button" class="btn btn-secondary" t-att-disabled="s.busy"
+                                            t-on-click="() => s.confirmation = null">Back</button>
+                                    <button type="button" t-att-class="s.confirmation.reject ? 'btn btn-danger' : 'btn btn-primary'"
+                                            t-att-disabled="s.busy || (s.confirmation.reject &amp;&amp; !s.confirmation.reason.trim())"
+                                            t-on-click="confirm">Confirm</button>
+                                </div>
+                            </div>
+                            <div t-else="" class="d-flex flex-wrap gap-2">
+                                <button type="button" class="btn btn-outline-danger" t-att-disabled="s.busy || !!s.confirmation"
+                                        t-on-click="() => s.confirmation = {store: group.store, row, reject: true, reason: ''}">Reject Purchase</button>
+                                <button type="button" class="btn btn-primary" t-att-disabled="s.busy || !!s.confirmation"
+                                        t-on-click="() => s.confirmation = {store: group.store, row}">Receive Purchase</button>
+                            </div>
+                        </t>
+                    </PurchaseReceiptTable>
                     <button t-if="purchase.next" type="button" class="btn btn-link" t-att-disabled="s.busy"
                             t-on-click="() => this.more(group, 'purchase')">More Purchase Receipts</button>
                 </t>
