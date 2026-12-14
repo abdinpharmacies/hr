@@ -161,6 +161,8 @@ class AbdinPurchaseDetails(models.Model):
                         reason=str(error))}}
                 self.price = product_last_purchase.price * ratio
                 self.purchase_price = product_last_purchase.purchase_price * ratio
+            else:
+                self.purchase_price = self.product_id.default_cost
 
     def _purchase_unit_values(self, values):
         source = self.env['ab_product_source'].browse(values.get('source_id')) if values.get('source_id') else self.source_id
