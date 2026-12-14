@@ -40,9 +40,10 @@ class AbSalesHrPosApi(models.TransientModel):
         self._require_internal_user()
         Store = self.env["ab_store"].sudo()
         base_stores = Store.search(self._allowed_service_store_domain(), order="name, id")
-        eligible_ids = set(self.env['ab_sales_header'].with_context(
-            ab_pos_session_token=False)._get_allowed_store_ids())
-        replica_stores = base_stores.filtered(lambda store: store.id in eligible_ids)
+        replica_db = self.env['ab_replica_db'].sudo().get_current_from_config()
+        replica_store_ids = set(replica_db.allowed_sales_store_ids.ids) if replica_db else set()
+        replica_stores = base_stores.filtered(
+            lambda store: store.id in replica_store_ids) if replica_store_ids else base_stores
         stores = replica_stores
         profile = profile.sudo().exists()[:1] if profile else self.env["ab_employee_access"]
         profile_store_ids = set()
