@@ -137,6 +137,9 @@ class PurchaseNoticeLine(models.Model):
     @api.depends('product_id', 'source_id', 'uom_id', 'available_bonus', 'header_id.purchase_header_id.store_id')
     def _compute_invoice_available_qty(self):
         for rec in self:
+            if not rec.source_id:
+                rec.available_qty = 0.0
+                continue
             store = rec.header_id.purchase_header_id.store_id
             if self.env['ab_purchase_header']._uses_store_ledger(store):
                 moves = self.env['ab_inventory'].sudo().search([
