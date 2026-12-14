@@ -502,7 +502,9 @@ class EtaExport(models.Model):
         today = now.date()
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
-        if time.monotonic() >= deadline:
+        # Do not rotate past a date or clear remaining work when this callback
+        # cannot fit even the first UUID request in the current cron slice.
+        if time.monotonic() + 1 >= deadline:
             if self.env.context.get('cron_id'):
                 self.env['ir.cron']._commit_progress(remaining=1)
             return
@@ -796,10 +798,13 @@ class EtaExport(models.Model):
             if not run:
                 return _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day)
             if run.state != 'done':
+                if not run.error_message and not run.next_attempt_at:
+                    return _('Retrieval %(date)s: %(state)s. Saved submissions: %(count)s.',
+                             date=day, state=labels[run.state], count=run.item_count)
+                retry = run.next_attempt_at or (run.last_run_at and run.last_run_at + timedelta(minutes=5))
                 return _('Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s',
                          date=day, state=labels[run.state],
-                         retry=run.next_attempt_at or run.last_run_at and
-                         run.last_run_at + timedelta(minutes=5) or _('Pending'),
+                         retry=f'{retry} UTC' if retry else _('Pending'),
                          error=run.error_message or '')
             day += timedelta(days=1)
         return _('The ETA retrieval for this file must finish before sending.')
@@ -974,7 +979,7 @@ class EtaExport(models.Model):
             except EtaRequestDeferred:
                 resume_at = max(time.time() + 5,
                                 (rate_config.request_schedule or {}).get(kind + '_raw', 0))
-                self._wake_detail_cron(kind, at=datetime.utcfromtimestamp(resume_at))
+                self._wake_detail_cron(kind, at=datetime.fromtimestamp(resume_at, pytz.utc).replace(tzinfo=None))
                 break
             except (UserError, ValueError, requests.RequestException) as exc:
                 record.write({'detail_error': str(exc)[:500],

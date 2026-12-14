@@ -592,6 +592,99 @@ class EtaArchiveTests(unittest.TestCase):
             self.sync._cron_sync('receipt')
         self.assertEqual(len(runs.filtered('search_round')), 1)
 
+    def test_short_callbacks_finish_open_days_before_rechecking_completed_days(self):
+        for kind, page in [('receipt', self.receipt_page([], 0)), ('invoice', self.invoice_page([]))]:
+            run = self.run_day(kind, age=4)
+            old = self.run_day(kind, age=5)
+            old.write({'state': 'done', 'last_run_at': fields.Datetime.now() - timedelta(days=2)})
+            with patch.object(type(run), '_ensure_run_days', return_value=True), \
+                 patch.object(type(run), '_request', return_value=page) as request:
+                for _turn in range(12):
+                    limit = request.call_count + 2
+                    clock = lambda: 0 if request.call_count < limit else 30
+                    with patch('odoo.addons.ab_tax_eta_archive.models.eta_retrieval.time.monotonic', clock):
+                        self.sync._cron_sync(kind)
+                    self.assertEqual(old.state, 'done')
+                self.assertEqual(run.state, 'done')
+                self.assertEqual(request.call_count, 24)
+
+    def test_exhausted_cron_callback_preserves_pending_work(self):
+        for kind in ('receipt', 'invoice'):
+            ctx = {'cron_id': 1, 'cron_end_time': time.monotonic() + 2.5}
+            with patch.object(type(self.env['ir.cron']), '_commit_progress') as progress, \
+                 patch.object(type(self.sync), '_request') as request:
+                self.sync.with_context(**ctx)._cron_sync(kind)
+                progress.assert_called_once_with(remaining=1)
+                progress.reset_mock()
+                self.exports.with_context(**ctx)._fetch_details_batch(kind)
+                progress.assert_called_once_with(remaining=1)
+                request.assert_not_called()
+
+    def test_utc_hourly_counts_do_not_duplicate_split_segments(self):
+        run = self.run_day('receipt')
+        start, end = day_bounds(run.report_date)
+        middle = start + timedelta(minutes=30)
+        following = start + timedelta(hours=1)
+        run.checkpoint = {'hourly': True, 'planned_until': api_stamp(end), 'windows': [
+            {'start': api_stamp(start), 'end': api_stamp(middle - TICK)},
+            {'start': api_stamp(middle), 'end': api_stamp(following - TICK)},
+            {'start': api_stamp(following), 'end': api_stamp(end - TICK)}]}
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([self.item(run, 'early')], 1),
+                self.receipt_page([self.item(run, 'late', api_stamp(middle))], 1)]):
+            run._attempt()
+            run._attempt()
+        hours = run.with_context(tz='Asia/Riyadh').hourly_submissions
+        self.assertEqual(hours[0]['start'], start.strftime('%Y-%m-%d %H:%M:%S'))
+        self.assertEqual(len(hours), len(set(row['start'] for row in hours)))
+        self.assertEqual(sum(row['count'] for row in hours), 2)
+        self.assertEqual(hours[0]['count'], 2)
+        self.assertTrue(hours[0]['checked'])
+        self.assertFalse(hours[1]['checked'])
+        self.assertEqual(len(run.segment_ids), 2)
+
+    def test_unstable_minute_replay_resumes_exact_ranges_then_generates(self):
+        run = self.run_day('receipt', age=1)
+        _start, end = day_bounds(run.report_date)
+        gap = end - timedelta(minutes=1)
+        run.write({'state': 'partial', 'checkpoint': {'hourly': True, 'windows': [
+            {'start': api_stamp(gap), 'end': api_stamp(end - TICK), 'replay_unit': 'minute',
+             'page': 2, 'count': 100, 'total': 150}]}})
+        self.exports._ensure_files(self.config, run.report_date)
+        report = self.exports._latest_day_files(self.config, run.report_date)['sent_receipt']
+        self.assertEqual(report.generation_state, 'waiting')
+        item = self.item(run, 'saved', api_stamp(gap))
+        with patch.object(type(run), '_request', side_effect=[
+                self.receipt_page([], 151), self.receipt_page([item], 1), self.receipt_page([], 0)]):
+            self.assertTrue(run._attempt())
+            self.assertEqual(len(run.checkpoint['windows']), 2)
+            self.assertTrue(run._attempt())
+            self.assertEqual(run.state, 'partial')
+            self.assertTrue(run._attempt())
+        self.assertEqual(run.state, 'done')
+        self.exports._ensure_files(self.config, run.report_date)
+        self.assertEqual(report.generation_state, 'details')
+        with patch.object(type(run), '_request', return_value={'receipt': {
+                'uuid': 'saved', 'seller': {}, 'documentType': {}, 'itemData': [], 'totalAmount': 10}}):
+            report.action_fetch_details()
+        self.assertEqual(report.generation_state, 'ready')
+        self.assertTrue(report._valid_file_content(1))
+
+    def test_cyclic_invoice_token_splits_only_unfinished_hour(self):
+        run = self.run_day()
+        item = self.item(run, 'invoice')
+        with patch.object(type(run), '_request', side_effect=[
+                self.invoice_page([item], 'loop'), self.invoice_page([], 'loop'),
+                self.invoice_page([item]), self.invoice_page([])]) as request:
+            run._attempt()
+            run._attempt()
+            self.assertEqual(len(run.checkpoint['windows']), 25)
+            run._attempt()
+            self.assertNotIn('continuationToken', request.call_args.kwargs['params'])
+            run._attempt()
+        self.finish_empty_hours(run)
+        self.assertEqual(run.item_count, 1)
+
     def test_safety_cutoff_partial_then_resume(self):
         run = self.run_day(age=1)
         start, end = day_bounds(run.report_date)
@@ -1038,6 +1131,9 @@ class EtaArchiveTests(unittest.TestCase):
             filter_lang=['ar_001'],overwrite=True)
         action=self.env.ref('ab_tax_eta_archive.action_eta_sync')
         self.assertNotEqual(action.with_context(lang='ar_001').name,action.with_context(lang='en_US').name)
+        view = self.env.ref('ab_tax_eta_archive.view_eta_sync_form')
+        self.assertIn('Hourly submissions (UTC)', view.with_context(lang='en_US').arch_db)
+        self.assertIn('التقديمات بالساعة (UTC)', view.with_context(lang='ar_001').arch_db)
         descriptions=self.config.with_context(lang='ar_001').fields_get(['safety_delay_hours'])
         self.assertEqual(descriptions['safety_delay_hours']['string'],'مهلة الأمان بالساعات')
         file_labels=self.exports.with_context(lang='ar_001').fields_get(['file_verified_rows'])

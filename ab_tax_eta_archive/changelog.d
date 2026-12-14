@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Resume pending invoice and receipt work across short scheduler runs and finish active searches before reopening completed days in the same stream.
+- Narrow unstable receipt replays and restart only the affected invoice interval when ETA repeats a continuation token. Keep archived UUIDs and require full retrieval and details before generation.
+- Show the blocking submission date and saved count on waiting files. Separate hourly progress, receipt segments and packages into tabs with UTC times, keeping Cairo reporting days.
+
+Files changed: __manifest__.py, models/eta_retrieval.py, models/eta_export.py, views/eta_views.xml, static/src/js/eta_window_datetime.js, static/src/xml/eta_dashboard.xml, static/src/scss/eta_dashboard.scss, i18n/ar.po, i18n/ar_001.po, changelog.d.
+
+8c65c280 - yahyazakaria22 - 2026-12-12
+Let later ETA receipt hours progress while unstable intervals retry
+
 - Give later receipt hours a turn when a shorter interval returns inconsistent pages. Keep the day partial until every gap is checked.
 - Fetch up to three consecutive receipt pages before rotating to other waiting days.
 

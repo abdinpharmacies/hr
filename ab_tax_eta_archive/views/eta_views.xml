@@ -264,8 +264,8 @@
                 <field name="issue_day_uuid_ready"/>
                 <field name="issue_day_uuid_pending"/>
                 <field name="next_receipt_window_at" widget="ab_eta_window_datetime" optional="show"/>
-                <field name="last_run_at"/>
-                <field name="next_attempt_at" optional="show"/>
+                <field name="last_run_at" widget="ab_eta_window_datetime"/>
+                <field name="next_attempt_at" widget="ab_eta_window_datetime" optional="show"/>
                 <field name="error_message"/>
                 <button name="action_retry" type="object" string="Retry" groups="ab_tax_eta_archive.group_eta_manager"/>
             </list>
@@ -282,48 +282,62 @@
                 </header>
                 <sheet>
                     <group>
-                        <field name="config_id"/>
-                        <field name="report_date"/>
-                        <field name="kind"/>
-                        <field name="direction"/>
-                        <field name="state"/>
-                        <field name="item_count"/>
-                        <field name="issue_day_rows"/>
-                        <field name="issue_day_uuid_ready"/>
-                        <field name="issue_day_uuid_pending"/>
-                        <field name="next_receipt_window_at" widget="ab_eta_window_datetime" invisible="kind != 'receipt'"/>
-                        <field name="last_run_at"/>
-                        <field name="error_message"/>
-                        <field name="last_error"/>
-                        <field name="completed_at"/>
-                        <field name="next_attempt_at"/>
-                    </group>
-                    <separator string="Hourly submissions (Cairo)"/>
-                    <field name="hourly_submissions" widget="ab_eta_hourly_submissions" readonly="1"/>
-                    <field name="segment_ids" readonly="1" invisible="kind != 'receipt'">
-                        <list string="Receipt Segments" create="0" delete="0" edit="0">
-                            <field name="start_at" widget="ab_eta_window_datetime"/>
-                            <field name="end_at" widget="ab_eta_window_datetime"/>
+                        <group>
+                            <field name="config_id"/>
+                            <field name="report_date"/>
+                            <field name="kind"/>
+                            <field name="direction"/>
                             <field name="state"/>
                             <field name="item_count"/>
-                            <field name="last_receipt_at" widget="ab_eta_window_datetime"/>
-                            <field name="last_receipt_uuid"/>
-                            <field name="last_run_at"/>
-                            <field name="error_message"/>
-                        </list>
-                    </field>
-                    <field name="package_ids" readonly="1" invisible="kind != 'receipt'">
-                        <list string="Historical Receipt Packages" create="0" delete="0" edit="0">
-                            <field name="start_at" widget="ab_eta_window_datetime"/>
-                            <field name="end_at" widget="ab_eta_window_datetime"/>
-                            <field name="package_id"/><field name="state"/>
-                            <field name="item_count"/><field name="import_offset"/>
-                            <field name="imported"/><field name="full_details"/>
-                            <field name="notified_at"/>
-                            <field name="remote_status"/><field name="remote_error"/>
-                            <field name="status_checked_at"/><field name="status_page" optional="hide"/>
-                        </list>
-                    </field>
+                            <field name="issue_day_rows"/>
+                            <field name="issue_day_uuid_ready"/>
+                            <field name="issue_day_uuid_pending"/>
+                        </group>
+                        <group>
+                            <field name="next_receipt_window_at" widget="ab_eta_window_datetime" invisible="kind != 'receipt'"/>
+                            <field name="last_run_at" widget="ab_eta_window_datetime"/>
+                            <field name="completed_at" widget="ab_eta_window_datetime"/>
+                            <field name="next_attempt_at" widget="ab_eta_window_datetime"/>
+                        </group>
+                    </group>
+                    <group invisible="not error_message and not last_error">
+                        <field name="error_message" invisible="not error_message"/>
+                        <field name="last_error" invisible="not last_error or last_error == error_message"/>
+                    </group>
+                    <notebook>
+                        <page name="hours" string="Hourly submissions (UTC)">
+                            <field name="hourly_submissions" widget="ab_eta_hourly_submissions" readonly="1"/>
+                        </page>
+                        <page name="segments" string="Receipt Segments" invisible="kind != 'receipt' or not segment_ids">
+                            <field name="segment_ids" readonly="1">
+                                <list string="Receipt Segments" create="0" delete="0" edit="0">
+                                    <field name="start_at" widget="ab_eta_window_datetime"/>
+                                    <field name="end_at" widget="ab_eta_window_datetime"/>
+                                    <field name="state"/>
+                                    <field name="item_count"/>
+                                    <field name="last_receipt_at" optional="hide" widget="ab_eta_window_datetime"/>
+                                    <field name="last_receipt_uuid" optional="hide"/>
+                                    <field name="last_run_at" widget="ab_eta_window_datetime"/>
+                                    <field name="error_message" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="packages" string="Historical Receipt Packages" invisible="kind != 'receipt' or not package_ids">
+                            <field name="package_ids" readonly="1">
+                                <list string="Historical Receipt Packages" create="0" delete="0" edit="0">
+                                    <field name="start_at" widget="ab_eta_window_datetime"/>
+                                    <field name="end_at" widget="ab_eta_window_datetime"/>
+                                    <field name="retrieval_round"/>
+                                    <field name="package_id"/><field name="state"/>
+                                    <field name="item_count"/><field name="import_offset"/>
+                                    <field name="imported"/><field name="full_details"/>
+                                    <field name="notified_at" widget="ab_eta_window_datetime"/>
+                                    <field name="remote_status"/><field name="remote_error"/>
+                                    <field name="status_checked_at" widget="ab_eta_window_datetime"/><field name="status_page" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>

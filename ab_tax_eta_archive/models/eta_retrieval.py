@@ -9,7 +9,6 @@ import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from odoo.tools.misc import format_datetime
 
 from .eta_policy import (CAIRO, TICK, api_stamp, api_inclusive_end, day_bounds, hourly_intervals,
                          latest_submission_day, split_interval)
@@ -17,7 +16,8 @@ from .eta_document import update_eta_document
 from .eta_export import _financial_number
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
                        EtaHttpError, ETA_MAX_RECEIPTS_PER_SEARCH,
-                       ETA_RECEIPT_SEARCH_DAYS, eta_task_lock)
+                       ETA_INVOICE_SEARCH_DELAY, ETA_RECEIPT_SEARCH_DAYS,
+                       ETA_RECEIPT_SEARCH_DELAY, eta_task_lock)
 
 _logger = logging.getLogger(__name__)
 INVOICE_SEGMENT_ROW_LIMIT = 1000
@@ -81,8 +81,8 @@ class EtaRetrieval(models.Model):
                 checked = run.state == 'done' or (
                     (cp.get('hourly') or cp.get('hourly_packages')) and b < horizon and
                     not any(lo <= b and hi >= a for lo, hi in remaining))
-                rows.append({'start': left.astimezone(CAIRO).strftime('%H:%M %z'),
-                             'end': right.astimezone(CAIRO).strftime('%H:%M:%S'),
+                rows.append({'start': left.strftime('%Y-%m-%d %H:%M:%S'),
+                             'end': right.strftime('%H:%M:%S'),
                              'count': counts.get(left.replace(tzinfo=None), 0), 'checked': bool(checked)})
             run.hourly_submissions = rows
     completed_at = fields.Datetime(readonly=True, copy=False)
@@ -104,6 +104,14 @@ class EtaRetrieval(models.Model):
             today = datetime.now(CAIRO).date()
             deadline = min(time.monotonic() + 25,
                            self.env.context.get('cron_end_time', float('inf')) - 2)
+            # Odoo can call us again with a fresh progress record but the same
+            # nearly expired deadline. An empty return would mark the job done.
+            budget = 1 + (ETA_INVOICE_SEARCH_DELAY if kind == 'invoice' else ETA_RECEIPT_SEARCH_DELAY)
+            cron = self.env['ir.cron'] if self.env.context.get('cron_id') else None
+            if time.monotonic() + budget >= deadline:
+                if cron is not None:
+                    cron._commit_progress(remaining=1)
+                return
             configs = self.env['ab_tax_eta_archive_config'].search(fields.Domain('active', '=', True))
             # Rotate by last attempt, with a short burst for receipt pagination.
             now = fields.Datetime.now()
@@ -140,24 +148,41 @@ class EtaRetrieval(models.Model):
                                  config._retrieval_cutoff().astimezone(CAIRO).date())
                     if config.start_date <= latest and not self._ensure_run_days(config, latest, kind=kind):
                         return
-                # Starting a reconciliation changes a completed day to partial.
-                # Open at most one per slice so a daily refresh cannot reopen
-                # the entire month before the first report can be generated.
+                # A refresh makes a completed day partial again. Drain runnable
+                # searches in that stream first, even across short cron callbacks.
                 runs = self.search(eligible & fields.Domain('state', '!=', 'done'),
                                    order=order, limit=199)
-                refresh = self.search(eligible & fields.Domain('state', '=', 'done'),
-                                      order=order, limit=1)
+                refresh_domain = eligible & fields.Domain('state', '=', 'done')
+                recent = today - timedelta(days=ETA_RECEIPT_SEARCH_DAYS)
+                busy = {(run.config_id.id, run.direction) for run in runs
+                        if not run.error_message and (kind == 'invoice' or run.report_date >= recent)}
+                for config_id, direction in busy:
+                    refresh_domain &= ~(fields.Domain('config_id', '=', config_id) &
+                                        fields.Domain('direction', '=', direction))
+                refresh = self.search(refresh_domain, order=order, limit=1)
                 pending = deque(runs)
                 if refresh:
-                    pending.insert(min(1, len(pending)), refresh)
+                    pending.append(refresh)
                 consecutive = 0
+                package_work = False
                 while pending:
-                    if time.monotonic() + 2 >= deadline:
+                    if time.monotonic() + budget >= deadline:
+                        if cron is not None:
+                            cron._commit_progress(remaining=1)
                         return
                     run = pending.popleft()
                     advanced = run.with_context(eta_request_session=session,
                                                 eta_retrieval_deadline=deadline)._attempt()
                     queue = (run.checkpoint or {}).get('windows') if advanced else None
+                    if advanced and run.state == 'partial':
+                        if run.next_attempt_at and run.next_attempt_at > fields.Datetime.now():
+                            queue = None
+                        elif (run.checkpoint or {}).get('hourly_packages'):
+                            package_work = True
+                        elif not queue:
+                            # The safety cutoff is moving. Avoid polling the
+                            # last few seconds of yesterday on every callback.
+                            run.next_attempt_at = fields.Datetime.now() + timedelta(minutes=5)
                     # Read adjacent pages close together to reduce changes in
                     # ETA totals. Yield after three calls or a window change.
                     if (kind == 'receipt' and queue and queue[0].get('page', 1) > 1
@@ -168,13 +193,13 @@ class EtaRetrieval(models.Model):
                         consecutive = 0
                         if queue:
                             pending.append(run)
-                    if self.env.context.get('cron_id'):
-                        if not self.env['ir.cron']._commit_progress(1, remaining=1):
+                    if cron is not None:
+                        if not cron._commit_progress(int(bool(advanced)), remaining=1):
                             return
-            if self.env.context.get('cron_id'):
+            if cron is not None:
                 ready = (replay_advanced and replay.manual_replay_pending and not replay.next_attempt_at
                          and not replay.error_message and bool((replay.checkpoint or {}).get('windows')))
-                self.env['ir.cron']._commit_progress(remaining=int(bool(ready)))
+                cron._commit_progress(remaining=int(bool(ready or package_work)))
 
     def _cron_attempt(self, run):
         deadline = time.monotonic() + 25
@@ -208,7 +233,7 @@ class EtaRetrieval(models.Model):
         if (self.checkpoint or {}).get('windows'):
             lines.append(self._checkpoint_label())
         if self.next_attempt_at and self.next_attempt_at > fields.Datetime.now():
-            lines.append(f"{labels['next_attempt_at']['string']}: {format_datetime(self.env, self.next_attempt_at)}")
+            lines.append(f"{labels['next_attempt_at']['string']}: {self.next_attempt_at} UTC")
         if self.error_message:
             lines.append(self.error_message)
         return {'type': 'ir.actions.client', 'tag': 'display_notification',
@@ -271,6 +296,8 @@ class EtaRetrieval(models.Model):
                     self.invalidate_recordset()
                     if self.next_attempt_at and self.next_attempt_at > fields.Datetime.now():
                         return False
+                    if self.next_attempt_at:
+                        self.next_attempt_at = False
                     before = self._retrieval_progress()
                     result = self._retrieve()
                     if result is None:
@@ -352,14 +379,15 @@ class EtaRetrieval(models.Model):
     def _repartition_receipt_window(self, checkpoint, left, right, message, observed_total=None):
         """Retain saved rows and the abandoned page checkpoint; replay child ranges."""
         win = checkpoint['windows'][0]
-        if win.get('replay_unit') or (right - left < TICK and
-                                      (win.get('page', 1) > 1 or len(checkpoint['windows']) > 1)):
+        # Narrow a widened hour to minutes once. If that query is unstable
+        # too, split the exact interval instead of retrying the same pages.
+        try_minutes = (win.get('replay_unit') == 'hour' and not win.get('minute_rejected')
+                       and (left.minute != 0 or right.minute != 59))
+        if try_minutes or (right - left < TICK and (
+                win.get('replay_unit') or win.get('page', 1) > 1 or len(checkpoint['windows']) > 1)):
             windows = checkpoint['windows']
             retry = {key: win[key] for key in ('start', 'end', 'replay_unit', 'minute_rejected') if key in win}
-            # A narrow segment can inherit an entire hour of unstable pages.
-            # Retry with the enclosing minutes if that reduces the query range.
-            if (retry.get('replay_unit') == 'hour' and not retry.get('minute_rejected') and
-                    (left.minute != 0 or right.minute != 59)):
+            if try_minutes:
                 retry['replay_unit'] = 'minute'
             due = fields.Datetime.now() + timedelta(minutes=5)
             if len(windows) > 1:
@@ -486,6 +514,10 @@ class EtaRetrieval(models.Model):
                 token = metadata.get('continuationToken')
                 finished = token == 'EndofResultSet'
                 tokens = win.setdefault('tokens', [])
+                if not finished and token and token in tokens and right - left >= TICK:
+                    # Retrying a cyclic continuation token cannot advance this
+                    # query. Restart only this interval as two independent queries.
+                    raise EtaSearchLimit()
                 if not finished and (not isinstance(token, str) or not token or token in tokens):
                     raise ValidationError(_('ETA invoice pagination stopped before the final page.'))
                 if (not finished and win.get('count', 0) + len(page) >= INVOICE_SEGMENT_ROW_LIMIT
