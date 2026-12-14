@@ -497,3 +497,94 @@ msgstr "يجب أن يكون لكل مسودة مشتريات قيد يومية 
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
 msgid "Submit"
 msgstr "اعتماد"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "%(total)s must remain unchanged after editing submitted lines."
+msgstr "يجب أن تظل قيمة %(total)s دون تغيير بعد تعديل السطور المقدمة."
+
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__can_edit_submitted_line
+msgid "Can Edit Submitted Line"
+msgstr "يمكن تعديل السطر المقدم"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__can_edit_submitted_lines
+msgid "Can Edit Submitted Lines"
+msgstr "يمكن تعديل السطور المقدمة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Edit one submitted invoice at a time."
+msgstr "عدّل فاتورة مقدمة واحدة في كل مرة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__net_invoice
+msgid "Net Invoice"
+msgstr "صافي الفاتورة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Only authorized users may edit Pending Main purchase lines."
+msgstr ""
+"يمكن للمستخدمين المصرح لهم فقط تعديل سطور الشراء المعلقة بالمخزن الرئيسي."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Only lines still in Pending Main inventory may be edited."
+msgstr "يمكن تعديل السطور التي لا تزال معلقة بالمخزن الرئيسي فقط."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Only ordinary purchase line fields may be edited after submission."
+msgstr "يمكن تعديل حقول سطر الشراء العادية فقط بعد التقديم."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Save submitted line changes together from the purchase invoice."
+msgstr "احفظ تعديلات السطور المقدمة معًا من فاتورة الشراء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Submitted invoice header amounts and details cannot be changed."
+msgstr "لا يمكن تغيير مبالغ وبيانات رأس الفاتورة المقدمة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "Submitted invoice lines cannot be deleted, moved or replaced."
+msgstr "لا يمكن حذف سطور الفاتورة المقدمة أو نقلها أو استبدالها."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+msgid "The purchase line does not belong to this invoice."
+msgstr "سطر الشراء لا ينتمي إلى هذه الفاتورة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_cost
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__total_cost
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_tree
+msgid "Total Cost"
+msgstr "إجمالي التكلفة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/submitted_edit.py:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_tax
+msgid "Total Tax"
+msgstr "إجمالي الضريبة"

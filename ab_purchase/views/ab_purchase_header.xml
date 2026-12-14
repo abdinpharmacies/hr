@@ -67,6 +67,7 @@
                         <widget name="web_ribbon" title="Pending" bg_color="bg-info"
                                 invisible="status != 'pending'"/>
                         <field name="status" invisible="1"/>
+                        <field name="can_edit_submitted_lines" invisible="1"/>
                         <field name="total_price" invisible="1"/>
                         <field name="total_cost" string="Total Cost" invisible="1"/>
                         <field name="total_tax" invisible="1"/>
@@ -112,7 +113,7 @@
                         </group>
                         <notebook>
                             <page string="Purchase Detail">
-                                <field name="line_ids"
+                                <field name="line_ids" id="draft_invoice_lines"
 
                                        readonly="(not (status == 'prepending'))" invisible="((((net_invoice == 0 and invoice_type != 'bonus') or store_id == False) or supplier_id == False) or doc_code in ['', False])">
                                     <list editable="bottom">
@@ -140,6 +141,39 @@
                                         <field name="unit_taxes_value"/>
                                         <field name="line_taxes_value" sum="∑ Taxes"/>
                                         <field name="line_cost" width="75px" string="∑ Cost" sum="∑ Cost"/>
+                                        <field name="notice_qty" width="75px" optional="hide"/>
+                                        <field name="net_qty" width="60px" optional="hide"/>
+                                    </list>
+                                </field>
+                                <field name="line_ids" id="submitted_invoice_lines"
+
+                                       readonly="status != 'prepending' and not can_edit_submitted_lines" invisible="status == 'prepending'">
+                                    <list editable="bottom" delete="False">
+                                        <field name="can_edit_submitted_line" column_invisible="True"/>
+                                        <field name="header_status" invisible="1"/>
+                                        <field name="product_code" readonly="True" width="75px"/>
+                                        <field name="product_id" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="120px"/>
+                                        <field name="exp_date" readonly="parent.status != 'prepending' and not can_edit_submitted_line"
+                                               optional="hide"/>
+                                        <field name="qty" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Quantity" width="75px"/>
+                                        <field name="bonus" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="65px"/>
+                                        <field name="uom_id" column_invisible="True"/>
+                                        <field name="purchase_unit_category_id" invisible="1"/>
+                                        <field name="purchase_uom_id" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Unit" width="65px"
+                                               domain="[('category_id', '=', purchase_unit_category_id), ('active', '=', True)]"
+                                               options="{'no_create': True}" required="not id"
+                                               column_invisible="parent.status != 'prepending' and not parent.can_edit_submitted_lines"/>
+                                        <field name="purchase_unit_name" string="Unit" width="65px"
+                                               column_invisible="parent.status == 'prepending' or parent.can_edit_submitted_lines"/>
+                                        <field name="price" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Price" width="75px"/>
+                                        <field name="purchase_price" readonly="parent.status != 'prepending' and not can_edit_submitted_line"/>
+                                        <field name="line_purchase_price" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="∑ Purchase Price"
+                                               sum="∑ Purchase"/>
+                                        <field name="extra_discount_percentage" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Extra Discount %"/>
+                                        <field name="taxes_ids" readonly="parent.status != 'prepending' and not can_edit_submitted_line" widget="many2many_tags" width="65px"/>
+                                        <field name="unit_taxes_value"/>
+                                        <field name="line_taxes_value" sum="∑ Taxes"/>
+                                        <field name="line_cost" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="75px" string="∑ Cost" sum="∑ Cost"/>
                                         <field name="notice_qty" width="75px" optional="hide"/>
                                         <field name="net_qty" width="60px" optional="hide"/>
                                     </list>
@@ -372,8 +406,8 @@
                 <xpath expr="//group/field[@name=&quot;store_id&quot;]" position="attributes">
                     <attribute name="readonly">status != 'prepending'</attribute>
                 </xpath>
-                <xpath expr="//field[@name=&quot;line_ids&quot;]" position="attributes">
-                    <attribute name="invisible">False</attribute>
+                <xpath expr="//field[@name=&quot;line_ids&quot;][@id=&quot;draft_invoice_lines&quot;]" position="attributes">
+                    <attribute name="invisible">status != 'prepending'</attribute>
                 </xpath>
             </field>
         </record>

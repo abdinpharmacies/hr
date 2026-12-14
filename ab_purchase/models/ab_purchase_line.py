@@ -209,7 +209,7 @@ class AbdinPurchaseDetails(models.Model):
             #     rec.header_id.message_post(body=msg)
             if rec.header_id.status == "saved":
                 raise UserError("Cannot be saved because the invoice header is not saved.")
-            if not rec.confirm and rec.header_id.status != "prepending":
+            if not rec.confirm and rec.header_id.status != "prepending" and not rec._submitted_edit_active():
                 inventory = rec.env["ab_inventory"]
                 inventory_line = inventory.search(
                     [('model_ref', '=', rec._name), ('res_id', '=', rec.id)]
