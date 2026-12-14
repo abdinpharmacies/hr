@@ -223,20 +223,11 @@ class SalesReceiver(models.Model):
         if after:
             _int(after)
         _, selected, purchases = self._purchase_store(serial, origin, store)
-        moves = self.env['ab_inventory'].search([
-            ('store_id', '=', selected.id), ('model_ref', '=', 'ab_purchase_line'),
-            ('status', '=', 'pending_store'), ('qty', '>', 0),
-        ])
-        doc = purchases.sudo().search([
-            ('id', '>', after), ('store_id', '=', selected.id), ('status', '=', 'pending'),
-            ('branch_receipt_key', '=', False), ('line_ids', 'in', moves.mapped('res_id')),
-            ('line_ids', 'not any', [('id', 'not in', moves.mapped('res_id'))]),
-        ], order='id', limit=51)
-        rows = []
-        for purchase in doc[:50]:
-            item = self._purchase_item(purchase, self._purchase_moves(purchase))
-            revision = sha256(json.dumps(item, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-            rows.append(dict(item, revision=revision))
+        domain = self._pending_purchase_domain(selected) & fields.Domain('id', '>', after)
+        doc = purchases.sudo().search(domain, order='id', limit=51)
+        rows = self._pending_purchase_rows(doc[:50])
+        for row, purchase in zip(rows, doc):
+            row['invoice_date'] = fields.Date.to_string(purchase.doc_date)
         return {'rows': rows, 'next': doc[49].id if len(doc) > 50 else 0}
 
     @api.model
