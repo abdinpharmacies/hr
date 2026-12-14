@@ -23,7 +23,7 @@ class BranchClient(models.AbstractModel):
         if not store or not store.code:
             raise UserError(_('A store code is required.'))
         allowed = self.env['ab_sales_header']._get_allowed_store_ids()
-        if store.id not in allowed:
+        if allowed and store.id not in allowed:
             raise AccessError(_('This store is not allowed.'))
         config = self.env['ab_sales_branch_rpc_config'].sudo().search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('active', '=', True), limit=1)
