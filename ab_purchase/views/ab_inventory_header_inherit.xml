@@ -8,11 +8,11 @@
             <xpath expr="//page[@name='line_ids']/group" position="before">
                 <button name="btn_all_to_store" type="object" string="To Store All"
                         class="btn-success mb-2"
-                        groups="base.group_system,ab_purchase.group_ab_purchase_data_entry"
+                        groups="ab_purchase.group_ab_purchase_approval"
                         invisible="model_ref != 'ab_purchase_header' or not pending_main_count"/>
             </xpath>
             <xpath expr="//button[@name='btn_pending_store']" position="attributes">
-                <attribute name="groups" add="ab_purchase.group_ab_purchase_data_entry" separator=","/>
+                <attribute name="groups" add="ab_purchase.group_ab_purchase_approval" separator=","/>
             </xpath>
             <xpath expr="//sheet" position="after">
                 <chatter invisible="model_ref != 'ab_purchase_header'"/>

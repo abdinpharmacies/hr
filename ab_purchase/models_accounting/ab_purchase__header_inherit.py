@@ -21,6 +21,7 @@ class PurchaseHeaderInherit(models.Model):
     is_closed = fields.Boolean(default=False)
 
     def btn_submit_inventory(self):
+        self._check_purchase_approval()
         self.check_access('write')
         with self.env.cr.savepoint():
             self._lock_submission_rows(self)
@@ -92,12 +93,7 @@ class PurchaseHeaderInherit(models.Model):
 
             lines = [line for line in lines if line]
 
-            sudo_self.je_header_id.write({
-                'is_posted': True,
-                'line_ids': lines
-            })
-
-            sudo_self.je_header_id.sudo_confirm_all_je()
+            self._post_purchase_journal(lines)
         except ValidationError as ve:
             raise ValidationError(str(ve) + f"\nIN INVOICE ID: {self.id}.")
 

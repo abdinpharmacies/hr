@@ -29,6 +29,18 @@
         </record>
 
 
+        <!-- Accounting roles also inherit Branch User, which denies invoice creation. -->
+        <record id="rule_ab_purchase_header_approval_create_draft" model="ir.rule">
+            <field name="name">Create draft invoices with Purchase Approval</field>
+            <field name="model_id" ref="model_ab_purchase_header"/>
+            <field name="groups" eval="[Command.link(ref('group_ab_purchase_approval'))]"/>
+            <field name="domain_force">[('status', '=', 'prepending')]</field>
+            <field name="perm_read" eval="False"/>
+            <field name="perm_write" eval="False"/>
+            <field name="perm_create" eval="True"/>
+            <field name="perm_unlink" eval="False"/>
+        </record>
+
         <record id="rule_ab_purchase_header_data_entry_rw_all" model="ir.rule">
             <field name="name">rule_ab_purchase_header_data_entry_rw_all</field>
             <field name="model_id" ref="model_ab_purchase_header"/>

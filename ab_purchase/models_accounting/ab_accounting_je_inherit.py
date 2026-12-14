@@ -1,10 +1,38 @@
 from odoo import api, fields, models, _
-from odoo.exceptions import ValidationError, UserError
+from odoo.exceptions import AccessError, ValidationError, UserError
+
+from ..models.ab_purchase_je_header_delegate_common import _DRAFT_STATES, _DraftJournal
 
 
 class AbAccountingJeHeader(models.Model):
     _name = 'ab_accounting_je_header'
     _inherit = ['ab_accounting_je_header']
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        draft = self.env.context.get('_purchase_draft')
+        if not isinstance(draft, _DraftJournal):
+            return super().create(vals_list)
+        # Never elevate caller-supplied accounting fields or context defaults.
+        defaults = self.env[draft.model]._purchase_journal_defaults()
+        defaults.update(is_posted=False, is_frozen=False, active=True)
+        if (draft.journal_id or len(vals_list) != 1
+                or any(key not in defaults or value != defaults[key] for key, value in vals_list[0].items())):
+            raise AccessError(_('A purchase draft must use its own new journal entry.'))
+        journal = super(AbAccountingJeHeader, self.sudo().with_context({})).create([defaults])
+        draft.journal_id = journal.id
+        return journal.with_env(self.env)
+
+    def write(self, vals):
+        if vals.get('is_posted') and not self.env.su and any(j.res_header_ref in _DRAFT_STATES for j in self):
+            self.env['ab_purchase_header']._check_purchase_approval()
+        draft = self.env.context.get('_purchase_draft')
+        if isinstance(draft, _DraftJournal) and self.ids == [draft.journal_id]:
+            if vals == {'res_header_ref': draft.model} or (
+                    set(vals) == {'res_header_id'} and vals['res_header_id']
+                    and self.env[draft.model].browse(vals['res_header_id']).je_header_id == self):
+                return super(AbAccountingJeHeader, self.sudo().with_context({}, sudo_confirm=True)).write(vals)
+        return super().write(vals)
 
     je_eplus_serial = fields.Integer(string="External Journal Entry Reference", compute='_compute_pur_eplus_serial',
                                      search='_search_pur_eplus_serial',

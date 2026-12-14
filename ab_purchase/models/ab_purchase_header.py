@@ -287,6 +287,7 @@ class AbdinPurchaseHeader(models.Model):
             header.with_context(mail_create_nosubscribe=True).message_post(body=plaintext2html(body), subtype_xmlid='mail.mt_note')
 
     def btn_to_store(self):
+        self._check_purchase_approval()
         self.check_access('write')
         moves = self.env['ab_inventory'].search([
             ('model_ref', '=', 'ab_purchase_line'), ('res_id', 'in', self.line_ids.ids),

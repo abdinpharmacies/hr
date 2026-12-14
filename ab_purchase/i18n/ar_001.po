@@ -469,3 +469,31 @@ msgstr "فاتورة مشتريات الإيصال"
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_inventory_header_view_form_purchase
 msgid "To Store All"
 msgstr "إرسال الكل إلى الفرع"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_approval
+msgid "Purchase Approval"
+msgstr "اعتماد المشتريات"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_inventory_inherit.py:0
+msgid ""
+"Purchase Approval is required to submit invoices or notices and release "
+"stock to a store."
+msgstr ""
+"تحتاج إلى صلاحية «اعتماد المشتريات» لاعتماد فواتير المشتريات أو إشعاراتها "
+"وإرسال الأصناف إلى الفرع."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_je_header_delegate_common.py:0
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "A purchase draft must use its own new journal entry."
+msgstr "يجب أن يكون لكل مسودة مشتريات قيد يومية جديد خاص بها."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Submit"
+msgstr "اعتماد"

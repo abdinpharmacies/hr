@@ -1,4 +1,5 @@
 from odoo import api, fields, models, _
+from odoo.exceptions import AccessError
 from odoo.tools import SQL
 
 MODEL_MAP = {
@@ -7,6 +8,16 @@ MODEL_MAP = {
     'ab_purchase_ob_header': _('OPENING BALANCE'),
     'ab_purchase_claim': _('CLAIM'),
 }
+
+_DRAFT_STATES = {'ab_purchase_header': 'prepending', 'ab_purchase_notice_header': 'pending'}
+
+
+class _DraftJournal:
+    """Limit the delegate's journal setup to the single header created for this draft."""
+
+    def __init__(self, model):
+        self.model = model
+        self.journal_id = None
 
 
 class AbPurchaseAccountingCommon(models.AbstractModel):
@@ -18,6 +29,38 @@ class AbPurchaseAccountingCommon(models.AbstractModel):
     je_header_id = fields.Many2one('ab_accounting_je_header',
                                    delegate=True,
                                    ondelete='cascade', required=True, index=True)
+
+    def _create_one_ab_accounting_accountingheadercommon(self, values):
+        draft = _DRAFT_STATES.get(self._name)
+        if not draft or self.env.su:
+            return super()._create_one_ab_accounting_accountingheadercommon(values)
+        context = self.env.context
+        if (values.get('status', context.get('default_status', draft)) != draft
+                or values.get('is_posted', context.get('default_is_posted'))):
+            self._check_purchase_approval()
+            return super()._create_one_ab_accounting_accountingheadercommon(values)
+        if values.get('je_header_id', context.get('default_je_header_id')):
+            raise AccessError(_('A purchase draft must use its own new journal entry.'))
+        if self.env['ab_accounting_je_header'].has_access('create'):
+            return super()._create_one_ab_accounting_accountingheadercommon(values)
+        self.check_access('create')
+        # Keep the purchase, lines and record rules under the caller's permissions.
+        scoped = self.with_context(_purchase_draft=_DraftJournal(self._name))
+        record = super(AbPurchaseAccountingCommon, scoped)._create_one_ab_accounting_accountingheadercommon(values)
+        return record.with_env(self.env)
+
+    def _post_purchase_journal(self, lines):
+        """Keep automatic entries under their creator, but authorize the submitter."""
+        self.ensure_one()
+        journal = self.sudo().with_context({}).je_header_id
+        # Accounting requires the header creator to create the lines and post.
+        creator = journal.with_user(journal.create_uid).sudo()
+        creator.write({'line_ids': lines})
+        # Account permissions are computed per user but cached across environments.
+        journal.line_ids.account_id.invalidate_recordset(['allow_account', 'own_account'])
+        journal._check_validation()
+        creator.write({'is_posted': True})
+        journal.sudo_confirm_all_je()
 
     def _lock_submission_rows(self, records):
         """Serialize submissions, including under PostgreSQL repeatable-read.
@@ -39,21 +82,23 @@ class AbPurchaseAccountingCommon(models.AbstractModel):
         ))
         records.invalidate_recordset()
 
-    @api.model
-    def default_get(self, default_fields):
-        rec = super().default_get(default_fields)
+    def _purchase_journal_defaults(self):
         ref = self.env.ref
         if self._name == 'ab_purchase_ob_header':
             account_id = ref('ab_accounting_base.ab_accounting_account_guide_inventory').id
         else:
             account_id = ref('ab_accounting_base.ab_accounting_account_guide_suppliers').id
-        rec.update(
+        return dict(
             account_id=account_id,
             doctype_id=ref('ab_accounting.ab_accounting_doctype_auto_je').id,
             res_header_id=self.id,
             res_header_ref=self._name,
         )
 
+    @api.model
+    def default_get(self, default_fields):
+        rec = super().default_get(default_fields)
+        rec.update(self._purchase_journal_defaults())
         return rec
 
     def name_get(self):
@@ -71,6 +116,11 @@ class AbPurchaseAccountingCommon(models.AbstractModel):
             record.display_name = names.get(record.id, False)
 
     def write(self, vals):
+        if self._name in _DRAFT_STATES and not self.env.su:
+            if vals.get('is_posted') or ('status' in vals and any(r.status != vals['status'] for r in self)):
+                self._check_purchase_approval()
+            if 'je_header_id' in vals and any(r.je_header_id.id != vals['je_header_id'] for r in self):
+                raise AccessError(_('A purchase draft must use its own new journal entry.'))
         self = self.with_context(from_header=True)
         res = super().write(vals)
         if self._name == 'ab_purchase_header':

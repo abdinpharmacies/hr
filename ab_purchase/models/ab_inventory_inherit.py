@@ -1,5 +1,22 @@
 from odoo import _, api, fields, models
-from odoo.exceptions import ValidationError
+from odoo.exceptions import AccessError, ValidationError
+
+
+_PURCHASE_LINES = ('ab_purchase_line', 'ab_purchase_notice_line')
+
+
+class InventoryProcess(models.AbstractModel):
+    _inherit = 'ab_inventory_process'
+
+    @api.model
+    def _check_purchase_approval(self):
+        if not self.env.su and not self.env.user.has_group('ab_purchase.group_ab_purchase_approval'):
+            raise AccessError(_('Purchase Approval is required to submit invoices or notices and release stock to a store.'))
+
+    def inventory_write(self, rec, qty, store_id, inventory_line=None, status='pending_main', sign=1):
+        if rec._name in _PURCHASE_LINES:
+            self._check_purchase_approval()
+        return super().inventory_write(rec, qty, store_id, inventory_line=inventory_line, status=status, sign=sign)
 
 
 class ReceiptHeader(models.Model):
@@ -11,6 +28,7 @@ class ReceiptHeader(models.Model):
                                           search='_search_receipt_purchase', groups='base.group_system')
 
     def btn_all_to_store(self):
+        self._check_purchase_approval()
         self.check_access('read')
         headers = self.filtered(lambda header: header.model_ref == 'ab_purchase_header')
         for line in headers.line_ids.filtered(lambda line: line.status == 'pending_main'):
@@ -58,6 +76,8 @@ class Inventory(models.Model):
             raise ValidationError(_('A rejected receipt cannot be posted or released.'))
         released = self.browse()
         if vals.get('status') == 'pending_store':
+            if vals.get('model_ref') in _PURCHASE_LINES or any(line.model_ref in _PURCHASE_LINES for line in self):
+                self.env['ab_inventory_process']._check_purchase_approval()
             released = self.filtered(lambda line: line.model_ref == 'ab_purchase_line' and line.status == 'pending_main')
         result = super().write(vals)
         for lines in released.grouped('header_id').values():
@@ -86,13 +106,15 @@ class Inventory(models.Model):
         header.with_context(mail_create_nosubscribe=True).message_post(body=body, subtype_xmlid='mail.mt_note')
 
     def btn_pending_store(self):
+        self.ensure_one()
+        if self.model_ref in _PURCHASE_LINES:
+            self.env['ab_inventory_process']._check_purchase_approval()
         if self.has_access('write'):
             return super().btn_pending_store()
-        self.ensure_one()
         self.check_access('read')
         self.env['ab_inventory_process'].check_access('write')
         self.lock_for_update()
         self.invalidate_recordset(['status', 'model_ref'])
-        if self.model_ref not in ('ab_purchase_line', 'ab_purchase_notice_line') or self.status != 'pending_main':
+        if self.model_ref not in _PURCHASE_LINES or self.status != 'pending_main':
             self.check_access('write')
         return super(Inventory, self.sudo()).btn_pending_store()
