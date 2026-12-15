@@ -734,6 +734,7 @@ class StockSalePOS(models.TransientModel):
             queue_values = {
                 'sales_purchase_state': 'queued',
                 'sales_purchase_payload': dict(key=key, revision=revision, destination=destination, lines=lines,
+                                               invoice=item.get('invoice') or '',
                                                employee=values.get('employee') or self.env.user.display_name),
             }
             if prior:
