@@ -152,6 +152,68 @@ class StockReservation(models.Model):
             return result
 
     @api.model
+    def _sync_reservation_releases(self, store):
+        headers = self._transfer_local('ab_inventory_header')
+        domain = [
+            ('store_id', '=', store.id), ('header_ref', '=like', RESERVATION_PREFIX + '%'),
+            ('transfer_queued', '=', False),
+        ]
+        pos = 0
+        destination = self.env['ab_sales_inventory']._offline_destination()
+        while True:
+            page = headers.search(domain + [('id', '>', pos)], order='id', limit=100)
+            if not page:
+                break
+            pos = page[-1].id
+            active = page.filtered(lambda header: header.transfer_outbox.get('destination') == destination
+                                   and header.transfer_outbox.get('display', {}).get('status')
+                                   in ('reserved', 'reservation_used'))
+            if not active:
+                continue
+            try:
+                response = self._transfer_rpc('stock_reservation_release_totals', store, keys=active.mapped('transfer_key'))
+            except (AccessError, UserError):
+                return
+            totals = response.get('totals')
+            if not isinstance(totals, dict) or set(totals) - set(active.mapped('transfer_key')):
+                raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
+            if not totals:
+                continue
+            store._sales_ledger_lock()
+            active.invalidate_recordset(['transfer_outbox', 'transfer_queued'])
+            inventory = self._transfer_local('ab_inventory')
+            moves = inventory.search([
+                ('header_id', 'in', active.ids), ('store_id', '=', store.id), ('status', '=', 'saved'),
+            ]).grouped('header_id')
+            for header in active:
+                if header.transfer_queued or header.transfer_key not in totals:
+                    continue
+                by_batch = totals[header.transfer_key]
+                if not isinstance(by_batch, dict):
+                    raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
+                ledger = moves.get(header.id, inventory)
+                negative = {str(move.source_id.res_id): move for move in ledger if move.qty < 0}
+                already = defaultdict(int)
+                for move in ledger.filtered(lambda line: line.qty > 0):
+                    already[str(move.source_id.res_id)] += move.qty
+                values = []
+                for batch, qty in by_batch.items():
+                    debit = negative.get(batch)
+                    if (not debit or not _positive(qty) or qty > -debit.qty or qty < already[batch]):
+                        raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
+                    if qty != already[batch]:
+                        values.append(dict(header_id=header.id, header_ref=header.header_ref, res_id=header.id,
+                                           store_id=store.id, source_id=debit.source_id.id, status='saved',
+                                           qty=qty - already[batch]))
+                if not values:
+                    continue
+                inventory.create(values)
+                queue = header.transfer_outbox
+                display = queue['display']
+                lines = [dict(line, released=by_batch.get(str(line['batch']), 0)) for line in display['lines']]
+                status = 'reservation_released' if all(line['released'] == line['pieces'] for line in lines) else display['status']
+                header.write({'transfer_outbox': dict(queue, display=dict(display, lines=lines, status=status))})
+    @api.model
     def _deliver_stock_reservation(self, header, store, queue):
         event = queue['event']
         result = self._transfer_rpc('post_stock_reservation', store, event=event)

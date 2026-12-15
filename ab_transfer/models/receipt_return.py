@@ -4,6 +4,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError, ValidationError
 
+from .inventory import RESERVATION_PREFIX
 from .workflow import _key, _positive
 
 
@@ -138,7 +139,7 @@ class ReceiptReturn(models.Model):
         if reservations:
             moves = self._transfer_local('ab_inventory').search([
                 ('header_id', 'in', list(reservations)), ('store_id', '=', receipt.store_id.id),
-                ('qty', '<', 0), ('status', 'in', ('saved', 'pending_store')),
+                ('status', 'in', ('saved', 'pending_store')),
             ])
             for move in moves:
                 origin = reservations[move.header_id].get(move.source_id.res_id)
@@ -311,4 +312,17 @@ class SalesHeader(models.Model):
                             header.transfer_outbox, last_attempt=fields.Datetime.to_string(fields.Datetime.now()),
                         )
             if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(1):
-                break
+                return
+        stores = transfers._transfer_local('ab_inventory_header')._read_group([
+            ('header_ref', '=like', RESERVATION_PREFIX + '%'), ('transfer_queued', '=', False),
+        ], ['store_id'])
+        for (store,) in stores:
+            if not store:
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    transfers._sync_reservation_releases(store)
+            except (AccessError, LockError, UserError, ValidationError):
+                pass
+            if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(1):
+                return

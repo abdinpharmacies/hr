@@ -275,6 +275,7 @@ class TransferWindow extends Component {
             reserved: _t("Reserved on Central"),
             reservation_cancel_queued: _t("Cancellation Awaiting Central"),
             reservation_used: _t("Reservation Used"),
+            reservation_released: _t("Reservation Released"),
         }[status] || status;
     }
 

@@ -4,7 +4,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 import requests
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 
 from .inventory import RESERVATION_PREFIX, TRANSFER_ENGINE
 
@@ -230,6 +230,11 @@ class BranchTransfer(models.Model):
         if kind == 'transfer' and not after:
             if enabled:
                 self._transfer_sync_sender(store)
+                try:
+                    with self.env.cr.savepoint():
+                        self._sync_reservation_releases(store)
+                except (AccessError, LockError, UserError, ValidationError):
+                    pass
             local = self._transfer_local('ab_inventory_header').search([
                 ('store_id', '=', store.id), ('transfer_queued', '=', True),
             ], order='id', limit=100)

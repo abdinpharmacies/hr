@@ -1829,3 +1829,15 @@ msgstr "محجوز على المركزي"
 #: code:addons/ab_transfer/models/reservation.py:0
 msgid "This reservation reference already belongs to a different selection."
 msgstr "مرجع الحجز هذا مرتبط بالفعل باختيار آخر."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Reservation Released"
+msgstr "تمت إعادة الحجز للمخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Released:"
+msgstr "المعاد للمخزن:"

@@ -68,7 +68,10 @@ Sending stages a local hold. Central moves the same quantity from saved stock
 to `pending_main` in the same store. On acknowledgement Branch converts its
 existing hold to a saved deduction, keeping the sellable quantity unchanged.
 Use **Retry Original Request** in **Outgoing** if the acknowledgement did not
-arrive. Use **Cancel Reservation** to release an unused reservation.
+arrive. Use **Cancel Reservation** to release an unused reservation. After Central uses **To Store**, the reserved quantity stays pending.
+Once Central uses **Save**, Branch picks up the restored quantity when Transfer
+POS refreshes or the existing background job runs.
+The original reservation debit and the released quantity remain visible.
 
 ## Existing route to return a purchase or issue slip to Central
 

@@ -471,7 +471,12 @@
                 <tbody>
                     <tr t-foreach="row.lines" t-as="line" t-key="line.line || line.batch">
                         <td t-esc="line.product"/><td t-esc="line.batch"/><td t-esc="line.expiry || '—'"/>
-                        <td t-esc="line.pieces"/>
+                        <td>
+                            <t t-esc="line.pieces"/>
+                            <small t-if="line.released" class="d-block text-muted">
+                                <t>Released:</t> <t t-esc="line.released"/>
+                            </small>
+                        </td>
                     </tr>
                 </tbody>
             </table>
