@@ -1,6 +1,42 @@
+import logging
+from contextlib import contextmanager
+
 from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import LockError
 from odoo.addons.queue_job.exception import RetryableJobError
+
+
+_logger = logging.getLogger(__name__)
+
+
+class _DeliveryRejected(Exception):
+    pass
+
+
+def _keep_delivery_queued(records, deliver):
+    try:
+        with records.env.cr.savepoint():
+            state = deliver()
+            if state == 'attention':
+                # Do not commit a new Attention state, even in the hourly fallback.
+                raise _DeliveryRejected
+            return state
+    except _DeliveryRejected:
+        return 'retry'
+
+
+@contextmanager
+def _retry_delivery_job(records):
+    try:
+        with records.env.cr.savepoint():
+            yield
+    except RetryableJobError:
+        raise
+    except LockError as exc:
+        raise RetryableJobError(str(exc), seconds=10) from exc
+    except Exception as exc:
+        _logger.exception('Branch %s %s delivery failed; retrying', records._name, records.ids)
+        raise RetryableJobError(records.env._('The bill or refund has not reached Central yet.'), seconds=60) from exc
 
 
 class InventoryHeader(models.Model):
@@ -34,15 +70,17 @@ class Store(models.Model):
         self.ensure_one()
         return f'branch-record-inventory/{self.id}'
 
+    def _deliver_record_inventory(self, limit=100, *, manual=False):
+        deliver = super()._deliver_record_inventory
+        return _keep_delivery_queued(self, lambda: deliver(limit=limit, manual=manual))
+
     def _run_record_inventory_job(self):
-        try:
+        with _retry_delivery_job(self):
             state = self._deliver_record_inventory()
-        except LockError as exc:
-            raise RetryableJobError(str(exc), seconds=10) from exc
-        if state == 'retry':
-            raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
-        if state == 'more':
-            self._schedule_record_inventory_delivery()
+            if state == 'retry':
+                raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
+            if state == 'more':
+                self._schedule_record_inventory_delivery()
 
     def _deliver_queued_sales_stock(self):
         # Queued jobs created before the replacement must not replay old events.
@@ -57,13 +95,13 @@ class RecordDelivery(models.AbstractModel):
             document.with_delay(priority=5, max_retries=0,
                                identity_key=f'branch-record/{document._name}/{document.id}')._run_record_document_job()
 
+    def _deliver_record_document(self):
+        return _keep_delivery_queued(self, super()._deliver_record_document)
+
     def _run_record_document_job(self):
-        try:
-            state = self._deliver_record_document()
-        except LockError as exc:
-            raise RetryableJobError(str(exc), seconds=10) from exc
-        if state == 'retry':
-            raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
+        with _retry_delivery_job(self):
+            if self._deliver_record_document() == 'retry':
+                raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
 
 
 class SalesHeader(models.Model):

@@ -18,8 +18,15 @@ Cashier modules can load without `queue_job`; Central does not install this addo
    if the job runner is unavailable.
 5. Use **Sync Pending Records** on the current Branch Replica form as a
    system administrator. It invokes the same delivery methods directly, even
-   if the queue runner is down. Correct permanent failures before retrying.
+   if the queue runner is down. Use it to recover previously parked sales,
+   returns, or stock movements after resolving their original failure.
    Retained pre-cutover records are not automatically replayed.
+
+Queued sales, returns, and sales/return stock movements retry without a limit
+on any delivery failure, including Central rejections. They try again after 60
+seconds (10 seconds for a record lock). New failures stay queued in the hourly
+fallback as well. Records already marked **Attention** are not automatically
+replayed; older blocked stock movements must be recovered before later ones.
 
 Sales, returns, saved sales/return movements, and posted cashier journals
 use the same `sync_state` vocabulary. Workers read committed records rather
