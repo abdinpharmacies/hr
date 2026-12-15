@@ -74,6 +74,38 @@ class Header(models.Model):
     _name = 'ab_transfer_header'
     _inherit = ['ab_transfer_header', 'ab_transfer_report_mixin']
 
+    is_receipt_return = fields.Boolean(compute='_compute_is_receipt_return')
+
+    def _compute_is_receipt_return(self):
+        keys = {'transfer-return/' + key for key in self.mapped('transfer_uuid') if key}
+        headers = self.env['ab_inventory_header'].sudo().search([
+            ('model_ref', '=', self._name), ('res_id', 'in', self.ids), ('header_ref', 'in', list(keys)),
+        ])
+        return_ids = set(headers.mapped('res_id'))
+        for doc in self:
+            doc.is_receipt_return = doc.id in return_ids
+
+    def action_confirm_central_receipt(self):
+        self.ensure_one()
+        self.check_access('read')
+        user = self.env.user
+        self.to_store_id.check_access('read')
+        store = self.to_store_id.sudo()
+        employee = user.sudo()
+        assigned_stores = (employee.ab_department_ids | employee.ab_employee_ids.department_id).store_id
+        if (not self.is_receipt_return or not user.has_group('ab_transfer.group_transfer_receiver')
+                or not store.active or store.sales_company_id not in self.env.companies
+                or (not user.has_group('ab_transfer.group_transfer_manager')
+                    and store not in assigned_stores)):
+            raise AccessError(_('You cannot receive this return at the Central store.'))
+        receiver = self.env['ab_sales_sync_request']
+        receiver._transfer_lock(self.from_store_id.sudo() | store)
+        doc = receiver._transfer_engine(self._name).browse(self.id)
+        doc.invalidate_recordset(['status'])
+        if doc.status in ('pending', 'saved'):
+            receiver._transfer_transition(doc, 'receive')
+        return False
+
     @api.model
     def _transfer_view(self, doc, store):
         return {
@@ -195,6 +227,29 @@ class SalesReceiver(models.Model):
         ]).filtered(lambda replica: store.sudo().sales_company_id in replica.sales_api_user_id.company_ids)
 
     @api.model
+    def _transfer_return_destination(self, replica, sender, code):
+        configured = self.env['ir.config_parameter'].sudo().get_param(
+            f'ab_transfer.return_destination.{sender.code}')
+        if not configured or configured != code:
+            return self.env['ab_store']
+        return replica.sudo().transfer_destination_ids.filtered(
+            lambda store: store.code == configured and store.active and store.allow_transfer
+            and store != sender and store.sales_company_id == sender.sudo().sales_company_id
+        )
+
+    @api.model
+    def return_purchase_numbers(self, serial, origin, store, keys):
+        _, selected, purchases = self._purchase_store(serial, origin, store)
+        if (not isinstance(keys, list) or len(keys) > 100
+                or any(not isinstance(key, str) or not key.isascii() or not key.isdigit()
+                       or len(key) > 10 for key in keys)):
+            raise _invalid()
+        documents = purchases.sudo().search([
+            ('id', 'in', [int(key) for key in keys]), ('store_id', '=', selected.id),
+        ])
+        return {str(doc.id): doc.doc_code for doc in documents if doc.doc_code}
+
+    @api.model
     def pending_transfer_count(self, serial, origin, store):
         """Count incoming transfers and sender returns requiring attention."""
         _, selected = self._transfer_scope(serial, origin, store)
@@ -274,14 +329,19 @@ class SalesReceiver(models.Model):
                 raise _invalid()
             return prior.result
         if action == 'dispatch':
-            destination = self._transfer_routes(replica, selected).filtered(lambda r: r.code == event.get('to'))
+            if 'receipt_return' in event and event['receipt_return'] is not True:
+                raise _invalid()
+            if event.get('receipt_return'):
+                destination = self._transfer_return_destination(replica, selected, event.get('to'))
+            else:
+                destination = self._transfer_routes(replica, selected).filtered(lambda r: r.code == event.get('to'))
             if len(destination) != 1:
                 raise AccessError(_('This transfer destination is not authorized.'))
             stores = selected.sudo() | destination
         else:
             header = self._transfer_document(key, selected)
             required = header.to_store_id if action in ('receive', 'discrepancy') else header.from_store_id
-            if required.id != selected.id:
+            if required.id != selected.id or (header.is_receipt_return and action in ('receive', 'discrepancy')):
                 raise AccessError(_('This transfer action is not available to this store.'))
             stores = header.from_store_id | header.to_store_id
         self._transfer_lock(stores)
@@ -312,7 +372,8 @@ class SalesReceiver(models.Model):
             raise _invalid()
         lines = event.get('lines')
         currency = sender.sudo().sales_company_id.currency_id
-        if (not isinstance(lines, list) or not 0 < len(lines) <= 100
+        receipt_return = event.get('receipt_return', False)
+        if (not isinstance(lines, list) or not lines or (not receipt_return and len(lines) > 100)
                 or event.get('currency') != currency.name
                 or event.get('transport') not in ('delivery', 'company_car', 'private_car')):
             raise _invalid()
@@ -358,13 +419,14 @@ class SalesReceiver(models.Model):
             dispatched_at=fields.Datetime.now(), product_count=len(products),
             total_price=totals[0], total_cost=totals[1], line_ids=commands,
         ))
-        ref = 'transfer/' + key
+        ref = ('transfer-return/' if receipt_return else 'transfer/') + key
         inv_header = self._transfer_engine('ab_inventory_header').create(dict(
             header_ref=ref, model_ref=doc._name, res_id=doc.id, store_id=sender.id, to_store_id=destination.id,
         ))
         self._transfer_engine('ab_inventory').create([
             dict(header_id=inv_header.id, header_ref=ref, model_ref=line._name, res_id=line.id,
-                 store_id=store.id, source_id=line.batch_reference, qty=sign * line.qty_sent, status='pending_store')
+                 store_id=store.id, source_id=line.batch_reference, qty=sign * line.qty_sent,
+                 status='pending_main' if receipt_return and sign > 0 else 'pending_store')
             for line in doc.line_ids for store, sign in ((sender, -1), (destination, 1))
         ])
         return {'state': 'pending'}
@@ -392,14 +454,17 @@ class SalesReceiver(models.Model):
         if doc.status != expected:
             return {'state': doc.status}
         if target != 'cancel_pending':
+            receipt_return = doc.is_receipt_return
+            reference = ('transfer-return/' if receipt_return else 'transfer/') + doc.transfer_uuid
             moves = self._transfer_engine('ab_inventory').search([
-                ('header_ref', '=', 'transfer/' + doc.transfer_uuid), ('model_ref', '=', 'ab_transfer_line'),
+                ('header_ref', '=', reference), ('model_ref', '=', 'ab_transfer_line'),
             ])
             expected_moves = {(line.id, store.id, sign * line.qty_sent, line.batch_reference)
                               for line in doc.line_ids
                               for store, sign in ((doc.from_store_id, -1), (doc.to_store_id, 1))}
             if (len(moves) != len(expected_moves)
-                    or any(m.status != 'pending_store' for m in moves)
+                    or any(m.status != ('pending_main' if receipt_return and m.store_id == doc.to_store_id
+                                        else 'pending_store') for m in moves)
                     or {(m.res_id, m.store_id.id, m.qty, m.source_id.id) for m in moves} != expected_moves):
                 raise _invalid()
             moves.write({'status': target})

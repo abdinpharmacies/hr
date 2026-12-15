@@ -26,3 +26,15 @@ request and result are retained in the transfer event journal.
 Verify the first shipment on real, approved stock, including both ledgers
 and a retry of the original request. A live cancellation check requires a
 genuine cancellation where the sender can verify the stock is back on hand.
+
+For returns to Central, add the receiving store to the Branch replica's allowed
+transfer destinations. Configure `ab_transfer.return_destination.<sender code>`
+in System Parameters with the receiving store code, and use the same setting
+on Branch. A return can target a local Central store. The existing enrollment
+requirement still applies to ordinary transfer destinations.
+
+The Central receiving leg stays pending at Main until an authorized receiver
+opens the return in **Stock Transfers → Branch Transfers** and chooses
+**Confirm Receipt**. Receiver access follows the destination HR department or
+Transfer Manager access in the destination company. Confirm only when every
+line's full quantity has arrived.

@@ -28,7 +28,14 @@
         <field name="model">ab_transfer_header</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0" duplicate="0">
-                <header><field name="status" widget="statusbar" statusbar_visible="pending,saved,cancel_pending,cancelled"/></header>
+                <header>
+                    <field name="is_receipt_return" invisible="1"/>
+                    <button name="action_confirm_central_receipt" type="object" string="Confirm Receipt"
+                            class="oe_highlight" groups="ab_transfer.group_transfer_receiver"
+                            invisible="not is_receipt_return or status != 'pending'"
+                            confirm="Confirm that the Central store received the full quantity on every line."/>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,saved,cancel_pending,cancelled"/>
+                </header>
                 <sheet>
                     <h1><field name="name"/></h1>
                     <group>
