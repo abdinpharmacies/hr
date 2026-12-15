@@ -57,7 +57,7 @@ msgstr "تُسجل عمليات جرد النقدية من شاشة إغلاق �
 #. module: ab_sales_cashier
 #: model:ir.ui.menu,name:ab_sales_cashier.ab_sales_cashier_menu
 msgid "Cashier"
-msgstr "أمين الصندوق"
+msgstr "كاشيير"
 
 #. module: ab_sales_cashier
 msgid "Cashier Employee"
@@ -85,7 +85,7 @@ msgstr "يتطلب تسجيل دخول أمين الصندوق بالرقم ال
 #. module: ab_sales_cashier
 #: model:ir.actions.client,name:ab_sales_cashier.ab_sales_cashier_action
 msgid "Cashier Window"
-msgstr "نافذة أمين الصندوق"
+msgstr "شاشة الكاشيير"
 
 #. module: ab_sales_cashier
 #. odoo-python
@@ -1855,8 +1855,6 @@ msgid "Shift Serial"
 msgstr "رقم الوردية المسلسل"
 
 #. module: ab_sales_cashier
-#. odoo-javascript
-#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__short_over
 msgid "Short/Over"
 msgstr "عجز / زيادة"
@@ -2205,3 +2203,15 @@ msgstr "تمت المزامنة"
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__sync_state__attention
 msgid "Needs attention"
 msgstr "يحتاج إلى مراجعة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Short"
+msgstr "عجز"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Over"
+msgstr "زيادة"

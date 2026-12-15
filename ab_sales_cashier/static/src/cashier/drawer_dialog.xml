@@ -42,10 +42,11 @@
                 </div>
                 <p t-if="state.result.review || state.result.delivery === 'needs_review'" class="alert alert-warning mt-2" role="status">This close needs review.</p>
                 <div class="table-responsive"><table class="table ab_ho_receipt">
-                    <thead><tr><th>Wallet</th><th>Expected</th><th>Declared</th><th>Short/Over</th><th>Remaining in drawer</th></tr></thead>
+                    <thead><tr><th>Wallet</th><th>Expected</th><th>Declared</th><th>Short</th><th>Over</th><th>Remaining in drawer</th></tr></thead>
                      <tbody><tr t-foreach="state.result.lines" t-as="r" t-key="r.wallet"><th><bdi t-esc="r.name"/></th>
                          <td><bdi t-esc="money(r.expected)"/></td><td><bdi t-esc="money(r.declared)"/></td>
-                         <td t-att-class="r.difference ? 'fw-bold' : ''"><bdi dir="ltr" t-esc="(r.difference > 0 ? '+' : '') + money(r.difference)"/></td>
+                         <td t-att-class="r.difference > 0 ? 'text-danger fw-bold' : ''"><bdi dir="ltr" t-esc="r.difference > 0 ? money(r.difference) : '-'"/></td>
+                         <td t-att-class="r.difference &lt; 0 ? 'text-success fw-bold' : ''"><bdi dir="ltr" t-esc="r.difference &lt; 0 ? '(' + money(-r.difference) + ')' : '-'"/></td>
                          <td><bdi t-esc="money(r.carry)"/></td></tr></tbody>
                 </table></div>
             </t>
