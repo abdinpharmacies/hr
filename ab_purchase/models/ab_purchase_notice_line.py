@@ -73,21 +73,23 @@ class PurchaseNoticeLine(models.Model):
             else:
                 rec.purchase_header_num = 0
 
-    @api.depends('header_id.purchase_header_id')
+    @api.depends('header_id.purchase_header_id', 'header_id.line_ids.source_id')
     def _compute_source_id_domain(self):
-        domain = []
         for rec in self:
+            domain = (fields.Domain('product_id', '!=', False) & fields.Domain('uom_id', '!=', False)
+                      & fields.Domain('basis_box_factor', '>', 0) & fields.Domain('basis_unit_factor', '>', 0)
+                      & fields.Domain('basis_physical_per_box', '>', 0))
             purchase_lines = rec.header_id.purchase_header_id.mapped('line_ids')
             if purchase_lines:
                 source_purchase_lines = [s._origin.id if getattr(s, '_origin', None) else s.id for s in
                                          purchase_lines.mapped('source_id')]
 
-                domain = [('id', 'in', source_purchase_lines)]
+                domain &= fields.Domain('id', 'in', source_purchase_lines)
 
             entered_source_ids = rec.header_id.line_ids.mapped('source_id')
             entered_source_ids = [s._origin.id if getattr(s, '_origin', None) else s.id for s in entered_source_ids]
-            domain += [('id', 'not in', entered_source_ids)]
-            rec.source_id_domain = json.dumps(domain)
+            domain &= fields.Domain('id', 'not in', entered_source_ids)
+            rec.source_id_domain = json.dumps(list(domain))
 
     @api.depends('source_id')
     def _compute_last_inventory_id(self):
@@ -134,10 +136,12 @@ class PurchaseNoticeLine(models.Model):
 
                 rec.available_bonus = rec.invoice_bonus - total_return_bonus
 
-    @api.depends('product_id', 'source_id', 'uom_id', 'available_bonus', 'header_id.purchase_header_id.store_id')
+    @api.depends('product_id', 'source_id', 'uom_id', 'available_bonus', 'header_id.purchase_header_id.store_id',
+                 'source_id.basis_box_factor', 'source_id.basis_unit_factor',
+                 'source_id.basis_physical_per_box')
     def _compute_invoice_available_qty(self):
         for rec in self:
-            if not rec.source_id:
+            if not rec.source_id or not rec.source_id._has_purchase_stock_basis():
                 rec.available_qty = 0.0
                 continue
             store = rec.header_id.purchase_header_id.store_id

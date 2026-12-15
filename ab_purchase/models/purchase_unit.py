@@ -39,7 +39,20 @@ class PurchaseSource(models.Model):
             if source.purchase_uom_id != source.uom_id:
                 raise ValidationError(_("The purchase unit and stock unit represent different quantities."))
 
+    def _has_purchase_stock_basis(self):
+        self.ensure_one()
+        return all(isfinite(value) and value > 0 for value in (
+            self.basis_box_factor, self.basis_unit_factor, self.basis_physical_per_box))
+
     def _check_purchase_stock_quantity(self, qty):
+        self.ensure_one()
+        if not self._has_purchase_stock_basis():
+            raise ValidationError(_(
+                "Purchase source %(source)s has missing or invalid recorded unit conversions. "
+                "Select a valid source or ask an administrator to review its original stock record.",
+                source=self.id))
+        if not isfinite(qty):
+            raise ValidationError(_("The purchase quantity must represent whole physical stock units."))
         self._to_physical(qty)
 
     @api.model_create_multi

@@ -599,3 +599,14 @@ msgstr "إضافة سطر"
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Submitted invoice lines cannot be added or deleted."
 msgstr "لا يمكن إضافة سطور الفاتورة أو حذفها بعد التقديم."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid ""
+"Purchase source %(source)s has missing or invalid recorded unit conversions."
+" Select a valid source or ask an administrator to review its original stock "
+"record."
+msgstr ""
+"مصدر الشراء %(source)s به تحويلات وحدات مسجلة مفقودة أو غير صالحة. اختر "
+"مصدرًا صالحًا أو اطلب من المسؤول مراجعة سجل المخزون الأصلي."
