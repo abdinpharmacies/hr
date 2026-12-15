@@ -76,10 +76,10 @@
                             <group string="Basic Data">
                                 <field name="store_id"
                                        domain="[('allow_purchase', '=', True)]"/>
-                                <field name="supplier_id"/>
-                                <field name="doc_code"/>
-                                <field name="doc_date"/>
-                                <field name="invoice_type"/>
+                                <field name="supplier_id" readonly="status != 'prepending'"/>
+                                <field name="doc_code" readonly="status != 'prepending'"/>
+                                <field name="doc_date" readonly="status != 'prepending'"/>
+                                <field name="invoice_type" readonly="status != 'prepending'"/>
                             </group>
                             <group string="Accounting Data">
                                 <field name="je_header_id" readonly="1" force_save="1"/>
@@ -87,7 +87,7 @@
                                 <field name="res_header_ref" invisible="1" force_save="1"/>
                                 <field name="net_invoice" readonly="(not (status == 'prepending'))"/>
                                 <field name="net_tax" readonly="(not (status == 'prepending'))"/>
-                                <field name="eplus_total_disc_on_inv"/>
+                                <field name="eplus_total_disc_on_inv" readonly="status != 'prepending'"/>
                                 <label for="total_extra_discount"/>
                                 <div class="oe_inline d-flex justify-content-around">
                                     <div>
@@ -148,7 +148,7 @@
                                 <field name="line_ids" id="submitted_invoice_lines"
 
                                        readonly="status != 'prepending' and not can_edit_submitted_lines" invisible="status == 'prepending'">
-                                    <list editable="bottom" delete="False">
+                                    <list editable="bottom" create="False" delete="False">
                                         <field name="can_edit_submitted_line" column_invisible="True"/>
                                         <field name="header_status" invisible="1"/>
                                         <field name="product_code" readonly="True" width="75px"/>
@@ -181,7 +181,7 @@
                             </page>
                             <page string="Description">
                                 <group>
-                                    <field name="description" nolabel="1" placeholder="Write your feedback here"/>
+                                    <field name="description" readonly="status != 'prepending'" nolabel="1" placeholder="Write your feedback here"/>
                                 </group>
                             </page>
                         </notebook>
