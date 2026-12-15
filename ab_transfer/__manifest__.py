@@ -13,5 +13,11 @@
         'security/ir.model.access.csv',
         'views/transfer.xml',
     ],
+    'assets': {
+        'web.assets_backend': [
+            'ab_transfer/static/src/reservation_balances.js',
+            'ab_transfer/static/src/reservation_balances.xml',
+        ],
+    },
     'installable': True,
 }

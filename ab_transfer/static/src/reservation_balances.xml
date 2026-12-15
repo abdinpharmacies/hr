@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_transfer.ReservationBatchBalances">
+        <div class="w-100">
+            <div class="d-flex flex-wrap gap-2 mb-2">
+                <button type="button" class="btn btn-outline-secondary btn-sm"
+                        t-att-disabled="s.busy" t-on-click="() => this.refresh(headerId)">Refresh Balances</button>
+                <button t-if="canSendAll" type="button" class="btn btn-success btn-sm"
+                        t-att-disabled="s.busy || !!s.selected"
+                        t-on-click="() => this.select('to_store', s.rows.filter(row => row.can_send))">To Store All</button>
+            </div>
+            <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+            <table t-if="s.rows.length" class="table table-sm align-middle">
+                <thead><tr>
+                    <th>Store</th><th>Product</th><th>Batch</th><th>Pending Main</th><th>Pending Store</th><th>Unit</th><th/>
+                </tr></thead>
+                <tbody>
+                    <tr t-foreach="s.rows" t-as="row" t-key="row.store + ':' + row.batch">
+                        <td t-esc="row.store_name"/><td t-esc="row.product"/><td t-esc="row.batch"/>
+                        <td t-esc="quantity(row.main_qty)"/><td t-esc="quantity(row.store_qty)"/><td t-esc="row.uom"/>
+                        <td>
+                            <div class="d-flex flex-wrap gap-1">
+                                <button t-if="row.can_send" type="button" class="btn btn-success btn-sm"
+                                        t-att-disabled="s.busy || !!s.selected"
+                                        t-on-click="() => this.select('to_store', [row])" t-esc="label('to_store')"/>
+                                <button t-if="row.can_recall" type="button" class="btn btn-outline-primary btn-sm"
+                                        t-att-disabled="s.busy || !!s.selected"
+                                        t-on-click="() => this.select('to_main', [row])" t-esc="label('to_main')"/>
+                                <button t-if="row.can_save" type="button" class="btn btn-primary btn-sm"
+                                        t-att-disabled="s.busy || !!s.selected"
+                                        t-on-click="() => this.select('save', [row])" t-esc="label('save')"/>
+                            </div>
+                            <small t-if="row.branch_receipt" class="d-block text-muted">Confirm receipt in Branch.</small>
+                            <small t-if="row.review" class="d-block text-warning">Review this batch balance.</small>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+            <p t-else="" class="text-muted">No stock remains pending for this document.</p>
+            <div t-if="s.selected" class="alert alert-info">
+                <p><strong t-esc="label(s.selected.action)"/></p>
+                <ul class="mb-2">
+                    <li t-foreach="s.selected.rows" t-as="row" t-key="row.store + ':' + row.batch">
+                        <t t-esc="row.product"/>:
+                        <t t-esc="quantity(s.selected.action === 'to_store' ? row.main_qty : row.store_qty)"/>
+                        <t t-esc="row.uom"/>
+                    </li>
+                </ul>
+                <button type="button" class="btn btn-primary me-2" t-att-disabled="s.busy" t-on-click="move">Confirm</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="s.busy"
+                        t-on-click="() => s.selected = null">Back</button>
+            </div>
+        </div>
+    </t>
+</templates>

@@ -70,6 +70,8 @@ class InventoryMove(models.Model):
 
     @api.ondelete(at_uninstall=False)
     def _protect_transfer_move(self):
+        if self._posted_pending_notice_debits():
+            raise AccessError(_('Posted purchase return movements cannot be changed.'))
         if any(r.model_ref == 'ab_transfer_line' or (r.header_ref or '').startswith(RESERVATION_PREFIX)
                for r in self):
             raise AccessError(_('Transfer movement history cannot be deleted.'))

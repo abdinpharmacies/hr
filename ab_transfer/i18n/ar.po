@@ -382,9 +382,11 @@ msgid "This transfer request already exists."
 msgstr "طلب التحويل هذا موجود بالفعل."
 
 #. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.js:0
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__to_store_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__to_store_id
 msgid "To Store"
-msgstr "المخزن المستلم"
+msgstr "إلى المخزن"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_report_event__token
@@ -508,3 +510,207 @@ msgstr "هذا الحجز غير متاح لهذا المخزن."
 msgid ""
 "Select the original invoice or review the reservation store and supplier."
 msgstr "اختر الفاتورة الأصلية أو راجع مخزن الحجز والمورّد."
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_reservation_batches
+msgid "Pending by Batch"
+msgstr "المعلّق حسب التشغيلة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Refresh Balances"
+msgstr "تحديث الأرصدة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Confirm Release"
+msgstr "تأكيد إعادة الكمية للمخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "No reserved quantity remains pending for this document."
+msgstr "لا توجد كمية محجوزة متبقية لهذا المستند."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Release the remaining quantity to the same store?"
+msgstr "هل تريد إعادة الكمية المتبقية إلى نفس المخزن؟"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.js:0
+msgid "Remaining stock released to the same store."
+msgstr "تمت إعادة الكمية المتبقية إلى نفس المخزن."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid ""
+"The pending batch no longer has enough stock. Refresh the notice and try "
+"again."
+msgstr ""
+"الكمية المعلّقة لهذه التشغيلة لم تعد كافية. حدّث الإشعار ثم أعد المحاولة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid ""
+"The pending quantity changed. Refresh the batch balances and try again."
+msgstr "تغيّرت الكمية المعلّقة. حدّث أرصدة التشغيلات ثم أعد المحاولة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid ""
+"Use To Store in the Pending by Batch tab to release the remaining quantity."
+msgstr ""
+"استخدم «إلى المخزن» في تبويب «المعلّق حسب التشغيلة» لإعادة الكمية المتبقية."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Batch"
+msgstr "التشغيلة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Release to Store"
+msgstr "إلى المخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Back"
+msgstr "رجوع"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Posted purchase return movements cannot be changed."
+msgstr "لا يمكن تعديل حركات مرتجعات المشتريات المرحّلة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Pending Main"
+msgstr "معلّق على الرئيسي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Pending Store"
+msgstr "معلّق بالمخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "To Store All"
+msgstr "الكل إلى المخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.js:0
+msgid "To Main"
+msgstr "إلى الرئيسي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.js:0
+msgid "Save"
+msgstr "حفظ"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.js:0
+msgid "Pending batch balances updated."
+msgstr "تم تحديث أرصدة التشغيلات المعلّقة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Confirm receipt in Branch."
+msgstr "أكّد الاستلام في الفرع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "Review this batch balance."
+msgstr "راجع رصيد هذه التشغيلة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/reservation_balances.xml:0
+msgid "No stock remains pending for this document."
+msgstr "لا يوجد مخزون معلّق متبقٍ لهذا المستند."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Use the batch actions in Pending by Batch."
+msgstr "استخدم إجراءات التشغيلات في تبويب «المعلّق حسب التشغيلة»."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Review the pending batch before moving its balance."
+msgstr "راجع التشغيلة المعلّقة قبل نقل رصيدها."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Review the purchase return quantities before receiving this batch."
+msgstr "راجع كميات مرتجع المشتريات قبل استلام هذه التشغيلة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Confirm the purchase receipt at Branch before saving this batch."
+msgstr "أكّد استلام المشتريات في الفرع قبل حفظ هذه التشغيلة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "You are not allowed to move these pending batch balances."
+msgstr "لا تملك صلاحية نقل أرصدة التشغيلات المعلّقة هذه."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Refresh the inventory screen to use the batch actions."
+msgstr "حدّث شاشة المخزون لاستخدام إجراءات التشغيلات."

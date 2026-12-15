@@ -55,3 +55,23 @@ supplier and reservation store can be determined unambiguously.
 Before use, Branch can cancel the original reservation. If a later purchase
 notice has already drawn from the store/batch pending pool, Central refuses to
 release the whole reservation.
+
+### Return part of a reservation and release the rest
+
+Central keeps new reservation movements under the existing purchase,
+opening-balance, or same-store batch header. A reserved batch without a
+matching header uses a reservation header. Credit notices post negative
+pending movements under the stock header, rather than creating a second
+inventory header; the movements still refer to the notice lines.
+
+Open **Pending by Batch** in Pending Inventory. **To Store** moves the signed
+net of each batch from Pending Main to Pending Store. **To Store All** applies
+that rule independently to each batch. **To Main** reverses the pending-store
+step. **Save** makes reserved stock sellable; ordinary Branch purchase receipts
+continue to be confirmed through the Branch receipt workflow.
+
+The **Lines** tab is read-only. For same-store reservations the original credit
+and any return debits remain traceable and stage transitions add signed
+movements. Existing purchase and opening-balance receipts stage their signed
+movements together. Historical notice debits are used only when the receipt
+can be identified safely; negative or ambiguous balances require review.

@@ -1,4 +1,27 @@
 <odoo>
+    <record id="view_inventory_reservation_batches" model="ir.ui.view">
+        <field name="name">ab_inventory_header.reservation.batches</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_form"/>
+        <field name="priority">40</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='line_ids']" position="before">
+                <page name="reservation_batches" string="Pending by Batch">
+                    <widget name="ab_transfer_reservation_balances"/>
+                </page>
+            </xpath>
+            <xpath expr="//page[@name='line_ids']/button[@name='btn_all_to_store']" position="replace"/>
+            <xpath expr="//field[@name='line_ids']/list" position="attributes">
+                <attribute name="editable"/>
+                <attribute name="create">0</attribute>
+                <attribute name="edit">0</attribute>
+                <attribute name="delete">0</attribute>
+            </xpath>
+            <xpath expr="//field[@name='line_ids']/list/button[@name='btn_pending_store']" position="replace"/>
+            <xpath expr="//field[@name='line_ids']/list/button[@name='btn_pending_main']" position="replace"/>
+            <xpath expr="//field[@name='line_ids']/list/button[@name='btn_saved_store']" position="replace"/>
+        </field>
+    </record>
     <record id="replica_transfer_form" model="ir.ui.view">
         <field name="name">Replica stock transfers</field>
         <field name="model">ab_replica_db</field>

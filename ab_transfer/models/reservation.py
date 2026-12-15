@@ -1,3 +1,4 @@
+from collections import defaultdict
 from hashlib import sha256
 import json
 
@@ -52,14 +53,17 @@ class ReservationReceiver(models.Model):
         ref = f'{RESERVATION_PREFIX}{replica.id}/{selected.id}/{key}'
         headers = self._transfer_engine('ab_inventory_header')
         header = headers.search([('store_id', '=', selected.id), ('header_ref', '=', ref)], limit=1)
+        moves = self._transfer_engine('ab_inventory').search([
+            ('store_id', '=', selected.id), ('header_ref', '=', ref),
+        ])
         if action == 'reserve':
-            if header:
+            if header or moves:
                 raise _invalid()
             state = self._reserve_same_store(selected, ref, event['lines'])
         else:
-            if not header:
+            if not moves:
                 raise AccessError(_('This reservation is not available to this store.'))
-            state = self._cancel_same_store_reservation(selected, header)
+            state = self._cancel_same_store_reservation(selected, moves)
         result = dict(state=state, key=key, token=token, store=store, reference=ref)
         entry = journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest,
                                     result=result, event=event))
@@ -96,10 +100,21 @@ class ReservationReceiver(models.Model):
         sources.check_access('read')
         if len(sources) != len(lines):
             return 'refused'
-        positive = self.env['ab_inventory'].search([
+        inventory = self.env['ab_inventory']
+        document_lines = ('ab_purchase_line', 'ab_purchase_ob_line')
+        positive = inventory.search([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('qty', '>', 0),
-            ('source_id', 'in', sources.ids), ('model_ref', 'in', ('ab_purchase_line', 'ab_transfer_line')),
-        ]).grouped('source_id')
+            ('source_id', 'in', sources.ids), ('model_ref', 'in', document_lines + ('ab_transfer_line',)),
+        ], order='id').grouped('source_id')
+        prior = inventory.search([
+            ('store_id', '=', store.id), ('status', '=', 'pending_main'), ('qty', '>', 0),
+            ('source_id', 'in', sources.ids), ('header_ref', '=like', RESERVATION_PREFIX + '%'),
+        ], order='id').grouped('source_id')
+        headers = self._transfer_engine('ab_inventory_header')
+        ids = {move.header_id for groups in (positive, prior) for group in groups.values() for move in group}
+        by_header = {header.id: header for header in headers.browse(list(ids)).exists()
+                     if not header.store_id or header.store_id == store}
+        header_ids = {}
         balances = {source.id: qty for _, source, qty in self._balances(store, sources.product_id.mapped('code'))}
         today = fields.Date.context_today(self)
         issue_docs = {}
@@ -112,7 +127,8 @@ class ReservationReceiver(models.Model):
         sources_by_id = {source.id: source for source in sources}
         for row in lines:
             source = sources_by_id[row['batch']]
-            moves = positive.get(source, self.env['ab_inventory'])
+            received = positive.get(source, inventory)
+            moves = received
             if row['receipt_kind'] == 'purchase':
                 moves = moves.filtered(lambda move: move.model_ref == 'ab_purchase_line'
                                        and invoices_by_line.get(move.res_id) == row['receipt'])
@@ -128,40 +144,59 @@ class ReservationReceiver(models.Model):
             if (row['pieces'] > min(balances.get(source.id, 0), sum(moves.mapped('qty')))
                     or (source.exp_date and source.exp_date < today)):
                 return 'refused'
+            # Prefer the original purchase/opening balance for this store.
+            # Where that does not exist, reuse the batch's existing same-store
+            # reservation or receipt header before creating a new one.
+            candidates = moves.filtered(lambda move: move.model_ref in document_lines)
+            if not candidates:
+                candidates = received.filtered(lambda move: move.model_ref in document_lines)
+            candidates |= prior.get(source, inventory) | moves
+            header_ids[source.id] = next((item.header_id for item in candidates if item.header_id in by_header), False)
 
-        header = self._transfer_engine('ab_inventory_header').create(dict(
-            header_ref=ref, store_id=store.id, to_store_id=store.id, model_ref='ab_transfer_report_event',
-        ))
+        fallback = headers.browse()
+        if not all(header_ids.values()):
+            fallback = headers.create(dict(header_ref=ref, store_id=store.id, to_store_id=store.id,
+                                           model_ref='ab_transfer_report_event'))
         self._transfer_engine('ab_inventory').create([
-            dict(header_id=header.id, header_ref=ref, res_id=header.id, store_id=store.id,
+            dict(header_id=header_ids[row['batch']] or fallback.id, header_ref=ref,
+                 res_id=header_ids[row['batch']] or fallback.id, store_id=store.id,
                  source_id=row['batch'], status=status, qty=sign * row['pieces'])
             for row in lines for sign, status in ((-1, 'saved'), (1, 'pending_main'))
         ])
         return 'reserved'
 
     @api.model
-    def _cancel_same_store_reservation(self, store, header):
-        inventory = self._transfer_engine('ab_inventory')
-        moves = inventory.search([('header_id', '=', header.id), ('store_id', '=', store.id)])
-        if moves and all(move.status == 'cancelled' for move in moves):
+    def _cancel_same_store_reservation(self, store, moves):
+        if all(move.status == 'cancelled' for move in moves):
             return 'cancelled'
         credits = moves.filtered(lambda move: move.status == 'pending_main' and move.qty > 0)
         debits = moves.filtered(lambda move: move.status == 'saved' and move.qty < 0)
-        if (not credits or len(credits) + len(debits) != len(moves)
-                or {(m.source_id.id, m.qty) for m in credits} != {(m.source_id.id, -m.qty) for m in debits}):
+        if not credits or len(credits) + len(debits) != len(moves):
+            return 'used'
+        if {(m.source_id.id, m.qty) for m in credits} != {(m.source_id.id, -m.qty) for m in debits}:
             raise _invalid()
         self.env['ab_purchase_notice_header']._lock_submission_rows(credits.source_id)
-        credits_by_source = {move.source_id.id: move.id for move in credits}
-        used = inventory.search([
-            ('store_id', '=', store.id), ('source_id', 'in', credits.source_id.ids),
-            ('status', '=', 'pending_main'), ('qty', '<', 0), ('id', '>', min(credits.ids)),
-        ])
-        # Pending stock is pooled by source and store in Purchase Notices.
-        # Never restore the entire hold after any later use of this pool.
-        if any(move.id > credits_by_source[move.source_id.id] for move in used):
+        pending = self.env['ab_inventory']._pending_batch_credits(store, credits.source_id)
+        remaining = {move.id: qty for pairs in pending.values() for move, qty in pairs}
+        if any(remaining.get(move.id) != move.qty for move in credits):
             return 'used'
         moves.write({'status': 'cancelled'})
         return 'cancelled'
+
+    @api.model
+    def stock_reservation_release_totals(self, serial, origin, store, keys):
+        replica, selected = self._transfer_scope(serial, origin, store)
+        if not isinstance(keys, list) or len(keys) > 100:
+            raise _invalid()
+        refs = {f'{RESERVATION_PREFIX}{replica.id}/{selected.id}/{_uuid(key)}': key for key in keys}
+        rows = self.env['ab_inventory']._read_group([
+            ('store_id', '=', selected.id), ('header_ref', 'in', list(refs)),
+            ('status', '=', 'saved'), ('qty', '>', 0),
+        ], ['header_ref', 'source_id'], ['qty:sum'])
+        totals = defaultdict(dict)
+        for ref, batch, qty in rows:
+            totals[refs[ref]][str(batch.id)] = qty
+        return {'totals': dict(totals)}
 
 
 class PurchaseNoticeLine(models.Model):
