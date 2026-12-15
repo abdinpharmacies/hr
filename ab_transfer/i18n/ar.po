@@ -1690,3 +1690,142 @@ msgstr "اضبط مخزن الإرجاع المركزي لهذا المخزن."
 #: code:addons/ab_transfer/models/receipt_return.py:0
 msgid "Only system administrators can manage connections."
 msgstr "إدارة الاتصالات متاحة لمسؤولي النظام فقط."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Add from Previous Receipt"
+msgstr "إضافة من استلام سابق"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Add selected lines (%s)"
+msgstr "إضافة السطور المحددة (%s)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Back to Receipts"
+msgstr "العودة إلى المستندات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Batch already selected or added"
+msgstr "التشغيلة محددة أو مضافة بالفعل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Reservation submission is not enabled on this branch."
+msgstr "إرسال الحجوزات غير مفعّل في هذا الفرع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Reserve for Return/Action"
+msgstr "حجز للمرتجع أو لإجراء آخر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Return via Existing Route"
+msgstr "إرجاع عبر المسار الحالي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Same as Source Store"
+msgstr "نفس مخزن المصدر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Send Reservation to Central"
+msgstr "إرسال الحجز إلى المركزي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Store Transfer"
+msgstr "تحويل بين المخازن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer operation"
+msgstr "نوع العملية"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid "This reservation is not available to this store."
+msgstr "هذا الحجز غير متاح لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Cancel Reservation"
+msgstr "إلغاء الحجز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Cancellation Awaiting Central"
+msgstr "الإلغاء بانتظار المركزي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Central could not verify reservation support. Select this mode again to "
+"retry."
+msgstr ""
+"تعذّر التحقق من دعم الحجز على المركزي. اختر هذا الوضع مرة أخرى لإعادة "
+"المحاولة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid "Enter an available quantity for each selected batch."
+msgstr "أدخل كمية متاحة لكل تشغيلة محددة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"If the previous send was interrupted, send again to retry the original "
+"request."
+msgstr "إذا انقطع الإرسال السابق، أرسل مرة أخرى لإعادة محاولة الطلب الأصلي."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Release this reservation back to available stock?"
+msgstr "هل تريد إعادة الكمية المحجوزة إلى الرصيد المتاح؟"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Reservation Awaiting Central"
+msgstr "الحجز بانتظار المركزي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Reservation Used"
+msgstr "تم استخدام الحجز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Reserved on Central"
+msgstr "محجوز على المركزي"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid "This reservation reference already belongs to a different selection."
+msgstr "مرجع الحجز هذا مرتبط بالفعل باختيار آخر."

@@ -2,6 +2,7 @@
 
 import {Component, onWillDestroy, onWillStart, useExternalListener, useState} from "@odoo/owl";
 import {browser} from "@web/core/browser/browser";
+import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
 import {formatFloat} from "@web/core/utils/numbers";
@@ -13,6 +14,103 @@ import {PendingTransferReceipt} from "./pending_stock";
 const TRANSFER = "ab_transfer_header";
 const RECEIPT = "ab_transfer_pending_receipt";
 const SETTINGS = "ab_transfer.window.layout.v2";
+
+class ReceiptPicker extends Component {
+    static template = "ab_transfer.ReceiptPicker";
+    static components = {Dialog};
+    static props = {call: Function, storeId: Number, usedBatches: Array, onAdd: Function, close: Function};
+
+    setup() {
+        this.s = useState({
+            number: "", from: "", to: "", rows: [], next: 0, searched: false,
+            receipt: null, lines: [], picked: {}, busy: false, error: "",
+        });
+    }
+
+    get title() {
+        return _t("Add from Previous Receipt");
+    }
+
+    get selectedLines() {
+        return Object.values(this.s.picked);
+    }
+
+    get addLabel() {
+        return _t("Add selected lines (%s)", this.selectedLines.length);
+    }
+
+    async run(task) {
+        if (this.s.busy) {
+            return;
+        }
+        this.s.busy = true;
+        this.s.error = "";
+        try {
+            await task();
+        } catch (error) {
+            this.s.error = error.data?.message || error.message || _t("Could not load transfers.");
+        } finally {
+            this.s.busy = false;
+        }
+    }
+
+    search(event) {
+        event.preventDefault();
+        return this.findReceipts(false);
+    }
+
+    more() {
+        return this.findReceipts(true);
+    }
+
+    findReceipts(more) {
+        return this.run(async () => {
+            if (!more) {
+                this.filters = [this.s.number, this.s.from || false, this.s.to || false];
+            }
+            let next = more ? this.s.next : 0;
+            let rows;
+            do {
+                ({rows, next} = await this.props.call("return_receipt_search", [
+                    this.props.storeId, ...this.filters, next,
+                ]));
+            } while (!rows.length && next);
+            Object.assign(this.s, {rows: more ? [...this.s.rows, ...rows] : rows, next, searched: true});
+        });
+    }
+
+    openReceipt(receipt) {
+        return this.run(async () => {
+            const lines = await this.props.call("receipt_picker_lines", [this.props.storeId, receipt.id]);
+            Object.assign(this.s, {receipt, lines});
+        });
+    }
+
+    backToReceipts() {
+        Object.assign(this.s, {receipt: null, lines: [], error: ""});
+    }
+
+    batchAlreadyUsed(line) {
+        return this.props.usedBatches.includes(line.batch)
+            || this.selectedLines.some((other) => other.id !== line.id && other.batch === line.batch);
+    }
+
+    toggleLine(line, checked) {
+        if (checked && line.batch && line.available > 0 && !this.batchAlreadyUsed(line)) {
+            this.s.picked[line.id] = {...line, receiptId: this.s.receipt.id,
+                receiptNumber: this.s.receipt.number};
+        } else {
+            delete this.s.picked[line.id];
+        }
+    }
+
+    addLines() {
+        if (this.selectedLines.length && !this.s.busy) {
+            this.props.onAdd(this.selectedLines);
+            this.props.close();
+        }
+    }
+}
 
 class TransferWindow extends Component {
     static template = "ab_transfer.TransferWindow";
@@ -27,9 +125,11 @@ class TransferWindow extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
+        this.dialog = useService("dialog");
         this.s = useState({
             stores: [], storeId: 0, rights: {}, outgoing: [], receipts: [], next: 0,
             history: [], historyNext: 0, tab: "outgoing", selected: null, draft: null,
+            reservationAvailable: false,
             confirmation: "", receiptReturn: null, storeName: "", operator: "", showCost: false, destinations: [],
             products: [], query: "", searching: false, searchError: "",
             busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
@@ -41,6 +141,7 @@ class TransferWindow extends Component {
         this.catalogRequest = 0;
         useExternalListener(window, "resize", () => this.fitWindow());
         onWillDestroy(() => {
+            this.closeReceiptPicker?.();
             if (this.ownsFullscreen && document.fullscreenElement === document.documentElement) {
                 document.exitFullscreen().catch(() => {});
             }
@@ -78,7 +179,8 @@ class TransferWindow extends Component {
 
     async loadStore(storeId) {
         Object.assign(this.s, {storeId, rights: {}, selected: null, draft: null, receipts: [], outgoing: [],
-            next: 0, history: [], historyNext: 0, available: true, products: [], destinations: [], query: ""});
+            next: 0, history: [], historyNext: 0, available: true, reservationAvailable: false,
+            products: [], destinations: [], query: ""});
         const {store, rights, operator, show_cost} = await this.call(RECEIPT, "desk_access", [storeId]);
         this.s.rights = rights;
         this.s.storeName = store.name;
@@ -169,6 +271,10 @@ class TransferWindow extends Component {
             draft: _t("Draft"), pending: _t("In Transit"), saved: _t("Received"),
             cancel_pending: _t("Awaiting Return"), cancelled: _t("Cancelled"),
             rejected: _t("Rejected"), refused: _t("Rejected"),
+            reservation_queued: _t("Reservation Awaiting Central"),
+            reserved: _t("Reserved on Central"),
+            reservation_cancel_queued: _t("Cancellation Awaiting Central"),
+            reservation_used: _t("Reservation Used"),
         }[status] || status;
     }
 
@@ -176,16 +282,26 @@ class TransferWindow extends Component {
         return {
             dispatch: _t("Submit Transfer"), cancel: _t("Cancel Transfer"),
             return: _t("Confirm Physical Return"), receive: _t("Confirm Receipt"),
+            cancel_reservation: _t("Cancel Reservation"),
         }[action];
     }
 
     outgoingAction(row) {
+        if (row.reservation) {
+            return this.s.rights.dispatch && (row.retry || (row.status === "reserved" ? "cancel_reservation" : false));
+        }
         return this.s.rights.dispatch && (
             row.retry || {draft: "dispatch", pending: "cancel", cancel_pending: "return"}[row.status]
         );
     }
 
     async post(row, action) {
+        if (row.reservation) {
+            const {status} = await this.call(TRANSFER, "act_stock_reservation", [this.s.storeId, row.key, action]);
+            this.notifyReservation(status);
+            await this.posted();
+            return;
+        }
         const {state} = await this.call(TRANSFER, "confirm_pending_stock", [this.s.storeId, action, row.key]);
         this.notification.add(this.statusLabel(state), {type: state === "refused" ? "warning" : "success"});
         await this.posted();
@@ -204,7 +320,7 @@ class TransferWindow extends Component {
 
     initDraft() {
         Object.assign(this.s, {tab: "editor", selected: null, confirmation: ""});
-        this.s.draft ||= {to: false, transport: "delivery", delivery: "", description: "", lines: []};
+        this.s.draft ||= {mode: "transfer", to: false, transport: "delivery", delivery: "", description: "", lines: []};
     }
 
     newDraft() {
@@ -213,6 +329,91 @@ class TransferWindow extends Component {
             if (!this.s.destinations.length) {
                 await this.loadDestinations();
             }
+        });
+    }
+
+    openReceiptPicker() {
+        if (this.s.busy || this.closeReceiptPicker || !this.s.rights.dispatch || this.s.draft?.reservationAttempt) {
+            return;
+        }
+        this.initDraft();
+        const draft = this.s.draft;
+        this.closeReceiptPicker = this.dialog.add(ReceiptPicker, {
+            call: (method, args) => this.call(TRANSFER, method, args),
+            storeId: this.s.storeId,
+            usedBatches: draft.lines.map((line) => line.batch),
+            onAdd: (lines) => {
+                if (this.s.draft !== draft) {
+                    return;
+                }
+                const used = new Set(draft.lines.map((line) => line.batch));
+                for (const line of lines) {
+                    if (!used.has(line.batch)) {
+                        used.add(line.batch);
+                        draft.lines.push({
+                            uid: (this.lineSerial = (this.lineSerial || 0) + 1),
+                            product: {product: line.product, batches: []},
+                            batch: line.batch, available: line.available, expiry: line.expiry,
+                            price: line.price, cost: line.cost, pieces: 0, receiptLine: line.id,
+                            receiptId: line.receiptId, receiptNumber: line.receiptNumber,
+                        });
+                    }
+                }
+            },
+        }, {onClose: () => { this.closeReceiptPicker = null; }});
+    }
+
+    setDraftMode(mode) {
+        return this.run(async () => {
+            this.s.draft.mode = mode;
+            if (mode === "reservation") {
+                this.s.reservationAvailable = false;
+                this.s.reservationAvailable = await this.call(TRANSFER, "stock_reservation_available", [this.s.storeId]);
+            }
+        });
+    }
+
+    notifyReservation(status) {
+        const type = status === "reserved" || status === "cancelled" ? "success" : "warning";
+        this.notification.add(this.statusLabel(status), {type});
+    }
+
+    sendReservation() {
+        return this.run(async () => {
+            const draft = this.s.draft;
+            if (draft.mode !== "reservation" || !this.s.reservationAvailable) {
+                return;
+            }
+            const lines = draft.lines.filter((line) => !(line.receiptLine && Number(line.pieces) === 0))
+                .map((line) => ({batch: line.batch, pieces: Number(line.pieces),
+                    receipt: line.receiptId || false, move: line.receiptLine || false, available: line.available}));
+            if (!lines.length || lines.some(({pieces, available}) => !Number.isInteger(pieces)
+                    || pieces < 1 || pieces > available)) {
+                throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
+            }
+            draft.reservationAttempt ||= {key: window.crypto.randomUUID(),
+                lines: lines.map(({batch, pieces, receipt, move}) => ({batch, pieces, receipt, move})),
+                description: draft.description};
+            const {key, lines: original, description} = draft.reservationAttempt;
+            let result;
+            try {
+                result = await this.call(TRANSFER, "submit_stock_reservation",
+                    [this.s.storeId, key, original, description]);
+            } catch (error) {
+                // Keep the exact selection after a lost connection; the Branch
+                // may already have staged it. Explicit server validation can
+                // still be corrected without resending a different payload.
+                if (error.data?.name === "odoo.exceptions.ValidationError") {
+                    draft.reservationAttempt = null;
+                }
+                throw error;
+            }
+            this.s.draft = null;
+            this.s.tab = "outgoing";
+            this.s.selected = result.key;
+            this.notifyReservation(result.status);
+            await this.refresh();
+            await this.props.onPosted?.();
         });
     }
 
@@ -371,7 +572,7 @@ class TransferWindow extends Component {
 
     addProduct(product) {
         const item = this.batchesFor(product)[0];
-        if (item && !this.s.busy) {
+        if (item && !this.s.busy && !this.s.draft.reservationAttempt) {
             this.s.draft.lines.push({uid: (this.lineSerial = (this.lineSerial || 0) + 1), product,
                 batch: item.batch, available: item.pieces, expiry: item.expiry, price: item.price,
                 cost: item.cost, pieces: 1});
@@ -405,13 +606,18 @@ class TransferWindow extends Component {
     saveDraft(submit = false) {
         return this.run(async () => {
             const d = this.s.draft;
-            const lines = d.lines.map(({batch, pieces}) => ({batch, pieces: Number(pieces)}));
-            if (lines.some((line, index) => !Number.isInteger(line.pieces) || line.pieces < 1
-                || line.pieces > d.lines[index].available)) {
+            if (d.mode !== "transfer" || !d.to || d.reservationAttempt) {
+                return;
+            }
+            const lines = d.lines.filter((line) => !(line.receiptLine && Number(line.pieces) === 0))
+                .map(({batch, pieces, available}) => ({batch, pieces: Number(pieces), available}));
+            if (!lines.length || lines.some(({pieces, available}) => !Number.isInteger(pieces)
+                || pieces < 1 || pieces > available)) {
                 throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
             }
             const saved = await this.call(TRANSFER, "create_transfer_draft",
-                [this.s.storeId, d.to.code, lines, d.description, d.transport], {delivery_name: d.delivery});
+                [this.s.storeId, d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})),
+                    d.description, d.transport], {delivery_name: d.delivery});
             this.s.draft = null;
             this.s.tab = "outgoing";
             this.s.selected = saved.key;

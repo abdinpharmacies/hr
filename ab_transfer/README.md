@@ -50,10 +50,30 @@ taxes must already exist locally; conflicting definitions for posted batches
 are not overwritten.
 
 
-## Return a purchase or issue slip to Central
+## Add lines from a previous receipt
 
-In Transfer POS, select **Return from Purchase Invoice or Issue Slip**. An
-issue slip is a received stock transfer. Find the receipt by date or document
+In the draft editor, select **Add from Previous Receipt** and find a saved
+purchase receipt or received issue slip by number or date. Select any number
+of available batches across receipts, then add them to the draft. Each
+imported line keeps its original batch and starts at zero pieces. Edit the
+quantities in the draft; zero-quantity imported lines are not submitted.
+
+**Store Transfer** uses the normal destination. **Reserve for Return/Action**
+shows the source store as the destination and keeps the draft lines intact.
+**Send Reservation to Central** is available after the branch verifies Central
+support and the draft contains a positive quantity. No stock is reserved by
+opening the picker or changing modes.
+
+Sending stages a local hold. Central moves the same quantity from saved stock
+to `pending_main` in the same store. On acknowledgement Branch converts its
+existing hold to a saved deduction, keeping the sellable quantity unchanged.
+Use **Retry Original Request** in **Outgoing** if the acknowledgement did not
+arrive. Use **Cancel Reservation** to release an unused reservation.
+
+## Existing route to return a purchase or issue slip to Central
+
+In **Headers** → **Outgoing**, select **Return via Existing Route**. An issue
+slip is a received stock transfer. Find the receipt by date or document
 number, then enter the pieces to return from each receipt line.
 
 Configure the system parameter `ab_transfer.return_destination.<sender code>`
@@ -70,14 +90,12 @@ Historical purchase invoices are searchable by receipt date. To also enable
 invoice-number search, run `backfill_return_purchase_numbers` as a Settings
 administrator on Branch after Central is upgraded. Pass the actual Branch
 store ID in the Odoo shell and use the returned cursor until it reaches zero.
-Review the result before committing the shell transaction.
+Review the result before committing the shell transaction::
 
-```python
-before = 0
-while True:
-    result = env['ab_transfer_header'].backfill_return_purchase_numbers(store_id, before)
-    print(result)
-    before = result['next']
-    if not before:
-        break
-```
+    before = 0
+    while True:
+        result = env['ab_transfer_header'].backfill_return_purchase_numbers(store_id, before)
+        print(result)
+        before = result['next']
+        if not before:
+            break

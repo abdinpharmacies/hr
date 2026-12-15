@@ -58,11 +58,11 @@
                         <t t-else="">New Transfer</t>
                     </button>
                     <button t-if="s.rights.dispatch" type="button" class="btn btn-outline-primary"
-                            title="Return from Purchase Invoice or Issue Slip"
-                            aria-label="Return from Purchase Invoice or Issue Slip"
-                            t-att-disabled="s.busy" t-on-click="openReceiptReturn">
-                        <i t-if="s.collapsed" class="fa fa-undo" aria-hidden="true"/>
-                        <t t-else="">Return from Purchase Invoice or Issue Slip</t>
+                            title="Add from Previous Receipt"
+                            aria-label="Add from Previous Receipt"
+                            t-att-disabled="s.busy" t-on-click="openReceiptPicker">
+                        <i t-if="s.collapsed" class="fa fa-list-alt" aria-hidden="true"/>
+                        <t t-else="">Add from Previous Receipt</t>
                     </button>
                     <button t-if="s.draft" type="button" class="btn btn-outline-secondary ab_transfer_rail_card"
                             title="Resume Draft" t-att-class="{active: s.tab === 'editor'}"
@@ -92,11 +92,71 @@
         </section>
     </t>
 
+    <t t-name="ab_transfer.ReceiptPicker">
+        <Dialog title="title" size="'xl'">
+            <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+            <form t-if="!s.receipt" class="d-flex flex-wrap gap-2 align-items-end mb-3" t-on-submit="search">
+                <label>Document Number<input class="form-control" maxlength="128" t-att-disabled="s.busy" t-model="s.number"/></label>
+                <label>From Date<input class="form-control" type="date" t-att-disabled="s.busy" t-model="s.from"/></label>
+                <label>To Date<input class="form-control" type="date" t-att-disabled="s.busy" t-model="s.to"/></label>
+                <button type="submit" class="btn btn-primary" t-att-disabled="s.busy">Search</button>
+            </form>
+            <p t-if="s.busy" class="text-muted" role="status">Loading…</p>
+            <t t-if="!s.receipt">
+                <div t-if="s.rows.length" class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Document Type</th><th>Document Number</th><th>Receipt Date</th><th>Store</th><th/></tr></thead>
+                        <tbody>
+                            <tr t-foreach="s.rows" t-as="receipt" t-key="receipt.id">
+                                <td><t t-if="receipt.kind === 'purchase'">Purchase Invoice</t><t t-else="">Issue Slip</t></td>
+                                <td t-esc="receipt.number"/><td t-esc="receipt.date"/><td t-esc="receipt.store"/>
+                                <td><button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="s.busy"
+                                            t-on-click="() => this.openReceipt(receipt)">Select Receipt</button></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <button t-if="s.next" type="button" class="btn btn-link" t-att-disabled="s.busy"
+                        t-on-click="more">Load More</button>
+                <p t-elif="s.searched and !s.rows.length and !s.busy">No received documents match the search.</p>
+            </t>
+            <t t-else="">
+                <div class="d-flex flex-wrap gap-3 align-items-center mb-2">
+                    <strong t-esc="s.receipt.number"/><span t-esc="s.receipt.date"/><span t-esc="s.receipt.store"/>
+                    <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
+                            t-on-click="backToReceipts">Back to Receipts</button>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th/><th>Product</th><th>Source Batch</th><th>Expiry</th><th>Available</th><th/></tr></thead>
+                        <tbody>
+                            <tr t-foreach="s.lines" t-as="line" t-key="line.id">
+                                <td><input type="checkbox" class="form-check-input"
+                                           t-att-aria-label="line.product + ' / ' + line.batch"
+                                           t-att-checked="!!s.picked[line.id]"
+                                           t-att-disabled="s.busy || !line.batch || line.available &lt;= 0 || batchAlreadyUsed(line)"
+                                           t-on-change="(ev) => this.toggleLine(line, ev.target.checked)"/></td>
+                                <td t-esc="line.product"/><td t-esc="line.batch || '—'"/>
+                                <td t-esc="line.expiry || '—'"/><td t-esc="line.available"/>
+                                <td><span t-if="batchAlreadyUsed(line)" class="text-muted">Batch already selected or added</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </t>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="s.busy || !selectedLines.length"
+                        t-on-click="addLines" t-esc="addLabel"/>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+
     <t t-name="ab_transfer.ReceiptReturn">
         <t t-set="view" t-value="s.receiptReturn"/>
         <section class="ab_transfer_panel overflow-auto">
             <div class="ab_transfer_topline">
-                <h2>Return from Purchase Invoice or Issue Slip</h2>
+                <h2>Return via Existing Route</h2>
                 <button type="button" class="btn btn-outline-secondary" t-att-disabled="s.busy"
                         t-on-click="exitReceiptReturn">Outgoing</button>
             </div>
@@ -160,19 +220,44 @@
         <section class="ab_transfer_panel ab_transfer_topbar">
             <div class="ab_transfer_topline">
                 <div>
-                    <h2>Draft Transfer</h2>
+                    <h2 t-if="draft.mode === 'transfer'">Draft Transfer</h2>
+                    <h2 t-else="">Reserve for Return/Action</h2>
                     <span class="text-muted" t-esc="s.storeName"/>
                 </div>
                 <div class="ab_transfer_header_actions">
                     <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
                             t-on-click="() => this.tab('outgoing')">Headers</button>
-                    <button type="button" class="btn btn-outline-danger btn-sm" t-att-disabled="s.busy"
-                            t-on-click="discardDraft">Discard</button>
-                    <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="() => this.saveDraft()"
-                            t-att-disabled="s.busy || !draft.to || !draft.lines.length">Save Draft</button>
-                    <button type="button" class="btn ab_transfer_primary btn-sm" t-on-click="() => this.saveDraft(true)"
-                            t-att-disabled="s.busy || !draft.to || !draft.lines.length">Submit Transfer</button>
+                    <button type="button" class="btn btn-outline-danger btn-sm"
+                            t-att-disabled="s.busy || draft.reservationAttempt" t-on-click="discardDraft">Discard</button>
+                    <t t-if="draft.mode === 'transfer'">
+                        <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="() => this.saveDraft()"
+                                t-att-disabled="s.busy || !draft.to || totals.pieces &lt;= 0">Save Draft</button>
+                        <button type="button" class="btn ab_transfer_primary btn-sm" t-on-click="() => this.saveDraft(true)"
+                                t-att-disabled="s.busy || !draft.to || totals.pieces &lt;= 0">Submit Transfer</button>
+                    </t>
+                    <button t-else="" type="button" class="btn ab_transfer_primary btn-sm" t-on-click="sendReservation"
+                            t-att-disabled="s.busy || !s.reservationAvailable || totals.pieces &lt;= 0">
+                        Send Reservation to Central
+                    </button>
                 </div>
+            </div>
+            <div class="mb-2">
+                <div class="btn-group btn-group-sm" role="group" aria-label="Transfer operation">
+                    <button type="button" class="btn btn-outline-primary" t-att-class="{active: draft.mode === 'transfer'}"
+                            t-att-aria-pressed="draft.mode === 'transfer' ? 'true' : 'false'"
+                            t-att-disabled="s.busy || draft.reservationAttempt"
+                            t-on-click="() => this.setDraftMode('transfer')">Store Transfer</button>
+                    <button type="button" class="btn btn-outline-primary" t-att-class="{active: draft.mode === 'reservation'}"
+                            t-att-aria-pressed="draft.mode === 'reservation' ? 'true' : 'false'"
+                            t-att-disabled="s.busy" t-on-click="() => this.setDraftMode('reservation')">Reserve for Return/Action</button>
+                </div>
+                <p t-if="draft.mode === 'reservation' and !s.reservationAvailable and !s.busy"
+                   class="text-muted small mt-1 mb-0" role="status">
+                    Central could not verify reservation support. Select this mode again to retry.
+                </p>
+                <p t-if="draft.reservationAttempt" class="text-muted small mt-1 mb-0" role="status">
+                    If the previous send was interrupted, send again to retry the original request.
+                </p>
             </div>
             <div class="ab_transfer_header_fields">
                 <div class="ab_transfer_field">
@@ -184,10 +269,16 @@
                 </div>
                 <div class="ab_transfer_field">
                     <span>To Store</span>
-                    <ABMany2one relation="'ab_store'" value="draft.to" update.bind="chooseDestination" placeholder="destinationPlaceholder"
-                                domain="destinationDomain" canCreate="false" canCreateEdit="false" canQuickCreate="false" canOpen="false"/>
-                    <button t-if="!s.destinations.length and !s.busy" type="button" class="btn btn-link btn-sm p-0 align-self-start"
-                            t-on-click="() => this.run(() => this.loadDestinations())">Refresh Destinations</button>
+                    <div t-if="draft.mode === 'reservation'" class="d-flex align-items-center gap-2">
+                        <input class="form-control" aria-label="To Store" readonly="readonly" t-att-value="origin.display_name"/>
+                        <span class="badge text-bg-light">Same as Source Store</span>
+                    </div>
+                    <t t-else="">
+                        <ABMany2one relation="'ab_store'" value="draft.to" update.bind="chooseDestination" placeholder="destinationPlaceholder"
+                                    domain="destinationDomain" canCreate="false" canCreateEdit="false" canQuickCreate="false" canOpen="false"/>
+                        <button t-if="!s.destinations.length and !s.busy" type="button" class="btn btn-link btn-sm p-0 align-self-start"
+                                t-on-click="() => this.run(() => this.loadDestinations())">Refresh Destinations</button>
+                    </t>
                 </div>
                 <label class="ab_transfer_field">
                     <span>User</span>
@@ -199,7 +290,7 @@
                 </div>
             </div>
             <div class="ab_transfer_header_notes">
-                <label class="ab_transfer_field">
+                <label t-if="draft.mode === 'transfer'" class="ab_transfer_field">
                     <span>Transfer Type</span>
                     <select class="form-select" t-model="draft.transport" t-att-disabled="s.busy">
                         <option value="delivery">Delivery</option>
@@ -207,13 +298,13 @@
                         <option value="private_car">Private Car</option>
                     </select>
                 </label>
-                <label t-if="draft.transport === 'delivery'" class="ab_transfer_field">
+                <label t-if="draft.mode === 'transfer' and draft.transport === 'delivery'" class="ab_transfer_field">
                     <span>Delivery name</span>
                     <input class="form-control" maxlength="256" t-model="draft.delivery" t-att-disabled="s.busy"/>
                 </label>
                 <label class="ab_transfer_field ab_transfer_note">
                     <span>Notes</span>
-                    <textarea class="form-control" rows="2" maxlength="4000" t-model="draft.description" t-att-disabled="s.busy"/>
+                    <textarea class="form-control" rows="2" maxlength="4000" t-model="draft.description" t-att-disabled="s.busy || draft.reservationAttempt"/>
                 </label>
             </div>
         </section>
@@ -226,7 +317,11 @@
                            maxlength="120" t-att-value="s.query" t-on-input="searchInput" t-att-disabled="s.busy"/>
                     <span class="badge text-bg-light rounded-pill" t-esc="s.products.length"/>
                 </form>
-                <div><span class="ab_transfer_search_label">Search Results</span></div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="s.busy"
+                            t-on-click="openReceiptPicker">Add from Previous Receipt</button>
+                    <span class="ab_transfer_search_label">Search Results</span>
+                </div>
                 <span t-if="s.searching" class="text-muted" role="status">Loading…</span>
                 <div t-if="s.searchError" class="alert alert-warning" role="alert" t-esc="s.searchError"/>
                 <p t-if="!s.searching and !s.products.length and !s.searchError" class="ab_transfer_empty">No products found.</p>
@@ -243,7 +338,7 @@
                         <div class="ab_transfer_product_meta">
                             <strong><i class="fa fa-tag me-1" aria-hidden="true"/><t t-esc="money(product.default_price)"/></strong>
                             <button type="button" class="btn btn-outline-primary btn-sm"
-                                    t-att-disabled="s.busy || s.searching || !batchesFor(product).length"
+                                    t-att-disabled="s.busy || draft.reservationAttempt || s.searching || !batchesFor(product).length"
                                     t-on-click="() => this.addProduct(product)">Add</button>
                         </div>
                     </article>
@@ -269,21 +364,28 @@
                             <tr t-foreach="draft.lines" t-as="line" t-key="line.uid">
                                 <td t-esc="line.product.product"/>
                                 <td>
-                                    <select class="form-select form-select-sm" aria-label="Source Batch" t-att-disabled="s.busy"
+                                    <t t-if="line.receiptLine">
+                                        <span t-esc="line.batch"/>
+                                        <small t-if="line.receiptNumber" class="d-block text-muted" t-esc="line.receiptNumber"/>
+                                    </t>
+                                    <select t-else="" class="form-select form-select-sm" aria-label="Source Batch"
+                                            t-att-disabled="s.busy || draft.reservationAttempt"
                                             t-on-change="(ev) => this.changeBatch(line, ev.target.value)">
                                         <option t-foreach="batchesFor(line.product, line)" t-as="batch" t-key="batch.batch"
                                                 t-att-value="batch.batch" t-att-selected="batch.batch === line.batch" t-esc="batch.batch"/>
                                     </select>
                                 </td>
                                 <td>
-                                    <input class="form-control form-control-sm ab_transfer_quantity" type="number" step="1" min="1"
-                                           aria-label="Pieces" t-att-max="line.available" t-model="line.pieces" t-att-disabled="s.busy"/>
+                                    <input class="form-control form-control-sm ab_transfer_quantity" type="number" step="1"
+                                           t-att-min="line.receiptLine ? 0 : 1" aria-label="Pieces" t-att-max="line.available" t-model="line.pieces"
+                                           t-att-disabled="s.busy || draft.reservationAttempt"/>
                                 </td>
                                 <td t-esc="line.available"/><td t-esc="line.expiry || '—'"/><td>Pieces</td>
                                 <td t-esc="money(line.price)"/><td t-if="s.showCost" t-esc="line.cost == null ? '—' : money(line.cost)"/>
                                 <td>
                                     <button type="button" class="btn btn-outline-danger btn-sm" title="Remove" aria-label="Remove"
-                                            t-att-disabled="s.busy" t-on-click="() => draft.lines.splice(line_index, 1)">
+                                            t-att-disabled="s.busy || draft.reservationAttempt"
+                                            t-on-click="() => draft.lines.splice(line_index, 1)">
                                         <i class="fa fa-trash-o" aria-hidden="true"/>
                                     </button>
                                 </td>
@@ -300,6 +402,8 @@
             <div class="ab_transfer_topline">
                 <h2>Transfer Headers</h2>
                 <div class="ab_transfer_header_actions">
+                    <button t-if="s.rights.dispatch and s.tab === 'outgoing'" type="button" class="btn btn-outline-secondary btn-sm"
+                            t-att-disabled="s.busy" t-on-click="openReceiptReturn">Return via Existing Route</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
                             t-on-click="() => this.run(() => this.refresh())">Refresh</button>
                     <button t-if="s.rights.dispatch" type="button" class="btn ab_transfer_primary btn-sm"
@@ -380,6 +484,7 @@
                     t-on-click="() => this.act(row, request)" t-esc="actionLabel(request)"/>
             <div t-elif="s.confirmation === request" class="alert alert-info">
                 <p t-if="request === 'return'">Only confirm when all pieces are back on hand at the sending store.</p>
+                <p t-elif="request === 'cancel_reservation'">Release this reservation back to available stock?</p>
                 <p t-else="">Cancel this transfer before it is received?</p>
                 <button type="button" class="btn btn-primary me-2" t-att-disabled="s.busy"
                         t-on-click="() => this.act(row, request)">Confirm</button>

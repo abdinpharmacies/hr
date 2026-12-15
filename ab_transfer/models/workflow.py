@@ -6,7 +6,7 @@ import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-from .inventory import TRANSFER_ENGINE
+from .inventory import RESERVATION_PREFIX, TRANSFER_ENGINE
 
 
 def _key(value):
@@ -238,6 +238,11 @@ class BranchTransfer(models.Model):
             for header in local:
                 envelope = header.transfer_outbox
                 result['rows'].insert(0, dict(envelope['display'], retry=envelope['event']['action']))
+            reservations = self._transfer_local('ab_inventory_header').search([
+                ('store_id', '=', store.id), ('header_ref', '=like', RESERVATION_PREFIX + '%'),
+                ('transfer_queued', '=', False),
+            ], order='id desc', limit=50)
+            result['rows'] = [h.transfer_outbox['display'] for h in reservations] + result['rows']
             if rights.get('dispatch'):
                 drafts = self._transfer_local(self._name).search([
                     ('from_store_id', '=', store.id), ('status', '=', 'draft'), ('is_incoming_copy', '=', False),
@@ -251,7 +256,10 @@ class BranchTransfer(models.Model):
         # Only outgoing holds can be reconciled by this read-back; never create
         # destination credit from a status lookup. That requires a receipt token.
         moves = self._transfer_local('ab_inventory')
-        held = moves._read_group(moves._transfer_hold_domain(store), ['header_id'], limit=100)
+        held = moves._read_group(
+            moves._transfer_hold_domain(store) & fields.Domain('model_ref', '=', 'ab_transfer_line'),
+            ['header_id'], limit=100,
+        )
         if not held:
             return
         headers = self._transfer_local('ab_inventory_header').browse([ref for ref, in held])
@@ -563,6 +571,10 @@ class BranchTransfer(models.Model):
             raise UserError(_('The queued transfer request has changed. Refresh pending stock.'))
         if queue['destination'] != self.env['ab_sales_inventory']._offline_destination():
             raise UserError(_('The Central connection changed. Reconcile this transfer before retrying.'))
+        if queue.get('reservation'):
+            if not header.transfer_queued:
+                return {key: queue['display'][key] for key in ('key', 'name', 'status')}
+            return self._deliver_stock_reservation(header, store, queue)
         event = queue['event']
         doc = self._transfer_doc(event['key'])
         if not header.transfer_queued:

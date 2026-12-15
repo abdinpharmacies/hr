@@ -114,8 +114,14 @@ class ReceiptReturn(models.Model):
             ('store_id', '=', receipt.store_id.id), ('to_store_id', '!=', False), ('transfer_key', '!=', False),
         ])
         allocations = {}
+        reservations = {}
         for header in headers:
-            origin = (header.transfer_outbox or {}).get('receipt_return', {})
+            queue = header.transfer_outbox or {}
+            selected = (queue.get('reservation') or {}).get('lines', [])
+            by_batch = {row['batch']: row['move'] for row in selected if row['receipt'] == receipt.id}
+            if by_batch:
+                reservations[header.id] = by_batch
+            origin = queue.get('receipt_return', {})
             if origin.get('receipt_id') == receipt.id:
                 allocations.update(origin['allocations'])
         totals = defaultdict(lambda: defaultdict(int))
@@ -129,6 +135,15 @@ class ReceiptReturn(models.Model):
             for move in moves:
                 # A pending movement also covers dispatches whose Central acknowledgement is outstanding.
                 totals[origin_by_line[move.res_id]][move.status] -= move.qty
+        if reservations:
+            moves = self._transfer_local('ab_inventory').search([
+                ('header_id', 'in', list(reservations)), ('store_id', '=', receipt.store_id.id),
+                ('qty', '<', 0), ('status', 'in', ('saved', 'pending_store')),
+            ])
+            for move in moves:
+                origin = reservations[move.header_id].get(move.source_id.res_id)
+                if origin:
+                    totals[origin][move.status] -= move.qty
         return totals
 
     @api.model
@@ -165,6 +180,21 @@ class ReceiptReturn(models.Model):
         store = self._return_store(store_id, session_token)
         receipt, moves = self._return_source(store, receipt_id)
         return dict(key=str(uuid4()), rows=self._return_rows(store, receipt, moves, {}))
+
+    @api.model
+    def receipt_picker_lines(self, store_id, receipt_id, session_token=False):
+        store = self._return_store(store_id, session_token)
+        receipt, moves = self._return_source(store, receipt_id)
+        rows = self._return_rows(store, receipt, moves, {})
+        show_cost = self.env['ab_transfer_pending_receipt']._desk_show_cost(session_token)
+        sources = {move.id: move.source_id for move in moves}
+        for row in rows:
+            source = sources[row['id']]
+            rate = source.sales_reference_per_piece / source.uom_id.factor if source.uom_id.factor else 0
+            row['price'] = source.price * rate
+            if show_cost:
+                row['cost'] = source.unit_cost * rate
+        return rows
 
     @api.model
     def confirm_receipt_return(self, store_id, receipt_id, key, lines, session_token=False):
@@ -263,14 +293,16 @@ class SalesHeader(models.Model):
         headers = transfers._transfer_local('ab_inventory_header').search([
             ('transfer_queued', '=', True),
         ], order='write_date, id')
-        for header in headers.filtered(lambda row: row.transfer_outbox.get('receipt_return'))[:25]:
+        for header in headers.filtered(
+                lambda row: row.transfer_outbox.get('receipt_return') or row.transfer_outbox.get('reservation')
+        )[:25]:
             store = header.store_id
             try:
                 with self.env.cr.savepoint():
                     transfers._transfer_deliver(header, store, header.transfer_outbox['event']['action'])
             except LockError:
                 continue
-            except (AccessError, UserError):
+            except (AccessError, UserError, ValidationError):
                 # Move failed entries to the back of the bounded retry batch without changing the event.
                 if store.try_lock_for_update():
                     header.invalidate_recordset(['transfer_queued', 'transfer_outbox'])
