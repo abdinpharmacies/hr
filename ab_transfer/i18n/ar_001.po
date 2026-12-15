@@ -705,6 +705,7 @@ msgstr "تحويل المخزون غير متاح لهذا المخزن."
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
 msgid "Store"
 msgstr "المخزن"
 
@@ -1370,3 +1371,39 @@ msgstr "رفض استلام المشتريات"
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Reason for rejection"
 msgstr "سبب الرفض"
+
+#. module: ab_transfer
+#: model:ir.actions.act_window,name:ab_transfer.action_inventory_header_report
+#: model:ir.ui.menu,name:ab_transfer.menu_inventory_header_report
+msgid "Inventory Headers"
+msgstr "سجلات المخزون"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Created On"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Transfer Destination"
+msgstr "وجهة التحويل"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Purchase Receipt Status"
+msgstr "حالة استلام المشتريات"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Reference"
+msgstr "المرجع"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Source Model"
+msgstr "نموذج المصدر"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+msgid "Source Record ID"
+msgstr "معرّف السجل المصدر"

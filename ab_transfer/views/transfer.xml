@@ -68,4 +68,33 @@
               sequence="30" groups="group_transfer_reader"/>
     <menuitem id="menu_transfer_history" name="Transfer History" parent="menu_transfer_root" action="action_transfer_history"
               sequence="20" groups="group_transfer_reader"/>
+
+    <record id="view_inventory_header_report_list" model="ir.ui.view">
+        <field name="name">ab_inventory_header.report.list</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" duplicate="0" import="0" default_order="create_date desc, id desc">
+                <field name="create_date" string="Created On"/>
+                <field name="store_id" string="Store" options="{'no_open': True}"/>
+                <field name="to_store_id" string="Transfer Destination" options="{'no_open': True}"/>
+                <field name="sales_purchase_state" string="Purchase Receipt Status" widget="badge"
+                       decoration-success="sales_purchase_state == 'received'"
+                       decoration-info="sales_purchase_state == 'queued'"
+                       decoration-warning="sales_purchase_state == 'attention'"/>
+                <field name="header_ref" string="Reference"/>
+                <field name="transfer_queued" optional="hide"/>
+                <field name="model_ref" string="Source Model" optional="hide"/>
+                <field name="res_id" string="Source Record ID" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="action_inventory_header_report" model="ir.actions.act_window">
+        <field name="name">Inventory Headers</field>
+        <field name="res_model">ab_inventory_header</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_inventory_header_report_list"/>
+    </record>
+    <menuitem id="menu_inventory_header_report" name="Inventory Headers" parent="ab_sales.ab_sales_reports_menu"
+              action="action_inventory_header_report" sequence="110" groups="base.group_user"/>
 </odoo>
