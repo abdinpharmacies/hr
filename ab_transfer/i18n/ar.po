@@ -1523,3 +1523,170 @@ msgstr "سطر مبيعات"
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__model_ref__ab_sales_return_line
 msgid "Sales Return Line"
 msgstr "سطر مرتجع مبيعات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Return from Purchase Invoice or Issue Slip"
+msgstr "استرجاع من فاتورة شراء أو إذن صرف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Document Number"
+msgstr "رقم المستند"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "From Date"
+msgstr "من تاريخ"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "To Date"
+msgstr "إلى تاريخ"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Document Type"
+msgstr "نوع المستند"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Receipt Date"
+msgstr "تاريخ الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Purchase Invoice"
+msgstr "فاتورة شراء"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Issue Slip"
+msgstr "إذن صرف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Select Receipt"
+msgstr "اختيار الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "No received documents match the search."
+msgstr "لا توجد مستندات استلام مطابقة للبحث."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Change Receipt"
+msgstr "تغيير مستند الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Stock or return limits changed. Review the highlighted lines and adjust "
+"their quantities."
+msgstr ""
+"تغيّر الرصيد أو الحد المسموح بالإرجاع. راجع السطور المميزة وعدّل كمياتها."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Previously Returned"
+msgstr "المُرجع سابقًا"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Remaining"
+msgstr "المتبقي من المستند"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Maximum Return"
+msgstr "الحد الأقصى للإرجاع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Return Quantity"
+msgstr "الكمية المطلوب إرجاعها"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer to Central"
+msgstr "تحويل إلى المركزي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Return %s confirmed."
+msgstr "تم تأكيد الإرجاع %s."
+
+#. module: ab_transfer
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Enter valid return quantities in whole pieces."
+msgstr "أدخل كميات إرجاع صحيحة بالقطع الكاملة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "Invalid receipt search."
+msgstr "بيانات البحث عن الاستلام غير صالحة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "Invalid receipt reference."
+msgstr "مرجع مستند الاستلام غير صالح."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "This receipt is not available for return."
+msgstr "مستند الاستلام هذا غير متاح للإرجاع."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "Enter a quantity for at least one receipt line."
+msgstr "أدخل كمية لسطر استلام واحد على الأقل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "This return reference already belongs to a different selection."
+msgstr "مرجع الإرجاع هذا مرتبط بالفعل باختيار آخر."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "Configure the Central return destination for this store."
+msgstr "اضبط مخزن الإرجاع المركزي لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/receipt_return.py:0
+msgid "Only system administrators can manage connections."
+msgstr "إدارة الاتصالات متاحة لمسؤولي النظام فقط."

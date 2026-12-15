@@ -219,13 +219,17 @@ class BranchTransfer(models.Model):
         method = 'pending_stock_transfers' if kind == 'transfer' else 'pending_stock_purchases'
         try:
             result = self._transfer_rpc(method, store, after=after)
-        except AccessError:
+        except (AccessError, UserError):
             if kind == 'purchase':
                 raise
-            # An unenrolled replica must still be able to receive purchases.
-            return {'rows': [], 'next': 0, 'enabled': False, 'rights': rights}
+            # Local outbox rows remain actionable during a Central outage.
+            result = {'rows': [], 'next': 0}
+            enabled = False
+        else:
+            enabled = True
         if kind == 'transfer' and not after:
-            self._transfer_sync_sender(store)
+            if enabled:
+                self._transfer_sync_sender(store)
             local = self._transfer_local('ab_inventory_header').search([
                 ('store_id', '=', store.id), ('transfer_queued', '=', True),
             ], order='id', limit=100)
@@ -240,7 +244,7 @@ class BranchTransfer(models.Model):
                 ], order='id desc', limit=50)
                 for doc in drafts.filtered(lambda record: record.transfer_uuid not in queued):
                     result['rows'].insert(0, self._transfer_draft_display(doc))
-        return dict(result, enabled=True, rights=rights)
+        return dict(result, enabled=enabled, rights=rights)
 
     @api.model
     def _transfer_sync_sender(self, store):
@@ -531,7 +535,8 @@ class BranchTransfer(models.Model):
                                    else uuid5(NAMESPACE_URL, f'ab-transfer:{key}:{store.code}:{action}')))
             destination = self.env['ab_sales_inventory']._offline_destination()
             header.write(dict(transfer_queued=True,
-                              transfer_outbox=dict(event=event, display=display, destination=destination)))
+                              transfer_outbox=dict(header.transfer_outbox or {}, event=event, display=display,
+                                                   destination=destination)))
         # Durably stage the exact request and sender's hold at this RPC boundary,
         # like Sales, before a network failure can leave Central's outcome uncertain.
         self.env.cr.commit()

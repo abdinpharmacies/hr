@@ -30,7 +30,7 @@ class TransferWindow extends Component {
         this.s = useState({
             stores: [], storeId: 0, rights: {}, outgoing: [], receipts: [], next: 0,
             history: [], historyNext: 0, tab: "outgoing", selected: null, draft: null,
-            confirmation: "", storeName: "", operator: "", showCost: false, destinations: [],
+            confirmation: "", receiptReturn: null, storeName: "", operator: "", showCost: false, destinations: [],
             products: [], query: "", searching: false, searchError: "",
             busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
             x: 0, y: 0, w: 1150, h: 720,
@@ -84,6 +84,7 @@ class TransferWindow extends Component {
         this.s.storeName = store.name;
         this.s.operator = operator;
         this.s.showCost = show_cost;
+        this.s.receiptReturn = null;
         this.s.tab = rights.dispatch ? "editor" : "receipts";
         if (!rights.dispatch) {
             await this.refresh();
@@ -152,7 +153,7 @@ class TransferWindow extends Component {
     }
 
     get rows() {
-        return {editor: [], outgoing: this.s.outgoing, receipts: this.s.receipts, history: this.s.history}[this.s.tab];
+        return {editor: [], return: [], outgoing: this.s.outgoing, receipts: this.s.receipts, history: this.s.history}[this.s.tab];
     }
 
     get savedDrafts() {
@@ -212,6 +213,84 @@ class TransferWindow extends Component {
             if (!this.s.destinations.length) {
                 await this.loadDestinations();
             }
+        });
+    }
+
+    openReceiptReturn() {
+        this.s.error = "";
+        this.s.receiptReturn ||= {
+            number: "", from: "", to: "", found: [], next: 0, receipt: null, lines: [], key: null,
+            searched: false, changed: false, submitted: false,
+        };
+        this.s.tab = "return";
+    }
+
+    exitReceiptReturn() {
+        return this.run(async () => {
+            this.s.tab = "outgoing";
+            await this.refresh();
+        });
+    }
+
+    searchReturnReceipts(event, more = false) {
+        event.preventDefault();
+        return this.run(async () => {
+            const view = this.s.receiptReturn;
+            let next = more ? view.next : 0;
+            let rows;
+            do {
+                ({rows, next} = await this.call(TRANSFER, "return_receipt_search", [
+                    this.s.storeId, view.number, view.from || false, view.to || false, next,
+                ]));
+            } while (!rows.length && next);
+            view.found = more ? [...view.found, ...rows] : rows;
+            view.next = next;
+            view.searched = true;
+        });
+    }
+
+    selectReturnReceipt(receipt) {
+        return this.run(async () => {
+            const {key, rows} = await this.call(TRANSFER, "return_receipt_lines", [this.s.storeId, receipt.id]);
+            Object.assign(this.s.receiptReturn, {
+                receipt, lines: rows.map((line) => ({...line, pieces: 0})),
+                key, changed: false, submitted: false,
+            });
+        });
+    }
+
+    submitReceiptReturn() {
+        return this.run(async () => {
+            const view = this.s.receiptReturn;
+            const lines = view.lines.map(({id, pieces}) => ({id, pieces: Number(pieces)}));
+            if (!lines.some((line) => line.pieces > 0)
+                || lines.some((line) => !Number.isInteger(line.pieces) || line.pieces < 0)) {
+                throw new Error(_t("Enter valid return quantities in whole pieces."));
+            }
+            view.submitted = true;
+            let result;
+            try {
+                result = await this.call(TRANSFER, "confirm_receipt_return", [
+                    this.s.storeId, view.receipt.id, view.key, lines.filter((line) => line.pieces > 0),
+                ]);
+            } catch (error) {
+                // Odoo validation errors roll back the confirmation. A connection failure may follow a commit.
+                view.submitted = !error.data;
+                throw error;
+            }
+            if (result.state === "changed") {
+                const quantities = new Map(lines.map((line) => [line.id, line.pieces]));
+                view.lines = result.rows.map((line) => ({...line, pieces: quantities.get(line.id) || 0}));
+                view.changed = true;
+                view.submitted = false;
+                return;
+            }
+            this.s.receiptReturn = null;
+            this.s.tab = "outgoing";
+            this.s.selected = result.key;
+            this.notification.add(_t("Return %s confirmed.", result.name), {type: "success"});
+            await this.refresh();
+            await this.props.onPosted?.();
         });
     }
 

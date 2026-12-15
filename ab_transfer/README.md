@@ -48,3 +48,36 @@ confirmation. When receiving, Branch imports missing batch definitions from
 the original Central transfer before confirmation. Products, units, and
 taxes must already exist locally; conflicting definitions for posted batches
 are not overwritten.
+
+
+## Return a purchase or issue slip to Central
+
+In Transfer POS, select **Return from Purchase Invoice or Issue Slip**. An
+issue slip is a received stock transfer. Find the receipt by date or document
+number, then enter the pieces to return from each receipt line.
+
+Configure the system parameter `ab_transfer.return_destination.<sender code>`
+with the Central destination store code on both systems. Central must also list
+the destination in the sender replica's allowed transfer destinations. Upgrade
+the Central receiver before enabling the route on Branch.
+
+Branch reserves the pieces immediately and keeps the original request visible
+in **Outgoing**. Scheduled synchronization and **Retry Original Request**
+submit the same transfer UUID. Central credits the received stock only after
+the receiver confirms the full quantity.
+
+Historical purchase invoices are searchable by receipt date. To also enable
+invoice-number search, run `backfill_return_purchase_numbers` as a Settings
+administrator on Branch after Central is upgraded. Pass the actual Branch
+store ID in the Odoo shell and use the returned cursor until it reaches zero.
+Review the result before committing the shell transaction.
+
+```python
+before = 0
+while True:
+    result = env['ab_transfer_header'].backfill_return_purchase_numbers(store_id, before)
+    print(result)
+    before = result['next']
+    if not before:
+        break
+```
