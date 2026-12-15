@@ -42,8 +42,8 @@ class AbSalesHrPosApi(models.TransientModel):
         base_stores = Store.search(self._allowed_service_store_domain(), order="name, id")
         replica_db = self.env['ab_replica_db'].sudo().get_current_from_config()
         replica_store_ids = set(replica_db.allowed_sales_store_ids.ids) if replica_db else set()
-        replica_stores = base_stores.filtered(
-            lambda store: store.id in replica_store_ids) if replica_store_ids else base_stores
+        replica_stores = (base_stores.filtered(lambda store: store.id in replica_store_ids)
+                          if replica_store_ids else base_stores) if replica_db else Store
         stores = replica_stores
         profile = profile.sudo().exists()[:1] if profile else self.env["ab_employee_access"]
         profile_store_ids = set()
@@ -51,13 +51,13 @@ class AbSalesHrPosApi(models.TransientModel):
             profile_store_ids = set(profile.pos_allowed_store_ids.ids)
             stores = stores.filtered(lambda store: store.id in profile_store_ids)
 
-        configs = self.env["ab_sales_branch_rpc_config"].sudo().search([
+        configs = self.env["ab_sales_branch_rpc_config"].sudo().with_context(active_test=False).search([
             ("store_id", "in", stores.ids),
         ])
         configs_by_store = {config.store_id.id: config for config in configs}
 
         rows = []
-        available_stores = Store
+        available_stores = stores
         unavailable_message = self._connection_message()
         for store in stores:
             config = configs_by_store.get(store.id)
@@ -75,8 +75,6 @@ class AbSalesHrPosApi(models.TransientModel):
                 connection_state = "verification_required"
             else:
                 connection_state = "ready"
-            if ready:
-                available_stores |= store
             rows.append({
                 "id": store.id,
                 "name": store.display_name or store.name or "",
@@ -96,9 +94,6 @@ class AbSalesHrPosApi(models.TransientModel):
         if replica_stores and not stores:
             empty_reason = "permission"
             empty_message = _("No stores match the Replica DB and employee permissions.")
-        elif stores and not available_stores:
-            empty_reason = "connection"
-            empty_message = unavailable_message
         elif not stores:
             empty_reason = "no_stores"
             empty_message = _("No stores match the Replica DB and employee permissions.")
@@ -125,8 +120,6 @@ class AbSalesHrPosApi(models.TransientModel):
         scope = self._resolve_pos_store_scope(profile=profile)
         if parsed_store_id not in scope["visible_store_ids"]:
             raise AccessError(_("Selected store is outside the effective POS scope."))
-        if parsed_store_id not in scope["available_store_ids"]:
-            raise UserError(self._connection_message())
         return scope["available_stores"].browse(parsed_store_id)
 
     @api.model
