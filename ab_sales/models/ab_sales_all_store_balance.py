@@ -15,6 +15,10 @@ class AllStoreBalance(models.AbstractModel):
     def _stores(self):
         return self.env['ab_sales_branch_client']._stores()
 
+    def _central_stores(self):
+        codes = self.env['ab_sales_central_balance']._store_codes()
+        return self.env['ab_store'].sudo().search(fields.Domain('code', 'in', codes), order='name, id')
+
     def _read(self, product_serials):
         serials = sorted({int(value) for value in product_serials or [] if value and int(value) > 0})
         products = self.env['ab_product'].with_context(active_test=False).search(
@@ -33,7 +37,7 @@ class AllStoreBalance(models.AbstractModel):
 
     def _read_products(self, products):
         products.check_access('read')
-        stores = self._stores()
+        stores = self._central_stores()
         result = {'totals': dict.fromkeys(products.ids, 0.0), 'balances': {}, 'metadata': {},
                   'success': True, 'fetched_at': False, 'unmapped_store_ids': []}
         serials = {product.eplus_serial: product.id for product in products if product.eplus_serial}
@@ -42,20 +46,25 @@ class AllStoreBalance(models.AbstractModel):
             & (fields.Domain('product_id', 'in', products.ids)
                | (fields.Domain('product_id', '=', False)
                   & fields.Domain('product_eplus_serial', 'in', list(serials)))))
-        rows = rows.sorted(lambda row: (row.balance_refreshed_at or row.branch_refreshed_at or datetime.min,
+        central = self.env['ab_sales_central_balance']
+        settings = central._settings()
+        scope = central._scope(stores, settings) if settings and stores else False
+        rows = rows.sorted(lambda row: (row.central_refreshed_at or datetime.min,
                                         row.id), reverse=True)
         for row in rows:
+            if not scope or row.central_scope != scope[0] or not row.central_refreshed_at:
+                continue
             product_id = row.product_id.id or serials[row.product_eplus_serial]
             pair = (row.store_id.id, product_id)
             if pair in result['balances']:
                 continue
-            result['balances'][pair] = row.balance
-            timestamp = row.balance_refreshed_at or row.branch_refreshed_at
+            result['balances'][pair] = row.central_balance
+            timestamp = row.central_refreshed_at
             result['metadata'][pair] = {
-                'source': row.balance_source or 'branch_api',
+                'source': 'central',
                 'refreshed_at': fields.Datetime.to_string(timestamp) if timestamp else False,
             }
-            result['totals'][product_id] += row.balance
+            result['totals'][product_id] += row.central_balance
         result['available_product_ids'] = list({product_id for _, product_id in result['balances']})
         stamps = [row['refreshed_at'] for row in result['metadata'].values() if row['refreshed_at']]
         result['fetched_at'] = min(stamps) if stamps else False
@@ -66,29 +75,25 @@ class AllStoreBalance(models.AbstractModel):
         product.check_access('read')
         result = {'balances': {}, 'metadata': {}, 'initial_error': False,
                   'cached_fallback': False, 'unavailable_reasons': {}}
-        cached = self._read_products(product)
         if not product.code:
             result['unavailable_reasons'] = {
-                store.id: self.env._('Some products are unavailable at the branch.')
-                for store in self._stores()}
+                store.id: self.env._('Central balance is unavailable.')
+                for store in self._central_stores()}
             return result
-        for store in self._stores():
+        central = self.env['ab_sales_central_balance']
+        if central._settings():
             try:
-                snapshot = self.env['ab_sales_branch_client']._product_balance_snapshot(store, product)
-                if len(snapshot) != 1:
-                    raise UserError(self.env._('The branch returned invalid stock data.'))
-                row = snapshot[0]
-                result['balances'][(store.id, product.id)] = row['balance']
-                result['metadata'][(store.id, product.id)] = {
-                    'source': 'branch_api', 'refreshed_at': row['last_sync_at']}
+                central.refresh(product)
             except (AccessError, UserError):
-                _logger.warning('Branch stock read failed for store %s', store.id, exc_info=True)
-                pair = (store.id, product.id)
-                if pair in cached['balances']:
-                    result['balances'][pair] = cached['balances'][pair]
-                    result['metadata'][pair] = dict(cached['metadata'][pair], source='cache')
-                    result['cached_fallback'] = True
-                result['unavailable_reasons'][store.id] = self.env._('Branch stock is unavailable.')
+                _logger.warning('Central stock read failed', exc_info=True)
+                result['initial_error'] = self.env._('Central balance refresh failed. Saved balances may be stale.')
+        cached = self._read_products(product)
+        result['balances'] = cached['balances']
+        result['metadata'] = cached['metadata']
+        result['cached_fallback'] = bool(result['initial_error'] and cached['balances'])
+        for store in self._central_stores():
+            if (store.id, product.id) not in cached['balances']:
+                result['unavailable_reasons'][store.id] = self.env._('Central balance is unavailable.')
         return result
 
     def _refresh(self, scheduled=False):

@@ -13,6 +13,9 @@ class InventoryEplus(models.Model):
     product_code = fields.Char(index=True, readonly=True)
     store_id = fields.Many2one('ab_store', index=True)
     balance = fields.Float()
+    central_balance = fields.Float(readonly=True)
+    central_refreshed_at = fields.Datetime(readonly=True)
+    central_scope = fields.Char(readonly=True)
     default_price = fields.Float()
 
     def init(self):

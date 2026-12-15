@@ -27,18 +27,13 @@ class AbProductBalanceWizard(models.TransientModel):
     @api.depends('product_id')
     def _compute_balance_data(self):
         reader = self.env['ab_sales_all_store_balance']
-        stores = reader._stores()
-        configs = self.env['ab_sales_branch_rpc_config'].sudo().search(
-            fields.Domain('active', '=', True) & fields.Domain('store_id', 'in', stores.ids))
-        config_by_store = {config.store_id.id: config for config in configs}
         for wizard in self:
             rows = []
             product = wizard.product_id
             snapshot = reader._read_live(product) if product else {}
             if product:
-                for store in stores:
+                for store in reader._central_stores():
                     pair = (store.id, product.id)
-                    reason = self._branch_api_unavailable_reason(store, config_by_store.get(store.id))
                     live_reason = snapshot['unavailable_reasons'].get(store.id)
                     available = pair in snapshot['balances']
                     rows.append({
@@ -46,12 +41,11 @@ class AbProductBalanceWizard(models.TransientModel):
                         'store_name': store.display_name,
                         'store_code': store.code or '',
                         'balance': snapshot['balances'][pair] if available else False,
-                        'cached_fallback': snapshot['metadata'].get(pair, {}).get('source') == 'cache',
+                        'cached_fallback': snapshot.get('cached_fallback', False) and available,
                         'source': snapshot['metadata'].get((store.id, product.id), {}).get('source', 'unavailable'),
                         'refreshed_at': snapshot['metadata'].get((store.id, product.id), {}).get('refreshed_at', False),
-                        'can_refresh': not reason and bool(product.code),
-                        'unavailable_reason': live_reason or reason or (False if product.code else
-                                                        _('Some products are unavailable at the branch.')),
+                        'can_refresh': False,
+                        'unavailable_reason': live_reason,
                     })
             wizard.balance_data = {'product_id': product.id or False, 'rows': rows,
                                    'initial_error': snapshot.get('initial_error', False)}

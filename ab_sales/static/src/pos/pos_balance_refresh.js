@@ -45,6 +45,9 @@ export async function refreshCachedTotalBalances(orm, products, lines, storeId, 
                 applyTotalBalance(row, metadata?.total_balance, productKey);
             }
             row.total_balance_unavailable = metadata?.total_refresh_success !== true;
+            row.total_refreshed_at = metadata?.total_refreshed_at || row.total_refreshed_at;
+            row.total_balance_stale = !totals || metadata?.total_refresh_failed === true;
+            row.total_balance_age_label = row.total_balance_stale ? balanceAgeLabel(row.total_refreshed_at) : "";
         }
     }
 }
@@ -122,6 +125,9 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
                 applyTotalBalance(row, metadata?.total_balance, productKey);
             }
             row.total_balance_unavailable = metadata?.total_refresh_success !== true;
+            row.total_refreshed_at = metadata?.total_refreshed_at || row.total_refreshed_at;
+            row.total_balance_stale = !balances || metadata?.total_refresh_failed === true;
+            row.total_balance_age_label = row.total_balance_stale ? balanceAgeLabel(row.total_refreshed_at) : "";
         }
         row.pos_balance_unavailable = !(metadata?.refresh_success === true && Number.isFinite(metadata.balance));
         if (!row.pos_balance_unavailable) {

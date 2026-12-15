@@ -149,7 +149,7 @@ class AbSalesBillWizardAction extends Component {
         });
         onWillStart(async () => {
             await this.loadPrintOptions({silent: true});
-            await this.loadBills();
+            await this.loadBills({refreshStatus: true});
         });
         onMounted(() => {
             const input = this.productSearchInputRef.el?.querySelector?.("input");
