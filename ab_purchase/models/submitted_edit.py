@@ -14,7 +14,6 @@ class _SubmittedEdit:
         self.header_id = header.id
         self.user_id = header.env.uid
         self.line_ids = set(lines.ids)
-        self.original_ids = set(header.line_ids.ids)
         self.active = True
 
 
@@ -28,12 +27,14 @@ class PurchaseHeader(models.Model):
             'base.group_system', 'ab_purchase.group_ab_purchase_manager',
             'ab_purchase.group_ab_purchase_data_entry'))
 
-    @api.depends('status', 'branch_receipt_key')
+    @api.depends('status', 'branch_receipt_key', 'store_id', 'line_ids')
     @api.depends_context('uid')
     def _compute_can_edit_submitted_lines(self):
+        eligible = self._origin.line_ids._submitted_editable_lines()
+        editable_headers = eligible.header_id
         for header in self:
             header.can_edit_submitted_lines = bool(
-                header.status == 'pending' and not header.branch_receipt_key
+                header._origin in editable_headers and header.status == 'pending' and not header.branch_receipt_key
                 and not header._uses_store_ledger(header.store_id) and header._submitted_edit_role())
 
     def _submitted_edit_inventory(self, lines):
@@ -41,10 +42,10 @@ class PurchaseHeader(models.Model):
             fields.Domain('model_ref', '=', 'ab_purchase_line') & fields.Domain('res_id', 'in', lines.ids))
 
     def write(self, vals):
-        pending = self.filtered(lambda header: header.status == 'pending')
+        pending = self.filtered(lambda header: header.status != 'prepending')
         fixed = {'supplier_id', 'store_id', 'doc_code', 'doc_date', 'invoice_type', 'net_invoice',
                  'net_tax', 'total_extra_discount', 'total_extra_discount_percentage',
-                 'eplus_total_disc_on_inv', 'je_header_id'}
+                 'eplus_total_disc_on_inv', 'je_header_id', 'description'}
         for header in pending:
             for name in fixed.intersection(vals):
                 current = header[name]
@@ -58,19 +59,21 @@ class PurchaseHeader(models.Model):
             raise ValidationError(_('Edit one submitted invoice at a time.'))
         self.check_access('write')
         self._lock_submission_rows(self)
+        self.invalidate_recordset(['can_edit_submitted_lines'])
         if not self.can_edit_submitted_lines:
             raise AccessError(_('Only authorized users may edit Pending Main purchase lines.'))
         lines = self.env['ab_purchase_line']
         for command in vals['line_ids']:
-            if command[0] not in (0, 1):
+            if command[0] in (0, 2):
+                raise ValidationError(_('Submitted invoice lines cannot be added or deleted.'))
+            if command[0] != 1:
                 raise ValidationError(_('Submitted invoice lines cannot be deleted, moved or replaced.'))
             if set(command[2]) - _LINE_FIELDS:
                 raise ValidationError(_('Only ordinary purchase line fields may be edited after submission.'))
-            if command[0] == 1:
-                line = self.line_ids.filtered(lambda candidate: candidate.id == command[1])
-                if not line:
-                    raise ValidationError(_('The purchase line does not belong to this invoice.'))
-                lines |= line
+            line = self.line_ids.filtered(lambda candidate: candidate.id == command[1])
+            if not line:
+                raise ValidationError(_('The purchase line does not belong to this invoice.'))
+            lines |= line
         moves = self._submitted_edit_inventory(lines)
         self._lock_submission_rows(moves)
         lines._check_submitted_line_editable()
@@ -110,7 +113,7 @@ class PurchaseLine(models.Model):
     def _submitted_edit_active(self):
         token = self.env.context.get('_submitted_purchase_edit')
         return isinstance(token, _SubmittedEdit) and token.active and token.user_id == self.env.uid and all(
-            line.header_id.id == token.header_id and (line.id in token.line_ids or line.id not in token.original_ids) for line in self)
+            line.header_id.id == token.header_id and line.id in token.line_ids for line in self)
 
     def _submitted_editable_lines(self):
         moves = self.env['ab_inventory'].sudo().search(fields.Domain('source_id', 'in', self.source_id.ids))
@@ -134,33 +137,28 @@ class PurchaseLine(models.Model):
         if self - self._submitted_editable_lines():
             raise ValidationError(_('Only lines still in Pending Main inventory may be edited.'))
 
-    @api.depends('header_id.status', 'header_id.branch_receipt_key', 'source_id')
+    @api.depends('header_id.status', 'header_id.branch_receipt_key',
+                 'header_id.can_edit_submitted_lines', 'source_id')
     @api.depends_context('uid')
     def _compute_can_edit_submitted_line(self):
         existing = self.filtered(lambda line: line._origin.id)
         eligible = existing._submitted_editable_lines()
         for line in self:
-            line.can_edit_submitted_line = bool(line.header_id.can_edit_submitted_lines and (
-                not line._origin.id or line in eligible))
+            line.can_edit_submitted_line = bool(line.header_id.can_edit_submitted_lines and line in eligible)
 
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
             header = self.env['ab_purchase_header'].browse(vals.get('header_id') or self.env.context.get('default_header_id'))
             if header and header.status != 'prepending':
-                token = self.env.context.get('_submitted_purchase_edit')
-                if (not isinstance(token, _SubmittedEdit) or not token.active or token.user_id != self.env.uid
-                        or token.header_id != header.id or header.status != 'pending'):
-                    raise ValidationError(_('Save submitted line changes together from the purchase invoice.'))
-                if set(vals) - (_LINE_FIELDS | {'header_id'}):
-                    raise ValidationError(_('Only ordinary purchase line fields may be edited after submission.'))
-        records = super().create(vals_list)
-        token = self.env.context.get('_submitted_purchase_edit')
-        if isinstance(token, _SubmittedEdit) and token.active:
-            token.line_ids.update(records.ids)
-        return records
+                raise ValidationError(_('Submitted invoice lines cannot be added or deleted.'))
+        return super().create(vals_list)
 
     def write(self, vals):
+        if vals.get('header_id'):
+            destination = self.env['ab_purchase_header'].browse(vals['header_id'])
+            if destination.status != 'prepending':
+                raise ValidationError(_('Submitted invoice lines cannot be added or deleted.'))
         submitted = self.filtered(lambda line: line.header_id.status != 'prepending')
         if submitted:
             if not submitted._submitted_edit_active():
@@ -215,7 +213,13 @@ class Inventory(models.Model):
     def write(self, vals):
         if 'status' in vals:
             self._lock_purchase_receipt()
-        return super().write(vals)
+        result = super().write(vals)
+        if 'status' in vals:
+            headers = self.env['ab_purchase_line'].sudo().browse(
+                self.filtered(lambda move: move.model_ref == 'ab_purchase_line').mapped('res_id')).exists().header_id
+            headers.invalidate_recordset(['can_edit_submitted_lines'])
+            headers.line_ids.invalidate_recordset(['can_edit_submitted_line'])
+        return result
 
     def btn_pending_store(self):
         self._lock_purchase_receipt()
