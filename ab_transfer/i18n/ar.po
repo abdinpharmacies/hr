@@ -495,3 +495,16 @@ msgstr "لا يمكنك استلام هذا الإرجاع في المخزن ا�
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__is_receipt_return
 msgid "Is Receipt Return"
 msgstr "إرجاع من مستند استلام"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid "This reservation is not available to this store."
+msgstr "هذا الحجز غير متاح لهذا المخزن."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid ""
+"Select the original invoice or review the reservation store and supplier."
+msgstr "اختر الفاتورة الأصلية أو راجع مخزن الحجز والمورّد."

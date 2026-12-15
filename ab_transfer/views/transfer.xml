@@ -12,6 +12,16 @@
             </field>
         </field>
     </record>
+    <record id="view_purchase_notice_reserved_invoice" model="ir.ui.view">
+        <field name="name">ab_purchase_notice_header.reserved.invoice</field>
+        <field name="model">ab_purchase_notice_header</field>
+        <field name="inherit_id" ref="ab_purchase.ab_purchase_notice_header_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='purchase_header_id']" position="attributes">
+                <attribute name="domain">[('status', 'in', ['rejected', 'pending', 'saved'])]</attribute>
+            </xpath>
+        </field>
+    </record>
     <record id="view_transfer_list" model="ir.ui.view">
         <field name="name">Received Branch Transfers</field>
         <field name="model">ab_transfer_header</field>

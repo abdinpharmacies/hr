@@ -38,3 +38,20 @@ opens the return in **Stock Transfers → Branch Transfers** and chooses
 **Confirm Receipt**. Receiver access follows the destination HR department or
 Transfer Manager access in the destination company. Confirm only when every
 line's full quantity has arrived.
+
+## Same-store stock reservations
+
+Unlike transfers, **Reserve for Return/Action** does not have a receiving store.
+The posting records both a negative saved movement and a positive `pending_main`
+movement for the original store and batch. Both legs commit together under an
+existing replica/store authorization and the original request reference.
+
+For a purchase notice, select the original invoice, including a saved invoice
+with pending stock, and use the reserved batch. The notice consumes the
+`pending_main` quantity without deducting saved stock again. For a receipt from
+another store, an unlinked supplier notice can use a reservation only when the
+supplier and reservation store can be determined unambiguously.
+
+Before use, Branch can cancel the original reservation. If a later purchase
+notice has already drawn from the store/batch pending pool, Central refuses to
+release the whole reservation.
