@@ -48,6 +48,7 @@ msgstr "رجوع"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Batch"
 msgstr "الدفعة"
 
@@ -156,6 +157,7 @@ msgstr "تعذّر تحميل المخزون المعلّق."
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__create_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__create_uid
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Created by"
 msgstr "أنشأه"
 
@@ -335,11 +337,13 @@ msgstr "نسخة واردة"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_uid model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_uid
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__write_date model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__write_date
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Last Updated on"
 msgstr "وقت آخر تحديث"
 
@@ -484,6 +488,7 @@ msgstr "يلزم إذن الوصول إلى المخزون المعلّق."
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Pieces"
 msgstr "القطع"
 
@@ -661,6 +666,7 @@ msgstr "المصدر"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_status
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Status"
 msgstr "الحالة"
 
@@ -706,6 +712,7 @@ msgstr "تحويل المخزون غير متاح لهذا المخزن."
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Store"
 msgstr "المخزن"
 
@@ -900,11 +907,13 @@ msgstr "النقل"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_cost
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Unit Cost"
 msgstr "تكلفة الوحدة"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__unit_price
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Unit Price"
 msgstr "سعر الوحدة"
 
@@ -1113,6 +1122,7 @@ msgstr "الاستلامات المعلقة"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Product"
 msgstr "الصنف"
 
@@ -1380,30 +1390,136 @@ msgstr "سجلات المخزون"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Created On"
 msgstr "تاريخ الإنشاء"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Transfer Destination"
 msgstr "وجهة التحويل"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Purchase Receipt Status"
 msgstr "حالة استلام المشتريات"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Reference"
 msgstr "المرجع"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Source Model"
 msgstr "نموذج المصدر"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 msgid "Source Record ID"
 msgstr "معرّف السجل المصدر"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Header ID"
+msgstr "معرّف رأس المستند"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Inventory Header ID"
+msgstr "معرّف سجل المخزون"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Pending at Main"
+msgstr "قيد الانتظار في المخزن الرئيسي"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Pending at Store"
+msgstr "قيد الانتظار في الفرع"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "References"
+msgstr "المراجع"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Stock Operation"
+msgstr "عملية المخزون"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Location"
+msgstr "الموقع"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Movement ID"
+msgstr "معرّف الحركة"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Serial Number"
+msgstr "الرقم التسلسلي"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Stock Movements"
+msgstr "حركات المخزون"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Sync Status"
+msgstr "حالة المزامنة"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+msgid "Unit Tax"
+msgstr "ضريبة الوحدة"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__model_ref__ab_inventory
+msgid "Inventory Line"
+msgstr "حركة مخزون"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__status__pending_main
+msgid "Pending Main"
+msgstr "قيد الانتظار في المخزن الرئيسي"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__status__pending_store
+msgid "Pending Store"
+msgstr "قيد الانتظار في الفرع"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__status__saved
+msgid "Saved Store"
+msgstr "تم التسجيل في الفرع"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__model_ref__ab_sales_line
+msgid "Sales Line"
+msgstr "سطر مبيعات"
+
+#. module: ab_transfer
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory__model_ref__ab_sales_return_line
+msgid "Sales Return Line"
+msgstr "سطر مرتجع مبيعات"

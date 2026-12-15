@@ -89,11 +89,110 @@
             </list>
         </field>
     </record>
+    <record id="view_inventory_header_report_form" model="ir.ui.view">
+        <field name="name">ab_inventory_header.report.form</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="priority">90</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <h2 class="text-break"><field name="header_ref" string="Reference"/></h2>
+                    <group>
+                        <group>
+                            <field name="store_id" string="Store" options="{'no_open': True}"/>
+                            <field name="to_store_id" string="Transfer Destination" invisible="not to_store_id"
+                                   options="{'no_open': True}"/>
+                            <field name="transfer_queued" invisible="not transfer_key and not to_store_id"/>
+                            <field name="sales_purchase_state" string="Purchase Receipt Status" widget="badge"
+                                   invisible="not sales_purchase_state"
+                                   decoration-success="sales_purchase_state == 'received'"
+                                   decoration-info="sales_purchase_state == 'queued'"
+                                   decoration-warning="sales_purchase_state == 'attention'"/>
+                        </group>
+                        <group>
+                            <field name="create_date" string="Created On"/>
+                            <field name="create_uid" string="Created by" options="{'no_open': True}"/>
+                            <field name="pending_main_count" string="Pending at Main"/>
+                            <field name="pending_store_count" string="Pending at Store"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="movements" string="Stock Movements" groups="ab_inventory.group_inventory_user,base.group_system">
+                            <field name="line_ids" readonly="1" nolabel="1">
+                                <list create="0" edit="0" delete="0" duplicate="0" default_order="id">
+                                    <field name="product_id" string="Product" options="{'no_open': True}"/>
+                                    <field name="source_id" string="Batch" options="{'no_open': True}"/>
+                                    <field name="qty" string="Pieces"/>
+                                    <field name="qty_in_source_unit" string="Quantity"/>
+                                    <field name="source_uom_id" string="Unit" options="{'no_open': True}"/>
+                                    <field name="price" string="Unit Price"/>
+                                    <field name="unit_cost" string="Unit Cost" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                    <field name="unit_taxes_value" string="Unit Tax" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                    <field name="status" string="Status" widget="badge"/>
+                                </list>
+                                <form create="0" edit="0" delete="0" duplicate="0">
+                                    <group>
+                                        <group>
+                                            <field name="product_id" string="Product" options="{'no_open': True}"/>
+                                            <field name="source_id" string="Batch" options="{'no_open': True}"/>
+                                            <field name="store_id" string="Store" options="{'no_open': True}"/>
+                                            <field name="qty" string="Pieces"/>
+                                            <field name="qty_in_source_unit" string="Quantity"/>
+                                            <field name="source_uom_id" string="Unit" options="{'no_open': True}"/>
+                                            <field name="price" string="Unit Price"/>
+                                            <field name="unit_cost" string="Unit Cost" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                            <field name="unit_taxes_value" string="Unit Tax" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                        </group>
+                                        <group>
+                                            <field name="status" string="Status" widget="badge"/>
+                                            <field name="sync_state" string="Sync Status" invisible="not sync_state"/>
+                                            <field name="id" string="Movement ID"/>
+                                            <field name="header_ref" string="Reference"/>
+                                            <field name="location" string="Location" invisible="not location"/>
+                                            <field name="serial" string="Serial Number" invisible="not serial"/>
+                                            <field name="model_ref" string="Source Model"/>
+                                            <field name="res_id" string="Source Record ID" invisible="not res_id"/>
+                                            <field name="create_date" string="Created On"/>
+                                            <field name="create_uid" string="Created by" options="{'no_open': True}"/>
+                                            <field name="write_date" string="Last Updated on"/>
+                                            <field name="write_uid" string="Last Updated by" options="{'no_open': True}"/>
+                                        </group>
+                                    </group>
+                                </form>
+                            </field>
+                        </page>
+                        <page name="references" string="References">
+                            <group>
+                                <group>
+                                    <field name="id" string="Inventory Header ID"/>
+                                    <field name="header_id" string="Header ID" invisible="not header_id"/>
+                                    <field name="model_ref" string="Source Model" invisible="not model_ref"/>
+                                    <field name="res_id" string="Source Record ID" invisible="not res_id"/>
+                                    <field name="transfer_key" invisible="not transfer_key"/>
+                                    <field name="sales_operation_id" string="Stock Operation" invisible="not sales_operation_id"/>
+                                </group>
+                                <group>
+                                    <field name="write_date" string="Last Updated on"/>
+                                    <field name="write_uid" string="Last Updated by" options="{'no_open': True}"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
     <record id="action_inventory_header_report" model="ir.actions.act_window">
         <field name="name">Inventory Headers</field>
         <field name="res_model">ab_inventory_header</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_id" ref="view_inventory_header_report_form"/>
+    </record>
+    <record id="action_inventory_header_report_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
         <field name="view_mode">list</field>
         <field name="view_id" ref="view_inventory_header_report_list"/>
+        <field name="act_window_id" ref="action_inventory_header_report"/>
     </record>
     <menuitem id="menu_inventory_header_report" name="Inventory Headers" parent="ab_sales.ab_sales_reports_menu"
               action="action_inventory_header_report" sequence="110" groups="base.group_user"/>
