@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="ab_sales.StoreBalanceRows">
         <div class="o_ab_sales_store_balance_rows">
-            <p class="text-muted small mb-2">Opening loads branch stock snapshots. Unavailable branches are shown separately. Refresh a branch to save its latest balance.</p>
+            <p class="text-muted small mb-2">Balances from Central. Missing values are unavailable.</p>
             <div t-if="state.initialError" class="text-warning small mb-2" role="alert"
                  t-esc="state.initialError"/>
             <div class="d-flex align-items-center gap-2 mb-2">
@@ -21,22 +21,15 @@
                     </div>
                     <div class="o_ab_sales_store_balance_value d-flex align-items-center gap-2">
                         <div class="text-end">
-                            <small class="text-muted d-block">Balance</small>
+                            <small class="text-muted d-block">Central balance</small>
                             <span class="o_ab_sales_store_balance_badge" t-esc="formatBalance(row.balance)"/>
                         </div>
-                        <button type="button" class="btn btn-sm btn-outline-secondary"
-                                t-att-disabled="row.loading || !row.can_refresh"
-                                t-att-aria-busy="row.loading ? 'true' : 'false'"
-                                t-on-click="() => this.refreshBranch(row)"
-                                t-att-title="refreshLabel(row)"
-                                t-att-aria-label="refreshLabel(row)">
-                            <i class="fa fa-refresh" t-att-class="{'fa-spin': row.loading}" aria-hidden="true"/>
-                        </button>
                     </div>
                     <div class="o_ab_sales_store_balance_feedback small">
                         <div t-if="row.source === 'unavailable'" class="text-warning">Unavailable</div>
                         <div t-if="row.unavailable_reason" class="text-muted" t-esc="row.unavailable_reason"/>
                         <div t-if="row.cached_fallback" class="text-warning">Saved balance (live read unavailable)</div>
+                        <div t-if="row.refreshed_at" class="text-muted" t-esc="ageLabel(row)"/>
                         <div t-if="row.error" class="text-danger mt-1" role="alert">
                             <span>Refresh failed. Previous balance retained.</span>
                             <span class="d-block" t-esc="row.error"/>
@@ -46,7 +39,7 @@
             </div>
             <div t-if="!visibleRows.length" class="text-muted">
                 <span t-if="availableRows.length">No branches match your search.</span>
-                <span t-else="">No positive branch balances found.</span>
+                <span t-else="">No Central balances found.</span>
             </div>
         </div>
     </t>

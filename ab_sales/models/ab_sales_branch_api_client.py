@@ -23,7 +23,7 @@ class BranchClient(models.AbstractModel):
         if not store or not store.code:
             raise UserError(_('A store code is required.'))
         allowed = self.env['ab_sales_header']._get_allowed_store_ids()
-        if allowed and store.id not in allowed:
+        if store.id not in allowed:
             raise AccessError(_('This store is not allowed.'))
         config = self.env['ab_sales_branch_rpc_config'].sudo().search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('active', '=', True), limit=1)
@@ -533,6 +533,25 @@ class BranchReturn(models.Model):
             self.invalidate_recordset()
             if row.get('request_revision') == self.branch_request_revision:
                 self._apply_branch_return_status(row)
+
+    @api.model
+    def refresh_return_statuses(self, domain=None):
+        domain = fields.Domain(domain or []).optimize(self).map_conditions(
+            lambda condition: fields.Domain.TRUE if condition.field_expr == 'status' else condition)
+        pending = (fields.Domain('branch_contract_version', '=', 2)
+                   & (fields.Domain('status', 'in', ('unknown', 'pending'))
+                      | (fields.Domain('status', '=', 'saved')
+                         & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention')))))
+        headers = self.search(domain & pending)
+        errors = []
+        for header in headers:
+            try:
+                with self.env.cr.savepoint():
+                    header._refresh_native_return()
+            except (AccessError, UserError):
+                errors.append(_('%s: return status refresh unavailable; showing local returns.')
+                              % header.store_id.display_name)
+        return {'unavailable_branches': list(dict.fromkeys(errors))}
 
     def _return_router_mode(self, source_header=False):
         return 'original', self.env['ab_sales_header']

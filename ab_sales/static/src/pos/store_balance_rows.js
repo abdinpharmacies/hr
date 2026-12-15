@@ -7,6 +7,7 @@ import {_t} from "@web/core/l10n/translation";
 import {user} from "@web/core/user";
 import {formatFloat} from "@web/views/fields/formatters";
 import {standardFieldProps} from "@web/views/fields/standard_field_props";
+import {balanceAgeLabel} from "./pos_balance_refresh";
 
 import {hasArabicChars, hasLatinKeyboardChars, mapArabicToUsQwerty, mapUsToArabicQwerty} from "./utils/keyboard_mapping";
 
@@ -64,7 +65,7 @@ export class StoreBalanceRows extends Component {
     }
 
     get availableRows() {
-        return this.state.rows.filter((row) => this.isAvailable(row) && row.balance > 0);
+        return this.state.rows;
     }
 
     get visibleRows() {
@@ -101,6 +102,10 @@ export class StoreBalanceRows extends Component {
 
     formatBalance(value) {
         return Number.isFinite(value) ? formatFloat(Math.max(0, value), {digits: [16, 2]}) : "—";
+    }
+
+    ageLabel(row) {
+        return balanceAgeLabel(row.refreshed_at);
     }
 
     refreshLabel(row) {

@@ -7966,3 +7966,74 @@ msgstr "تم إرسال المرتجع إلى صندوق الفرع لرد ال�
 #: code:addons/ab_sales/models/ab_sales_branch_rpc_config.py:0
 msgid "Native branch stock and cashier must be ready before posting."
 msgstr "يجب أن يكون مخزون الفرع ونظام الصندوق جاهزين قبل الترحيل."
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "%s: return status refresh unavailable; showing local returns."
+msgstr "%s: تعذر تحديث حالة المرتجعات؛ يتم عرض المرتجعات المحلية."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_central_balance.py:0
+msgid "A valid Central HTTPS address is required."
+msgstr "يلزم عنوان HTTPS صالح للمركز الرئيسي."
+
+#. module: ab_sales
+#: code:addons/ab_sales/static/src/pos/store_balance_rows.xml:0
+msgid "Balances from Central. Missing values are unavailable."
+msgstr "الأرصدة من المركز الرئيسي. القيم المفقودة غير متاحة."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__central_balance
+msgid "Central Balance"
+msgstr "رصيد المركز الرئيسي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__central_refreshed_at
+msgid "Central Refreshed At"
+msgstr "وقت تحديث رصيد المركز الرئيسي"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_central_balance
+msgid "Central Sales Balance Reader"
+msgstr "قارئ أرصدة مبيعات المركز الرئيسي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_inventory__central_scope
+msgid "Central Scope"
+msgstr "نطاق المركز الرئيسي"
+
+#. module: ab_sales
+#: code:addons/ab_sales/static/src/pos/store_balance_rows.xml:0
+msgid "Central balance"
+msgstr "رصيد المركز الرئيسي"
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_central_balance.py:0
+msgid "Central balance encryption is unavailable."
+msgstr "تشفير رصيد المركز الرئيسي غير متاح."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_all_store_balance.py:0
+#: code:addons/ab_sales/models/ab_sales_central_balance.py:0
+msgid "Central balance is unavailable."
+msgstr "رصيد المركز الرئيسي غير متاح."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_all_store_balance.py:0
+msgid "Central balance refresh failed. Saved balances may be stale."
+msgstr "فشل تحديث رصيد المركز الرئيسي. قد تكون الأرصدة المحفوظة قديمة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_central_balance.py:0
+msgid "Central balance settings are incomplete."
+msgstr "إعدادات رصيد المركز الرئيسي غير مكتملة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/models/ab_sales_central_balance.py:0
+msgid "Central returned invalid balance data."
+msgstr "أعاد المركز الرئيسي بيانات رصيد غير صالحة."
+
+#. module: ab_sales
+#: code:addons/ab_sales/static/src/pos/store_balance_rows.xml:0
+msgid "No Central balances found."
+msgstr "لم يتم العثور على أرصدة من المركز الرئيسي."

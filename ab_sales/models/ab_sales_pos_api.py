@@ -918,10 +918,9 @@ class AbSalesPosApi(models.TransientModel):
         if not header_vals.get("store_id"):
             raise UserError(_("Store is required."))
         allowed_store_ids = self.env["ab_sales_header"]._get_allowed_store_ids()
-        if allowed_store_ids:
-            store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
-            if store and store.id not in allowed_store_ids:
-                raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
+        store = self.env["ab_store"].browse(int(header_vals["store_id"])).exists()
+        if store and store.id not in allowed_store_ids:
+            raise UserError(_("Store %s is not allowed for sales.") % (store.display_name,))
         self.env["ab_sales_header"].new(header_vals)._validate_new_customer()
         try:
             with self.env.cr.savepoint():

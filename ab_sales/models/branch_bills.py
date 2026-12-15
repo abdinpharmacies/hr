@@ -34,8 +34,11 @@ class LocalBills(models.TransientModel):
             return_domain &= fields.Domain('store_id', '=', int(store_id))
         Header, Return = self.env['ab_sales_header'], self.env['ab_sales_return_header']
         errors = []
-        if refresh_status and document_type != 'return':
-            errors = Header.refresh_bill_statuses(list(sale_domain))['unavailable_branches']
+        if refresh_status:
+            if document_type != 'return':
+                errors = Header.refresh_bill_statuses(list(sale_domain))['unavailable_branches']
+            if document_type != 'sale':
+                errors += Return.refresh_return_statuses(list(return_domain))['unavailable_branches']
         if status:
             sale_domain &= fields.Domain('status', '=', status)
             return_domain &= fields.Domain('status', '=', status)

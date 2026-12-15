@@ -19,8 +19,7 @@ class BranchServices(models.AbstractModel):
             fields.Domain('active', '=', True))
         ids = set(configs.store_id.ids)
         allowed = self.env['ab_sales_header']._get_allowed_store_ids()
-        if allowed:
-            ids &= set(allowed)
+        ids &= set(allowed)
         return self.env['ab_store'].search(
             fields.Domain('id', 'in', list(ids))
             & fields.Domain('active', '=', True)
@@ -93,7 +92,8 @@ class ApiInventory(models.Model):
     def _branch_sync_metadata(self, store, serials):
         store.check_access('read')
         rows = self.search(fields.Domain('store_id', '=', store.id)
-                           & fields.Domain('product_eplus_serial', 'in', list(serials)))
+                           & fields.Domain('product_eplus_serial', 'in', list(serials))
+                           & fields.Domain('balance_refreshed_at', '!=', False))
         rows = rows.sorted(lambda r: (r.balance_refreshed_at or r.branch_refreshed_at or datetime.min, r.id))
         return {row.product_eplus_serial: {'balance': row.balance,
                 'last_sync_at': fields.Datetime.to_string(row.balance_refreshed_at or row.branch_refreshed_at) if (row.balance_refreshed_at or row.branch_refreshed_at) else False}
@@ -102,7 +102,8 @@ class ApiInventory(models.Model):
     def _product_sync_metadata(self, store, products):
         store.check_access('read')
         rows = self.search(fields.Domain('store_id', '=', store.id)
-                           & fields.Domain('product_id', 'in', products.ids))
+                           & fields.Domain('product_id', 'in', products.ids)
+                           & fields.Domain('balance_refreshed_at', '!=', False))
         rows = rows.sorted(lambda row: (row.balance_refreshed_at or row.branch_refreshed_at or datetime.min, row.id))
         return {row.product_id.id: {'balance': row.balance,
                 'last_sync_at': fields.Datetime.to_string(row.balance_refreshed_at or row.branch_refreshed_at)}
@@ -273,17 +274,7 @@ class ApiSalesHeader(models.Model):
     @api.model
     def cron_update_status_from_store(self):
         self.refresh_bill_statuses()
-        Return = self.env['ab_sales_return_header']
-        headers = Return.search(fields.Domain('branch_contract_version', '=', 2)
-                                & (fields.Domain('status', '=', 'pending')
-                                   | (fields.Domain('status', '=', 'saved')
-                                      & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention')))))
-        for header in headers:
-            try:
-                with self.env.cr.savepoint():
-                    header._refresh_native_return()
-            except (AccessError, UserError):
-                _logger.info('Return status refresh unavailable for store %s.', header.store_id.id)
+        self.env['ab_sales_return_header'].refresh_return_statuses()
         return True
 
 
@@ -304,7 +295,18 @@ class ApiPosServices(models.TransientModel):
 
     @api.model
     def pos_refresh_search_balances(self, store_id=None, product_ids=None):
+        products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
+        central_failed = False
+        central = self.env['ab_sales_central_balance']
+        if central._settings():
+            try:
+                central.refresh(products)
+            except (UserError, AccessError):
+                _logger.info('Central balance refresh unavailable')
+                central_failed = True
         totals = self.pos_cached_balance_totals(product_ids, store_id, include_sync_metadata=True)
+        for total in totals.values():
+            total['total_refresh_failed'] = central_failed
         products = self.env['ab_product'].browse(list(totals))
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
         if not store:
@@ -325,11 +327,25 @@ class ApiPosServices(models.TransientModel):
     @api.model
     def pos_refresh_pos_balances(self, store_id=None, product_ids=None, include_sync_metadata=False):
         self.env['ab_sales_ui_api']._inventory_balance_store_ids(store_id)
+        products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
+        central_failed = False
+        central = self.env['ab_sales_central_balance']
+        if central._settings():
+            try:
+                central.refresh(products)
+            except (UserError, AccessError):
+                _logger.info('Central balance refresh unavailable')
+                central_failed = True
         if not include_sync_metadata:
             return self._refresh_selected_balances(store_id, product_ids, False)
         totals = self.pos_cached_balance_totals(product_ids, store_id, include_sync_metadata=True)
+        for total in totals.values():
+            total['total_refresh_failed'] = central_failed
         try:
-            return self._refresh_selected_balances(store_id, product_ids, True)
+            result = self._refresh_selected_balances(store_id, product_ids, True)
+            for product_id, values in result.items():
+                values['total_refresh_failed'] = central_failed
+            return result
         except (UserError, AccessError):
             products = self.env['ab_product'].browse(list(totals))
             store = self.env['ab_store'].browse(int(store_id or 0)).exists()

@@ -39,8 +39,7 @@ class AbdinSalesReturnHeader(models.Model):
     def _get_allowed_store_domain(self):
         store_ids = self.env['ab_sales_header']._get_allowed_store_ids()
         domain = fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True)
-        if store_ids:
-            domain &= fields.Domain('id', 'in', store_ids)
+        domain &= fields.Domain('id', 'in', store_ids)
         return list(domain)
 
     @api.model
