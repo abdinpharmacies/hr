@@ -2162,8 +2162,9 @@ msgstr ""
 #~ msgstr "مرجع الاستلام"
 
 #. module: ab_sales
-#~ msgid "Received"
-#~ msgstr "تم الاستلام"
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory_header__sales_purchase_state__received
+msgid "Received"
+msgstr "تم الاستلام"
 
 #. module: ab_sales
 #~ msgid "Refresh Receipts"
@@ -3582,6 +3583,7 @@ msgstr "حالة المزامنة"
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__sync_state__queued
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__sync_state__queued
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_outbox_mixin__sync_state__queued
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory_header__sales_purchase_state__queued
 msgid "Queued"
 msgstr "في قائمة الانتظار"
 
@@ -3812,3 +3814,8 @@ msgstr "القطع"
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Lines"
 msgstr "السطور"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory_header__sales_purchase_state__attention
+msgid "Needs Attention"
+msgstr "بحاجة إلى مراجعة"
