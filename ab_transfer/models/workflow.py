@@ -269,32 +269,42 @@ class BranchTransfer(models.Model):
 
     @api.model
     def _transfer_sync_sender(self, store):
-        # Only outgoing holds can be reconciled by this read-back; never create
-        # destination credit from a status lookup. That requires a receipt token.
-        moves = self._transfer_local('ab_inventory')
-        held = moves._read_group(
-            moves._transfer_hold_domain(store) & fields.Domain('model_ref', '=', 'ab_transfer_line'),
-            ['header_id'], limit=100,
-        )
-        if not held:
-            return
-        headers = self._transfer_local('ab_inventory_header').browse([ref for ref, in held])
-        headers = headers.filtered(lambda row: row.transfer_key and not row.transfer_queued)
-        if not headers:
-            return
-        try:
-            states = self._transfer_rpc('transfer_sender_states', store, keys=headers.mapped('transfer_key'))['states']
-        except (AccessError, UserError):
-            return
-        pending = headers.filtered(lambda row: states.get(row.transfer_key) in ('saved', 'cancelled'))
-        if not pending:
-            return
-        store._sales_ledger_lock()
-        pending.invalidate_recordset(['transfer_queued'])
-        for header in pending.filtered(lambda row: not row.transfer_queued):
-            doc = self._transfer_doc(header.transfer_key)
-            if doc and doc.from_store_id.id == store.id and not doc.is_incoming_copy:
-                self._transfer_apply_state(header, doc, states[header.transfer_key], 'refresh')
+        # Reconcile document status even after the dispatch debit has posted.
+        # Never create destination credit from a status lookup.
+        docs = self._transfer_local(self._name).search([
+            ('from_store_id', '=', store.id), ('is_incoming_copy', '=', False), ('status', '=', 'pending'),
+        ], order='id')
+        updates = []
+        for offset in range(0, len(docs), 100):
+            chunk = docs[offset:offset + 100]
+            by_key = {doc.transfer_uuid: doc for doc in chunk}
+            headers = self._transfer_local('ab_inventory_header').search([
+                ('store_id', '=', store.id), ('transfer_key', 'in', list(by_key)), ('transfer_queued', '=', False),
+            ])
+            if not headers:
+                continue
+            try:
+                result = self._transfer_rpc('transfer_sender_states', store, keys=headers.mapped('transfer_key'),
+                                            include_debit=True)
+            except (AccessError, UserError):
+                break
+            states, debited = result['states'], set(result['debited'])
+            held_headers = {ref for ref, in self._transfer_local('ab_inventory')._read_group([
+                ('header_id', 'in', headers.ids), ('model_ref', '=', 'ab_transfer_line'),
+                ('status', '=', 'pending_store'), ('qty', '<', 0),
+            ], ['header_id'])}
+            for header in headers:
+                key = header.transfer_key
+                if states.get(key) in ('saved', 'cancelled') or (key in debited and header.id in held_headers):
+                    updates.append((header, by_key[key], states[key], key in debited))
+        if updates:
+            store._sales_ledger_lock()
+            self._transfer_local('ab_inventory_header').browse([h.id for h, _, _, _ in updates]).invalidate_recordset(
+                ['transfer_queued'])
+            docs.invalidate_recordset(['status'])
+            for header, doc, state, debited in updates:
+                if not header.transfer_queued and doc.status == 'pending':
+                    self._transfer_apply_state(header, doc, state, 'refresh', debited)
 
     @api.model
     def pending_stock_count(self, store_id, session_token, kind=False):
@@ -308,22 +318,7 @@ class BranchTransfer(models.Model):
             count += self._transfer_rpc('pending_purchase_receipt', store, count_only=True)['pending_count']
         if rights.get('transfer') and kind != 'purchase':
             try:
-                if kind == 'incoming':
-                    # The Central count also includes sender returns. The badge
-                    # must count only receipts at this store, not outgoing holds.
-                    after = 0
-                    while True:
-                        page = self._transfer_rpc('pending_stock_transfers', store, after=after)
-                        count += sum(row['direction'] == 'incoming' and row['status'] == 'pending'
-                                     for row in page['rows'])
-                        cursor = page['next']
-                        if not cursor:
-                            break
-                        if not _positive(cursor) or cursor <= after:
-                            raise ValidationError(_('Invalid pending stock request.'))
-                        after = cursor
-                else:
-                    count += self._transfer_rpc('pending_transfer_count', store)['count']
+                count += self._transfer_rpc('pending_transfer_count', store)['count']
             except AccessError:
                 pass
         if kind == 'incoming' and rights.get('receive'):
@@ -509,7 +504,7 @@ class BranchTransfer(models.Model):
                 'employee': rights.get('employee') or self.env.user.display_name,
             })
             return {'state': response['state']}
-        permission = {'dispatch': 'dispatch', 'cancel': 'dispatch', 'return': 'dispatch',
+        permission = {'dispatch': 'dispatch', 'cancel': 'dispatch',
                       'receive': 'receive', 'discrepancy': 'receive', 'refresh': 'dispatch'}
         if action not in permission or not rights.get(permission[action]):
             raise AccessError(_('This transfer action is not permitted.'))
@@ -525,8 +520,9 @@ class BranchTransfer(models.Model):
             if not header or header.transfer_queued:
                 raise UserError(_('Retry the queued transfer request first.'))
             remote = self._transfer_rpc('transfer_status', store, key=key)
-            self._transfer_apply_state(header, doc, remote['status'], 'refresh')
-            return {'state': remote['status']}
+            state = remote['document_state']
+            self._transfer_apply_state(header, doc, state, 'refresh', remote['sender_debited'])
+            return {'state': state}
         if header and header.transfer_queued:
             if header.transfer_outbox['event']['action'] != action:
                 raise UserError(_('Retry the queued transfer request first.'))
@@ -553,7 +549,7 @@ class BranchTransfer(models.Model):
                     doc = self._transfer_incoming_doc(display, store, doc)
                     if action == 'discrepancy':
                         payload['discrepancy'] = self._transfer_discrepancy(doc, discrepancy)
-                elif not header or display['status'] != ('pending' if action == 'cancel' else 'cancel_pending'):
+                elif not header or display['status'] != 'pending':
                     raise UserError(_('The transfer is not in the required state.'))
                 header = header or self._transfer_create_header(store, doc)
             event = dict(payload, key=key, action=action,
@@ -593,10 +589,10 @@ class BranchTransfer(models.Model):
         ))
         state = result.get('state')
         if (result.get('token') != token or result.get('key') != key or result.get('store') != store.code
-                or state not in ('cancel_pending', 'changed')):
+                or state not in ('cancelled', 'changed')):
             raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
-        if doc and state == 'cancel_pending' and doc.status == 'pending':
-            doc.status = state
+        if doc and state == 'cancelled' and doc.status == 'pending':
+            doc.write(dict(status=state, cancelled_at=fields.Datetime.now()))
         return {'state': state}
 
     @api.model
@@ -629,12 +625,12 @@ class BranchTransfer(models.Model):
         if not header.transfer_queued:
             return {'state': doc.status}
         result = self._transfer_rpc('post_transfer_event', store, event=event)
-        state = result.get('state')
+        state = result.get('document_state', result.get('state'))
         if (result.get('token') != event['token'] or result.get('key') != event['key']
                 or result.get('store') != store.code
-                or state not in ('pending', 'saved', 'cancel_pending', 'cancelled', 'refused')):
+                or state not in ('pending', 'saved', 'cancelled', 'refused')):
             raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
-        self._transfer_apply_state(header, doc, state, action)
+        self._transfer_apply_state(header, doc, state, action, result.get('sender_debited') is True)
         if state == 'pending' and action == 'discrepancy':
             mismatch = event['discrepancy']
             doc.line_ids.filtered(lambda row: row.line_uuid == mismatch['line']).write(dict(
@@ -644,7 +640,7 @@ class BranchTransfer(models.Model):
         return {'state': state}
 
     @api.model
-    def _transfer_apply_state(self, header, doc, state, action):
+    def _transfer_apply_state(self, header, doc, state, action, sender_debited=False):
         outgoing = header.store_id.id == doc.from_store_id.id
         if state == 'refused' and action == 'dispatch':
             self._transfer_moves(header).write({'status': 'cancelled'})
@@ -654,9 +650,10 @@ class BranchTransfer(models.Model):
             moves = self._transfer_moves(header)
             if not moves:
                 self._transfer_local('ab_inventory').create(self._transfer_move_values(header, doc, 1, 'saved'))
-        elif outgoing and state in ('saved', 'cancelled'):
-            self._transfer_moves(header).filtered(lambda m: m.status == 'pending_store').write({'status': state})
-        if state in ('pending', 'saved', 'cancel_pending', 'cancelled'):
+        elif outgoing and (sender_debited or state in ('saved', 'cancelled')):
+            status = 'saved' if sender_debited else state
+            self._transfer_moves(header).filtered(lambda m: m.status == 'pending_store').write({'status': status})
+        if state in ('pending', 'saved', 'cancelled'):
             changes = {'status': state}
             if state == 'pending' and not doc.dispatched_at:
                 changes['dispatched_at'] = fields.Datetime.now()

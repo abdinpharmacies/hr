@@ -281,7 +281,7 @@ export class TransferWindow extends Component {
     statusLabel(status) {
         return {
             draft: _t("Draft"), pending: _t("In Transit"), saved: _t("Received"),
-            cancel_pending: _t("Awaiting Return"), cancelled: _t("Cancelled"),
+            cancelled: _t("Cancelled"),
             rejected: _t("Rejected"), refused: _t("Rejected"),
             reservation_queued: _t("Reservation Awaiting Central"),
             reserved: _t("Reserved on Central"),
@@ -294,7 +294,7 @@ export class TransferWindow extends Component {
     actionLabel(action) {
         return {
             dispatch: _t("Submit Transfer"), cancel: _t("Cancel Transfer"),
-            return: _t("Confirm Physical Return"), receive: _t("Confirm Receipt"),
+            receive: _t("Confirm Receipt"),
             cancel_reservation: _t("Cancel Reservation"),
         }[action];
     }
@@ -304,7 +304,7 @@ export class TransferWindow extends Component {
             return this.s.rights.dispatch && (row.retry || (row.status === "reserved" ? "cancel_reservation" : false));
         }
         return this.s.rights.dispatch && (
-            row.retry || {draft: "dispatch", pending: "cancel", cancel_pending: "return"}[row.status]
+            row.retry || {draft: "dispatch", pending: "cancel"}[row.status]
         );
     }
 

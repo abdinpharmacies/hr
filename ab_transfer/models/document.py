@@ -15,7 +15,7 @@ class TransferHeader(models.Model):
     description = fields.Text()
     status = fields.Selection([
         ('draft', 'Draft'), ('pending', 'In Transit'), ('saved', 'Received'),
-        ('cancel_pending', 'Awaiting Return'), ('cancelled', 'Cancelled'),
+        ('cancelled', 'Cancelled'),
         ('rejected', 'Rejected'),
     ], default='draft', required=True, copy=False, index=True)
     line_ids = fields.One2many('ab_transfer_line', 'header_id')

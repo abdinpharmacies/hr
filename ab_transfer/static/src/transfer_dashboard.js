@@ -64,7 +64,7 @@ class TransferDashboard extends Component {
     }
 
     statusLabel(status) {
-        return {pending: _t("In Transit"), cancel_pending: _t("Awaiting Return"), queued: _t("Queued for Central")}[status];
+        return {pending: _t("In Transit"), queued: _t("Queued for Central")}[status];
     }
 
     openTransfer(openOutgoing = false, transferKey = undefined) {

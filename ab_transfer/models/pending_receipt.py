@@ -56,7 +56,7 @@ class PendingReceipt(models.AbstractModel):
         ).mapped('res_id')
         draft = fields.Domain('status', '=', 'draft')
         queued_draft = draft & fields.Domain('id', 'in', queued)
-        outgoing = origin & (fields.Domain('status', 'in', ['pending', 'cancel_pending']) | queued_draft)
+        outgoing = origin & (fields.Domain('status', '=', 'pending') | queued_draft)
         drafts = (transfers.search_count(origin & draft & fields.Domain('id', 'not in', queued)
                                         & fields.Domain('create_uid', '=', self.env.uid))
                   if rights['dispatch'] else None)
@@ -171,6 +171,7 @@ class PendingReceipt(models.AbstractModel):
             key=row['key'], model_ref='ab_transfer_header', header_ref=f"transfer/{store.id}/{row['key']}",
             name=row['name'], sender=row['peer'], from_store=row.get('from'), to_store=store.code,
             status=row['status'], retry=row.get('retry'), revision=self._transfer_receipt_revision(row),
+            return_receipt=row.get('return_receipt', False),
             missing_products=any(line['product_code'] not in available for line in row['lines']),
             lines=[dict(key=line['line'], code=line['product_code'], product=line['product'],
                         batch=line['batch'], expiry=line.get('expiry'), pieces=line['pieces'],

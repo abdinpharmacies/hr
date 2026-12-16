@@ -19,9 +19,9 @@
                             groups="ab_transfer.group_transfer_operator" invisible="status != 'draft'"/>
                     <button name="action_refresh" type="object" string="Refresh Status"
                             groups="ab_transfer.group_transfer_operator"
-                            invisible="status not in ['pending', 'cancel_pending'] or is_incoming_copy"/>
+                            invisible="status != 'pending' or is_incoming_copy"/>
                     <field name="status" widget="statusbar"
-                           statusbar_visible="draft,pending,saved,cancel_pending,cancelled"/>
+                           statusbar_visible="draft,pending,saved,cancelled"/>
                 </header>
                 <sheet>
                     <h1><field name="name"/></h1>

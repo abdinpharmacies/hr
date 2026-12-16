@@ -44,7 +44,7 @@ export class PendingTransferReceipt extends Component {
 
     async confirm() {
         const {receipt, storeId, sessionToken} = this.props;
-        const reject = !receipt.retry && this.s.confirming === "reject";
+        const reject = !receipt.retry && !receipt.return_receipt && this.s.confirming === "reject";
         if (this.s.busy || !this.props.canReceive || (reject && !this.s.reason.trim())) {
             return;
         }
@@ -60,10 +60,12 @@ export class PendingTransferReceipt extends Component {
             const {state} = await request;
             const message = {
                 saved: _t("Stock received."),
-                cancel_pending: _t("Transfer rejected. Awaiting return to the sending store."),
+                cancelled: reject ? _t("Transfer rejected. A return receipt is pending at the sending store.")
+                    : _t("The receipt changed. Review the refreshed document."),
                 changed: _t("The receipt changed. Review the refreshed document."),
             }[state] || _t("Stock operation updated.");
-            this.notification.add(message, {type: state === "changed" ? "warning" : "success"});
+            this.notification.add(message, {type: state === "changed" || (state === "cancelled" && !reject)
+                ? "warning" : "success"});
             await this.props.onPosted();
         } catch (error) {
             this.s.error = error.data?.message || error.message || _t("Could not load pending stock.");

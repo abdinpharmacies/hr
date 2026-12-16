@@ -48,6 +48,33 @@ See [Branch synchronization](ab_branch_sync/README.md) and [Branch model gateway
 - **Saved:** Transition from Pending only when authorized cashier payment commits. Approved stock shortages do not block settlement. Payment does not deduct stock again; a later reconciliation deducts only the missing quantity and does not change the payment state. Central delivery is tracked separately from the sales lifecycle.
 - **Check Bill:** Look up the original token in Branch PostgreSQL, never resubmit from this button. Open the existing invoice form under normal permissions, or restore editable/deletable draft status once Branch confirms no invoice exists. Keep the recovery lock while a submission is still in flight or Branch cannot verify the result; Central connectivity alone is not a reason to lock. Recheck the token when deleting a draft backup to protect concurrent submissions and existing invoices.
 
+### Stock lifecycle and process mapping
+
+- Central owns `pending_main` and `pending_store` for Branch stores. A positive
+  net `pending_store` batch must be receivable by an authorized operator at that
+  store through **Pending Stock**. Central users can stage or recall the
+  quantity but cannot use manual Save for an enrolled Branch store. Use the
+  verified source document and batch snapshot; show orphan or ambiguous
+  balances for review without inventing a receipt.
+- `saved` movements determine sellable stock. Pending credits are not sellable.
+  Branch may use a local negative hold while waiting for Central; reconcile it,
+  never post the saved debit on top of that hold. Branch credits stock only after
+  Central acknowledges the receipt. For an uncertain result, retry the original
+  request; never post a second movement or assume both databases rolled back.
+
+| Process | Example and expected stock movement |
+|---|---|
+| **Purchase** | Central posts `+10 pending_main`, then stages `+10 pending_store` for the receiving Branch. Branch Receive saves `+10` once; Reject with a reason takes the batch back to `pending_main`, without crediting the Branch. |
+| **Purchase Notice** | A stock-bearing supplier addition of 3 follows the purchase receipt path. A supplier return of 3 reduces the original eligible stock by `−3` at its current stage: consume a linked pending balance/reservation first when applicable; otherwise debit verified `saved` stock. Do not debit saved stock twice or turn a credit-only notice into a receipt. |
+| **Opening Balance** | Stage `+20 pending_main` to `+20 pending_store` for the owning Branch, with an identified batch and source. Only the Branch receipt makes it `saved`. Existing `+20 saved` opening stock is not staged or received again. An ambiguous legacy opening balance needs review. |
+| **Transfer dispatch and receipt** | From verified saved units at Store 1, Central posts `−5 saved` at Store 1 and `+5 pending_store` at Store 2. Store 2 receives through Pending Stock; only its `+5` changes to `saved`. |
+| **Transfer rejection or cancellation before receipt** | Keep `−5 saved` at Store 1, mark the original `+5` at Store 2 `cancelled` (retain history), and create one linked `+5 pending_store` return at Store 1. Store 1 uses the normal Receive action when the stock is physically back. No extra debit at Store 2, no immediate refund of stock to Store 1, and no separate return state or confirmation action. A transfer already received requires a new authorized reverse transfer, not rejection of the old receipt. |
+| **Reservation, recall and release** | A same-store reservation commits `−4 saved` and `+4 pending_main`. Central stages the batch as `pending_store` for that store. The receiver can save the staged balance or reject it back to `pending_main`. A supplier notice that consumes 1 from the reservation leaves only 3 to release. |
+| **Sales and payment** | A draft posts nothing. Verified committed sale of 2 posts `−2 saved` once; an approved stock shortage remains for reconciliation. Payment does not deduct again. The Branch owns its committed local deductions and synchronizes them using the original operation identity. |
+| **Sales Returns and refunds** | An authorized, restockable return of 1 against the original sale can post `+1 saved` once to the verified batch. Check the remaining returnable quantity; a payment refund alone or a non-restockable return does not add sellable stock. |
+| **Adjustments, write-offs and stock counts** | Post only a verified difference through the owning workflow, e.g. `−2 saved` for approved damaged stock. Never use an adjustment to clear or receive a pending batch, bypass a movement owner, or repost an inventory snapshot. |
+| **Vendor/Central physical return** | A Branch-to-Central return follows its authorized route. Central can receive for a Central-owned destination only; if the destination is enrolled as a Branch, that Branch must receive its own pending stock. |
+
 ## Addon development
 
 Scope:

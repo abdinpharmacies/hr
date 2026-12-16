@@ -491,7 +491,7 @@
             <button t-elif="request === 'dispatch'" type="button" class="btn btn-primary" t-att-disabled="s.busy"
                     t-on-click="() => this.act(row, request)" t-esc="actionLabel(request)"/>
             <div t-elif="s.confirmation === request" class="alert alert-info">
-                <p t-if="request === 'return'">Only confirm when all pieces are back on hand at the sending store.</p>
+                <p t-if="request === 'cancel'">Cancellation creates a return receipt at the sending store.</p>
                 <p t-elif="request === 'cancel_reservation'">Release this reservation back to available stock?</p>
                 <p t-else="">Cancel this transfer before it is received?</p>
                 <button type="button" class="btn btn-primary me-2" t-att-disabled="s.busy"
