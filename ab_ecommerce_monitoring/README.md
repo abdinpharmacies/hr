@@ -81,6 +81,11 @@ Review them against the intended host before installation:
 2. Confirm `www-data` can already read the two Nginx performance files. The helper
    uses that existing unprivileged owner; do not grant Odoo the `adm` group,
    passwordless shell commands or raw-log permissions.
+   Install `services/log_reader.py` as the root-owned, mode-0644 file
+   `/usr/local/lib/ab-monitor-log-reader/log_reader.py`, in a root-owned 0755
+   directory. Refresh that installed copy when deploying reader changes. This
+   lets the helper run without granting `www-data` traversal of the protected
+   `/opt/odoo19` directory or letting Odoo replace the helper executable.
 3. Reload systemd and enable/start only `ab-monitor-log-reader.socket`. Apply the
    Odoo environment drop-in during the authorized deployment restart.
 4. Validate by opening Website requests as an allowed administrator. No separate

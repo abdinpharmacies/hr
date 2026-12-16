@@ -2,6 +2,9 @@
 
 ## Current changes before commit:
 
+- Run a root-owned installed copy of the standalone log-reader from `/usr/local/lib/ab-monitor-log-reader` so `www-data` can execute it while `/opt/odoo19` retains its restricted permissions and Odoo cannot replace the helper executable. No database or UI strings changed.
+- Reader path fix Files changed: `security/systemd/ab-monitor-log-reader@.service`, `README.md`, `changelog.d/current.md`.
+
 - Add an administrator-only Website requests tab that reads one bounded, sanitized Nginx snapshot on foreground entry or manual refresh.
 - Keep request filtering and pagination in browser memory, with no background reads, scheduled collection, PostgreSQL storage or retention changes.
 - Isolate file access in a restricted, per-connection systemd helper; enforce website company, domain and database access before calling it.
