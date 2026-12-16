@@ -53,14 +53,30 @@ class InventoryMove(models.Model):
         "(header_id, res_id, store_id) WHERE model_ref = 'ab_transfer_line'"
     )
 
+    @api.model
+    def _check_pending_stage_owner(self, store_ids):
+        if not store_ids:
+            return
+        replica = self.env['ab_replica_db'].get_current_from_config()
+        if replica.active and set(store_ids).intersection(replica.allowed_sales_store_ids.ids):
+            raise AccessError(_('Change pending stock stages at Central.'))
+
     @api.model_create_multi
     def create(self, vals_list):
+        positive = [v for v in vals_list if v.get('store_id') and (v.get('qty') or 0) > 0]
+        default_stage = self.default_get(['status']).get('status') if any('status' not in v for v in positive) else False
+        self._check_pending_stage_owner({
+            v['store_id'] for v in positive if v.get('status', default_stage) in ('pending_main', 'pending_store')
+        })
         if any(v.get('model_ref') == 'ab_transfer_line' or v.get('status') == 'cancelled'
                or (v.get('header_ref') or '').startswith(RESERVATION_PREFIX) for v in vals_list):
             self.env['ab_inventory_header']._check_transfer_engine()
         return super().create(vals_list)
 
     def write(self, vals):
+        if vals.get('status') in ('pending_main', 'pending_store'):
+            positive = self.filtered(lambda move: vals.get('qty', move.qty) > 0)
+            self._check_pending_stage_owner({vals.get('store_id', move.store_id.id) for move in positive})
         if (vals.get('model_ref') == 'ab_transfer_line' or vals.get('status') == 'cancelled'
                 or (vals.get('header_ref') or '').startswith(RESERVATION_PREFIX)
                 or any(r.model_ref == 'ab_transfer_line' or (r.header_ref or '').startswith(RESERVATION_PREFIX)

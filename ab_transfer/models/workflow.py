@@ -181,7 +181,8 @@ class BranchTransfer(models.Model):
                     continue
                 if kind == 'transfer':
                     result.update(transfer=True, receive=perms.get('allow_transfer_receive', False),
-                                  dispatch=perms.get('allow_transfer_dispatch', False))
+                                  dispatch=perms.get('allow_transfer_dispatch', False),
+                                  receiver=session.employee_id.display_name)
                 else:
                     result.update(purchase=True, approve=perms.get('allow_purchase_receipt_approve', False),
                                   employee=session.employee_id.display_name)
@@ -211,6 +212,12 @@ class BranchTransfer(models.Model):
 
     @api.model
     def pending_stock_page(self, store_id, kind, after=0, session_token=False):
+        if kind == 'reservation' and not after:
+            store, rights = self._transfer_scope(store_id, session_token)
+            if not rights.get('transfer'):
+                return dict(rows=[], enabled=False, next=0, rights=rights)
+            result = self._transfer_rpc('pending_branch_reservation_releases', store)
+            return dict(result, enabled=True, next=0, rights=rights)
         if kind == 'inventory' and not after and session_token is False:
             store, rights = self._transfer_scope(store_id)
             result = self._transfer_rpc('pending_store_inventory', store)
@@ -319,6 +326,8 @@ class BranchTransfer(models.Model):
                     count += self._transfer_rpc('pending_transfer_count', store)['count']
             except AccessError:
                 pass
+        if kind == 'incoming' and rights.get('receive'):
+            count += self._transfer_rpc('pending_branch_reservation_releases', store, count_only=True)['count']
         return count
 
     @api.model
@@ -488,7 +497,7 @@ class BranchTransfer(models.Model):
 
     @api.model
     def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
-                              counted_products=None, reason=None):
+                              reason=None):
         store, rights = self._transfer_scope(store_id, session_token)
         purchase_methods = {'purchase': 'approve_purchase_receipt', 'reject_purchase': 'reject_purchase_receipt',
                             'deliver_purchase': 'deliver_purchase_receipt'}
@@ -539,8 +548,8 @@ class BranchTransfer(models.Model):
                     if display['status'] != 'pending':
                         raise UserError(_('This transfer is no longer available to receive.'))
                     if action == 'receive':
-                        self.env['ab_transfer_pending_receipt']._check_counted_products(
-                            store, display, counted_products)
+                        self.env['ab_transfer_pending_receipt']._check_transfer_receipt_revision(
+                            store, display, revision)
                     doc = self._transfer_incoming_doc(display, store, doc)
                     if action == 'discrepancy':
                         payload['discrepancy'] = self._transfer_discrepancy(doc, discrepancy)

@@ -1,6 +1,8 @@
 """Read-only transfer desk projections; the transfer engine owns all posting."""
 from collections import defaultdict
 from datetime import datetime, time, timedelta
+from hashlib import sha256
+import json
 
 import pytz
 
@@ -149,30 +151,31 @@ class PendingReceipt(models.AbstractModel):
                 for product in products]
 
     @api.model
+    def _transfer_receipt_revision(self, row):
+        snapshot = [row['key'], row.get('to'), row['status'], row['lines']]
+        return sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest()
+
+    @api.model
+    def _check_transfer_receipt_revision(self, store, row, revision):
+        if row.get('to') != store.code:
+            raise AccessError(self.env._('This transfer is no longer available to receive.'))
+        if revision != self._transfer_receipt_revision(row):
+            raise ValidationError(self.env._('The receipt changed. Review the refreshed document.'))
+
+    @api.model
     def _receipt_headers(self, store, rows):
         codes = {line['product_code'] for row in rows for line in row['lines']}
         products = self.env['ab_product']
-        if codes:
-            products = products.search(fields.Domain('code', 'in', list(codes)))
-        by_code = {product.code: product.id for product in products}
-        result = []
-        for row in rows:
-            sums = {}
-            for line in row['lines']:
-                code = line['product_code']
-                product_id = by_code.get(code, False)
-                item = sums.setdefault(product_id or code, dict(
-                    product_id=product_id, code=code, product=line['product'], pieces=0, rejected=0,
-                ))
-                item['pieces'] += line['pieces']
-                item['rejected'] += line.get('rejected', 0)
-            result.append(dict(
-                key=row['key'], model_ref='ab_transfer_header',
-                header_ref=f"transfer/{store.id}/{row['key']}", name=row['name'],
-                sender=row['peer'], from_store=row.get('from'), to_store=store.code,
-                status=row['status'], retry=row.get('retry'), products=list(sums.values()),
-            ))
-        return result
+        available = set(products.search(fields.Domain('code', 'in', list(codes))).mapped('code')) if codes else set()
+        return [dict(
+            key=row['key'], model_ref='ab_transfer_header', header_ref=f"transfer/{store.id}/{row['key']}",
+            name=row['name'], sender=row['peer'], from_store=row.get('from'), to_store=store.code,
+            status=row['status'], retry=row.get('retry'), revision=self._transfer_receipt_revision(row),
+            missing_products=any(line['product_code'] not in available for line in row['lines']),
+            lines=[dict(key=line['line'], code=line['product_code'], product=line['product'],
+                        batch=line['batch'], expiry=line.get('expiry'), pieces=line['pieces'],
+                        rejected=line.get('rejected', 0)) for line in row['lines']],
+        ) for row in rows]
 
     @api.model
     def desk_page(self, store_id, after=0, session_token=False):
@@ -208,17 +211,3 @@ class PendingReceipt(models.AbstractModel):
                   for doc in documents[:50]],
             next=documents[49].id if len(documents) > 50 else 0,
         )
-
-    @api.model
-    def _check_counted_products(self, store, row, counts):
-        if row.get('to') != store.code:
-            raise AccessError(self.env._('This transfer is no longer available to receive.'))
-        if (not isinstance(counts, list) or not 0 < len(counts) <= 100
-                or any(not isinstance(item, dict) or set(item) != {'product_id', 'pieces'}
-                       or not _positive(item['product_id']) or not _positive(item['pieces']) for item in counts)):
-            raise ValidationError(self.env._('Enter the counted pieces for each product.'))
-        receipt = self._receipt_headers(store, [row])[0]
-        expected = {item['product_id']: item['pieces'] for item in receipt['products']}
-        counted = {item['product_id']: item['pieces'] for item in counts}
-        if False in expected or len(counted) != len(counts) or expected != counted:
-            raise ValidationError(self.env._('Counted quantities do not match. The receipt is still pending.'))

@@ -451,8 +451,8 @@
             <section class="ab_transfer_panel ab_transfer_detail">
                 <t t-if="selected">
                     <t t-set="row" t-value="selected"/>
-                    <h3 t-esc="row.name"/>
-                    <p>
+                    <h3 t-if="s.tab !== 'receipts'" t-esc="row.name"/>
+                    <p t-if="s.tab !== 'receipts'">
                         <span t-if="s.tab === 'history'" t-esc="row.sender + ' → ' + row.destination"/>
                         <span t-else="" t-esc="row.sender || row.peer"/>
                         <span class="badge text-bg-secondary ms-2" t-esc="statusLabel(row.status)"/>

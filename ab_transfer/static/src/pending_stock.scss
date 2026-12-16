@@ -1,0 +1,60 @@
+.o_ab_transfer_pending_dialog {
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    overflow: hidden;
+
+    > .modal-header,
+    > .modal-footer {
+        flex-shrink: 0;
+    }
+
+    > .o_ab_transfer_pending_body {
+        min-height: 0;
+        overflow: auto;
+        overscroll-behavior: contain;
+    }
+}
+
+.o_modal_full .o_ab_transfer_pending_dialog {
+    max-height: 100vh;
+    max-height: 100dvh;
+}
+
+.o_ab_transfer_receipt {
+    margin-bottom: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--border-color, #dce2e8);
+    border-radius: .625rem;
+    background: var(--body-bg, #fff);
+    font-variant-numeric: tabular-nums;
+
+    .o_ab_transfer_receipt_header,
+    .o_ab_transfer_receipt_footer {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .75rem 1.5rem;
+        padding: .8rem 1rem;
+    }
+
+    .o_ab_transfer_receipt_header {
+        background: rgba(13, 148, 136, .06);
+        border-inline-start: 4px solid #0f766e;
+
+        span { display: block; }
+    }
+
+    .o_ab_transfer_receipt_footer {
+        border-top: 1px solid var(--border-color, #dce2e8);
+    }
+
+    thead th {
+        background: #27394b;
+        color: #fff;
+        font-weight: 500;
+    }
+
+    th, td { padding: .65rem .8rem; }
+    th:not(:first-child), td { white-space: nowrap; }
+    th[scope="row"] { min-width: 9rem; overflow-wrap: anywhere; }
+}

@@ -1,6 +1,6 @@
 {
     'name': 'Branch Stock Transfers',
-    'version': '19.0.1.0.13',
+    'version': '19.0.1.0.15',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
@@ -20,6 +20,7 @@
             'ab_transfer/static/src/transfer_dashboard.scss',
             'ab_transfer/static/src/pending_stock.js',
             'ab_transfer/static/src/pending_stock.xml',
+            'ab_transfer/static/src/pending_stock.scss',
             'ab_transfer/static/src/transfer_window.js',
             'ab_transfer/static/src/transfer_window.xml',
             'ab_transfer/static/src/transfer_window.scss',

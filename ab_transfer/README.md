@@ -21,15 +21,19 @@ Lines**. **Submit Transfer** sends the same document to Central in one step,
 including when submitting a saved draft from **Outgoing**. Use **Save Draft**
 to keep it without reserving stock or sending it.
 
-The Sales POS **Pending Stock** badge counts incoming purchase and transfer
-documents at the active store. Its window shows both queues when the employee
-has access. Purchase receipts retain their existing approval process.
+The Sales POS **Pending Stock** badge counts incoming purchases, transfers,
+and actionable reservation release batches at the active store. Existing
+purchase and transfer confirmations retain their workflow.
 
 The backend **Transfers → Pending Stock** also shows the Central Pending
 Store balance grouped by inventory header and batch for each authorized
 store. Movements without an inventory header are shown under
-**Uncategorized**. This table is read-only; existing receipt actions and
-Central's **Save** action for releasing a reservation are unchanged.
+**Uncategorized**. This table is read-only. In **Reservation Releases**,
+a receiver with access to the selected store may review the rows and choose
+**Receive**, without entering a count. This section is available in the
+backend and to POS employees whose PIN session grants transfer receive access.
+The existing **Reject** action is available on purchase receipts; incoming
+transfer reversal and reservation recall still require their Central workflows.
 
 Give backend users **Transfer Reader**, **Stock Receiver**, or **Transfer
 Operator** as appropriate, and assign stores in their inventory settings.
@@ -49,10 +53,10 @@ Sales can still use verified local stock during a later outage.
    both `pending_store`. The destination sees the transfer without any
    sellable increase.
 3. Open **Pending Stock** in Sales POS or **Pending Receipts** in Transfer POS
-   at the destination. Count the
-   physical pieces shown per product across all batches. If the totals do not
-   match, leave the receipt pending. Central must confirm the entire receipt
-   before any incoming batch becomes sellable.
+   at the destination. Review the batch table and choose **Receive** for the
+   displayed transfer. If the receipt differs from what arrived, leave it
+   pending. Branch rechecks the current transfer before submitting the
+   confirmation; no incoming batch is sellable until Central confirms.
 4. If the sending store instead cancels before receipt, the destination
    can no longer receive it. Confirm physical return at the sending store
    before releasing the reservation.
@@ -87,9 +91,10 @@ to `pending_main` in the same store. On acknowledgement Branch converts its
 existing hold to a saved deduction, keeping the sellable quantity unchanged.
 Use **Retry Original Request** in **Outgoing** if the acknowledgement did not
 arrive. Use **Cancel Reservation** to release an unused reservation. After Central uses **To Store**, the reserved quantity stays pending.
-Once Central uses **Save**, Branch picks up the restored quantity when Transfer
-POS refreshes or the existing background job runs.
-The original reservation debit and the released quantity remain visible.
+A Branch receiver confirms the staged quantity in **Pending Stock**. Central
+must acknowledge that original request before Branch credits the release. If
+the reply is lost, retry the same confirmation or let the existing job
+reconcile it. The original reservation debit and release stay visible.
 
 ## Existing route to return a purchase or issue slip to Central
 

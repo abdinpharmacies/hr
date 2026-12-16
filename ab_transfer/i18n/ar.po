@@ -277,6 +277,8 @@ msgstr "البحث عن الدفعات"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__from_store_id
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "From Store"
 msgstr "المخزن المرسل"
 
@@ -313,6 +315,8 @@ msgstr "استجابة التحويل الوارد غير صالحة."
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/reservation.py:0
+#: code:addons/ab_transfer/models/pending_receipt.py:0
 msgid "Invalid pending stock request."
 msgstr "طلب المخزون المعلّق غير صالح."
 
@@ -325,6 +329,7 @@ msgstr "البحث عن المنتج غير صالح."
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/reservation.py:0
 msgid "Invalid transfer acknowledgement. Retry the original request."
 msgstr "تأكيد التحويل غير صالح. أعد محاولة الطلب الأصلي."
 
@@ -759,6 +764,8 @@ msgstr "تغيّر طلب التحويل المعلّق. حدّث المخزون
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.js:0
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_receipt.py:0
 msgid "The receipt changed. Review the refreshed document."
 msgstr "تغيّر الإيصال. راجع المستند المحدّث."
 
@@ -811,6 +818,7 @@ msgstr "تم تأكيد هذا الإيصال من قبل."
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/reservation.py:0
 msgid "This transfer action is not permitted."
 msgstr "إجراء التحويل هذا غير مسموح به."
 
@@ -825,6 +833,7 @@ msgstr "وجهة التحويل هذه غير مصرح بها."
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/pending_receipt.py:0
 msgid "This transfer is no longer available to receive."
 msgstr "لم يعد هذا التحويل متاحًا للاستلام."
 
@@ -997,6 +1006,7 @@ msgstr "هل تريد إلغاء هذا التحويل قبل استلامه؟"
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Confirm Receipt"
 msgstr "تأكيد الاستلام"
 
@@ -1035,6 +1045,7 @@ msgstr ""
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Counted Pieces"
 msgstr "القطع المعدودة"
 
@@ -1043,6 +1054,8 @@ msgstr "القطع المعدودة"
 #. odoo-python
 #: code:addons/ab_transfer/models/pending_receipt.py:0
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
+#: code:addons/ab_transfer/models/reservation.py:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
 msgid "Counted quantities do not match. The receipt is still pending."
 msgstr "الكميات المعدودة غير مطابقة. لا يزال الاستلام معلقاً."
 
@@ -1061,6 +1074,7 @@ msgstr "هل تريد إرسال القطع المدرجة إلى المخزن �
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/pending_receipt.py:0
+#: code:addons/ab_transfer/models/reservation.py:0
 msgid "Enter the counted pieces for each product."
 msgstr "أدخل عدد القطع المعدودة لكل صنف."
 
@@ -1073,6 +1087,7 @@ msgstr "القطع المتوقعة"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Expiry"
 msgstr "تاريخ الصلاحية"
 
@@ -1276,6 +1291,7 @@ msgstr "التحويلات الواردة"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Lines"
 msgstr "السطور"
 
@@ -1959,3 +1975,51 @@ msgstr "مستند المخزون"
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Uncategorized"
 msgstr "غير مصنّف"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/inventory.py:0
+msgid "Change pending stock stages at Central."
+msgstr "غيّر مراحل المخزون المعلّق في المركز."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/reservation.py:0
+msgid "This reservation does not have a matching Branch stock hold."
+msgstr "لا يوجد حجز مخزون مطابق لهذا الحجز في الفرع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Reservation Releases"
+msgstr "إفراجات المخزون المحجوز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No pending reservation releases."
+msgstr "لا توجد إفراجات معلّقة للمخزون المحجوز."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Save to Stock"
+msgstr "حفظ في المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Receive"
+msgstr "استلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Reject"
+msgstr "رفض"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Transfer"
+msgstr "تحويل"

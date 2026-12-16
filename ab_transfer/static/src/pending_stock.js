@@ -5,6 +5,7 @@ import {PurchaseReceiptTable} from "@ab_sales/pos/purchase_receipt_dialog";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
+import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {_t} from "@web/core/l10n/translation";
 
 const model = "ab_transfer_header";
@@ -15,6 +16,7 @@ export class PendingTransferReceipt extends Component {
     static props = {
         receipt: Object,
         canReceive: Boolean,
+        highlighted: {type: Boolean, optional: true},
         storeId: Number,
         sessionToken: {type: String, optional: true},
         onPosted: Function,
@@ -23,7 +25,15 @@ export class PendingTransferReceipt extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.s = useState({counts: {}, busy: false, error: ""});
+        this.s = useState({confirming: false, busy: false, error: ""});
+    }
+
+    date(value) {
+        return value ? formatDate(deserializeDate(value)) : "—";
+    }
+
+    get totalPieces() {
+        return this.props.receipt.lines.reduce((total, line) => total + line.pieces, 0);
     }
 
     async confirm() {
@@ -31,18 +41,8 @@ export class PendingTransferReceipt extends Component {
             return;
         }
         const {receipt, storeId, sessionToken} = this.props;
-        const kwargs = sessionToken ? {session_token: sessionToken} : {};
+        const kwargs = {revision: receipt.revision, ...(sessionToken ? {session_token: sessionToken} : {})};
         this.s.error = "";
-        if (!receipt.retry) {
-            const counts = receipt.products.map((product) => ({
-                product_id: product.product_id, pieces: Number(this.s.counts[product.code]),
-            }));
-            if (counts.some((count, index) => !count.product_id || count.pieces !== receipt.products[index].pieces)) {
-                this.s.error = _t("Counted quantities do not match. The receipt is still pending.");
-                return;
-            }
-            kwargs.counted_products = counts;
-        }
         this.s.busy = true;
         try {
             const {state} = await this.orm.call(model, "confirm_pending_stock",
@@ -69,12 +69,14 @@ class PendingStock extends Component {
         showTransfers: {type: Boolean, optional: true},
         initialReceiptKey: {type: String, optional: true},
         showInventory: {type: Boolean, optional: true},
+        showReservations: {type: Boolean, optional: true},
     };
 
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.s = useState({stores: [], activeStore: 0, groups: [], busy: false, error: "", confirmation: null, selected: null});
+        this.s = useState({stores: [], activeStore: 0, groups: [], busy: false, error: "",
+            confirmation: null, selected: null, release: null});
         onWillStart(() => this.run(async () => {
             this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
                 : await this.call("pending_stock_stores");
@@ -111,10 +113,14 @@ class PendingStock extends Component {
     async refresh() {
         this.s.confirmation = null;
         this.s.selected = null;
+        this.s.release = null;
         const stores = this.s.stores.filter((store) => !this.s.activeStore || store.id === this.s.activeStore);
         const kinds = [];
         if (this.props.showInventory) {
             kinds.push("inventory");
+        }
+        if (this.props.showReservations) {
+            kinds.push("reservation");
         }
         if (this.props.showPurchases !== false) {
             kinds.push("purchase");
@@ -159,6 +165,18 @@ class PendingStock extends Component {
 
     transferPosted() {
         return this.run(async () => {
+            await this.refresh();
+            await this.props.onPosted?.();
+        });
+    }
+
+    confirmRelease() {
+        return this.run(async () => {
+            const {store, row} = this.s.release;
+            await this.call("receive_pending_reservation_release", [
+                store.id, row.header_id, row.batch_id, row.revision, row.reservations,
+            ]);
+            this.notification.add(_t("Stock received."), {type: "success"});
             await this.refresh();
             await this.props.onPosted?.();
         });

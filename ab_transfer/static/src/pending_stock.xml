@@ -3,13 +3,16 @@
     <t t-name="ab_transfer.PendingStockAction">
         <div class="o_action overflow-auto">
             <PendingStock storeId="props.storeId" initialReceiptKey="props.receiptKey"
-                          showPurchases="props.storeId ? false : undefined" showInventory="!props.storeId"/>
+                          showPurchases="props.storeId ? false : undefined" showInventory="!props.storeId"
+                          showReservations="!props.storeId"/>
         </div>
     </t>
     <t t-name="ab_transfer.PendingStockDialog">
-        <Dialog title="title" size="'xl'">
+        <Dialog title="title" size="'xl'" contentClass="'o_ab_transfer_pending_dialog'"
+                bodyClass="'o_ab_transfer_pending_body'">
             <PendingStock storeId="props.storeId" sessionToken="props.sessionToken" onPosted="props.onPosted"
-                          showPurchases="props.showPurchases" showTransfers="props.showTransfers"/>
+                          showPurchases="props.showPurchases" showTransfers="props.showTransfers"
+                          showReservations="props.showTransfers"/>
             <t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
         </Dialog>
     </t>
@@ -80,6 +83,53 @@
                         </table>
                     </div>
                 </section>
+                <t t-set="reservations" t-value="group.pages.reservation"/>
+                <section t-if="reservations?.enabled || reservations?.error" class="mb-3">
+                    <h5>Reservation Releases</h5>
+                    <div t-if="reservations.error" class="alert alert-warning" role="alert" t-esc="reservations.error"/>
+                    <p t-elif="!reservations.rows.length">No pending reservation releases.</p>
+                    <article t-foreach="reservations.rows || []" t-as="row" t-key="row.key"
+                             class="o_ab_transfer_receipt">
+                        <header class="o_ab_transfer_receipt_header">
+                            <span class="text-muted">Inventory Header</span>
+                            <strong t-esc="row.reference || row.header_id"/>
+                        </header>
+                        <div class="table-responsive" tabindex="0">
+                            <table class="table table-striped table-hover align-middle mb-0">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Product</th><th scope="col">Batch</th><th scope="col">Unit</th>
+                                        <th scope="col" class="text-end">Quantity</th>
+                                        <th scope="col" class="text-end">Pieces</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <th scope="row" t-esc="row.product"/>
+                                        <td t-esc="row.batch_id"/>
+                                        <td t-esc="row.unit || '—'"/>
+                                        <td class="text-end" t-esc="row.quantity ?? '—'"/>
+                                        <td class="text-end fw-semibold" t-esc="row.pieces"/>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <footer class="o_ab_transfer_receipt_footer">
+                            <span>Pieces <strong t-esc="row.pieces"/></span>
+                            <div t-if="reservations.rights.receive" class="d-flex flex-wrap gap-2 ms-auto">
+                                <t t-if="s.release?.row.key === row.key &amp;&amp; s.release.store.id === group.store.id">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
+                                            t-on-click="() => s.release = null">Back</button>
+                                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                                            t-on-click="confirmRelease">Confirm Receipt</button>
+                                </t>
+                                <button t-else="" type="button" class="btn btn-primary btn-sm"
+                                        t-att-disabled="s.busy || !!s.release"
+                                        t-on-click="() => s.release = {store: group.store, row}">Receive</button>
+                            </div>
+                        </footer>
+                    </article>
+                </section>
                 <t t-set="purchase" t-value="group.pages.purchase"/>
                 <t t-if="purchase?.enabled || purchase?.error">
                     <h5>Purchase Receipts</h5>
@@ -108,9 +158,9 @@
                             </div>
                             <div t-else="" class="d-flex flex-wrap gap-2">
                                 <button type="button" class="btn btn-outline-danger" t-att-disabled="s.busy || !!s.confirmation"
-                                        t-on-click="() => s.confirmation = {store: group.store, row, reject: true, reason: ''}">Reject Purchase</button>
+                                        t-on-click="() => s.confirmation = {store: group.store, row, reject: true, reason: ''}">Reject</button>
                                 <button type="button" class="btn btn-primary" t-att-disabled="s.busy || !!s.confirmation"
-                                        t-on-click="() => s.confirmation = {store: group.store, row}">Receive Purchase</button>
+                                        t-on-click="() => s.confirmation = {store: group.store, row}">Receive</button>
                             </div>
                         </t>
                     </PurchaseReceiptTable>
@@ -122,16 +172,10 @@
                     <h5 class="mt-2">Incoming Transfers</h5>
                     <div t-if="transfer.error" class="alert alert-warning" role="alert" t-esc="transfer.error"/>
                     <p t-if="transfer.enabled and !transfer.rows.length">No pending transfers.</p>
-                    <article t-foreach="transfer.rows || []" t-as="row" t-key="row.key" class="border-top py-2">
-                        <strong t-esc="row.name"/> · <span t-esc="row.sender"/>
-                        <button type="button" class="btn btn-outline-primary btn-sm ms-2" t-att-disabled="s.busy"
-                                t-if="s.selected !== group.store.id + ':' + row.key"
-                                t-on-click="() => s.selected = group.store.id + ':' + row.key">Review Receipt</button>
-                        <PendingTransferReceipt t-else="" receipt="row" storeId="group.store.id"
-                                                t-key="group.store.id + ':' + row.key"
-                                                canReceive="!!transfer.rights.receive" sessionToken="props.sessionToken"
-                                                onPosted.bind="transferPosted"/>
-                    </article>
+                    <PendingTransferReceipt t-foreach="transfer.rows || []" t-as="row" t-key="row.key"
+                                            receipt="row" storeId="group.store.id" canReceive="!!transfer.rights.receive"
+                                            highlighted="s.selected === group.store.id + ':' + row.key"
+                                            sessionToken="props.sessionToken" onPosted.bind="transferPosted"/>
                     <button t-if="transfer.next" type="button" class="btn btn-link" t-att-disabled="s.busy"
                             t-on-click="() => this.more(group, 'transfer')">More Transfers</button>
                 </t>
@@ -141,41 +185,57 @@
 
     <t t-name="ab_transfer.TransferReceipt">
         <t t-set="row" t-value="props.receipt"/>
-        <p>Count pieces by product. Stock is added only after Central confirms the receipt.</p>
-        <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
-        <div class="table-responsive">
-            <table class="table table-sm align-middle">
-                <thead>
-                    <tr><th>Product</th><th>Expected Pieces</th>
-                        <th t-if="props.canReceive and !row.retry">Counted Pieces</th></tr>
-                </thead>
-                <tbody>
-                    <tr t-foreach="row.products" t-as="product" t-key="product.code">
-                        <td>
-                            <strong t-esc="product.product"/>
-                            <small class="d-block text-muted" t-esc="product.code"/>
-                            <small t-if="product.rejected" class="d-block text-warning">
-                                Discrepancy: <t t-esc="product.rejected"/>
-                            </small>
-                        </td>
-                        <td t-esc="product.pieces"/>
-                        <td t-if="props.canReceive and !row.retry">
-                            <input class="form-control form-control-sm" type="number" step="1" min="0"
-                                   aria-label="Counted Pieces" t-model="s.counts[product.code]"
-                                   t-att-disabled="s.busy || !product.product_id"/>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-        <t t-if="props.canReceive">
-            <button t-if="row.retry" type="button" class="btn btn-primary" t-att-disabled="s.busy"
-                    t-on-click="confirm">Retry Original Request</button>
-            <p t-elif="row.products.some((product) => !product.product_id)" class="text-warning">
-                Synchronize the missing products before confirming this receipt.
-            </p>
-            <button t-else="" type="button" class="btn btn-primary" t-att-disabled="s.busy"
-                    t-on-click="confirm">Confirm Receipt</button>
-        </t>
+        <article class="o_ab_transfer_receipt" t-att-class="{'border-primary': props.highlighted}">
+            <header class="o_ab_transfer_receipt_header">
+                <div><span class="text-muted">Transfer</span><strong t-esc="row.name"/></div>
+                <div><span class="text-muted">From Store</span><strong t-esc="row.sender"/></div>
+            </header>
+            <div t-if="s.error" class="alert alert-warning m-2" role="alert" t-esc="s.error"/>
+            <div class="table-responsive" tabindex="0">
+                <table class="table table-striped table-hover align-middle mb-0">
+                    <thead>
+                        <tr>
+                            <th scope="col">Product</th><th scope="col">Batch</th><th scope="col">Expiry</th>
+                            <th scope="col" class="text-end">Pieces</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="row.lines" t-as="line" t-key="line.key">
+                            <th scope="row">
+                                <bdi t-esc="line.product"/>
+                                <small class="d-block text-muted fw-normal" t-esc="line.code"/>
+                            </th>
+                            <td t-esc="line.batch"/>
+                            <td t-esc="date(line.expiry)"/>
+                            <td class="text-end fw-semibold">
+                                <t t-esc="line.pieces"/>
+                                <small t-if="line.rejected" class="d-block text-warning">
+                                    Discrepancy: <t t-esc="line.rejected"/>
+                                </small>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <footer class="o_ab_transfer_receipt_footer">
+                <span>Lines <strong t-esc="row.lines.length"/></span>
+                <span>Pieces <strong t-esc="totalPieces"/></span>
+                <div t-if="props.canReceive" class="d-flex flex-wrap gap-2 ms-auto">
+                    <button t-if="row.retry" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                            t-on-click="confirm">Retry Original Request</button>
+                    <small t-elif="row.missing_products" class="text-warning">
+                        Synchronize the missing products before confirming this receipt.
+                    </small>
+                    <t t-elif="s.confirming">
+                        <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
+                                t-on-click="() => s.confirming = false">Back</button>
+                        <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                                t-on-click="confirm">Confirm Receipt</button>
+                    </t>
+                    <button t-else="" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                            t-on-click="() => s.confirming = true">Receive</button>
+                </div>
+            </footer>
+        </article>
     </t>
 </templates>
