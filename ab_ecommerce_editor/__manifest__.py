@@ -1,7 +1,7 @@
 {
     'name': 'Abdin eCommerce Editor',
     'summary': 'Visual content studio with safe previews and versioned publishing',
-    'version': '19.0.1.2.0',
+    'version': '19.0.1.2.1',
     'license': 'LGPL-3',
     'category': 'Website/eCommerce',
     'author': 'Abdin Pharmacies',
@@ -24,6 +24,7 @@
             'ab_ecommerce_editor/static/src/site_map.js',
             'ab_ecommerce_editor/static/src/site_map.xml',
             'ab_ecommerce_editor/static/src/site_map.scss',
+            'ab_ecommerce_editor/static/src/template_preview.js',
             'ab_ecommerce_editor/static/src/editor_workspace.js',
             'ab_ecommerce_editor/static/src/editor_workspace.xml',
             'ab_ecommerce_editor/static/src/editor_workspace.scss',

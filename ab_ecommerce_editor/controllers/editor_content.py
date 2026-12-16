@@ -42,6 +42,54 @@ def block_style(style):
 
 
 class EditorContent(http.Controller):
+    @http.route('/editor/template-preview/<int:template_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
+    def template_preview(self, template_id, lang=None, **kwargs):
+        from ..models.homepage_content import homepage_sections
+
+        template = request.env['ab_ecommerce_editor_template'].with_context(active_test=False).search(fields.Domain([
+            ('id', '=', template_id), ('website_id', '=', request.website.id),
+        ]), limit=1)
+        if not template:
+            return request.not_found()
+        if lang:
+            language = request.env['res.lang'].search(fields.Domain('code', '=', lang), limit=1)
+            if language:
+                request.update_context(lang=language.code)
+                request.lang = request.env['res.lang']._get_data(code=language.code)
+                template = template.with_context(lang=language.code)
+        request.website = request.website.with_env(request.env)
+        blocks = request.env['ab_ecommerce_editor_document'].new({'website_id': template.website_id.id})._resolve_component_designs(template.blocks or [])
+        homepage_types = {section['type'] for section in homepage_sections()}
+        if any(block['type'] in homepage_types for block in blocks):
+            section = kwargs.get('section')
+            if section:
+                candidates = [block for block in blocks if block['type'] == section]
+                block_id = kwargs.get('block_id')
+                blocks = [block for block in candidates if block['id'] == block_id] if block_id else candidates[:1]
+                if not blocks:
+                    blocks = candidates[:1]
+                if not blocks:
+                    return request.not_found()
+            response = request.render('ab_ecommerce_editor.homepage_preview', {
+                'ae_home_blocks': blocks, 'ae_home_style': template.design_tokens or {},
+                'ae_preview_section': section, 'no_header': True, 'no_footer': True,
+            })
+            response.flatten()
+            tree = html.document_fromstring(response.get_data(as_text=True))
+            tree.find('body').set('data-ae-template-id', str(template.id))
+            style = html.Element('style')
+            style.text = 'html,body{margin:0;overflow:hidden}html,body,#wrapwrap{min-height:0!important}*,*::before,*::after{animation:none!important;transition:none!important}'
+            tree.find('head').append(style)
+            response.set_data('<!DOCTYPE html>' + html.tostring(tree, encoding='unicode', method='html'))
+        else:
+            response = request.render('ab_ecommerce_editor.template_card_preview', {
+                'template': template, 'block_style': block_style, 'template_blocks': blocks,
+                'website': request.website,
+            })
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
     @http.route('/editor/site-map/preview/<int:website_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
     def site_map_preview(self, website_id, path='/', **kwargs):
         catalog = request.env['ab_ecommerce_editor_document'].get_site_map(website_id)
@@ -119,6 +167,12 @@ class EditorContent(http.Controller):
         ]), limit=1)
         if not document:
             return request.not_found()
+        language = kwargs.get('lang')
+        if language in ('en_US', 'ar_001'):
+            request.update_context(lang=language)
+            request.lang = request.env['res.lang']._get_data(code=language)
+            request.website = request.website.with_env(request.env)
+            document = document.with_context(lang=language)
         if document.native_path:
             target = '/shop/category' if document.native_path == '/shop/offers' else document.native_path
             query = urlencode({
@@ -131,10 +185,6 @@ class EditorContent(http.Controller):
             prefix = '/' + language.url_code if language and language in request.website.language_ids else ''
             return request.redirect(f'{prefix}{target}?{query}', code=303)
         if document.kind == 'homepage':
-            language = kwargs.get('lang')
-            if language in ('en_US', 'ar_001'):
-                request.update_context(lang=language)
-                document = document.with_context(lang=language)
             language = 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US'
             snapshot = document._snapshot()
             blocks = snapshot['blocks'][language]
@@ -149,6 +199,7 @@ class EditorContent(http.Controller):
             })
             response.headers['Cache-Control'] = 'no-store'
             response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+            response.headers['X-Ab-Editor-Document'] = str(document.id)
             return response
         content = self._localized(document, snapshot=document._snapshot())
         response = request.render('ab_ecommerce_editor.public_content', {
@@ -156,6 +207,7 @@ class EditorContent(http.Controller):
         })
         response.headers['Cache-Control'] = 'no-store'
         response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        response.headers['X-Ab-Editor-Document'] = str(document.id)
         return response
 
     @http.route('/editor/blog', type='http', auth='public', website=True, sitemap=True)

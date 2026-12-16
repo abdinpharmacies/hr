@@ -8,6 +8,10 @@ import { useService } from "@web/core/utils/hooks";
 import { user } from "@web/core/user";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
 import { useSetupAction } from "@web/search/action_hook";
+import { Dropdown } from "@web/core/dropdown/dropdown";
+import { DropdownItem } from "@web/core/dropdown/dropdown_item";
+import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
+import { TemplatePreview, DocumentPreview } from "./template_preview";
 
 import { EditorSiteMap } from "./site_map";
 import { loadNativePage, nativeSectionDocument } from "./native_page_parts";
@@ -58,7 +62,7 @@ const DEFAULT_BLOCK = {
 export class EditorWorkspace extends Component {
     static template = "ab_ecommerce_editor.Workspace";
     static props = { ...standardActionServiceProps };
-    static components = { EditorSiteMap };
+    static components = { EditorSiteMap, TemplatePreview, DocumentPreview, Dropdown, DropdownItem };
 
     setup() {
         this.orm = useService("orm");
@@ -440,8 +444,8 @@ export class EditorWorkspace extends Component {
 
     async loadLibrary() {
         const [documents, templates, websites] = await Promise.all([
-            this.orm.searchRead("ab_ecommerce_editor_document", [], ["name", "kind", "website_id", "slug", "title_en", "title_ar", "state", "version"], { order: "write_date desc" }),
-            this.orm.searchRead("ab_ecommerce_editor_template", [["active", "=", true]], ["name", "website_id", "scope", "blocks", "design_tokens"]),
+            this.orm.searchRead("ab_ecommerce_editor_document", [], ["name", "kind", "website_id", "slug", "title_en", "title_ar", "state", "version", "write_date", "draft_token", "published_revision_id"], { order: "write_date desc" }),
+            this.orm.searchRead("ab_ecommerce_editor_template", [], ["name", "website_id", "scope", "blocks", "design_tokens", "write_date", "active"], { context: { active_test: false } }),
             this.orm.searchRead("website", [], ["name", "company_id"]),
         ]);
         this.state.documents = documents;
@@ -456,7 +460,7 @@ export class EditorWorkspace extends Component {
         return this.state.documents.filter((document) => document.website_id[0] === this.state.websiteId && (this.state.filter === "all" || document.kind === this.state.filter));
     }
 
-    get filteredTemplates() { return this.state.templates.filter((template) => template.website_id[0] === this.state.websiteId && !["product_card", "product_list", "carousel"].includes(template.scope)); }
+    get filteredTemplates() { return this.state.templates.filter((template) => template.active !== false && template.website_id[0] === this.state.websiteId && !["product_card", "product_list", "carousel"].includes(template.scope)); }
 
     get blocks() {
         if (!this.state.draft) return [];
@@ -560,7 +564,7 @@ export class EditorWorkspace extends Component {
         return { product_card: _t("Product card"), product_list: _t("Product list"), carousel: _t("Carousel") }[kind];
     }
     componentTemplates(kind) {
-        return this.state.templates.filter((template) => template.scope === kind && template.website_id[0] === this.state.draft.website_id[0]);
+        return this.state.templates.filter((template) => template.active !== false && template.scope === kind && template.website_id[0] === this.state.draft.website_id[0]);
     }
     componentValues(kind, block = this.selectedBlock) {
         const values = block?.design?.[kind] || {};
@@ -612,6 +616,7 @@ export class EditorWorkspace extends Component {
         }
     }
     templateCompatible(template) {
+        if (template.active === false) return false;
         if (["product_card", "product_list", "carousel"].includes(template.scope)) return false;
         return (template.blocks || []).every((block) => !this.isNativeBlock(block.type) || this.blockPalette.some((item) => item.type === block.type) && !this.previewBlocks.some((item) => item.type === block.type));
     }
@@ -1513,7 +1518,112 @@ export class EditorWorkspace extends Component {
         this.notification.add(_t("Page template saved."), { type: "success" });
     }
 
+    async renameLibraryItem(id, collection = "templates") {
+        if (this.state.busy || this.state.navigating) return;
+        const template = this.state[collection].find((item) => item.id === id);
+        if (!template) return;
+        const isTemplate = collection === "templates";
+        const title = isTemplate ? template.name : this.documentTitle(template);
+        const value = window.prompt(isTemplate ? _t("Template name") : _t("Content name"), title);
+        if (value === null) return;
+        const name = value.trim();
+        if (!name) {
+            this.notification.add(isTemplate ? _t("Enter a template name.") : _t("Enter a content name."), { type: "warning" });
+            return;
+        }
+        if (name === title) return;
+        this.state.busy = true;
+        try {
+            let saved;
+            const titleField = this.interfaceDirection === "rtl" ? "title_ar" : "title_en";
+            if (isTemplate) await this.orm.write("ab_ecommerce_editor_template", [id], { name });
+            else saved = await this.orm.call("ab_ecommerce_editor_document", "save_draft", [[id], { name, [titleField]: name }, template.draft_token]);
+            if (!this.destroyed) {
+                template.name = name;
+                if (!isTemplate) Object.assign(template, { [titleField]: name, ...saved });
+                this.notification.add(isTemplate ? _t("Template renamed.") : _t("Content renamed."), { type: "success" });
+            }
+        } catch (error) {
+            if (!this.destroyed) this.notification.add(error.data?.message || error.message || (isTemplate ? _t("Could not rename the template.") : _t("Could not rename the content.")), { type: "danger" });
+        } finally {
+            if (!this.destroyed) this.state.busy = false;
+        }
+    }
+
+    deleteLibraryItem(id, collection = "templates") {
+        if (this.state.busy || this.state.navigating) return;
+        const template = this.state[collection].find((item) => item.id === id);
+        if (!template) return;
+        const isTemplate = collection === "templates";
+        const model = isTemplate ? "ab_ecommerce_editor_template" : "ab_ecommerce_editor_document";
+        this.dialog.add(ConfirmationDialog, {
+            title: isTemplate ? _t("Delete template") : _t("Delete content"),
+            body: isTemplate ? _t('Delete "%s" from the content library? Existing uses and published content will stay unchanged.', template.name)
+                : template.published_revision_id ? _t('Delete "%s"? This will also remove its published content from the website.', this.documentTitle(template))
+                    : _t('Delete "%s" from the content library?', this.documentTitle(template)),
+            confirmLabel: _t("Delete"),
+            cancelLabel: _t("Cancel"),
+            confirmClass: "btn-danger",
+            confirm: async () => {
+                if (this.destroyed || this.state.busy || this.state.navigating) return false;
+                this.state.busy = true;
+                try {
+                    await this.orm.write(model, [id], { active: false });
+                    if (!this.destroyed) {
+                        const position = this.state[collection].findIndex((item) => item.id === id);
+                        if (isTemplate) template.active = false;
+                        else this.state[collection] = this.state[collection].filter((item) => item.id !== id);
+                        let expired = false;
+                        let restoring = false;
+                        const close = this.notification.add(isTemplate ? _t("Template deleted.") : _t("Content deleted."), {
+                            type: "danger",
+                            className: "ab_editor__notification",
+                            autocloseDelay: 10000,
+                            onClose: () => { expired = true; },
+                            buttons: [{
+                                name: _t("Restore"),
+                                onClick: async () => {
+                                    if (expired || restoring || this.destroyed) return;
+                                    restoring = true;
+                                    try {
+                                        await this.orm.write(model, [id], { active: true });
+                                        if (!isTemplate && !this.destroyed) {
+                                            const [restored] = await this.orm.read(model, [id], ["draft_token", "write_date", "state", "name", "title_en", "title_ar"]);
+                                            Object.assign(template, restored);
+                                        }
+                                        close();
+                                        if (!this.destroyed) {
+                                            if (isTemplate) {
+                                                template.active = true;
+                                                const existing = this.state.templates.find((item) => item.id === id);
+                                                if (existing) existing.active = true;
+                                            }
+                                            if (!this.state[collection].some((item) => item.id === id)) {
+                                                this.state[collection].splice(Math.max(0, position), 0, template);
+                                            }
+                                            this.notification.add(isTemplate ? _t("Template restored.") : _t("Content restored."), { type: "success" });
+                                        }
+                                    } catch (error) {
+                                        if (!this.destroyed) this.notification.add(error.data?.message || error.message || (isTemplate ? _t("Could not restore the template.") : _t("Could not restore the content.")), { type: "danger" });
+                                    } finally {
+                                        restoring = false;
+                                    }
+                                },
+                            }],
+                        });
+                    }
+                } catch (error) {
+                    if (!this.destroyed) this.notification.add(error.data?.message || error.message || (isTemplate ? _t("Could not delete the template.") : _t("Could not delete the content.")), { type: "danger" });
+                    return false;
+                } finally {
+                    if (!this.destroyed) this.state.busy = false;
+                }
+            },
+        });
+    }
+
     openTemplate(id) {
+        if (this.state.busy || this.state.navigating) return;
         if (this.state.dirty && !window.confirm(_t("Discard unsaved changes?"))) return;
         const template = this.state.templates.find((item) => item.id === id);
         if (!template) return;

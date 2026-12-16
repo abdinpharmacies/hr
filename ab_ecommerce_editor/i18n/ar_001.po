@@ -2703,3 +2703,172 @@ msgstr "تظل الفلاتر والمنتجات معًا داخل صف التخ
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
 msgid "Click text to edit in place. Press Escape to cancel."
 msgstr "اضغط على النص لتعديله في مكانه. اضغط Escape لإلغاء التعديل."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Content actions"
+msgstr "إجراءات المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Content deleted."
+msgstr "تم حذف المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Content name"
+msgstr "اسم المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/template_preview.js:0
+msgid "Content preview"
+msgstr "معاينة المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Content renamed."
+msgstr "تمت إعادة تسمية المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Content restored."
+msgstr "تمت استعادة المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not delete the content."
+msgstr "تعذر حذف المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not delete the template."
+msgstr "تعذر حذف نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not rename the content."
+msgstr "تعذرت إعادة تسمية المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not rename the template."
+msgstr "تعذرت إعادة تسمية نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not restore the content."
+msgstr "تعذرت استعادة المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Could not restore the template."
+msgstr "تعذرت استعادة نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Delete"
+msgstr "حذف"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Delete \"%s\" from the content library?"
+msgstr "هل تريد حذف «%s» من مكتبة المحتوى؟"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid ""
+"Delete \"%s\" from the content library? Existing uses and published content "
+"will stay unchanged."
+msgstr ""
+"هل تريد حذف «%s» من مكتبة المحتوى؟ ستبقى استخداماته الحالية والمحتوى المنشور"
+" دون تغيير."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid ""
+"Delete \"%s\"? This will also remove its published content from the website."
+msgstr "هل تريد حذف «%s»؟ سيؤدي ذلك أيضًا إلى إزالة محتواه المنشور من الموقع."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Delete content"
+msgstr "حذف المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Delete template"
+msgstr "حذف نموذج المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Enter a content name."
+msgstr "أدخل اسم المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Enter a template name."
+msgstr "أدخل اسم نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Rename content"
+msgstr "إعادة تسمية المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Rename template"
+msgstr "إعادة تسمية نموذج المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Template actions"
+msgstr "إجراءات نموذج المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Template deleted."
+msgstr "تم حذف نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Template preview"
+msgstr "معاينة النموذج"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Template renamed."
+msgstr "تمت إعادة تسمية نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Template restored."
+msgstr "تمت استعادة نموذج المحتوى."

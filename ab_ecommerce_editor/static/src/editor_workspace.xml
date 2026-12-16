@@ -64,15 +64,37 @@
                                 <button type="button" t-att-class="state.filter === 'templates' ? 'is-active' : ''" t-att-aria-pressed="state.filter === 'templates'" t-on-click="() => this.state.filter = 'templates'">Templates</button>
                             </div>
                         </div>
-                        <div t-if="state.filter === 'templates'" class="ab_editor__document-grid"><button t-foreach="filteredTemplates" t-as="template" t-key="template.id" type="button" class="ab_editor__document-card" t-on-click="() => this.openTemplate(template.id)"><span class="ab_editor__document-icon"><i class="fa fa-clone" aria-hidden="true"/></span><span class="ab_editor__document-info"><strong t-esc="template.name"/><small>Reusable template</small></span></button><p t-if="!filteredTemplates.length">Save a page or a block as a template to reuse it here.</p></div>
+                        <div t-if="state.filter === 'templates'" class="ab_editor__document-grid">
+                            <div t-foreach="filteredTemplates" t-as="template" t-key="template.id" class="ab_editor__document-card ab_editor__document-card--template">
+                                <button type="button" class="ab_editor__template-open" t-att-disabled="state.busy || state.navigating" t-on-click="() => this.openTemplate(template.id)">
+                                    <TemplatePreview t-key="template.id + ':' + template.write_date + ':' + state.websiteId + ':' + interfaceDirection" templateId="template.id" language="interfaceDirection === 'rtl' ? 'ar_001' : 'en_US'"/>
+                                    <span class="ab_editor__template-card-info"><span class="ab_editor__document-icon"><i class="fa fa-clone" aria-hidden="true"/></span><span class="ab_editor__document-info"><strong t-esc="template.name"/><small>Reusable template</small></span></span>
+                                </button>
+                                <Dropdown disabled="state.busy || state.navigating" menuClass="'ab-editor-template-menu' + (state.darkMode ? ' ab-editor-template-menu--dark' : '')" position="'bottom-end'">
+                                    <button type="button" class="ab_editor__icon-button ab_editor__template-actions" title="Template actions" aria-label="Template actions" t-att-disabled="state.busy || state.navigating"><i class="fa fa-ellipsis-v" aria-hidden="true"/></button>
+                                    <t t-set-slot="content">
+                                        <DropdownItem onSelected="() => this.renameLibraryItem(template.id)"><i class="fa fa-pencil me-2" aria-hidden="true"/>Rename template</DropdownItem>
+                                        <DropdownItem onSelected="() => this.deleteLibraryItem(template.id)" class="'text-danger'"><i class="fa fa-trash-o me-2" aria-hidden="true"/>Delete template</DropdownItem>
+                                    </t>
+                                </Dropdown>
+                            </div>
+                            <p t-if="!filteredTemplates.length">Save a page or a block as a template to reuse it here.</p>
+                        </div>
                         <div t-elif="!filteredDocuments.length" class="ab_editor__empty"><i class="fa fa-files-o" aria-hidden="true"/><h3>No content yet</h3><p>Create your first page or article to begin.</p></div>
                         <div t-else="" class="ab_editor__document-grid">
-                            <button t-foreach="filteredDocuments" t-as="document" t-key="document.id" t-att-data-editor-document-id="document.id" type="button" class="ab_editor__document-card" t-on-click="() => this.openDocument(document.id)">
-                                <span class="ab_editor__document-icon" aria-hidden="true"><i t-att-class="document.kind === 'blog' ? 'fa fa-pencil' : 'fa fa-file-text-o'"/></span>
-                                <span class="ab_editor__document-info"><strong t-esc="documentTitle(document)"/><small t-esc="'/' + document.kind + '/' + document.slug"/></span>
-                                <span class="ab_editor__document-footer"><span t-esc="kindLabel(document.kind)"/><span t-esc="stateLabel(document.state)"/></span>
-                                <i class="fa fa-arrow-right ab_editor__document-arrow" aria-hidden="true"/>
-                            </button>
+                            <div t-foreach="filteredDocuments" t-as="document" t-key="document.id" t-att-data-editor-document-id="document.id" class="ab_editor__document-card ab_editor__document-card--template">
+                                <button type="button" class="ab_editor__template-open" t-att-disabled="state.busy || state.navigating" t-on-click="() => this.openDocument(document.id)">
+                                    <DocumentPreview t-key="document.id + ':' + document.write_date + ':' + state.websiteId + ':' + interfaceDirection" documentId="document.id" language="interfaceDirection === 'rtl' ? 'ar_001' : 'en_US'"/>
+                                    <span class="ab_editor__template-card-info"><span class="ab_editor__document-icon" aria-hidden="true"><i t-att-class="document.kind === 'homepage' ? 'fa fa-home' : document.kind === 'blog' ? 'fa fa-pencil' : 'fa fa-file-text-o'"/></span><span class="ab_editor__document-info"><strong t-esc="documentTitle(document)"/><small><t t-esc="kindLabel(document.kind)"/> · <t t-esc="stateLabel(document.state)"/></small><small t-esc="'/' + document.kind + '/' + document.slug"/></span></span>
+                                </button>
+                                <Dropdown disabled="state.busy || state.navigating" menuClass="'ab-editor-template-menu' + (state.darkMode ? ' ab-editor-template-menu--dark' : '')" position="'bottom-end'">
+                                    <button type="button" class="ab_editor__icon-button ab_editor__template-actions" title="Content actions" aria-label="Content actions" t-att-disabled="state.busy || state.navigating"><i class="fa fa-ellipsis-v" aria-hidden="true"/></button>
+                                    <t t-set-slot="content">
+                                        <DropdownItem onSelected="() => this.renameLibraryItem(document.id, 'documents')"><i class="fa fa-pencil me-2" aria-hidden="true"/>Rename content</DropdownItem>
+                                        <DropdownItem onSelected="() => this.deleteLibraryItem(document.id, 'documents')" class="'text-danger'"><i class="fa fa-trash-o me-2" aria-hidden="true"/>Delete content</DropdownItem>
+                                    </t>
+                                </Dropdown>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -88,7 +110,7 @@
                         </div>
                         <div t-if="state.templates.length &amp;&amp; !state.templateId" class="ab_editor__rail-section">
                             <span class="ab_editor__rail-label">REUSABLE BLOCKS</span>
-                            <button t-foreach="state.templates" t-as="template" t-key="template.id" t-if="template.website_id[0] === state.draft.website_id[0] &amp;&amp; (template.scope === 'global' || template.scope === state.draft.kind)" type="button" class="ab_editor__template-option" t-att-disabled="isLocked || !templateCompatible(template)" t-on-click="() => this.addTemplate(template.id)"><i class="fa fa-clone" aria-hidden="true"/><span t-esc="template.name"/><i class="fa fa-plus" aria-hidden="true"/></button>
+                            <button t-foreach="state.templates" t-as="template" t-key="template.id" t-if="template.active !== false &amp;&amp; template.website_id[0] === state.draft.website_id[0] &amp;&amp; (template.scope === 'global' || template.scope === state.draft.kind)" type="button" class="ab_editor__template-option" t-att-disabled="isLocked || !templateCompatible(template)" t-on-click="() => this.addTemplate(template.id)"><i class="fa fa-clone" aria-hidden="true"/><span t-esc="template.name"/><i class="fa fa-plus" aria-hidden="true"/></button>
                         </div>
                         <div class="ab_editor__rail-section ab_editor__rail-layers">
                             <div class="ab_editor__layers-header"><strong>Layers</strong><span t-esc="blocks.length"/></div>
@@ -257,5 +279,12 @@
                 </div>
             </t>
         </section>
+    </t>
+    <t t-name="ab_ecommerce_editor.TemplatePreview">
+        <span class="ab_editor__template-preview" t-ref="preview" t-att-class="(state.loaded ? 'is-loaded' : '') + (props.expanded ? ' ab_editor__template-preview--expanded' : '')" t-att-aria-busy="!state.loaded &amp;&amp; !state.failed" t-att-aria-hidden="props.expanded ? undefined : 'true'">
+            <span t-if="!state.loaded &amp;&amp; !state.failed" class="ab_editor__template-skeleton"><span/><span/><span/><span/></span>
+            <span t-if="state.failed" class="ab_editor__template-preview-error"><i class="fa fa-picture-o"/>Preview unavailable</span>
+            <iframe t-elif="state.html" t-att-srcdoc="state.html" sandbox="allow-same-origin" t-att-tabindex="props.expanded ? 0 : -1" t-att-title="previewTitle" t-att-style="'transform:scale(' + state.scale + ')'" t-on-load="loaded"/>
+        </span>
     </t>
 </templates>

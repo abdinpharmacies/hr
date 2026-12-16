@@ -223,9 +223,22 @@ Files changed:
 
 ## Current changes before commit:
 
-- Remove surplus blank lines at the end of the component design helper; behavior and translations are unchanged.
+- Unify template, page and article library cards with lazy, isolated draft previews and content-specific labels.
+- Add three-dot rename/delete actions with confirmation and a red notification offering Restore for ten seconds.
+- Rename documents through the token-checked draft workflow and retain published snapshots; explicitly warn before archiving published content.
+- Archive templates from new selections while keeping their existing English/Arabic references, previews, editing and publishing available across reloads.
+- Preserve normal ORM permissions and company/website isolation, and translate all new UI strings in both Arabic catalogs.
 
 Files changed:
 
-- `models/component_design.py`
+- `__manifest__.py`
+- `controllers/editor_content.py`
+- `i18n/ar.po`
+- `i18n/ar_001.po`
+- `models/editor_document.py`
+- `static/src/editor_workspace.js`
+- `static/src/editor_workspace.scss`
+- `static/src/editor_workspace.xml`
+- `static/src/template_preview.js`
+- `views/editor_templates.xml`
 - `changelog.d/current.md`

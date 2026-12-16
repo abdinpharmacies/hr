@@ -30,6 +30,25 @@
             <t t-snippet="website.s_badge"/>
         </snippets>
     </template>
+    <template id="template_card_preview" name="Reusable template preview">
+        <html t-att-lang="request.env.lang.replace('_', '-')" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <t t-call-assets="web.assets_frontend" t-js="false"/>
+                <style>html,body{margin:0;overflow:hidden}*,*::before,*::after{animation:none!important;transition:none!important}</style>
+            </head>
+            <body t-att-data-ae-template-id="template.id">
+                <div id="wrapwrap" t-att-class="'o_rtl' if request.env.lang.startswith('ar') else ''">
+                    <main id="wrap" class="oe_structure oe_empty" t-att-style="block_style(template.design_tokens or {})">
+                        <t t-foreach="template_blocks" t-as="block" t-if="block.get('active', True)">
+                            <t t-call="ab_ecommerce_editor.site_page_block"/>
+                        </t>
+                    </main>
+                </div>
+            </body>
+        </html>
+    </template>
     <template id="site_page_block" name="Storefront editor block">
         <div t-att-class="'ab-editor-public__block ae-visibility-%s' % block.get('style', {}).get('visibility', 'all')" t-att-style="block_style(block.get('style', {}))">
             <t t-call="ab_ecommerce_editor.content_block"/>

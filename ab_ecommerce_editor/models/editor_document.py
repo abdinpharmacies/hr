@@ -345,8 +345,8 @@ class EditorDocument(models.Model):
     def _resolved_blocks(self, blocks):
         result = []
         references = [block['template_id'] for block in blocks if block['type'] == 'template']
-        templates = self.env['ab_ecommerce_editor_template'].search(fields.Domain([
-            ('id', 'in', references), ('website_id', '=', self.website_id.id), ('active', '=', True),
+        templates = self.env['ab_ecommerce_editor_template'].with_context(active_test=False).search(fields.Domain([
+            ('id', 'in', references), ('website_id', '=', self.website_id.id),
             ('scope', 'in', ['global', self.kind]),
         ]))
         by_id = {template.id: template for template in templates}
