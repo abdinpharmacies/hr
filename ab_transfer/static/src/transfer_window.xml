@@ -242,7 +242,7 @@
                     </button>
                 </div>
             </div>
-            <div class="mb-2">
+            <div t-if="!draft.fromPrefill" class="mb-2">
                 <div class="btn-group btn-group-sm" role="group" aria-label="Transfer operation">
                     <button type="button" class="btn btn-outline-primary" t-att-class="{active: draft.mode === 'transfer'}"
                             t-att-aria-pressed="draft.mode === 'transfer' ? 'true' : 'false'"
@@ -274,6 +274,8 @@
                         <input class="form-control" aria-label="To Store" readonly="readonly" t-att-value="origin.display_name"/>
                         <span class="badge text-bg-light">Same as Source Store</span>
                     </div>
+                    <input t-elif="draft.fromPrefill" class="form-control" aria-label="To Store"
+                           readonly="readonly" t-att-value="draft.to.display_name"/>
                     <t t-else="">
                         <ABMany2one relation="'ab_store'" value="draft.to" update.bind="chooseDestination" placeholder="destinationPlaceholder"
                                     domain="destinationDomain" canCreate="false" canCreateEdit="false" canQuickCreate="false" canOpen="false"/>
@@ -310,8 +312,8 @@
             </div>
         </section>
 
-        <div class="ab_transfer_editor_grid">
-            <section class="ab_transfer_panel ab_transfer_catalog">
+        <div class="ab_transfer_editor_grid" t-att-class="{'d-block': draft.fromPrefill}">
+            <section t-if="!draft.fromPrefill" class="ab_transfer_panel ab_transfer_catalog">
                 <form class="ab_transfer_search" t-on-submit="findStock">
                     <i class="fa fa-search" aria-hidden="true"/>
                     <input class="form-control form-control-sm" placeholder="Type name/code..." aria-label="Product name or code"

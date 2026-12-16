@@ -815,8 +815,10 @@ msgid "This transfer action is not permitted."
 msgstr "إجراء التحويل هذا غير مسموح به."
 
 #. module: ab_transfer
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "This transfer destination is not authorized."
 msgstr "وجهة التحويل هذه غير مصرح بها."
 
@@ -827,7 +829,9 @@ msgid "This transfer is no longer available to receive."
 msgstr "لم يعد هذا التحويل متاحًا للاستلام."
 
 #. module: ab_transfer
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__to_store_id model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__to_store_id
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
 msgid "To Store"
 msgstr "المخزن المستلم"
 

@@ -112,7 +112,7 @@ class ReceiptPicker extends Component {
     }
 }
 
-class TransferWindow extends Component {
+export class TransferWindow extends Component {
     static template = "ab_transfer.TransferWindow";
     static components = {ABMany2one, PendingTransferReceipt};
     static props = {
@@ -122,6 +122,8 @@ class TransferWindow extends Component {
         transferKey: {type: String, optional: true},
         sessionToken: {type: String, optional: true},
         onPosted: {type: Function, optional: true},
+        prefill: {type: Object, optional: true},
+        savePrefill: {type: Function, optional: true},
     };
 
     setup() {
@@ -153,6 +155,9 @@ class TransferWindow extends Component {
                 : await this.call(TRANSFER, "pending_stock_stores", []);
             if (this.s.stores.length) {
                 await this.loadStore(this.s.stores[0].id, this.props.openOutgoing);
+                if (this.props.prefill && this.s.rights.dispatch) {
+                    this.applyPrefill();
+                }
             }
         }));
     }
@@ -329,6 +334,16 @@ class TransferWindow extends Component {
     initDraft() {
         Object.assign(this.s, {tab: "editor", selected: null, confirmation: ""});
         this.s.draft ||= {mode: "transfer", to: false, transport: "delivery", delivery: "", description: "", lines: []};
+    }
+
+    applyPrefill() {
+        const {to, lines} = this.props.prefill;
+        const destination = this.s.destinations.find((store) => store.code === to);
+        if (!destination) {
+            throw new Error(_t("This transfer destination is not authorized."));
+        }
+        Object.assign(this.s.draft, {to: destination, fromPrefill: true,
+            lines: lines.map((line, index) => ({...line, uid: index + 1}))});
     }
 
     newDraft() {
@@ -623,9 +638,12 @@ class TransferWindow extends Component {
                 || pieces < 1 || pieces > available)) {
                 throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
             }
-            const saved = await this.call(TRANSFER, "create_transfer_draft",
-                [this.s.storeId, d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})),
-                    d.description, d.transport], {delivery_name: d.delivery});
+            const args = [this.s.storeId, d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})),
+                d.description, d.transport];
+            const options = {delivery_name: d.delivery};
+            const saved = d.fromPrefill
+                ? await this.props.savePrefill(args, options)
+                : await this.call(TRANSFER, "create_transfer_draft", args, options);
             this.s.draft = null;
             this.s.tab = "outgoing";
             this.s.selected = saved.key;
