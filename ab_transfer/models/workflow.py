@@ -2,7 +2,7 @@ from collections import defaultdict
 from hashlib import sha256
 import json
 from math import isfinite
-from uuid import UUID
+from uuid import NAMESPACE_URL, UUID, uuid5
 
 from odoo import SUPERUSER_ID, api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -99,11 +99,13 @@ class Header(models.Model):
                     and store not in assigned_stores)):
             raise AccessError(_('You cannot receive this return at the Central store.'))
         receiver = self.env['ab_sales_sync_request']
+        if receiver._branch_pending_stores(store):
+            raise AccessError(_('You cannot receive this return at the Central store.'))
         receiver._transfer_lock(self.from_store_id.sudo() | store)
         doc = receiver._transfer_engine(self._name).browse(self.id)
         doc.invalidate_recordset(['status'])
         if doc.status in ('pending', 'saved'):
-            receiver._transfer_transition(doc, 'receive')
+            receiver._transfer_receive(doc)
         return False
 
     @api.model
@@ -113,6 +115,7 @@ class Header(models.Model):
             'store': store.code, 'from': doc.from_store_id.code, 'to': doc.to_store_id.code,
             'peer': (doc.to_store_id if store == doc.from_store_id else doc.from_store_id).name,
             'direction': 'outgoing' if store == doc.from_store_id else 'incoming',
+            'return_receipt': doc.db_serial == 0,
             'lines': [dict(batch=l.batch_reference, pieces=l.qty_sent, product=l.product_name,
                            product_code=l.product_code, expiry=fields.Date.to_string(l.expiry_date),
                            line=l.line_uuid, reference_per_piece=scale, rejected=l.qty_rejected,
@@ -235,7 +238,7 @@ class SalesReceiver(models.Model):
         return replica.sudo().transfer_destination_ids.filtered(
             lambda store: store.code == configured and store.active and store.allow_transfer
             and store != sender and store.sales_company_id == sender.sudo().sales_company_id
-        )
+        ).filtered(lambda store: not self._branch_pending_stores(store))
 
     @api.model
     def return_purchase_numbers(self, serial, origin, store, keys):
@@ -251,23 +254,22 @@ class SalesReceiver(models.Model):
 
     @api.model
     def pending_transfer_count(self, serial, origin, store):
-        """Count incoming transfers and sender returns requiring attention."""
+        """Count incoming transfers and linked return receipts."""
         _, selected = self._transfer_scope(serial, origin, store)
         return {'count': self._transfer_engine('ab_transfer_header').search_count([
-            '|', '&', ('to_store_id', '=', selected.id), ('status', '=', 'pending'),
-            '&', ('from_store_id', '=', selected.id), ('status', '=', 'cancel_pending'),
+            ('to_store_id', '=', selected.id), ('status', '=', 'pending'),
         ])}
 
     @api.model
     def pending_stock_transfers(self, serial, origin, store, after=0):
-        """List pending receipts, dispatches, and sender returns for one store."""
+        """List pending receipts and dispatches for one store."""
         if after:
             _int(after)
         _, selected = self._transfer_scope(serial, origin, store)
         headers = self._transfer_engine('ab_transfer_header')
         rows = headers.search([
-            ('id', '>', after), '|', '&', ('to_store_id', '=', selected.id), ('status', '=', 'pending'),
-            '&', ('from_store_id', '=', selected.id), ('status', 'in', ['pending', 'cancel_pending']),
+            ('id', '>', after), ('status', '=', 'pending'), '|',
+            ('to_store_id', '=', selected.id), '&', ('from_store_id', '=', selected.id), ('db_serial', '!=', 0),
         ], order='id', limit=51)
         return {'rows': [headers._transfer_view(d, selected) for d in rows[:50]],
                 'next': rows[49].id if len(rows) > 50 else 0}
@@ -325,26 +327,55 @@ class SalesReceiver(models.Model):
         """Read the latest state of a transfer touching the caller's store."""
         _, selected = self._transfer_scope(serial, origin, store)
         header = self._transfer_document(key, selected)
-        return header._transfer_view(header, selected)
+        row = header._transfer_view(header, selected)
+        if header.from_store_id.id == selected.id:
+            row['document_state'] = header.status
+            row['sender_debited'] = self._transfer_sender_debited(header)
+            # Older clients interpret cancelled as permission to release their hold.
+            if row['sender_debited'] and header.status == 'cancelled':
+                row['status'] = 'saved'
+        return row
 
     @api.model
-    def transfer_sender_states(self, serial, origin, store, keys):
-        """Read completion states for existing reservations at this sending store."""
+    def transfer_sender_states(self, serial, origin, store, keys, include_debit=False):
+        """Read document state separately from the sender's stock deduction."""
         _, selected = self._transfer_scope(serial, origin, store)
         if not isinstance(keys, list) or len(keys) > 100:
             raise _invalid()
         docs = self._transfer_engine('ab_transfer_header').search([
             ('from_store_id', '=', selected.id), ('transfer_uuid', 'in', [_uuid(key) for key in keys]),
-            ('status', 'in', ['cancel_pending', 'saved', 'cancelled']),
+            ('status', 'in', ['pending', 'saved', 'cancelled']), ('db_serial', '!=', 0),
         ])
-        return {'states': {doc.transfer_uuid: doc.status for doc in docs}}
+        returned_ids = set(self._transfer_engine('ab_transfer_header').search([
+            ('db_serial', '=', 0), ('res_id', 'in', docs.ids),
+        ]).mapped('res_id'))
+        if include_debit is True:
+            return {'states': {doc.transfer_uuid: doc.status for doc in docs},
+                    'debited': [doc.transfer_uuid for doc in docs if self._transfer_sender_debited(
+                        doc, returned_ids=returned_ids)]}
+        return {'states': {doc.transfer_uuid: 'saved' if doc.id in returned_ids else doc.status
+                           for doc in docs if doc.status != 'pending'}}
+
+    @api.model
+    def _transfer_sender_debited(self, doc, returned_ids=None):
+        if doc.status == 'saved':
+            return True
+        if doc.status == 'pending':
+            return not doc.is_receipt_return and doc.db_serial != 0
+        if doc.status == 'cancelled':
+            if returned_ids is None:
+                return bool(self._transfer_engine('ab_transfer_header').search_count([
+                    ('db_serial', '=', 0), ('res_id', '=', doc.id),
+                ], limit=1))
+            return doc.id in returned_ids
+        return False
 
     @api.model
     def post_transfer_event(self, serial, origin, store, event):
-        """Dispatch, receive, reject, cancel or confirm a returned transfer exactly once."""
+        """Dispatch, receive, reject or cancel a transfer exactly once."""
         replica, selected = self._transfer_scope(serial, origin, store, write=True)
         if not isinstance(event, dict) or event.get('action') not in (
-                'dispatch', 'receive', 'reject', 'cancel', 'return', 'discrepancy'):
+                'dispatch', 'receive', 'reject', 'cancel', 'discrepancy'):
             raise _invalid()
         token, key = _uuid(event.get('token')), _uuid(event.get('key'))
         action = event['action']
@@ -369,9 +400,7 @@ class SalesReceiver(models.Model):
         event_domain = [('replica_id', '=', replica.id), ('token', '=', token)]
         prior = journal.search(event_domain, limit=1)
         if prior:
-            if prior.payload_hash != digest:
-                raise _invalid()
-            return prior.result
+            return self._transfer_replay(prior, digest, action, key, selected)
         if action == 'dispatch':
             if 'receipt_return' in event and event['receipt_return'] is not True:
                 raise _invalid()
@@ -386,7 +415,8 @@ class SalesReceiver(models.Model):
             header = self._transfer_document(key, selected)
             incoming = action in ('receive', 'discrepancy', 'reject')
             required = header.to_store_id if incoming else header.from_store_id
-            if required.id != selected.id or (header.is_receipt_return and incoming):
+            if (required.id != selected.id or (header.is_receipt_return and incoming)
+                    or (header.db_serial == 0 and action != 'receive')):
                 raise AccessError(_('This transfer action is not available to this store.'))
             stores = header.from_store_id | header.to_store_id
             if action == 'reject' and not self._transfer_rejection_matches(header, selected, event['revision']):
@@ -394,26 +424,43 @@ class SalesReceiver(models.Model):
         self._transfer_lock(stores)
         prior = journal.search(event_domain, limit=1)
         if prior:
-            if prior.payload_hash != digest:
-                raise _invalid()
-            return prior.result
+            return self._transfer_replay(prior, digest, action, key, selected)
         if action == 'dispatch':
             if event.get('db_serial') != serial or type(event.get('db_serial')) is not int:
                 raise _invalid()
             result = self._transfer_dispatch(replica, selected, destination, key, event)
         else:
             header.invalidate_recordset(['status'])
-            if action == 'reject':
-                if not self._transfer_rejection_matches(header, selected, event['revision']):
-                    return dict(state='changed', key=key, token=token, store=store)
-                # Keep both legs pending. Only the sender confirming physical
-                # return may release the original stock hold.
-                result = self._transfer_transition(header, 'cancel')
+            if action == 'reject' and not self._transfer_rejection_matches(header, selected, event['revision']):
+                return dict(state='changed', key=key, token=token, store=store)
+            if action in ('reject', 'cancel'):
+                if header.status == 'pending':
+                    self._transfer_requeue(header)
+                result = {'state': header.status}
+                if action == 'cancel' and self._transfer_sender_debited(header):
+                    # Keep older senders from cancelling their debit.
+                    result = dict(state='saved', document_state=header.status, sender_debited=True)
+            elif action == 'discrepancy':
+                result = self._transfer_discrepancy(header, event['discrepancy'])
             else:
-                result = (self._transfer_discrepancy(header, event['discrepancy']) if action == 'discrepancy'
-                          else self._transfer_transition(header, action))
+                result = self._transfer_receive(header)
         result = dict(result, key=key, token=token, store=store)
         journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest, result=result, event=event))
+        return result
+
+    @api.model
+    def _transfer_replay(self, prior, digest, action, key, store):
+        if prior.payload_hash != digest:
+            raise _invalid()
+        result = prior.result
+        if action in ('reject', 'cancel', 'dispatch'):
+            doc = self._transfer_document(key, store) if result['state'] != 'refused' else False
+            if doc and doc.status == 'cancelled' and self._transfer_sender_debited(doc):
+                if action == 'reject':
+                    return dict(result, state='cancelled')
+                return dict(result, state='saved', document_state='cancelled', sender_debited=True)
+            if action == 'dispatch' and doc and self._transfer_sender_debited(doc):
+                return dict(result, sender_debited=True)
         return result
 
     @api.model
@@ -436,7 +483,7 @@ class SalesReceiver(models.Model):
         currency = sender.sudo().sales_company_id.currency_id
         receipt_return = event.get('receipt_return', False)
         if (not isinstance(lines, list) or not lines or (not receipt_return and len(lines) > 100)
-                or event.get('currency') != currency.name
+                or serial <= 0 or event.get('currency') != currency.name
                 or event.get('transport') not in ('delivery', 'company_car', 'private_car')):
             raise _invalid()
         if any(not isinstance(row, dict) for row in lines):
@@ -485,13 +532,14 @@ class SalesReceiver(models.Model):
         inv_header = self._transfer_engine('ab_inventory_header').create(dict(
             header_ref=ref, model_ref=doc._name, res_id=doc.id, store_id=sender.id, to_store_id=destination.id,
         ))
+        states = {-1: 'pending_store', 1: 'pending_main'} if receipt_return else {-1: 'saved', 1: 'pending_store'}
         self._transfer_engine('ab_inventory').create([
             dict(header_id=inv_header.id, header_ref=ref, model_ref=line._name, res_id=line.id,
                  store_id=store.id, source_id=line.batch_reference, qty=sign * line.qty_sent,
-                 status='pending_main' if receipt_return and sign > 0 else 'pending_store')
+                 status=states[sign])
             for line in doc.line_ids for store, sign in ((sender, -1), (destination, 1))
         ])
-        return {'state': 'pending'}
+        return dict(state='pending', sender_debited=not receipt_return)
 
     @api.model
     def _transfer_discrepancy(self, doc, discrepancy):
@@ -507,35 +555,79 @@ class SalesReceiver(models.Model):
         return {'state': doc.status}
 
     @api.model
-    def _transfer_transition(self, doc, action):
-        transitions = {
-            'receive': ('pending', 'saved'), 'cancel': ('pending', 'cancel_pending'),
-            'return': ('cancel_pending', 'cancelled'),
-        }
-        expected, target = transitions[action]
-        if doc.status != expected:
+    def _transfer_legs(self, doc):
+        """Check every original movement against its document before posting."""
+        purchase_return = doc.is_receipt_return
+        ref = ('transfer-return/' if purchase_return else 'transfer/') + doc.transfer_uuid
+        header = self._transfer_engine('ab_inventory_header').search([
+            ('header_ref', '=', ref), ('model_ref', '=', doc._name), ('res_id', '=', doc.id),
+        ])
+        if len(header) != 1 or header.store_id != doc.from_store_id or header.to_store_id != doc.to_store_id:
+            raise _invalid()
+        moves = self._transfer_engine('ab_inventory').search([
+            ('header_id', '=', header.id), ('model_ref', '=', 'ab_transfer_line'),
+        ])
+        expected = {(line.id, doc.to_store_id.id, line.qty_sent, line.batch_reference)
+                    for line in doc.line_ids}
+        if doc.db_serial != 0:
+            expected.update((line.id, doc.from_store_id.id, -line.qty_sent, line.batch_reference)
+                            for line in doc.line_ids)
+        if (not expected or len(moves) != len(expected) or any(m.header_ref != ref for m in moves)
+                or {(m.res_id, m.store_id.id, m.qty, m.source_id.id) for m in moves} != expected):
+            raise _invalid()
+        return moves.filtered(lambda m: m.qty < 0), moves.filtered(lambda m: m.qty > 0)
+
+    @api.model
+    def _transfer_receive(self, doc):
+        if doc.status != 'pending':
             return {'state': doc.status}
-        if target != 'cancel_pending':
-            receipt_return = doc.is_receipt_return
-            reference = ('transfer-return/' if receipt_return else 'transfer/') + doc.transfer_uuid
-            moves = self._transfer_engine('ab_inventory').search([
-                ('header_ref', '=', reference), ('model_ref', '=', 'ab_transfer_line'),
-            ])
-            expected_moves = {(line.id, store.id, sign * line.qty_sent, line.batch_reference)
-                              for line in doc.line_ids
-                              for store, sign in ((doc.from_store_id, -1), (doc.to_store_id, 1))}
-            if (len(moves) != len(expected_moves)
-                    or any(m.status != ('pending_main' if receipt_return and m.store_id == doc.to_store_id
-                                        else 'pending_store') for m in moves)
-                    or {(m.res_id, m.store_id.id, m.qty, m.source_id.id) for m in moves} != expected_moves):
-                raise _invalid()
-            moves.write({'status': target})
-        values = {'status': target}
-        if target == 'saved':
-            values['received_at'] = fields.Datetime.now()
-            for line in doc.line_ids:
-                line.write(dict(qty_received=line.qty_sent, qty_rejected=0))
-        elif target == 'cancelled':
-            values['cancelled_at'] = fields.Datetime.now()
-        doc.write(values)
-        return {'state': target}
+        debits, credits = self._transfer_legs(doc)
+        states = ('pending_store', 'pending_main') if doc.is_receipt_return else ('saved', 'pending_store')
+        if any(m.status != states[0] for m in debits) or any(m.status != states[1] for m in credits):
+            raise _invalid()
+        (debits | credits).filtered(lambda move: move.status != 'saved').write({'status': 'saved'})
+        doc.write(dict(status='saved', received_at=fields.Datetime.now()))
+        for line in doc.line_ids:
+            line.write(dict(qty_received=line.qty_sent, qty_rejected=0))
+        return {'state': 'saved'}
+
+    @api.model
+    def _transfer_requeue(self, doc):
+        """Close the original credit and create one receivable return under the same locks."""
+        store = doc.from_store_id
+        if (doc.db_serial <= 0 or not (store.active and store.allow_sale and store.allow_transfer)
+                or len(self._transfer_enrollments(store)) != 1):
+            raise _invalid()
+        debits, credits = self._transfer_legs(doc)
+        debit_states = set(debits.mapped('status'))
+        credit_state = 'pending_main' if doc.is_receipt_return else 'pending_store'
+        if debit_states not in ({'saved'}, {'pending_store'}) or any(m.status != credit_state for m in credits):
+            raise _invalid()
+        key = str(uuid5(NAMESPACE_URL, 'ab-transfer-reversal:' + doc.transfer_uuid))
+        new = self._transfer_engine(doc._name).create(dict(
+            name=f'{doc.name}/R', transfer_uuid=key, db_serial=0, res_id=doc.id,
+            from_store_id=doc.to_store_id.id, to_store_id=doc.from_store_id.id,
+            company_id=doc.company_id.id, currency_id=doc.currency_id.id, status='pending',
+            transmitted_by=doc.transmitted_by, dispatched_at=fields.Datetime.now(),
+            product_count=doc.product_count, total_price=doc.total_price, total_cost=doc.total_cost,
+            line_ids=[fields.Command.create(dict(
+                res_id=line.id, db_serial=0, line_uuid=str(uuid5(NAMESPACE_URL, key + ':' + line.line_uuid)),
+                batch_reference=line.batch_reference, product_code=line.product_code, product_name=line.product_name,
+                expiry_date=line.expiry_date, qty_sent=line.qty_sent, unit_price=line.unit_price,
+                unit_cost=line.unit_cost, line_price=line.line_price, line_cost=line.line_cost,
+            )) for line in doc.line_ids],
+        ))
+        ref = 'transfer/' + key
+        receipt = self._transfer_engine('ab_inventory_header').create(dict(
+            header_ref=ref, model_ref=new._name, res_id=new.id, store_id=new.from_store_id.id,
+            to_store_id=new.to_store_id.id,
+        ))
+        self._transfer_engine('ab_inventory').create([
+            dict(header_id=receipt.id, header_ref=ref, model_ref=line._name, res_id=line.id,
+                 store_id=new.to_store_id.id, source_id=line.batch_reference, qty=line.qty_sent,
+                 status='pending_store')
+            for line in new.line_ids
+        ])
+        debits.filtered(lambda move: move.status != 'saved').write({'status': 'saved'})
+        credits.write({'status': 'cancelled'})
+        doc.write(dict(status='cancelled', cancelled_at=doc.cancelled_at or fields.Datetime.now()))

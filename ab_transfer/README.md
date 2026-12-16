@@ -10,22 +10,24 @@ for stock posting, and parallel transfer workflows are disabled for that route.
 Leave the enrollment in place until open transfers and retries are reconciled.
 
 The receiver uses the existing JSON-2 Sales stock API and separate transfer
-actions. Dispatch reserves stock with a negative pending row and creates a
-positive pending row at the destination. A full receipt saves the pair in one
-transaction. Requesting cancellation blocks destination receipt while leaving
-the reservation in place; the sender releases it by confirming physical
-return. The original pair is then marked cancelled rather than deleted or
-posted with a compensating quantity.
+actions. Confirmed dispatch deducts the sender's verified saved stock and
+stages only the destination credit in Pending Store. On rejection or sender
+cancellation before receipt, Central cancels the original destination credit,
+keeps the original debit, and creates a linked return receipt (`/R`). The
+sender receives it through normal Branch Pending Stock once the pieces are
+physically back. A return receipt cannot be rejected again; leave it pending
+and resolve any discrepancy before receiving.
 
-The two reporting models are read-only to users. Both retain `db_serial` and
-`res_id` from the originating Branch. In the inventory ledger, `res_id`
+The two reporting models are read-only to users. Both retain the originating Branch `db_serial` and
+`res_id`. Central-generated returns use serial `0` and link to the original
+Central header and lines via `res_id`. In the inventory ledger, `res_id`
 instead refers to the local Central reporting line. No serial is copied onto
 the movements. The Central inventory header links both stores. The original
 request and result are retained in the transfer event journal.
 
 Verify the first shipment on real, approved stock, including both ledgers
 and a retry of the original request. A live cancellation check requires a
-genuine cancellation where the sender can verify the stock is back on hand.
+genuine cancellation, and the receiver must verify the stock is back before saving the return.
 
 For returns to Central, add the receiving store to the Branch replica's allowed
 transfer destinations. Configure `ab_transfer.return_destination.<sender code>`
@@ -68,13 +70,12 @@ Open **Pending by Batch** in Pending Inventory. **To Store** moves the signed
 net of each batch from Pending Main to Pending Store. **To Store All** applies
 that rule independently to each batch. **To Main** reverses the pending-store
 step. For enrolled Branch stores, Central cannot manually **Save** these
-balances. The destination store counts and confirms a **Reservation Release**
+balances. The destination store reviews and confirms a **Reservation Release**
 from Branch Pending Stock. Central verifies the signed balance and records the
 approval once; Branch posts the released pieces against its original hold.
 Ordinary Branch purchase receipts and incoming transfers keep their own
 confirmation workflows. A destination receiver can reject an incoming
-transfer with a reason; the sender must confirm its physical return before
-the hold is released. A receiver can also reject a staged reservation batch
+transfer with a reason; the sender receives the linked return in Pending Stock. A receiver can also reject a staged reservation batch
 with a reason, moving the selected balance back to Pending Main without
 crediting Branch stock. Central rejects stale snapshots and records the first
 successful decision so retrying it cannot move stock again.

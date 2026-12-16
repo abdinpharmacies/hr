@@ -67,7 +67,7 @@
                             class="oe_highlight" groups="ab_transfer.group_transfer_receiver"
                             invisible="not is_receipt_return or status != 'pending'"
                             confirm="Confirm that the Central store received the full quantity on every line."/>
-                    <field name="status" widget="statusbar" statusbar_visible="pending,saved,cancel_pending,cancelled"/>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,saved,cancelled"/>
                 </header>
                 <sheet>
                     <h1><field name="name"/></h1>
