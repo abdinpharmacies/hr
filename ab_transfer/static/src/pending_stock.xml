@@ -3,7 +3,7 @@
     <t t-name="ab_transfer.PendingStockAction">
         <div class="o_action overflow-auto">
             <PendingStock storeId="props.storeId" initialReceiptKey="props.receiptKey"
-                          showPurchases="props.storeId ? false : undefined"/>
+                          showPurchases="props.storeId ? false : undefined" showInventory="!props.storeId"/>
         </div>
     </t>
     <t t-name="ab_transfer.PendingStockDialog">
@@ -50,6 +50,36 @@
             <section t-foreach="s.groups" t-as="group" t-key="group.store.id"
                      t-att-class="props.storeId ? '' : 'border rounded p-3 mb-3'">
                 <h4 t-if="group.store.name" t-esc="group.store.name"/>
+                <t t-set="inventory" t-value="group.pages.inventory"/>
+                <section t-if="inventory" class="mb-3">
+                    <h5>Pending Stock by Inventory Header</h5>
+                    <div t-if="inventory.error" class="alert alert-warning" role="alert" t-esc="inventory.error"/>
+                    <p t-elif="!inventory.rows.length">No pending store balances.</p>
+                    <div t-else="" class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Inventory Header</th><th>Batch</th><th>Product</th>
+                                    <th class="text-end">Pieces</th><th class="text-end">Quantity</th>
+                                    <th>Unit</th>
+                                </tr>
+                            </thead>
+                            <tbody t-foreach="inventory.rows" t-as="header" t-key="header.header_id || 0">
+                                <tr t-foreach="header.lines" t-as="line" t-key="line.batch_id || 0">
+                                    <th t-if="line_first" scope="rowgroup" t-att-rowspan="header.lines.length">
+                                        <t t-if="header.header_id" t-esc="header.reference || header.header_id"/>
+                                        <t t-else="">Uncategorized</t>
+                                    </th>
+                                    <td t-esc="line.batch_id || '—'"/>
+                                    <td t-esc="line.product || '—'"/>
+                                    <td class="text-end" t-esc="line.pieces"/>
+                                    <td class="text-end" t-esc="line.quantity ?? '—'"/>
+                                    <td t-esc="line.unit || '—'"/>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
                 <t t-set="purchase" t-value="group.pages.purchase"/>
                 <t t-if="purchase?.enabled || purchase?.error">
                     <h5>Purchase Receipts</h5>

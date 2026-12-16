@@ -211,6 +211,10 @@ class BranchTransfer(models.Model):
 
     @api.model
     def pending_stock_page(self, store_id, kind, after=0, session_token=False):
+        if kind == 'inventory' and not after and session_token is False:
+            store, rights = self._transfer_scope(store_id)
+            result = self._transfer_rpc('pending_store_inventory', store)
+            return dict(result, enabled=True, next=0, rights=rights)
         if kind not in ('transfer', 'purchase') or (after != 0 and not _positive(after)):
             raise ValidationError(_('Invalid pending stock request.'))
         store, rights = self._transfer_scope(store_id, session_token)

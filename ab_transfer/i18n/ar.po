@@ -1140,6 +1140,7 @@ msgstr "الاستلامات المعلقة"
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Product"
 msgstr "الصنف"
 
@@ -1484,6 +1485,8 @@ msgstr "معرّف الحركة"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Quantity"
 msgstr "الكمية"
 
@@ -1504,6 +1507,8 @@ msgstr "حالة المزامنة"
 
 #. module: ab_transfer
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Unit"
 msgstr "الوحدة"
 
@@ -1930,3 +1935,27 @@ msgstr "غير متاح"
 #: model:ir.ui.menu,name:ab_transfer.menu_transfer_dashboard
 msgid "Dashboard"
 msgstr "لوحة المعلومات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Pending Stock by Inventory Header"
+msgstr "المخزون المعلّق حسب مستند المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No pending store balances."
+msgstr "لا توجد أرصدة معلّقة بالمخزن."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Inventory Header"
+msgstr "مستند المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Uncategorized"
+msgstr "غير مصنّف"

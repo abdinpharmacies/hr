@@ -68,6 +68,7 @@ class PendingStock extends Component {
         showPurchases: {type: Boolean, optional: true},
         showTransfers: {type: Boolean, optional: true},
         initialReceiptKey: {type: String, optional: true},
+        showInventory: {type: Boolean, optional: true},
     };
 
     setup() {
@@ -112,6 +113,9 @@ class PendingStock extends Component {
         this.s.selected = null;
         const stores = this.s.stores.filter((store) => !this.s.activeStore || store.id === this.s.activeStore);
         const kinds = [];
+        if (this.props.showInventory) {
+            kinds.push("inventory");
+        }
         if (this.props.showPurchases !== false) {
             kinds.push("purchase");
         }

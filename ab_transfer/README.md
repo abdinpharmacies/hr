@@ -25,6 +25,12 @@ The Sales POS **Pending Stock** badge counts incoming purchase and transfer
 documents at the active store. Its window shows both queues when the employee
 has access. Purchase receipts retain their existing approval process.
 
+The backend **Transfers → Pending Stock** also shows the Central Pending
+Store balance grouped by inventory header and batch for each authorized
+store. Movements without an inventory header are shown under
+**Uncategorized**. This table is read-only; existing receipt actions and
+Central's **Save** action for releasing a reservation are unchanged.
+
 Give backend users **Transfer Reader**, **Stock Receiver**, or **Transfer
 Operator** as appropriate, and assign stores in their inventory settings.
 POS uses the existing employee transfer and purchase-receipt permissions.
