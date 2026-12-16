@@ -19,7 +19,7 @@ z_tools/.~lock*
 .idea/
 .vscode/
 *.sw*
-
+.*~
 .aider*
 
 commit_cherry_pick_report.toml
