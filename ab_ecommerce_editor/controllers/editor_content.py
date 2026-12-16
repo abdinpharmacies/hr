@@ -1,4 +1,5 @@
 import hashlib
+import json
 from copy import deepcopy
 from urllib.parse import urlencode
 
@@ -6,6 +7,8 @@ from lxml import html
 
 from odoo import fields, http
 from odoo.http import request
+
+from ..models.themes import theme_style
 
 
 FONT_FAMILIES = {
@@ -17,10 +20,13 @@ FONT_FAMILIES = {
 
 
 def block_style(style):
-    declarations = []
+    theme = theme_style(style.get('theme'))
+    declarations = [theme] if theme else []
     for key, css in (('color', 'color'), ('background', 'background-color')):
         if key in style:
             declarations.append(f'{css}:{style[key]}')
+    if 'background' in style:
+        declarations.extend([f"--ae-section-background:{style['background']}", 'background-image:none'])
     if 'weight' in style:
         declarations.append(f"font-weight:{style['weight']};--ae-font-weight:{style['weight']}")
     if style.get('italic'):
@@ -42,6 +48,105 @@ def block_style(style):
 
 
 class EditorContent(http.Controller):
+    @http.route('/editor/theme-preview/<int:website_id>/<string:variant>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
+    def homepage_theme_preview(self, website_id, variant, lang='en_US', **kwargs):
+        from ..models.homepage_content import default_home_blocks
+
+        if website_id != request.website.id:
+            return request.not_found()
+        model = request.env['ab_ecommerce_editor_document']
+        info = model.homepage_theme_state(website_id)
+        language = request.env['res.lang'].search(fields.Domain('code', '=', lang), limit=1)
+        if language:
+            request.update_context(lang=language.code)
+            request.lang = request.env['res.lang']._get_data(code=language.code)
+        request.website = request.website.with_env(request.env)
+        language = 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US'
+        blocks, style = default_home_blocks(), {}
+        if variant != 'standard':
+            choice = next((theme for theme in info['themes'] if theme['id'] == variant), None)
+            document_id = choice['document_id'] if choice else info['document_id'] if variant in ('draft', 'published') else False
+            if not document_id:
+                return request.not_found()
+            document = request.env['ab_ecommerce_editor_document'].browse(document_id).exists()
+            if not document or variant == 'published' and not document.published_revision_id:
+                return request.not_found()
+            snapshot = document.published_revision_id.payload if variant == 'published' else document._snapshot()
+            blocks = snapshot['blocks'][language]
+            style = {**snapshot.get('design_tokens', {}), **snapshot.get('platform_overrides', {}).get('web', {})}
+        response = request.render('ab_ecommerce_editor.homepage_preview', {'ae_home_blocks': blocks, 'ae_home_style': style})
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
+    @http.route('/editor/storefront-section/<int:website_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
+    def storefront_section_preview(self, website_id, block='', lang='en_US', **kwargs):
+        from ..models.editor_document import validate_blocks, validate_website
+        from ..models.homepage_content import homepage_sections
+
+        request.env['ab_ecommerce_editor_document'].check_access('read')
+        website = request.env['website'].browse(website_id).exists()
+        if not website or website != request.website or len(block) > 2000000:
+            return request.not_found()
+        validate_website(website)
+        try:
+            value = json.loads(block)
+        except (ValueError, TypeError):
+            return request.not_found()
+        validate_blocks([value], allow_homepage=True)
+        if value['type'] not in {item['type'] for item in homepage_sections()}:
+            return request.not_found()
+        if lang in ('en_US', 'ar_001'):
+            request.update_context(lang=lang, website_id=website.id)
+        request.website = request.env['website'].browse(website.id)
+        value = request.env['ab_ecommerce_editor_document'].new({'website_id': website.id})._resolve_component_designs([value])[0]
+        response = request.render('ab_ecommerce_editor.homepage_preview', {
+            'ae_home_blocks': [value], 'ae_home_style': {}, 'ae_preview_section': value['type'],
+            'no_header': True, 'no_footer': True,
+        })
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
+    @http.route('/editor/product-section/<int:website_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
+    def product_section_preview(self, website_id, block='', lang='en_US', **kwargs):
+        from ..models.editor_document import validate_blocks, validate_website
+
+        model = request.env['ab_ecommerce_editor_document']
+        model.check_access('read')
+        website = request.env['website'].browse(website_id).exists()
+        if not website or request.website != website or len(block) > 2000000:
+            return request.not_found()
+        validate_website(website)
+        try:
+            value = json.loads(block)
+        except (ValueError, TypeError):
+            return request.not_found()
+        validate_blocks([value])
+        if value['type'] != 'product_section':
+            return request.not_found()
+        if lang in ('en_US', 'ar_001'):
+            request.update_context(lang=lang, website_id=website.id)
+        request.website = request.env['website'].browse(website.id)
+        value = request.env['ab_ecommerce_editor_document'].new({'website_id': website.id})._resolve_component_designs([value])[0]
+        response = request.render('ab_ecommerce_editor.product_section_preview', {'block': value, 'website': request.env['website'].browse(website.id), 'block_style': block_style})
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
+    @http.route('/editor/product-section/render', type='jsonrpc', auth='user', website=True, methods=['POST'])
+    def product_section_render(self, website_id, block, lang='en_US'):
+        from odoo.exceptions import AccessError
+
+        if request.website.id != website_id:
+            raise AccessError(request.env._('Choose a website in your allowed companies.'))
+        response = self.product_section_preview(website_id, block=json.dumps(block), lang=lang)
+        if response.status_code != 200:
+            raise AccessError(request.env._('Choose a website in your allowed companies.'))
+        response.flatten()
+        request.future_response.headers['Cache-Control'] = 'private, no-store'
+        return response.get_data(as_text=True)
+
     @http.route('/editor/template-preview/<int:template_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
     def template_preview(self, template_id, lang=None, **kwargs):
         from ..models.homepage_content import homepage_sections
@@ -96,7 +201,7 @@ class EditorContent(http.Controller):
         node = next((node for node in catalog['nodes'] if node['url'] == path), None)
         if not node or request.website.id != website_id:
             return request.not_found()
-        target = f"/editor/preview/{node['document_id']}" if node['document_id'] else node['url']
+        target = f"/editor/preview/{node['document_id']}" if node['document_id'] else node['preview_url'] if node['url'] == '/' else node['url']
         return request.redirect(target, code=303)
 
     def _document(self, kind, slug):
@@ -112,6 +217,11 @@ class EditorContent(http.Controller):
         language = language or ('ar_001' if (request.env.lang or '').startswith('ar') else 'en_US')
         blocks = [block for block in payload['blocks'][language] if block.get('active', True)]
         if platform == 'flutter':
+            blocks = [{key: value for key, value in block.items() if key != 'rich_text'} for block in blocks]
+            for block in blocks:
+                if 'style' in block:
+                    for key in ('backgrounds', 'section_sizes', 'section_images', 'section_galleries'):
+                        block['style'].pop(key, None)
             blocks = [
                 {**{k: v for k, v in block.items() if k != 'html'}, 'type': 'text',
                  'body': html.fragment_fromstring(block['html'], create_parent=True).text_content()[:4000]}
@@ -190,7 +300,12 @@ class EditorContent(http.Controller):
             blocks = snapshot['blocks'][language]
             section = kwargs.get('section')
             if section:
-                blocks = [block for block in blocks if block['type'] == section]
+                block_id = kwargs.get('block_id')
+                blocks = [block for block in blocks if block['type'] == section and (not block_id or block['id'] == block_id)][:1]
+                if not blocks:
+                    from ..models.homepage_content import homepage_sections
+                    if section in {item['type'] for item in homepage_sections()}:
+                        blocks = [{'id': section, 'type': section, 'active': True}]
                 for block in blocks:
                     block['active'] = True
             response = request.render('ab_ecommerce_editor.homepage_preview', {

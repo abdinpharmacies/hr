@@ -1,34 +1,67 @@
 <templates xml:space="preserve">
     <t t-name="ab_ecommerce_editor.SectionBuilder">
-        <DraftDialog discard.bind="discard" title="props.pageBlocks ? pageTitle : sectionTitle" contentClass="'ab-editor-builder-dialog'" size="'fullscreen'" bodyClass="'p-0'">
-            <div class="ab-editor-section-builder" t-ref="builder">
-                <div class="ab-editor-section-builder__canvas">
-                    <iframe t-ref="frame" sandbox="allow-same-origin" title="Draft layout" t-att-class="state.mobile ? 'is-mobile' : ''" t-on-load="loadFrame" src="about:blank"/>
+        <t t-if="props.embedded" t-call="ab_ecommerce_editor.SectionBuilderBody"/>
+        <DraftDialog t-else="" discard.bind="discard" title="props.pageBlocks ? pageTitle : sectionTitle" contentClass="'ab-editor-builder-dialog'" size="'fullscreen'" bodyClass="'p-0'">
+            <t t-call="ab_ecommerce_editor.SectionBuilderBody"/>
+            <t t-set-slot="footer"><t t-call="ab_ecommerce_editor.SectionBuilderActions"/></t>
+        </DraftDialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.SectionBuilderBody">
+            <div class="ab-editor-section-builder" t-att-class="props.embedded ? 'ab-editor-section-builder--embedded' : ''" t-att-aria-busy="!state.ready || state.saving ? 'true' : 'false'" t-att-inert="props.disabled || state.saving ? '' : undefined" t-ref="builder">
+                <div class="ab-editor-section-builder__canvas" t-att-class="props.canvasToolbarOpen === false ? 'ab_editor__canvas-area--toolbar-collapsed' : ''">
+                    <div t-if="props.embedded" id="ab-editor-section-toolbar" class="ab_editor__canvas-toolbar ab-editor-section-builder__toolbar" t-att-aria-hidden="props.canvasToolbarOpen === false">
+                        <div class="ab-editor-section-builder__toolbar-controls">
+                        <div class="ab_editor__canvas-title"><strong t-esc="pageTitle"/><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="!canFocusSelection || !state.ready || state.saving || props.disabled" t-on-click="focusSelectedElement" t-esc="selectionActionLabel"/></div>
+                        <div class="ab_editor__hero-actions">
+                            <button t-if="state.activeSectionId &amp;&amp; props.saveReusable" type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="!state.ready || state.saving || props.disabled" t-on-click="() => props.saveReusable(state.activeSectionId)">Save reusable</button>
+                        </div>
+                        <p class="ab_editor__panel-intro">Select an image, column or text to edit its properties.</p>
+                        <div t-if="props.changeLanguage" class="ab_editor__segmented" role="group" aria-label="Preview language">
+                            <button type="button" t-att-class="props.language === 'en_US' ? 'is-active' : ''" t-att-aria-pressed="props.language === 'en_US'" t-att-disabled="!state.ready || state.saving" t-on-click="() => props.changeLanguage('en_US')">EN</button>
+                            <button type="button" t-att-class="props.language === 'ar_001' ? 'is-active' : ''" t-att-aria-pressed="props.language === 'ar_001'" t-att-disabled="!state.ready || state.saving" t-on-click="() => props.changeLanguage('ar_001')">AR</button>
+                        </div>
+                        <div class="ab_editor__segmented ab_editor__devices" role="group" aria-label="Preview device" t-att-data-device="state.device">
+                            <button type="button" aria-label="Desktop preview" title="Desktop preview" t-att-class="state.device === 'desktop' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'desktop' ? 'true' : 'false'" t-on-click="() => this.setDevice('desktop')"><i class="fa fa-desktop" aria-hidden="true"/></button>
+                            <button type="button" aria-label="Tablet preview" title="Tablet preview" t-att-class="state.device === 'tablet' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'tablet' ? 'true' : 'false'" t-on-click="() => this.setDevice('tablet')"><i class="fa fa-tablet" aria-hidden="true"/></button>
+                            <button type="button" aria-label="Mobile preview" title="Mobile preview" t-att-class="state.device === 'mobile' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'mobile' ? 'true' : 'false'" t-on-click="() => this.setDevice('mobile')"><i class="fa fa-mobile" aria-hidden="true"/></button>
+                        </div>
+                        </div>
+                        <button t-if="props.toggleCanvasToolbar" type="button" class="ab_editor__canvas-toolbar-toggle" t-att-title="props.toolbarToggleLabel" t-att-aria-label="props.toolbarToggleLabel" aria-expanded="true" aria-controls="ab-editor-section-toolbar" t-on-click="props.toggleCanvasToolbar"><i class="fa fa-chevron-up" aria-hidden="true"/></button>
+                    </div>
+                    <button t-if="props.embedded &amp;&amp; props.canvasToolbarOpen === false &amp;&amp; props.toggleCanvasToolbar" type="button" class="ab_editor__canvas-toolbar-reveal" t-att-title="props.toolbarToggleLabel" t-att-aria-label="props.toolbarToggleLabel" aria-expanded="false" aria-controls="ab-editor-section-toolbar" t-on-click="props.toggleCanvasToolbar"><span aria-hidden="true"/><i class="fa fa-chevron-down" aria-hidden="true"/></button>
+                    <div t-if="state.error" class="alert alert-danger m-2" role="alert"><span t-esc="state.error"/><button t-if="!state.ready" type="button" class="btn btn-secondary ms-2" t-on-click="props.close">Retry</button></div>
+                    <div class="ab-editor-section-builder__viewport">
+                    <iframe t-ref="frame" sandbox="allow-same-origin" title="Draft layout" t-att-class="'is-' + state.device" t-on-load="loadFrame" src="about:blank"/>
+                    </div>
                     <LocalOverlayContainer localOverlay="overlayRef" identifier="env.localOverlayContainerKey"/>
                 </div>
-                <aside class="ab-editor-section-builder__tools">
+                <aside class="ab-editor-section-builder__tools" t-att-id="props.embedded &amp;&amp; props.inspectorOpen !== false ? 'ab-editor-inspector' : undefined" t-att-hidden="props.embedded &amp;&amp; props.inspectorOpen === false">
+                    <div t-if="props.embedded" class="ab_editor__inspector-head"><span class="ab_editor__overline">INSPECTOR</span><h2>Layout properties</h2></div>
                     <div t-if="linkedBlock" class="ab-editor-section-builder__linked">
                         <h5 t-esc="props.blockLabel(linkedBlock.type)"/>
-                        <label t-foreach="props.fieldsFor(linkedBlock)" t-as="field" t-key="linkedBlock.id + field.key">
+                        <label t-foreach="linkedFields" t-as="field" t-key="linkedBlock.id + field.key">
                             <span t-esc="field.label"/>
                             <input t-att-type="field.kind === 'url' ? 'url' : 'text'" t-att-dir="field.kind === 'url' ? 'ltr' : 'auto'"
-                                   t-att-value="linkedValue(field.key)" t-att-placeholder="field.placeholder || field.label"
+                                   t-att-value="linkedValue(field)" t-att-placeholder="field.kind === 'url' ? field.placeholder : undefined"
                                    t-on-change="(event) => this.editLinkedValue(field, event)"/>
+                        </label>
+                        <label t-if="state.linkTarget &amp;&amp; !state.linkTarget.key">
+                            <span>Link</span>
+                            <input type="text" dir="ltr" readonly="readonly" t-att-value="state.linkTarget.href"/>
                         </label>
                     </div>
                     <Builder t-if="state.frame" Plugins="plugins" snippetsName="'ab_ecommerce_editor.section_snippets'" config="config"
                              overlayRef="overlayRef" editableSelector="'#wrapwrap'" iframeLoaded="iframeLoaded"
-                             isMobile="state.mobile" toggleMobile="() => this.state.mobile = !this.state.mobile"
+                             isMobile="state.device === 'mobile'" toggleMobile="() => this.setDevice(state.device === 'mobile' ? 'desktop' : 'mobile')"
                              onEditorLoad.bind="rememberEditor"/>
                     <span t-elif="!state.error" role="status">Loading editor...</span>
                 </aside>
                 <input type="file" t-ref="upload" class="d-none" accept="image/png,image/jpeg,image/webp" t-on-change="uploadImage" t-on-cancel="() => this.finishPick?.(null)"/>
             </div>
-            <t t-set-slot="footer">
+    </t>
+    <t t-name="ab_ecommerce_editor.SectionBuilderActions">
                 <span t-if="state.error" class="text-danger me-auto" role="alert" t-esc="state.error"/>
-                <button class="btn btn-primary" type="button" t-att-disabled="!state.ready || state.saving" t-on-click="apply">Apply to draft</button>
-                <button class="btn btn-secondary" type="button" t-att-disabled="state.saving" t-on-click="discard">Cancel</button>
-            </t>
-        </DraftDialog>
+                <button class="ab_editor__button ab_editor__button--primary btn btn-primary" type="button" t-att-disabled="!state.ready || state.saving" t-on-click="apply">Apply to draft</button>
+                <button class="ab_editor__button ab_editor__button--quiet btn btn-secondary" type="button" t-att-disabled="state.saving" t-on-click="discard">Cancel</button>
     </t>
 </templates>

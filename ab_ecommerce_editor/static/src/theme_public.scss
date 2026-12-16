@@ -1,0 +1,17 @@
+[style*="--ae-theme-primary:"] {
+    --ab-primary: var(--ae-theme-primary);
+    --ab-primary-dark: var(--ae-theme-dark);
+    --ab-background: var(--ae-theme-background);
+    --ab-surface: var(--ae-theme-surface);
+    --ab-ink: var(--ae-theme-ink);
+    --ab-border: var(--ae-theme-border);
+    background-color: var(--ae-theme-background);
+    color: var(--ae-theme-ink);
+
+    :is(.ab-storefront-section-heading h2, .ab-storefront-product-name a, .ab-storefront-service-item strong) { color: var(--ae-theme-ink); }
+    :is(.ab-storefront-product-card, .ab-storefront-category-card, .ab-storefront-review-card) { background-color: var(--ae-theme-surface); border-color: var(--ae-theme-border); border-radius: var(--ae-theme-radius); }
+    :is(.ab-storefront-service-strip, .ab-storefront-support) { background-color: var(--ae-theme-soft); }
+    :is(.ab-storefront-sale-price, .ab-storefront-view-all, .ab-storefront-service-item svg) { color: var(--ae-theme-primary); }
+    :is(.btn-primary, .ab-storefront-card-buy-now, .ab-storefront-view-all-button) { background-color: var(--ae-theme-primary); border-color: var(--ae-theme-primary); color: #fff; border-radius: var(--ae-theme-radius); }
+    :is(.btn-primary, .ab-storefront-card-buy-now, .ab-storefront-view-all-button):hover { background-color: var(--ae-theme-dark); border-color: var(--ae-theme-dark); color: #fff; }
+}

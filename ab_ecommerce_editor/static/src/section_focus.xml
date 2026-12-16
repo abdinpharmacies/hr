@@ -1,0 +1,89 @@
+<templates xml:space="preserve">
+    <t t-name="ab_ecommerce_editor.SectionFocus">
+        <Dialog title="title" header="false" footer="false" size="'fs'" contentClass="'ab-editor-section-focus' + (props.dark ? ' ab-editor-section-focus--dark' : '')" bodyClass="'p-0'">
+            <div class="ab-editor-section-focus__shield" t-on-pointerdown="props.close"/>
+            <div class="ab-editor-section-focus__backdrop" t-att-style="state.maskStyle"/>
+            <div t-if="state.overflowStyle" class="ab-editor-section-focus__overflow" t-att-style="state.overflowStyle" aria-hidden="true" inert="">
+                <iframe sandbox="" tabindex="-1" t-att-style="state.overflowFrameStyle" t-att-srcdoc="state.overflowContent"/>
+            </div>
+            <div class="ab-editor-section-focus__outline" t-att-style="state.rect"/>
+            <div t-if="props.design" class="ab-editor-section-focus__size-outline" t-att-style="state.sizeRect">
+                <button type="button" class="ab-editor-section-focus__resize ab-editor-section-focus__resize--height" aria-label="Resize section height" title="Resize section height" t-on-pointerdown="(ev) => this.startResize('height', ev)" t-on-keydown="(ev) => this.resizeKeydown('height', ev)"/>
+                <button type="button" class="ab-editor-section-focus__resize ab-editor-section-focus__resize--width" aria-label="Resize section width" title="Resize section width" t-on-pointerdown="(ev) => this.startResize('width', ev)" t-on-keydown="(ev) => this.resizeKeydown('width', ev)"/>
+            </div>
+            <div class="ab-editor-section-focus__menu" t-ref="menu" t-att-style="state.menuStyle" role="region" t-att-aria-label="title" t-on-keydown="onKeydown">
+                <div t-if="props.icon" class="ab-editor-section-focus__label px-3" t-esc="title"/>
+                <div t-if="props.icon" class="ab-editor-section-focus__icons" role="group" t-att-aria-label="title">
+                    <button t-foreach="icons" t-as="icon" t-key="icon.key" type="button" t-att-title="iconLabels[icon.key]" t-att-aria-label="iconLabels[icon.key]" t-att-aria-pressed="state.icon === icon.key ? 'true' : 'false'" t-att-disabled="state.saving" t-on-click="() => this.selectIcon(icon.key)">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path t-att-d="icon.path"/></svg>
+                    </button>
+                </div>
+                <button t-else="" type="button" class="ab-editor-section-focus__action" t-ref="action" t-on-click="() => this.state.picker = !this.state.picker" t-att-aria-expanded="state.picker ? 'true' : 'false'">
+                    <span class="ab-editor-section-focus__swatch" t-att-style="'background-color:' + state.color"/><span t-esc="title"/><i t-att-class="props.text ? 'fa fa-font' : 'fa fa-paint-brush'" aria-hidden="true"/>
+                </button>
+                <button t-if="props.icon" type="button" class="ab-editor-section-focus__action" t-att-disabled="state.saving" t-att-aria-expanded="state.picker ? 'true' : 'false'" t-on-click="() => this.state.picker = !this.state.picker">
+                    <span class="ab-editor-section-focus__swatch" t-att-style="'background-color:' + state.color"/><span>Icon color</span><i class="fa fa-paint-brush" aria-hidden="true"/>
+                </button>
+                <t t-if="props.design">
+                    <t t-if="props.design.backgroundImage !== undefined">
+                        <button type="button" class="ab-editor-section-focus__action" t-att-disabled="state.saving || state.imageBusy" t-on-click="() => this.state.backgroundImageOpen = !this.state.backgroundImageOpen" t-att-aria-expanded="state.backgroundImageOpen ? 'true' : 'false'"><i class="fa fa-picture-o" aria-hidden="true"/><span>Background image</span><i class="fa fa-chevron-down" aria-hidden="true"/></button>
+                        <div t-if="state.backgroundImageOpen" class="ab-editor-section-focus__images">
+                            <img t-if="state.backgroundImage" t-att-src="state.backgroundImage" alt="Background image" style="width:100%;max-height:120px;object-fit:cover;border-radius:8px"/>
+                            <div class="ab-editor-section-focus__image-actions">
+                                <button type="button" t-att-disabled="state.saving || state.imageBusy" t-on-click="replaceBackgroundImage"><t t-if="state.backgroundImage">Replace image</t><t t-else="">Add image</t></button>
+                                <button t-if="state.backgroundImage" type="button" t-att-disabled="state.saving || state.imageBusy" t-on-click="removeBackgroundImage">Remove image</button>
+                            </div>
+                        </div>
+                    </t>
+                    <button type="button" class="ab-editor-section-focus__action" t-att-disabled="state.saving || state.imageBusy" t-on-click="() => this.state.imagesOpen = !this.state.imagesOpen" t-att-aria-expanded="state.imagesOpen ? 'true' : 'false'" t-if="state.images.length || props.design.gallery"><i class="fa fa-picture-o" aria-hidden="true"/><span>Edit images</span><i class="fa fa-chevron-down" aria-hidden="true"/></button>
+                    <div t-if="state.imagesOpen" class="ab-editor-section-focus__images">
+                        <div t-foreach="state.images" t-as="image" t-key="image.key" t-att-data-image-key="image.key">
+                            <span class="ab-editor-section-focus__image-status"><t t-if="image.added">New image</t><t t-else="">Current image</t></span>
+                            <button type="button" class="ab-editor-section-focus__image-preview" t-att-aria-label="image.alt || imageLabel + ' ' + (image_index + 1)" t-att-aria-pressed="state.activeImage === image.key ? 'true' : 'false'" t-att-disabled="state.saving || state.imageBusy" t-on-click="() => this.selectImage(image.key)"><img t-att-src="image.src" t-att-alt="image.alt"/></button>
+                            <label t-if="props.design.gallery" class="ab-editor-section-focus__image-name"><span>Image name</span><input type="text" dir="auto" maxlength="512" t-att-value="image.alt" t-att-disabled="state.saving || state.imageBusy" t-on-input="(ev) => this.renameImage(image.key, ev)" t-on-compositionend="(ev) => this.renameImage(image.key, ev)"/></label>
+                            <span t-else="" t-esc="image.alt || imageLabel + ' ' + (image_index + 1)"/>
+                            <div class="ab-editor-section-focus__image-actions">
+                                <button type="button" t-att-disabled="state.saving || state.imageBusy" t-on-click="() => this.replaceImage(image.key)">Replace image</button>
+                                <button t-if="props.design.gallery" type="button" t-att-disabled="state.saving || state.imageBusy" t-on-click="() => this.removeImage(image.key)">Remove image</button>
+                            </div>
+                        </div>
+
+                    </div>
+                        <div t-if="props.design.gallery &amp;&amp; state.imagesOpen" class="ab-editor-section-focus__image-add">
+                            <button type="button" t-att-disabled="state.saving || state.imageBusy || state.images.length &gt;= props.design.gallery.limit" t-on-click="addImage"><i class="fa fa-plus" aria-hidden="true"/> Add image</button>
+                            <small>You can add up to 24 images.</small>
+                        </div>
+                    <button type="button" class="ab-editor-section-focus__action" t-on-click="() => this.state.sizeOpen = !this.state.sizeOpen" t-att-aria-expanded="state.sizeOpen ? 'true' : 'false'"><i class="fa fa-arrows-alt" aria-hidden="true"/><span>Section size</span><i class="fa fa-chevron-down" aria-hidden="true"/></button>
+                    <div t-if="state.sizeOpen" class="ab-editor-section-focus__size-fields">
+                        <label>Section width (%)<input type="number" min="1" max="100" step="1" t-att-value="state.sizeInputs.sectionWidth" t-att-aria-invalid="sizeInputInvalid('sectionWidth') ? 'true' : 'false'" t-att-disabled="state.saving || state.imageBusy" t-on-input="(ev) => this.editSizeInput('sectionWidth', ev)" t-on-compositionend="(ev) => this.editSizeInput('sectionWidth', ev)"/><small t-if="sizeInputInvalid('sectionWidth')" class="ab-editor-section-focus__size-error">Use a whole number from 1 to 100.</small></label>
+                        <label>Section height (px)<input type="number" min="0" max="1600" step="1" t-att-value="state.sizeInputs.sectionHeight" t-att-aria-invalid="sizeInputInvalid('sectionHeight') ? 'true' : 'false'" t-att-disabled="state.saving || state.imageBusy" t-on-input="(ev) => this.editSizeInput('sectionHeight', ev)" t-on-compositionend="(ev) => this.editSizeInput('sectionHeight', ev)"/><small>Use 0 for automatic height.</small><small t-if="sizeInputInvalid('sectionHeight')" class="ab-editor-section-focus__size-error">Use a whole number from 0 to 1600.</small></label>
+                        <button type="button" t-att-disabled="state.saving || state.imageBusy" t-on-click="resetSize">Reset size</button>
+                    </div>
+                </t>
+                <label t-if="props.text" class="ab-editor-section-focus__text"><span>Text</span><textarea t-ref="text" rows="3" maxlength="4000" dir="auto" t-att-value="state.text" t-att-disabled="state.saving" t-on-input="editText" t-on-compositionend="editText"/></label>
+                <label t-if="props.text" class="ab-editor-section-focus__text"><span><i class="fa fa-link" aria-hidden="true"/> Hyperlink</span><input type="text" inputmode="url" dir="ltr" maxlength="2048" t-att-value="state.href" t-att-disabled="state.saving" t-att-aria-invalid="linkError ? 'true' : 'false'" t-att-aria-describedby="linkError ? 'ab-editor-focus-link-error' : undefined" t-on-input="editLink" t-on-compositionend="editLink"/><small>Leave empty to remove the link.</small><small t-if="linkError" id="ab-editor-focus-link-error" class="text-danger" role="alert" t-esc="linkError"/></label>
+                <div t-if="state.picker" class="ab-editor-section-focus__picker">
+                    <div t-if="!props.text &amp;&amp; !props.icon" class="ab-editor-section-focus__label" t-esc="props.label"/>
+                    <label t-if="props.text" class="ab-editor-section-focus__font"><span>Font family</span><select t-att-value="state.font" t-on-change="selectFont" t-att-disabled="state.saving"><option t-foreach="fonts" t-as="font" t-key="font[0]" t-att-value="font[0]" t-att-selected="state.font === font[0]" t-esc="font[1]"/></select></label>
+                    <div t-if="props.text" class="ab-editor-section-focus__label">Text color</div>
+                    <div class="o_force_ltr"><CustomColorPicker selectedColor="state.color" noTransparency="true" onColorPreview.bind="selectColor" onColorSelect.bind="selectColor"/></div>
+                </div>
+                <div t-if="state.picker || props.text || props.icon || props.design" class="ab-editor-section-focus__actions">
+                    <button type="button" class="btn btn-primary" t-att-disabled="!state.changed || state.saving || state.imageBusy || linkError || invalidSizeInputs" t-on-click="apply"><t t-if="props.text || props.icon || props.design">Apply changes</t><t t-else="">Apply color</t></button>
+                    <button type="button" class="btn btn-secondary" t-att-disabled="state.saving" t-on-click="props.close">Cancel</button>
+                </div>
+            </div>
+        </Dialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.AddSectionIcon">
+        <Dialog title="title" size="'lg'" contentClass="'ab-section-library-dialog ab-editor-add-icon-dialog'">
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <div class="ab-editor-add-icon-grid">
+                <button t-foreach="state.icons" t-as="icon" t-key="icon.key" type="button" t-att-title="labels[icon.key]" t-att-aria-label="labels[icon.key]" t-att-disabled="state.busy" t-on-click="() => this.choose(icon.key)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path t-att-d="icon.path"/></svg>
+                </button>
+            </div>
+            <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Cancel</button></t>
+        </Dialog>
+    </t>
+</templates>

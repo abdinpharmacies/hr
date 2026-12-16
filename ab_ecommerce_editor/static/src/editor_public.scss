@@ -40,6 +40,8 @@
     a:focus-visible { outline: 3px solid #315bea; outline-offset: 4px; }
 }
 #wrap.ab-editor-public .ab-editor-public__button { color: #fff; }
+.ab-editor-homepage .ab-editor-section-background { background: var(--ae-section-background); }
+.ab-editor-homepage .ab-editor-section-background > section { background: var(--ae-section-background) !important; }
 @media (min-width: 601px) { :is(.ab-editor-public, .ab-editor-homepage) .ae-visibility-mobile { display: none; } }
 @media (max-width: 600px) {
     .ab-editor-public { padding: 30px 16px 50px; }
@@ -47,3 +49,63 @@
     .ab-editor-public__block { font-size: var(--ae-mobile-size, inherit) !important; }
 }
 @media (prefers-reduced-motion: reduce) { .ab-editor-public * { transition: none !important; } }
+
+.ae-section-resized { width: var(--ae-section-width, 100%) !important; max-width: 100%; margin-inline: auto; }
+.ae-section-resized-height { height: var(--ae-section-height) !important; min-height: 0 !important; overflow: auto; }
+.ae-section-resized-height :is(.carousel, .carousel-inner, .carousel-item) { height: 100% !important; min-height: 0 !important; aspect-ratio: auto !important; }
+
+.ae-carousel-empty > .carousel-inner { height: 0 !important; min-height: 0 !important; aspect-ratio: auto !important; }
+.ae-carousel-preview-empty > .carousel-inner { height: 120px !important; }
+.ae-carousel-empty-message { display: grid; place-items: center; min-height: 120px; padding: 16px; color: #56647d; background: #f1f4fa; text-align: center; }
+
+.ae-carousel-background :is(.carousel-inner, .carousel-item) { background-color: var(--ae-carousel-background) !important; background-image: none !important; }
+
+.ae-section-full-background > .ab-editor-section-background { --ae-section-background: inherit !important; background-color: var(--ae-section-background) !important; }
+
+[data-ae-section-layout="cards"] {
+    padding: 16px;
+    border: 1px solid #dbe4e0;
+    border-radius: 20px;
+    overflow: hidden;
+    :is(.row, .ab-storefront-category-grid, .ab-storefront-feedback-metrics, .ab-storefront-testimonial-rail, #o_wsale_products_grid) {
+        display: grid !important;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: 20px !important;
+        margin-inline: 0 !important;
+    }
+    :is(.row, .ab-storefront-category-grid, .ab-storefront-feedback-metrics, .ab-storefront-testimonial-rail, #o_wsale_products_grid) > * {
+        width: auto !important;
+        max-width: none !important;
+        min-width: 0;
+        flex: initial !important;
+        grid-column: auto !important;
+        grid-row: auto !important;
+    }
+    .ab-storefront-service-item { border: 1px solid #dbe4e0; border-radius: 16px; padding: 20px; height: 100%; }
+}
+[data-ae-section-layout="stacked"] {
+    :is(.row, .ab-storefront-category-grid, .ab-storefront-feedback-metrics, .ab-storefront-testimonial-rail, #o_wsale_products_grid) {
+        display: grid !important;
+        grid-template-columns: minmax(0, 1fr) !important;
+        gap: 16px !important;
+        margin-inline: 0 !important;
+    }
+    :is(.row, .ab-storefront-category-grid, .ab-storefront-feedback-metrics, .ab-storefront-testimonial-rail, #o_wsale_products_grid) > * {
+        width: 100% !important;
+        max-width: none !important;
+        min-width: 0;
+        flex: initial !important;
+        grid-column: auto !important;
+        grid-row: auto !important;
+    }
+    .carousel-inner { display: grid; gap: 16px; }
+    .carousel-item { display: block !important; float: none; width: 100%; margin: 0; transform: none !important; }
+    :is(.carousel-control-prev, .carousel-control-next, .carousel-indicators) { display: none !important; }
+    .ab-storefront-service-item { justify-content: flex-start; padding: 20px; }
+}
+@media (max-width: 575px) {
+    [data-ae-section-layout="cards"] :is(.row, .ab-storefront-category-grid, .ab-storefront-feedback-metrics, .ab-storefront-testimonial-rail, #o_wsale_products_grid) { grid-template-columns: minmax(0, 1fr) !important; }
+}
+
+.ab-editor-added-icons { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 16px 24px; width: 100%; max-width: 1200px; margin-inline: auto; box-sizing: border-box; }
+.ab-editor-added-icons svg { display: block; flex: 0 0 32px; width: 32px; height: 32px; }

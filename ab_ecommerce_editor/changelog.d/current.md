@@ -221,24 +221,97 @@ Files changed:
 - `static/src/site_map.xml`
 - `views/homepage.xml`
 
-## Current changes before commit:
+## Recent cleanup commit
 
-- Unify template, page and article library cards with lazy, isolated draft previews and content-specific labels.
-- Add three-dot rename/delete actions with confirmation and a red notification offering Restore for ten seconds.
-- Rename documents through the token-checked draft workflow and retain published snapshots; explicitly warn before archiving published content.
-- Archive templates from new selections while keeping their existing English/Arabic references, previews, editing and publishing available across reloads.
-- Preserve normal ORM permissions and company/website isolation, and translate all new UI strings in both Arabic catalogs.
+Commit: 8eaf5c206f8cdd1061beb35ea915bc1587668639
+Author: Mohamed Fawzy
+Date: 2026-11-30
+Subject: ab_ecommerce_editor/LINT: trim trailing blank lines in component design helpers
+
+- Remove surplus blank lines from the component design helper.
 
 Files changed:
 
+- `models/component_design.py`
+- `changelog.d/current.md`
+
+## a499662d
+
+Author: Mohamed Fawzy
+Date: 2026-12-16
+Original commit subject: ab_ecommerce_editor/IMP: add library previews and recoverable content actions
+
+- Add isolated template/page/article previews and three-dot rename/archive actions with temporary restoration.
+- Preserve linked uses of archived templates and normal document publishing permissions.
+
+Files changed:
+
+- `__manifest__.py`, `controllers/editor_content.py`, `models/editor_document.py`
+- `static/src/editor_workspace.js`, `static/src/editor_workspace.xml`, `static/src/editor_workspace.scss`, `static/src/template_preview.js`
+- `views/editor_templates.xml`, `i18n/ar.po`, `i18n/ar_001.po`, `changelog.d/current.md`
+
+## Current changes before commit:
+
+- Add a module-scoped storefront section authoring workspace with layouts, product sections, backgrounds, image galleries, icons, rich text and live previews. Keep its validators, versioned JSON schema, rendering, builder history and editor controls together.
+- Keep bilingual text/layout choices synchronized while preserving draft/published separation, company/website permissions, and stable content references.
+- Add named homepage copies, independent per-user working-theme selection, protected publisher-only Set as default, preview/rename controls and immutable released snapshots. Preserve the Standard storefront and existing palette rendering.
+- Preserve canvas focus/scroll and layer previews during editing, drag/drop and section settings; retain RTL, responsive layouts and reduced-motion behavior.
+- Style editor notifications consistently and maintain English source strings plus both Arabic catalogs.
+- Keep validation scripts, test fixtures and generated evidence outside the runtime addon and this commit.
+
+Files changed:
+
+- `README.md`
 - `__manifest__.py`
+- `changelog.d/current.md`
 - `controllers/editor_content.py`
 - `i18n/ar.po`
 - `i18n/ar_001.po`
+- `models/__init__.py`
 - `models/editor_document.py`
+- `models/editor_layout.py`
+- `models/homepage.py`
+- `models/homepage_content.py`
+- `models/native_sections.py`
+- `models/site_map.py`
+- `models/site_page_render.py`
+- `models/website_section.py`
+- `static/schema/content-v1.json`
+- `static/src/component_design.scss`
+- `static/src/editor_public.scss`
 - `static/src/editor_workspace.js`
 - `static/src/editor_workspace.scss`
 - `static/src/editor_workspace.xml`
+- `static/src/inline_text.js`
+- `static/src/native_page_parts.js`
+- `static/src/section_builder.js`
+- `static/src/section_builder.xml`
 - `static/src/template_preview.js`
 - `views/editor_templates.xml`
-- `changelog.d/current.md`
+- `views/homepage.xml`
+- `models/card_text.py`
+- `models/native_image.py`
+- `models/product_section.py`
+- `models/rich_text.py`
+- `models/section_background.py`
+- `models/section_gallery.py`
+- `models/section_icon.py`
+- `models/themes.py`
+- `static/src/bilingual_design.js`
+- `static/src/icon_catalog.json`
+- `static/src/notifications.js`
+- `static/src/product_section.scss`
+- `static/src/rich_text.js`
+- `static/src/section_focus.js`
+- `static/src/section_focus.scss`
+- `static/src/section_focus.xml`
+- `static/src/section_icon.js`
+- `static/src/section_library.js`
+- `static/src/section_library.scss`
+- `static/src/section_library.xml`
+- `static/src/theme_public.scss`
+- `static/src/themes.js`
+- `static/src/themes.json`
+- `static/src/themes.scss`
+- `static/src/themes.xml`
+- `views/product_section.xml`

@@ -70,6 +70,9 @@
           },
           {
             "$ref": "#/$defs/unsupported"
+          },
+          {
+            "$ref": "#/$defs/product_section"
           }
         ]
       }
@@ -113,6 +116,8 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "theme": {"enum": ["standard", "ocean", "violet", "sand"]},
+        "section_layout": {"enum": ["standard", "cards", "stacked"]},
         "color": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
@@ -180,6 +185,145 @@
             "desktop",
             "mobile"
           ]
+        },
+        "icons": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "pattern": "^(?:icon|added_icon)_[a-f0-9]{24}$"
+          },
+          "additionalProperties": {
+            "enum": [
+              "shield",
+              "heart",
+              "star",
+              "check",
+              "plus",
+              "clock",
+              "truck",
+              "package",
+              "gift",
+              "bag",
+              "cart",
+              "tag",
+              "wallet",
+              "card",
+              "phone",
+              "mail",
+              "message",
+              "headphones",
+              "location",
+              "home",
+              "user",
+              "users",
+              "lock",
+              "award",
+              "thumbs_up",
+              "leaf",
+              "sun",
+              "moon",
+              "globe",
+              "calendar",
+              "search",
+              "sparkles"
+            ]
+          }
+        },
+        "icon_colors": {
+          "type": "object",
+          "maxProperties": 128,
+          "propertyNames": {
+            "pattern": "^(?:icon|added_icon)_[a-f0-9]{24}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^#[a-fA-F0-9]{6}$"
+          }
+        },
+        "section_sizes": {
+          "type": "object",
+          "maxProperties": 64,
+          "patternProperties": {
+            "^bg_[a-f0-9]{24}$": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "width",
+                "height"
+              ],
+              "properties": {
+                "width": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100
+                },
+                "height": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 1600
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "background_images": {
+          "type": "object",
+          "maxProperties": 64,
+          "patternProperties": {
+            "^bg_[a-f0-9]{24}$": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          },
+          "additionalProperties": false
+        },
+        "section_images": {
+          "type": "object",
+          "maxProperties": 64,
+          "patternProperties": {
+            "^image_[a-f0-9]{24}$": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2048
+            }
+          },
+          "additionalProperties": false
+        },
+        "section_galleries": {
+          "type": "object",
+          "maxProperties": 8,
+          "patternProperties": {
+            "^gallery_[a-f0-9]{24}$": {
+              "type": "array",
+              "maxItems": 24,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "key",
+                  "src",
+                  "alt"
+                ],
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^image_[a-f0-9]{24}$"
+                  },
+                  "src": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "alt": {
+                    "type": "string",
+                    "maxLength": 512
+                  }
+                }
+              }
+            }
+          },
+          "additionalProperties": false
         }
       }
     },
@@ -230,6 +374,11 @@
         },
         "active": {
           "type": "boolean"
+        },
+        "layer_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         }
       }
     },
@@ -250,6 +399,136 @@
         },
         "fallback": {
           "type": "string"
+        },
+        "layer_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        }
+      }
+    },
+    "product_section": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "type",
+        "config"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,48}$"
+        },
+        "type": {
+          "const": "product_section"
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "layout",
+            "limit"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "best_sellers",
+                "selected",
+                "new_arrivals",
+                "offers",
+                "category"
+              ]
+            },
+            "layout": {
+              "enum": [
+                "grid",
+                "carousel",
+                "banner",
+                "banner_top",
+                "compact"
+              ]
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 24
+            },
+            "product_ids": {
+              "type": "array",
+              "maxItems": 24,
+              "uniqueItems": true,
+              "items": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "category_id": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "label": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "banner_title": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "url": {
+              "type": "string",
+              "maxLength": 2048
+            },
+            "banner_image": {
+              "type": "string",
+              "maxLength": 2048
+            }
+          }
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "style": {
+          "$ref": "#/$defs/style"
+        },
+        "design": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "product_card": {
+              "type": "object"
+            },
+            "product_list": {
+              "type": "object"
+            },
+            "carousel": {
+              "type": "object"
+            }
+          }
+        },
+        "content": {
+          "type": "object",
+          "maxProperties": 200,
+          "patternProperties": {
+            "^text_card_[a-f0-9]{64}$": {
+              "type": "string",
+              "maxLength": 4000
+            }
+          },
+          "additionalProperties": false
+        },
+        "rich_text": {
+          "type": "object"
+        },
+        "layer_name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
         }
       }
     }

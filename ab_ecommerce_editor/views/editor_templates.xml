@@ -41,9 +41,25 @@
             <body t-att-data-ae-template-id="template.id">
                 <div id="wrapwrap" t-att-class="'o_rtl' if request.env.lang.startswith('ar') else ''">
                     <main id="wrap" class="oe_structure oe_empty" t-att-style="block_style(template.design_tokens or {})">
-                        <t t-foreach="template_blocks" t-as="block" t-if="block.get('active', True)">
-                            <t t-call="ab_ecommerce_editor.site_page_block"/>
-                        </t>
+                        <section t-foreach="template_blocks" t-as="block" t-if="block.get('active', True)" class="s_text_block" data-snippet="s_text_block" t-att-style="block_style(block.get('style', {}))">
+                            <div t-att-class="'oe_structure' if block['type'] == 'website_section' else 'container'">
+                                <t t-if="block['type'] == 'product_section'" t-call="ab_ecommerce_editor.product_section"/>
+                                <t t-elif="block['type'].startswith('home_')" t-out="request.website._ab_editor_storefront_markup(block)"/>
+                                <t t-elif="block['type'] == 'website_section'" t-out="request.website._ab_editor_section_markup(block)"/>
+                                <t t-elif="block['type'] == 'hero'">
+                                    <h2 t-out="request.website._ab_editor_text_markup(block, 'title')"/>
+                                    <p t-out="request.website._ab_editor_text_markup(block, 'body')"/>
+                                    <a t-if="block.get('label')" t-att-href="block.get('rich_text', {}).get('label', {}).get('href', block.get('url') or '/') or None" t-out="request.website._ab_editor_text_markup(block, 'label', link=False)"/>
+                                </t>
+                                <h2 t-elif="block['type'] == 'heading'" t-out="request.website._ab_editor_text_markup(block, 'title')"/>
+                                <p t-elif="block['type'] == 'text'" t-out="request.website._ab_editor_text_markup(block, 'body')"/>
+                                <img t-elif="block['type'] == 'image'" t-att-src="block.get('url') or ''" t-att-alt="block.get('alt', '')" loading="eager"/>
+                                <a t-elif="block['type'] == 'button'" class="btn btn-primary" t-att-href="block.get('rich_text', {}).get('label', {}).get('href', block.get('url') or '/') or None" t-out="request.website._ab_editor_text_markup(block, 'label', link=False)"/>
+                                <hr t-elif="block['type'] == 'divider'"/>
+                                <p t-else="">Open a compatible storefront page to preview this section.</p>
+                            </div>
+                        </section>
+                        <p t-if="not template.blocks">This template has no content yet.</p>
                     </main>
                 </div>
             </body>
@@ -55,18 +71,20 @@
         </div>
     </template>
     <template id="content_block" name="Editor content block">
-        <t t-if="block['type'] == 'website_section'" t-out="request.website._ab_editor_section_markup(block)"/>
+        <t t-if="block['type'] == 'product_section'" t-call="ab_ecommerce_editor.product_section"/>
+        <t t-elif="block['type'].startswith('home_')" t-out="request.website._ab_editor_storefront_markup(block)"/>
+        <t t-elif="block['type'] == 'website_section'" t-out="request.website._ab_editor_section_markup(block)"/>
         <section t-elif="block['type'] == 'hero'" class="ab-editor-public__hero">
-            <h2 t-esc="block.get('title', '')"/>
-            <p t-esc="block.get('body', '')"/>
-            <a t-if="block.get('url')" t-att-href="block['url']" class="ab-editor-public__button" t-esc="block.get('label') or block.get('title')"/>
+            <h2 t-out="request.website._ab_editor_text_markup(block, 'title')"/>
+            <p t-out="request.website._ab_editor_text_markup(block, 'body')"/>
+            <a t-if="block.get('url')" t-att-href="block.get('rich_text', {}).get('label' if block.get('label') else 'title', {}).get('href', block['url']) or None" class="ab-editor-public__button" t-out="request.website._ab_editor_text_markup(block, 'label' if block.get('label') else 'title', link=False)"/>
         </section>
-        <h2 t-elif="block['type'] == 'heading'" t-esc="block.get('title', '')"/>
-        <p t-elif="block['type'] == 'text'" class="ab-editor-public__text" t-esc="block.get('body', '')"/>
+        <h2 t-elif="block['type'] == 'heading'" t-out="request.website._ab_editor_text_markup(block, 'title')"/>
+        <p t-elif="block['type'] == 'text'" class="ab-editor-public__text" t-out="request.website._ab_editor_text_markup(block, 'body')"/>
         <figure t-elif="block['type'] == 'image'">
             <img t-att-src="block.get('url')" t-att-alt="block.get('alt', '')" loading="lazy"/>
         </figure>
-        <a t-elif="block['type'] == 'button'" t-att-href="block.get('url') or '#'" class="ab-editor-public__button" t-esc="block.get('label', '')"/>
+        <a t-elif="block['type'] == 'button'" t-att-href="block.get('rich_text', {}).get('label', {}).get('href', block.get('url') or '#') or None" class="ab-editor-public__button" t-out="request.website._ab_editor_text_markup(block, 'label', link=False)"/>
         <hr t-elif="block['type'] == 'divider'"/>
     </template>
     <template id="public_content" name="Editor content page">

@@ -158,6 +158,9 @@ msgstr "الرجوع"
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
 msgid "Background color"
 msgstr "لون الخلفية"
 
@@ -1251,6 +1254,7 @@ msgstr "جلسة مؤقتة"
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
 msgid "Text"
 msgstr "نص"
 
@@ -1327,8 +1331,11 @@ msgid "This content link is invalid."
 msgstr "رابط المحتوى غير صالح."
 
 #. module: ab_ecommerce_editor
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+#: code:addons/ab_ecommerce_editor/models/section_background.py:0
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
 msgid "This design style is not supported."
 msgstr "نمط التصميم غير مدعوم."
 
@@ -2023,6 +2030,7 @@ msgid "To your door"
 msgstr "لحد باب البيت"
 
 #. module: ab_ecommerce_editor
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_layout__user_id
 msgid "User"
 msgstr "المستخدم"
@@ -2069,7 +2077,9 @@ msgstr "19036"
 
 #. module: ab_ecommerce_editor
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_ecommerce_editor/models/homepage.py:0
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
 msgid "Link"
 msgstr "الرابط"
 
@@ -2206,6 +2216,7 @@ msgstr "الروابط من"
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
 msgid "Loading preview..."
 msgstr "جارٍ تحميل المعاينة..."
 
@@ -2240,7 +2251,9 @@ msgstr "طلب روشتة"
 
 #. module: ab_ecommerce_editor
 #. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
 #: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
 msgid "Preview unavailable"
 msgstr "المعاينة غير متاحة"
 
@@ -2328,13 +2341,17 @@ msgstr "تعديل قسم الموقع"
 
 #. module: ab_ecommerce_editor
 #. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
 #: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
 msgid "Apply to draft"
 msgstr "تطبيق على المسودة"
 
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -2564,6 +2581,7 @@ msgstr "العناصر التالية"
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_editor.template_card_preview
 msgid "Open a compatible storefront page to preview this section."
 msgstr "افتح صفحة متجر متوافقة لمعاينة هذا الجزء."
 
@@ -2672,8 +2690,10 @@ msgid "Square"
 msgstr "مربع"
 
 #. module: ab_ecommerce_editor
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_ecommerce_editor/models/component_design.py:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
 msgid "Standard"
 msgstr "قياسي"
 
@@ -2855,6 +2875,7 @@ msgstr "إجراءات نموذج المحتوى"
 msgid "Template deleted."
 msgstr "تم حذف نموذج المحتوى."
 
+
 #. module: ab_ecommerce_editor
 #. odoo-javascript
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
@@ -2872,3 +2893,1268 @@ msgstr "تمت إعادة تسمية نموذج المحتوى."
 #: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
 msgid "Template restored."
 msgstr "تمت استعادة نموذج المحتوى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Cancel layout"
+msgstr "إلغاء التخطيط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Underline"
+msgstr "تسطير"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Highlight color"
+msgstr "لون التظليل"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Align left"
+msgstr "محاذاة لليسار"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Align center"
+msgstr "محاذاة للوسط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Align right"
+msgstr "محاذاة لليمين"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Text formatting"
+msgstr "تنسيق النص"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Close formatting toolbar"
+msgstr "إغلاق شريط التنسيق"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/rich_text.py:0
+msgid "This text formatting is invalid."
+msgstr "تنسيق النص غير صالح."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Layout properties"
+msgstr "خصائص التخطيط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Select an image, column or text to edit its properties."
+msgstr "حدد صورة أو عمودًا أو نصًا لتعديل خصائصه."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/native_image.py:0
+msgid "The image shape contains unsupported content."
+msgstr "يحتوي شكل الصورة على محتوى غير مدعوم."
+
+#. module: ab_ecommerce_editor
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_editor.template_card_preview
+msgid "This template has no content yet."
+msgstr "لا يحتوي هذا النموذج على محتوى بعد."
+
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+msgid "Page editor"
+msgstr "محرر الصفحة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "STOREFRONT SECTIONS"
+msgstr "أقسام المتجر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+msgid "Section color"
+msgstr "لون القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Apply color"
+msgstr "تطبيق اللون"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Section preview"
+msgstr "معاينة القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Text style"
+msgstr "تنسيق النص"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Original font"
+msgstr "الخط الأصلي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Apply changes"
+msgstr "تطبيق التغييرات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Card color"
+msgstr "لون البطاقة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Tablet preview"
+msgstr "معاينة الجهاز اللوحي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Hyperlink"
+msgstr "رابط تشعبي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Leave empty to remove the link."
+msgstr "اتركه فارغًا لإزالة الرابط."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Choose an icon"
+msgstr "اختر أيقونة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+msgid "Unable to load icons."
+msgstr "تعذر تحميل الأيقونات."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Shield"
+msgstr "درع"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Heart"
+msgstr "قلب"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Star"
+msgstr "نجمة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Check"
+msgstr "علامة صح"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Plus"
+msgstr "إضافة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Clock"
+msgstr "ساعة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Truck"
+msgstr "شاحنة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Package"
+msgstr "طرد"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Gift"
+msgstr "هدية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Bag"
+msgstr "حقيبة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Cart"
+msgstr "عربة التسوق"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Tag"
+msgstr "بطاقة سعر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Wallet"
+msgstr "محفظة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Card"
+msgstr "بطاقة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Phone"
+msgstr "هاتف"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Mail"
+msgstr "بريد"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Message"
+msgstr "رسالة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Headphones"
+msgstr "سماعة رأس"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Location"
+msgstr "موقع"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Home"
+msgstr "الرئيسية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Users"
+msgstr "مستخدمون"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Lock"
+msgstr "قفل"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Award"
+msgstr "جائزة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Thumbs up"
+msgstr "إعجاب"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Leaf"
+msgstr "ورقة شجر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Sun"
+msgstr "شمس"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Moon"
+msgstr "قمر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Globe"
+msgstr "كرة أرضية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Calendar"
+msgstr "تقويم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.js:0
+msgid "Sparkles"
+msgstr "بريق"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Icon color"
+msgstr "لون الأيقونة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Add section"
+msgstr "إضافة قسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Add section here"
+msgstr "إضافة قسم هنا"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Automatically ranked by sales on this website."
+msgstr "ترتيب تلقائي حسب المبيعات على هذا المتجر."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Automatically show the newest published products."
+msgstr "عرض أحدث المنتجات المنشورة تلقائيًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Back to sections"
+msgstr "العودة إلى الأقسام"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Banner and products"
+msgstr "بانر ومنتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Banner heading"
+msgstr "عنوان البانر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Banner image URL"
+msgstr "رابط صورة البانر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Category products"
+msgstr "منتجات قسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Choose a category"
+msgstr "اختر قسمًا"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Choose a category."
+msgstr "اختر قسمًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Choose at least one product."
+msgstr "اختر منتجًا واحدًا على الأقل."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Choose between 1 and 24 products."
+msgstr "اختر عددًا من 1 إلى 24 منتجًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Choose products and arrange them yourself."
+msgstr "اختر المنتجات وحدد ترتيبها بنفسك."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Choose what to display, then choose its layout."
+msgstr "اختر المحتوى الذي تريد عرضه، ثم اختر شكل عرضه."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Compact list"
+msgstr "قائمة مختصرة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Content source"
+msgstr "مصدر المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid ""
+"Copies can be edited independently. Linked sections follow their source in "
+"drafts; published versions stay fixed."
+msgstr ""
+"يمكن تعديل كل نسخة بشكل مستقل. تتبع الأقسام المرتبطة مصدرها في المسودات، "
+"وتحتفظ النسخ المنشورة بمحتواها المعتمد."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Edit section"
+msgstr "تعديل القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Find categories"
+msgstr "البحث عن الأقسام"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Find products"
+msgstr "البحث عن المنتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Insert section"
+msgstr "إدراج القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Keep linked to the saved section"
+msgstr "الإبقاء على الارتباط بالقسم المحفوظ"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Link URL"
+msgstr "عنوان الرابط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Link label"
+msgstr "نص الرابط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Live section preview"
+msgstr "معاينة مباشرة للقسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Move product down"
+msgstr "نقل المنتج لأسفل"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Move product up"
+msgstr "نقل المنتج لأعلى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "My sections"
+msgstr "أقسامي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "New arrivals"
+msgstr "وصل حديثًا"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "No matching products on this website."
+msgstr "لا توجد منتجات مطابقة في هذا المتجر."
+
+#. module: ab_ecommerce_editor
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_editor.product_section
+msgid ""
+"No matching published products. Adjust the source or choose products for "
+"this website."
+msgstr "لا توجد منتجات منشورة مطابقة. عدّل المصدر أو اختر منتجات لهذا المتجر."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid ""
+"Prices and availability use the current storefront data. Empty sections are "
+"hidden on the live page."
+msgstr ""
+"تعتمد الأسعار والتوافر على بيانات المتجر الحالية. تُخفى الأقسام الفارغة في "
+"الصفحة المنشورة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Product carousel"
+msgstr "عارض منتجات أفقي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Product grid"
+msgstr "شبكة منتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Product limit"
+msgstr "عدد المنتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Product section"
+msgstr "قسم منتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Product section preview"
+msgstr "معاينة قسم المنتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Product unavailable on this website"
+msgstr "المنتج غير متاح في هذا المتجر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Ranking uses all confirmed sales on this website."
+msgstr "يعتمد الترتيب على جميع المبيعات المؤكدة في هذا المتجر."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Ready-made sections"
+msgstr "أقسام جاهزة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Remove product"
+msgstr "إزالة المنتج"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Save a product section to reuse it here."
+msgstr "احفظ قسم منتجات لإعادة استخدامه هنا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Save to My sections"
+msgstr "حفظ في أقسامي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Saved card design"
+msgstr "تصميم بطاقة محفوظ"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Searching products..."
+msgstr "جارٍ البحث عن المنتجات..."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Section layout"
+msgstr "شكل القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Section library"
+msgstr "مكتبة الأقسام"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Section library tabs"
+msgstr "تبويبات مكتبة الأقسام"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.xml:0
+msgid "Section settings"
+msgstr "إعدادات القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+msgid "Section text must be 200 characters or fewer."
+msgstr "يجب ألا يتجاوز نص القسم 200 حرف."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Selected products"
+msgstr "منتجات مختارة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Show products from a category and its subcategories."
+msgstr "عرض منتجات قسم والأقسام الفرعية التابعة له."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Show products with active storefront offers."
+msgstr "عرض المنتجات التي عليها عروض سارية في المتجر."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+msgid "This product section is invalid."
+msgstr "قسم المنتجات غير صالح."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/product_section.py:0
+msgid "This product selection is invalid."
+msgstr "اختيار المنتجات غير صالح."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Uses the content source name"
+msgstr "يستخدم اسم مصدر المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Resize section height"
+msgstr "تغيير ارتفاع القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Resize section width"
+msgstr "تغيير عرض القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Edit images"
+msgstr "تعديل الصور"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Section size"
+msgstr "مساحة القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Section width (%)"
+msgstr "عرض القسم (%)"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Section height (px)"
+msgstr "ارتفاع القسم (بكسل)"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Use 0 for automatic height."
+msgstr "استخدم 0 للارتفاع التلقائي."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Reset size"
+msgstr "استعادة المساحة الأصلية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Current image"
+msgstr "الصورة الحالية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "New image"
+msgstr "صورة جديدة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Replace image"
+msgstr "استبدال الصورة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Remove image"
+msgstr "إزالة الصورة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Add image"
+msgstr "إضافة صورة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "You can add up to 24 images."
+msgstr "يمكنك إضافة حتى 24 صورة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_builder.js:0
+msgid "No images. Add an image to this carousel."
+msgstr "لا توجد صور. أضف صورة إلى هذا الكاروسيل."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Image name"
+msgstr "اسم الصورة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Use a whole number from 1 to 100."
+msgstr "استخدم عددًا صحيحًا من 1 إلى 100."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Use a whole number from 0 to 1600."
+msgstr "استخدم عددًا صحيحًا من 0 إلى 1600."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Uses on this page"
+msgstr "عدد الاستخدامات في هذه الصفحة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_focus.xml:0
+msgid "Background image"
+msgstr "صورة الخلفية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Rename section"
+msgstr "إعادة تسمية القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Section name"
+msgstr "اسم القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid "Enter a section name from 1 to 160 characters."
+msgstr "أدخل اسمًا للقسم من حرف واحد إلى 160 حرفًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Top banner and products"
+msgstr "بانر علوي مع المنتجات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Delete permanently"
+msgstr "حذف نهائي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid ""
+"Permanently delete this section from recently deleted? It will also be "
+"removed from undo and redo history."
+msgstr ""
+"هل تريد حذف هذا القسم نهائيًا من المحذوفة مؤخرًا؟ ستتم إزالته أيضًا من سجل "
+"التراجع والإعادة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Save to reusable blocks"
+msgstr "حفظ في الكتل القابلة لإعادة الاستخدام"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Apply to current page"
+msgstr "تطبيق على الصفحة الحالية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Original layout"
+msgstr "الشكل الأصلي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Section cards"
+msgstr "بطاقات القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.js:0
+msgid "Stacked layout"
+msgstr "ترتيب رأسي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid "Section layout preview"
+msgstr "معاينة شكل القسم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/section_library.xml:0
+msgid ""
+"Choose another layout for the same section. Your content stays in place."
+msgstr "اختر شكلًا آخر لنفس القسم مع الاحتفاظ بمحتواه."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Sections"
+msgstr "سكاشن"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Elements"
+msgstr "عناصر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Add icon"
+msgstr "إضافة أيقونة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+msgid "Select a section first."
+msgstr "اختر سكشن أولًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Themes"
+msgstr "ثيمات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Themes could not be loaded."
+msgstr "تعذر تحميل الثيمات."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "The current storefront design."
+msgstr "تصميم المتجر الحالي."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Ocean"
+msgstr "المحيط"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Clear blues and softly rounded cards."
+msgstr "درجات زرقاء نقية وبطاقات بزوايا مستديرة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Violet"
+msgstr "البنفسجي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Soft violet with generous rounded corners."
+msgstr "بنفسجي هادئ وزوايا مستديرة واسعة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Sand"
+msgstr "الرمال"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Warm neutrals with crisp corners."
+msgstr "ألوان دافئة محايدة وزوايا واضحة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid ""
+"Choose a ready-made theme for the homepage. Save and publish the draft to "
+"update the live website."
+msgstr ""
+"اختر ثيمًا جاهزًا للصفحة الرئيسية. احفظ المسودة وانشرها لتحديث الموقع "
+"الفعلي."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+msgid "This theme is not supported."
+msgstr "هذا الثيم غير مدعوم."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Homepage preview"
+msgstr "معاينة الصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/homepage.py:0
+msgid "Choose a homepage theme for this website."
+msgstr "اختر ثيمًا للصفحة الرئيسية لهذا الموقع."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/homepage.py:0
+msgid "Choose a theme name between 1 and 160 characters."
+msgstr "اختر اسمًا للثيم من حرف واحد إلى 160 حرفًا."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Create draft"
+msgstr "إنشاء مسودة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Currently editing"
+msgstr "قيد التعديل حاليًا"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Default"
+msgstr "أساسي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Default uses the published version. Unpublished edits stay private."
+msgstr ""
+"النسخة الأساسية تستخدم الإصدار المنشور. التعديلات غير المنشورة تظل خاصة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Edit draft"
+msgstr "تعديل المسودة"
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__homepage_theme_name
+msgid "Homepage Theme Name"
+msgstr "اسم ثيم الصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__homepage_theme_selection
+msgid "Homepage Theme Selection"
+msgstr "اختيار ثيم الصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Publish"
+msgstr "نشر"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/homepage.py:0
+msgid "Publish the draft before setting it as default."
+msgstr "انشر المسودة قبل تعيينها كأساسية."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Published version available"
+msgstr "يوجد إصدار منشور"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Rename theme"
+msgstr "تغيير اسم الثيم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Set as default"
+msgstr "تعيين كأساسي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid ""
+"Standard keeps the original production storefront. Edit your draft "
+"separately, publish it, then choose which version is the default."
+msgstr ""
+"قياسي يحتفظ بتصميم الموقع الأصلي. عدّل المسودة بشكل منفصل، ثم انشرها واختر "
+"النسخة الأساسية للموقع."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "The original production storefront."
+msgstr "تصميم الموقع الأصلي على البرودكشن."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Theme name"
+msgstr "اسم الثيم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Your customized homepage."
+msgstr "نسختك المعدلة من الصفحة الرئيسية."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+msgid "Add an image and a description to every image block."
+msgstr "أضف صورة ووصفًا لكل كتلة صورة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Create copy"
+msgstr "إنشاء نسخة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Edit copy"
+msgstr "تعديل النسخة"
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__homepage_default_copy_id
+msgid "Homepage Default Copy"
+msgstr "النسخة الأساسية للصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__homepage_theme_copy
+msgid "Homepage Theme Copy"
+msgstr "نسخة ثيم الصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Independent homepage copy."
+msgstr "نسخة مستقلة من الصفحة الرئيسية."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Live on website"
+msgstr "النسخة المعروضة على الموقع"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Make a copy, edit it independently, then set any version as default."
+msgstr "أنشئ نسخة وعدّلها بشكل مستقل، ثم عيّن أي نسخة كأساسية."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Saved edits go live only when you choose Set as default."
+msgstr "التعديلات المحفوظة تظهر على الموقع فقط عند اختيار تعيين كأساسي."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+msgid "Text contrast must be at least 4.5:1."
+msgstr "يجب ألا يقل تباين النص عن ‎4.5:1."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_document.py:0
+msgid "Use Set as default for homepage copies."
+msgstr "استخدم تعيين كأساسي لنسخ الصفحة الرئيسية."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_layout.py:0
+msgid "Choose the editor theme through the theme selector."
+msgstr "اختر ثيم المحرر من قائمة الثيمات."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid ""
+"Choose the theme to use in the editor and site map. Selecting a card does "
+"not open the editor."
+msgstr ""
+"اختر الثيم المستخدم في المحرر وخريطة الموقع. اختيار الكارت لا يفتح المحرر."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_layout.py:0
+msgid "Editor settings are changing. Try again."
+msgstr "يجري تغيير إعدادات المحرر. حاول مرة أخرى."
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_layout__homepage_theme_choices
+msgid "Homepage Theme Choices"
+msgstr "اختيارات ثيم الصفحة الرئيسية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Selected for editor"
+msgstr "محدد للمحرر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.js:0
+msgid ""
+"Delete \"%s\" from the content library? Existing published content will stay"
+" unchanged."
+msgstr ""
+"هل تريد حذف «%s» من مكتبة المحتوى؟ سيبقى المحتوى المنشور الحالي دون تغيير."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/editor_template.py:0
+msgid ""
+"This template is used by content. Remove it from that content before "
+"deleting it."
+msgstr "نموذج المحتوى مستخدم في محتوى آخر. أزل ارتباطه بذلك المحتوى قبل حذفه."

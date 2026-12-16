@@ -10,13 +10,19 @@ from urllib.parse import urlsplit
 from lxml import html
 from PIL import Image
 
-from odoo import _, api, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
+from .themes import THEMES
 from .website_section import clean_section
 from .native_sections import NATIVE_TYPE, source_family, validate_native_block
 from .component_design import validate_design
 from .homepage_content import homepage_sections, validate_home_content
+from .rich_text import validate_rich_text
+from .native_image import validate_shape_image
+from .section_background import validate_background_images, validate_backgrounds, validate_section_images, validate_section_sizes
+from .section_gallery import validate_section_galleries
+from .section_icon import validate_icon_colors, validate_icons
 
 
 BLOCK_TYPES = {'hero', 'heading', 'text', 'image', 'button', 'divider'}
@@ -24,7 +30,7 @@ FONTS = {'system', 'arabic', 'georgia', 'monospace'}
 ALIGNMENTS = {'start', 'center', 'end'}
 HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
-STYLE_KEYS = {'color', 'background', 'font', 'size', 'padding', 'radius', 'align', 'border_color', 'border_width', 'mobile_size', 'visibility', 'weight', 'italic'}
+STYLE_KEYS = {'theme', 'section_layout', 'background_images', 'section_galleries', 'section_sizes', 'section_images', 'icon_colors', 'icons', 'color', 'background', 'backgrounds', 'font', 'size', 'padding', 'radius', 'align', 'border_color', 'border_width', 'mobile_size', 'visibility', 'weight', 'italic'}
 TEXT_KEYS = {'title', 'body', 'label', 'alt'}
 
 
@@ -34,9 +40,28 @@ def validate_website(website):
         raise AccessError(_('Choose a website in your allowed companies.'))
 
 
-def validate_style(style):
+def validate_style(style, allow_backgrounds=False, allow_icons=False):
     if not isinstance(style, dict) or set(style) - STYLE_KEYS:
         raise ValidationError(_('This design style is not supported.'))
+    if 'theme' in style and (not isinstance(style['theme'], str) or style['theme'] not in THEMES):
+        raise ValidationError(_('This theme is not supported.'))
+    if 'icon_colors' in style:
+        if not (allow_backgrounds or allow_icons):
+            raise ValidationError(_('This design style is not supported.'))
+        validate_icon_colors(style['icon_colors'])
+    if 'icons' in style:
+        if not (allow_backgrounds or allow_icons):
+            raise ValidationError(_('This design style is not supported.'))
+        validate_icons(style['icons'])
+    if 'backgrounds' in style:
+        if not allow_backgrounds:
+            raise ValidationError(_('This design style is not supported.'))
+        validate_backgrounds(style['backgrounds'])
+    for key, validator in (('background_images', validate_background_images), ('section_sizes', validate_section_sizes), ('section_images', validate_section_images), ('section_galleries', validate_section_galleries)):
+        if key in style:
+            if not allow_backgrounds:
+                raise ValidationError(_('This design style is not supported.'))
+            validator(style[key])
     for key in ('color', 'background', 'border_color'):
         if key in style and (not isinstance(style[key], str) or not HEX_COLOR.fullmatch(style[key])):
             raise ValidationError(_('Use six-digit hex colors for content styles.'))
@@ -44,7 +69,7 @@ def validate_style(style):
         raise ValidationError(_('This font is not supported.'))
     if 'align' in style and (not isinstance(style['align'], str) or style['align'] not in ALIGNMENTS):
         raise ValidationError(_('This alignment is not supported.'))
-    for key, options in (('visibility', {'all', 'desktop', 'mobile'}), ('weight', {'normal', 'bold'})):
+    for key, options in (('section_layout', {'standard', 'cards', 'stacked'}), ('visibility', {'all', 'desktop', 'mobile'}), ('weight', {'normal', 'bold'})):
         if key in style and (not isinstance(style[key], str) or style[key] not in options):
             raise ValidationError(_('This design style is not supported.'))
     if 'italic' in style and type(style['italic']) is not bool:
@@ -82,41 +107,44 @@ def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_na
             raise ValidationError(_('A content block is invalid.'))
         if not re.fullmatch(r'[a-zA-Z0-9_-]{1,48}', block['id']) or block['id'] in seen:
             raise ValidationError(_('Each content block needs a unique identifier.'))
+        if 'layer_name' in block and (not isinstance(block['layer_name'], str) or not block['layer_name'].strip() or len(block['layer_name']) > 160):
+            raise ValidationError(_('Enter a section name from 1 to 160 characters.'))
         seen.add(block['id'])
         kind = block.get('type')
+        validate_rich_text(block)
         if kind == 'template' and allow_template:
-            if set(block) != {'id', 'type', 'template_id'} or type(block['template_id']) is not int:
+            if set(block) - {'layer_name'} != {'id', 'type', 'template_id'} or type(block['template_id']) is not int:
                 raise ValidationError(_('The reusable block reference is invalid.'))
             continue
         if kind == 'component_design':
-            if not allow_design or set(block) - {'id', 'type', 'design'}:
+            if not allow_design or set(block) - {'id', 'type', 'design', 'layer_name'}:
                 raise ValidationError(_('This component design is not supported.'))
             validate_design(block.get('design', {}))
             if len(block.get('design', {})) != 1 or any('template_id' in values for values in block['design'].values()):
                 raise ValidationError(_('This component design is not supported.'))
             continue
         if isinstance(kind, str) and NATIVE_TYPE.fullmatch(kind):
-            if not allow_native or kind in native_seen:
+            if not allow_native:
                 raise ValidationError(_('This storefront section is invalid.'))
             native_seen.add(kind)
             validate_native_block(block)
-            validate_style(block.get('style', {}))
+            validate_style(block.get('style', {}), allow_backgrounds=True)
             validate_design(block.get('design', {}))
             continue
         if kind == 'storefront_page':
-            if not allow_native or kind in native_seen or set(block) - {'id', 'type', 'content', 'style'}:
+            if not allow_native or kind in native_seen or set(block) - {'id', 'type', 'content', 'style', 'rich_text', 'layer_name'}:
                 raise ValidationError(_('This storefront section is invalid.'))
             native_seen.add(kind)
             content = block.get('content', {})
             if not isinstance(content, dict) or len(content) > 200:
                 raise ValidationError(_('This storefront section is invalid.'))
             for key, value in content.items():
-                if not isinstance(key, str) or not re.fullmatch(r'text_[a-f0-9]{64}', key) or not isinstance(value, str) or len(value) > 4000:
+                if not isinstance(key, str) or not re.fullmatch(r'text_(?:card_)?[a-f0-9]{64}', key) or not isinstance(value, str) or len(value) > 4000:
                     raise ValidationError(_('This storefront section is invalid.'))
-            validate_style(block.get('style', {}))
+            validate_style(block.get('style', {}), allow_backgrounds=True)
             continue
         if isinstance(kind, str) and kind in native_types:
-            if not allow_homepage or kind in native_seen or set(block) - {'id', 'type', 'active', 'content', 'style', 'design'}:
+            if not allow_homepage or set(block) - {'id', 'type', 'active', 'content', 'style', 'design', 'rich_text', 'layer_name'}:
                 raise ValidationError(_('This homepage section is invalid.'))
             native_seen.add(kind)
             validate_design(block.get('design', {}))
@@ -124,18 +152,22 @@ def validate_blocks(blocks, allow_template=False, allow_homepage=False, allow_na
             for key, value in block.get('content', {}).items():
                 if key.startswith('link_'):
                     validate_url(value)
-            validate_style(block.get('style', {}))
+            validate_style(block.get('style', {}), allow_backgrounds=True)
             if type(block.get('active', True)) is not bool:
                 raise ValidationError(_('This homepage section is invalid.'))
             continue
         if 'active' in block and type(block['active']) is not bool:
             raise ValidationError(_('This homepage section is invalid.'))
-        if kind == 'website_section':
-            if set(block) - {'id', 'type', 'active', 'style', 'html'} or clean_section(block.get('html')) != block['html']:
-                raise ValidationError(_('Invalid website section.'))
-            validate_style(block.get('style', {}))
+        if kind == 'product_section':
+            from .product_section import validate_product_section
+            validate_product_section(block)
             continue
-        if not isinstance(kind, str) or kind not in BLOCK_TYPES or set(block) - ({'id', 'type', 'style', 'url', 'active'} | TEXT_KEYS):
+        if kind == 'website_section':
+            if set(block) - {'id', 'type', 'active', 'style', 'html', 'layer_name'} or clean_section(block.get('html')) != block['html']:
+                raise ValidationError(_('Invalid website section.'))
+            validate_style(block.get('style', {}), allow_icons=True)
+            continue
+        if not isinstance(kind, str) or kind not in BLOCK_TYPES or set(block) - ({'id', 'type', 'style', 'url', 'active', 'rich_text', 'layer_name'} | TEXT_KEYS):
             raise ValidationError(_('This block type is not supported.'))
         validate_style(block.get('style', {}))
         for key in TEXT_KEYS:
@@ -194,28 +226,31 @@ class EditorDocument(models.Model):
         for document in self:
             if not SLUG.fullmatch(document.slug or ''):
                 raise ValidationError(_('Use lowercase letters, numbers, and hyphens for the URL.'))
-            if document.kind == 'homepage' and document.slug != 'home':
+            if document.kind == 'homepage' and document.slug != 'home' and not (document.homepage_theme_copy and document.slug.startswith('home-theme-')):
                 raise ValidationError(_('The homepage URL cannot be changed.'))
-            validate_blocks(document.blocks_en or [], allow_template=True, allow_homepage=document.kind == 'homepage', allow_native=bool(document.native_path))
-            validate_blocks(document.blocks_ar or [], allow_template=True, allow_homepage=document.kind == 'homepage', allow_native=bool(document.native_path))
+            validate_blocks(document.blocks_en or [], allow_template=True, allow_homepage=True, allow_native=bool(document.native_path))
+            validate_blocks(document.blocks_ar or [], allow_template=True, allow_homepage=True, allow_native=bool(document.native_path))
             for value in (document.design_tokens, document.web_overrides, document.flutter_overrides):
                 validate_style(value or {})
             validate_url(document.image_url or '', image=True)
 
     @api.model_create_multi
     def create(self, vals_list):
-        forbidden = {'state', 'scheduled_at', 'published_at', 'version', 'published_revision_id', 'revision_ids', 'review_revision_id', 'scheduled_by_id', 'draft_token'}
-        if any(forbidden.intersection(values) for values in vals_list):
+        forbidden = {'state', 'scheduled_at', 'published_at', 'version', 'published_revision_id', 'revision_ids', 'review_revision_id', 'scheduled_by_id', 'draft_token', 'homepage_theme_name', 'homepage_theme_selection', 'homepage_theme_copy', 'homepage_default_copy_id'}
+        if any(forbidden.intersection(values) for values in vals_list) or any('default_' + field in self.env.context for field in ('homepage_theme_name', 'homepage_theme_selection', 'homepage_theme_copy', 'homepage_default_copy_id')):
             raise AccessError(_('Publishing fields can only change through editor actions.'))
         records = super().create(vals_list)
         for website in records.website_id:
             validate_website(website)
+        homepages = records.filtered(lambda document: document.kind == 'homepage')
+        if homepages:
+            super(EditorDocument, homepages).write({'homepage_theme_selection': 'standard'})
         return records
 
     def write(self, values):
         if 'website_id' in values:
             validate_website(self.env['website'].browse(values['website_id']))
-        protected = {'state', 'scheduled_at', 'published_at', 'version', 'published_revision_id', 'revision_ids', 'review_revision_id', 'scheduled_by_id', 'draft_token'}
+        protected = {'state', 'scheduled_at', 'published_at', 'version', 'published_revision_id', 'revision_ids', 'review_revision_id', 'scheduled_by_id', 'draft_token', 'homepage_theme_name', 'homepage_theme_selection', 'homepage_theme_copy', 'homepage_default_copy_id'}
         if protected.intersection(values):
             raise AccessError(_('Publishing fields can only change through editor actions.'))
         if set(values) - {'active'}:
@@ -273,19 +308,25 @@ class EditorDocument(models.Model):
             binary = base64.b64decode(data, validate=True)
             if len(binary) > 5 * 1024 * 1024:
                 raise ValueError()
-            with Image.open(io.BytesIO(binary)) as image:
-                if image.format not in ('JPEG', 'PNG', 'WEBP') or image.width * image.height > 20_000_000:
-                    raise ValueError()
-                image.verify()
-                mimetype = Image.MIME[image.format]
+            if binary.lstrip().startswith(b'<svg'):
+                binary = validate_shape_image(binary)
+                data = base64.b64encode(binary).decode()
+                mimetype = 'image/svg+xml'
+            else:
+                with Image.open(io.BytesIO(binary)) as image:
+                    if image.format not in ('JPEG', 'PNG', 'WEBP') or image.width * image.height > 20_000_000:
+                        raise ValueError()
+                    image.verify()
+                    mimetype = Image.MIME[image.format]
         except (ValueError, OSError, binascii.Error, Image.DecompressionBombError):
             raise ValidationError(_('Choose a valid JPEG, PNG, or WebP image.')) from None
-        attachment = self.env['ir.attachment'].sudo().create({
+        attachments_sudo = self.env['ir.attachment'].with_user(SUPERUSER_ID) if mimetype == 'image/svg+xml' else self.env['ir.attachment'].sudo()
+        attachment_sudo = attachments_sudo.create({
             'name': str(filename)[:128], 'datas': data, 'mimetype': mimetype,
             'res_model': self._name, 'res_id': self.id, 'company_id': self.company_id.id,
             'public': False,
         })
-        return f'/web/image/{attachment.id}'
+        return f'/web/image/{attachment_sudo.id}'
 
     @api.model
     def prepare_website_sections(self, sources):
@@ -299,6 +340,9 @@ class EditorDocument(models.Model):
         for blocks in revision.payload['blocks'].values():
             urls.extend(block.get('url', '') for block in blocks if block['type'] == 'image')
             for block in blocks:
+                urls.extend(block.get('style', {}).get('background_images', {}).values())
+                if block['type'] == 'product_section':
+                    urls.append(block['config'].get('banner_image', ''))
                 if block['type'] == 'website_section':
                     urls.extend(html.fragment_fromstring(block['html'], create_parent=True).xpath('.//img/@src'))
         ids = [int(match.group(1)) for url in urls if (match := re.fullmatch(r'/web/image/(\d+)', url))]
@@ -320,7 +364,7 @@ class EditorDocument(models.Model):
             tokens = {**snapshot['design_tokens'], **snapshot['platform_overrides'][platform]}
             light, dark = sorted([luminance(tokens.get('color', '#172554')), luminance(tokens.get('background', '#ffffff'))], reverse=True)
             if (light + .05) / (dark + .05) < 4.5:
-                raise ValidationError(_('Text contrast must be at least 4.5:1 before review.'))
+                raise ValidationError(_('Text contrast must be at least 4.5:1.'))
             for blocks in snapshot['blocks'].values():
                 for block in blocks:
                     card = block.get('design', {}).get('product_card')
@@ -329,18 +373,25 @@ class EditorDocument(models.Model):
                         for foreground in (card.get('color', '#173c32'), card.get('accent', '#00845a')):
                             light, dark = sorted((luminance(foreground), background), reverse=True)
                             if (light + .05) / (dark + .05) < 4.5:
-                                raise ValidationError(_('Text contrast must be at least 4.5:1 before review.'))
+                                raise ValidationError(_('Text contrast must be at least 4.5:1.'))
                     if block['type'] == 'website_section':
                         section = html.fragment_fromstring(block['html'], create_parent=True)
                         if any(not img.get('src') or not (img.get('alt') or '').strip() for img in section.iter('img')):
-                            raise ValidationError(_('Add an image and a description to every image block before review.'))
+                            raise ValidationError(_('Add an image and a description to every image block.'))
                     if block['type'] == 'image' and (not block.get('url') or not block.get('alt', '').strip()):
-                        raise ValidationError(_('Add an image and a description to every image block before review.'))
+                        raise ValidationError(_('Add an image and a description to every image block.'))
                     if block['type'] in ('hero', 'heading', 'text'):
                         style = {**tokens, **block.get('style', {})}
                         light, dark = sorted([luminance(style.get('color', '#172554')), luminance(style.get('background', '#ffffff'))], reverse=True)
                         if (light + .05) / (dark + .05) < 4.5:
-                            raise ValidationError(_('Text contrast must be at least 4.5:1 before review.'))
+                            raise ValidationError(_('Text contrast must be at least 4.5:1.'))
+                        for formatting in block.get('rich_text', {}).values():
+                            for run in formatting['runs']:
+                                if not run['text'].strip():
+                                    continue
+                                light, dark = sorted([luminance(run.get('color', style.get('color', '#172554'))), luminance(run.get('background', style.get('background', '#ffffff')))], reverse=True)
+                                if (light + .05) / (dark + .05) < 4.5:
+                                    raise ValidationError(_('Text contrast must be at least 4.5:1.'))
 
     def _resolved_blocks(self, blocks):
         result = []
@@ -359,10 +410,12 @@ class EditorDocument(models.Model):
                     copy = deepcopy(item)
                     copy['id'] = hashlib.sha256(f"{block['id']}:{copy['id']}".encode()).hexdigest()[:32]
                     copy['style'] = {**(template.design_tokens or {}), **copy.get('style', {})}
+                    if block.get('layer_name'):
+                        copy['layer_name'] = block['layer_name']
                     result.append(copy)
             else:
                 result.append(deepcopy(block))
-        validate_blocks(result, allow_homepage=self.kind == 'homepage', allow_native=bool(self.native_path))
+        validate_blocks(result, allow_homepage=True, allow_native=bool(self.native_path))
         if any(NATIVE_TYPE.fullmatch(block['type']) and block.get('source') != source_family(self.native_path) for block in result):
             raise ValidationError(_('Choose sections compatible with this page.'))
         return self._resolve_component_designs(result)
@@ -415,6 +468,8 @@ class EditorDocument(models.Model):
     def action_submit_review(self):
         for document in self:
             document._require_role('editor')
+            if document.kind == 'homepage':
+                raise ValidationError(_('Use Set as default for homepage copies.'))
             if document.state not in ('draft', 'published'):
                 raise ValidationError(_('Only a draft can be submitted for review.'))
             revision = document._save_revision()
@@ -433,6 +488,8 @@ class EditorDocument(models.Model):
     def action_schedule(self, scheduled_at):
         for document in self:
             document._require_role('publisher')
+            if document.kind == 'homepage':
+                raise ValidationError(_('Use Set as default for homepage copies.'))
             if document.state != 'review' or not scheduled_at or fields.Datetime.to_datetime(scheduled_at) <= fields.Datetime.now():
                 raise ValidationError(_('Choose a future time for reviewed content.'))
             super(EditorDocument, document).write({'state': 'scheduled', 'scheduled_at': scheduled_at, 'scheduled_by_id': self.env.uid})
@@ -441,6 +498,8 @@ class EditorDocument(models.Model):
     def action_publish(self):
         for document in self:
             document._require_role('publisher')
+            if document.kind == 'homepage':
+                raise ValidationError(_('Use Set as default for homepage copies.'))
             if document.state != 'review' or not document.review_revision_id:
                 raise ValidationError(_('Submit this content for review before publishing.'))
             revision = document.review_revision_id
@@ -454,7 +513,7 @@ class EditorDocument(models.Model):
 
     @api.model
     def _publish_due(self):
-        due = self.sudo().search(fields.Domain([('state', '=', 'scheduled'), ('scheduled_at', '<=', fields.Datetime.now())]), limit=100).try_lock_for_update(allow_referencing=True)
+        due = self.sudo().search(fields.Domain([('state', '=', 'scheduled'), ('kind', '!=', 'homepage'), ('scheduled_at', '<=', fields.Datetime.now())]), limit=100).try_lock_for_update(allow_referencing=True)
         for document in due:
             revision = document.review_revision_id
             publisher = document.scheduled_by_id

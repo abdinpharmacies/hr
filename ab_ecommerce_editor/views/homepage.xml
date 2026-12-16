@@ -6,7 +6,7 @@
         </xpath>
         <xpath expr="//div[@id='wrap']" position="before">
             <t t-set="ae_home_blocks" t-value="ae_home_blocks if ae_home_blocks is not None else website._ab_editor_home_blocks()"/>
-            <t t-set="ae_home_content" t-value="{b['type']: b.get('content', {}) for b in ae_home_blocks}"/>
+            <t t-set="ae_home_content" t-value="{}"/>
         </xpath>
         <xpath expr="//div[@id='wrap']/section[hasclass('ab-storefront-hero-slider')]" position="replace">
             <t t-set="ae_home_slider" t-if="not ae_preview_section or ae_preview_section == 'home_slider'">$0</t>
@@ -326,8 +326,11 @@
             <t t-set="ae_native" t-value="{'home_slider': ae_home_slider, 'home_offers': ae_home_offers, 'home_services': ae_home_services, 'home_categories': ae_home_categories, 'home_best_sellers': ae_home_best_sellers, 'home_history': ae_home_history, 'home_feedback': ae_home_feedback, 'home_reviews': ae_home_reviews, 'home_support': ae_home_support}"/>
             <t t-foreach="ae_home_blocks" t-as="block">
                 <t t-if="block.get('active', True)">
-                    <div t-att-class="('ab-editor-public__block ' if block['type'] not in ae_native else '') + 'ae-visibility-%s' % block.get('style', {}).get('visibility', 'all')" t-att-style="website._ab_editor_block_style(block.get('style', {})) + ';' + website._ab_editor_component_style(block)" t-att-data-ae-product-card="block.get('design', {}).get('product_card', {}).get('variant', 'standard') if 'product_card' in block.get('design', {}) else None" t-att-data-ae-product-list="block.get('design', {}).get('product_list', {}).get('variant', 'grid') if 'product_list' in block.get('design', {}) else None" t-att-data-ae-carousel="block.get('design', {}).get('carousel', {}).get('variant', 'standard') if 'carousel' in block.get('design', {}) else None" t-att-data-ae-carousel-arrows="'0' if block.get('design', {}).get('carousel', {}).get('arrows') is False else None" t-att-data-ae-carousel-dots="'0' if block.get('design', {}).get('carousel', {}).get('dots') is False else None">
-                        <t t-if="block['type'] in ae_native" t-out="ae_native[block['type']]"/>
+                    <div t-att-data-ae-section-layout="block.get('style', {}).get('section_layout', 'standard')" t-att-class="('ab-editor-public__block ' if block['type'] not in ae_native else '') + 'ae-visibility-%s' % block.get('style', {}).get('visibility', 'all')" t-att-style="website._ab_editor_block_style(block.get('style', {})) + ';' + website._ab_editor_component_style(block)" t-att-data-ae-product-card="block.get('design', {}).get('product_card', {}).get('variant', 'standard') if 'product_card' in block.get('design', {}) else None" t-att-data-ae-product-list="block.get('design', {}).get('product_list', {}).get('variant', 'grid') if 'product_list' in block.get('design', {}) else None" t-att-data-ae-carousel="block.get('design', {}).get('carousel', {}).get('variant', 'standard') if 'carousel' in block.get('design', {}) else None" t-att-data-ae-carousel-arrows="'0' if block.get('design', {}).get('carousel', {}).get('arrows') is False else None" t-att-data-ae-carousel-dots="'0' if block.get('design', {}).get('carousel', {}).get('dots') is False else None">
+                        <t t-if="block['type'] in ae_native and block.get('style', {}).get('background')">
+                            <div class="ab-editor-section-background" t-att-style="'--ae-section-background:' + block['style']['background']"><t t-out="website._ab_editor_background_markup(ae_native[block['type']], block.get('style', {}).get('backgrounds'), block)"/></div>
+                        </t>
+                        <t t-elif="block['type'] in ae_native" t-out="website._ab_editor_background_markup(ae_native[block['type']], block.get('style', {}).get('backgrounds'), block)"/>
                         <t t-else="" t-call="ab_ecommerce_editor.content_block"/>
                     </div>
                 </t>

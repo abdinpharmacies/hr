@@ -14,24 +14,24 @@
                         <button type="button" class="ab_editor__layout-toggle" t-att-class="state.layersOpen ? 'is-active' : ''" t-att-title="layersToggleLabel" t-att-aria-label="layersToggleLabel" t-att-aria-pressed="state.layersOpen" aria-controls="ab-editor-trash" t-on-click="() => this.togglePanel('layers')"><span class="ab_editor__layout-icon ab_editor__layout-icon--bottom" aria-hidden="true"/></button>
                         <button type="button" class="ab_editor__layout-toggle" t-att-class="state.inspectorOpen ? 'is-active' : ''" t-att-title="inspectorToggleLabel" t-att-aria-label="inspectorToggleLabel" t-att-aria-pressed="state.inspectorOpen" aria-controls="ab-editor-inspector" t-on-click="() => this.togglePanel('inspector')"><span class="ab_editor__layout-icon ab_editor__layout-icon--end" aria-hidden="true"/></button>
                     </div>
-                    <button type="button" class="ab_editor__theme-toggle" t-att-title="themeToggleLabel" t-att-aria-label="themeToggleLabel" t-att-aria-pressed="state.darkMode" t-on-click="toggleTheme"><i t-att-class="state.darkMode ? 'fa fa-sun-o' : 'fa fa-moon-o'" aria-hidden="true"/></button>
-                    <label t-if="state.view === 'library' &amp;&amp; state.websites.length > 1" class="ab_editor__site-picker">Website<select t-att-value="state.websiteId" t-on-change="(ev) => this.state.websiteId = Number(ev.target.value)"><option t-foreach="state.websites" t-as="website" t-key="website.id" t-att-value="website.id" t-esc="website.name"/></select></label>
+                    <button type="button" class="ab_editor__theme-toggle" t-att-title="themeToggleLabel" t-att-aria-label="themeToggleLabel" t-att-aria-pressed="state.darkMode" t-on-click="toggleTheme"><svg t-if="state.darkMode" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></svg><svg t-else="" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"/></svg></button>
+                    <label t-if="state.view === 'library' &amp;&amp; state.websites.length > 1" class="ab_editor__site-picker">Website<select t-att-value="state.websiteId" t-on-change="selectWebsite"><option t-foreach="state.websites" t-as="website" t-key="website.id" t-att-value="website.id" t-esc="website.name"/></select></label>
                     <div class="ab_editor__top-actions" t-if="state.view === 'editor'">
+                        <button t-if="isHomepage" class="ab_editor__button ab_editor__button--quiet" type="button" t-att-disabled="state.busy || state.navigating || state.layoutSaving || !state.websiteId" t-on-click="openThemes"><i class="fa fa-paint-brush" aria-hidden="true"/>Themes</button>
                         <span class="ab_editor__state" t-att-class="'ab_editor__state--' + state.draft.state" t-esc="stateLabel(state.draft.state)"/>
-                        <span t-if="state.dirty" class="ab_editor__unsaved">Unsaved changes</span>
-                        <button class="ab_editor__icon-button" type="button" title="Undo" aria-label="Undo" t-att-disabled="!state.history.length" t-on-click="undo"><i class="fa fa-undo"/></button>
-                        <button class="ab_editor__icon-button" type="button" title="Redo" aria-label="Redo" t-att-disabled="!state.future.length" t-on-click="redo"><i class="fa fa-repeat"/></button>
-                        <button class="ab_editor__button ab_editor__button--quiet" type="button" t-if="!state.templateId" t-att-disabled="state.dirty" title="Save the draft before opening the storefront preview" t-on-click="previewStorefront"><i class="fa fa-eye" aria-hidden="true"/>Storefront preview</button>
+                        <span t-if="state.dirty || state.layoutDirty" class="ab_editor__unsaved">Unsaved changes</span>
+                        <button class="ab_editor__icon-button" type="button" title="Undo" aria-label="Undo" t-att-disabled="isLocked || (!state.layoutCanUndo &amp;&amp; !state.history.length)" t-on-click="undo"><i class="fa fa-undo"/></button>
+                        <button class="ab_editor__icon-button" type="button" title="Redo" aria-label="Redo" t-att-disabled="isLocked || (!state.layoutCanRedo &amp;&amp; !state.future.length)" t-on-click="redo"><i class="fa fa-repeat"/></button>
+                        <button class="ab_editor__button ab_editor__button--quiet" type="button" t-if="!state.templateId" t-att-disabled="state.dirty || state.layoutDirty" title="Save the draft before opening the storefront preview" t-on-click="previewStorefront"><i class="fa fa-eye" aria-hidden="true"/>Storefront preview</button>
                         <button class="ab_editor__button ab_editor__button--quiet" type="button" t-if="!state.templateId" t-att-disabled="!liveUrl" t-on-click="openLive"><i class="fa fa-external-link" aria-hidden="true"/>Open live page</button>
-                        <button class="ab_editor__button ab_editor__button--quiet" type="button" t-att-disabled="isLocked" t-on-click="() => this.designSection(null, null, true)"><i class="fa fa-columns" aria-hidden="true"/>Design page layout</button>
                         <div class="ab_editor__draft-actions">
-                            <button class="ab_editor__button ab_editor__button--primary" type="button" t-att-disabled="!state.dirty || isLocked" t-on-click="saveDraft"><i class="fa fa-floppy-o" aria-hidden="true"/>Save current changes</button>
+                            <button class="ab_editor__button ab_editor__button--primary" type="button" t-att-disabled="!(state.dirty || state.layoutDirty) || isLocked || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click="saveDraft"><i class="fa fa-floppy-o" aria-hidden="true"/>Save current changes</button>
                             <button class="ab_editor__button ab_editor__button--quiet ab_editor__top-back" type="button" t-on-click="backToLibrary"><i class="fa fa-arrow-left" aria-hidden="true"/>Back</button>
                         </div>
                     </div>
                 </header>
 
-                <EditorSiteMap t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" previewCache="siteMapPreviewCache" cacheScope="siteMapCacheScope" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
+                <EditorSiteMap t-key="siteMapCacheScope" t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" previewCache="siteMapPreviewCache" cacheScope="siteMapCacheScope" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
 
                 <div t-if="state.view === 'library'" class="ab_editor__library" t-key="'library'">
                     <div class="ab_editor__library-hero">
@@ -43,6 +43,7 @@
                                 <button class="ab_editor__button ab_editor__button--primary" type="button" t-att-disabled="state.busy" t-on-click="openHomepage"><i class="fa fa-home" aria-hidden="true"/>Edit homepage</button>
                                 <button class="ab_editor__button ab_editor__button--primary" type="button" t-on-click="() => this.createDocument('page')"><i class="fa fa-plus" aria-hidden="true"/>Create page</button>
                                 <button class="ab_editor__button ab_editor__button--light" type="button" t-on-click="() => this.createDocument('blog')"><i class="fa fa-pencil" aria-hidden="true"/>Write article</button>
+                                <button class="ab_editor__button ab_editor__button--light" type="button" t-att-disabled="state.busy || state.navigating || !state.websiteId" t-on-click="openThemes"><i class="fa fa-paint-brush" aria-hidden="true"/>Themes</button>
                                 <button class="ab_editor__button ab_editor__button--light" type="button" t-att-disabled="state.navigating || !state.websiteId" t-on-click="openSiteMap"><i class="fa fa-map-o" aria-hidden="true"/>Site map</button>
                             </div>
                         </div>
@@ -101,36 +102,58 @@
 
                 <div t-elif="state.view === 'editor'" class="ab_editor__workspace" t-att-class="(state.toolsOpen ? '' : ' ab_editor__workspace--no-tools') + (state.layersOpen ? '' : ' ab_editor__workspace--no-layers') + (state.inspectorOpen ? '' : ' ab_editor__workspace--no-inspector')" t-att-style="layoutStyle" t-key="'editor'">
                     <aside id="ab-editor-tools" class="ab_editor__rail" aria-label="Editor tools" t-att-hidden="!state.toolsOpen">
-                        <button type="button" class="ab_editor__back" t-on-click="() => this.state.selectedId = null"><i class="fa fa-sliders" aria-hidden="true"/>Page settings</button>
-                        <div class="ab_editor__rail-section">
-                            <span class="ab_editor__rail-label">ADD BLOCK</span>
-                            <div class="ab_editor__block-palette">
-                                <button t-foreach="blockPalette" t-as="item" t-key="item.type" type="button" t-att-disabled="isLocked || paletteContains(item.type)" t-att-draggable="isLocked || paletteContains(item.type) ? 'false' : 'true'" t-on-dragstart="(ev) => this.onPaletteDragStart(item.type, ev)" t-on-dragend="onDragEnd" t-on-click="() => this.addBlock(item.type)"><i t-att-class="item.icon" aria-hidden="true"/><span t-esc="item.label"/><small t-if="paletteContains(item.type)">Added</small></button>
+                        <div class="ab_editor__rail-section ab_editor__rail-layers">
+                            <div class="ab_editor__layers-header"><strong>Layers</strong><span t-esc="layerBlocks.length"/></div>
+                            <div class="ab_editor__layers" t-on-dragover="onRestoreDragOver" t-on-drop="onRestoreDrop">
+                                <div t-foreach="layerBlocks" t-as="block" t-key="block.id" class="ab_editor__layer" t-att-data-motion-id="'layer-' + block.id" t-att-data-source-id="block.id" t-att-class="(state.selectedId === block.id ? 'is-selected' : '') + dragClass(block.id)" t-att-draggable="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady) ? 'false' : 'true'" t-on-dragstart="(ev) => this.onDragStart(block.id, ev)" t-on-dragover="(ev) => this.onDragOver(block.id, ev)" t-on-dragend="onDragEnd" t-on-drop="(ev) => this.onDrop(block.id, ev)">
+                                    <button type="button" class="ab_editor__layer-select" t-on-click="() => this.selectBlock(block.id)"><span t-if="block.type === 'template' &amp;&amp; block.template_id" class="ab_editor__layer-thumbnail ab_editor__layer-thumbnail--template" aria-hidden="true"><TemplatePreview t-key="block.template_id + ':' + state.language + ':' + (state.templates.find((item) => item.id === block.template_id)?.write_date || '')" templateId="block.template_id" language="state.language"/></span><span t-elif="state.layoutSession || isNativeBlock(block.type) || block.type === 'product_section'" class="ab_editor__layer-thumbnail ab_editor__layer-thumbnail--live" aria-hidden="true">
+                                        <iframe t-if="sectionThumbnail(block)" t-att-srcdoc="sectionThumbnail(block).initialHtml" t-att-style="sectionThumbnail(block).style" t-att-title="blockLabel(block.type)" sandbox="allow-same-origin" tabindex="-1" t-on-load="(ev) => this.loadSectionThumbnail(block, ev)"/>
+                                        <span class="ab_editor__template-skeleton"><span/><span/><span/><span/></span>
+                                    </span><svg t-else="" class="ab_editor__layer-thumbnail" viewBox="0 0 80 56" aria-hidden="true" focusable="false"><use t-att-href="'/ab_ecommerce_editor/static/src/img/layer-previews.svg#' + block.type"/></svg><span class="ab_editor__layer-info"><i class="fa fa-bars" aria-hidden="true"/><span class="ab_editor__layer-name" t-esc="layerBlockLabel(block)"/></span></button>
+                                    <button t-if="block.type === 'product_section' || (isNativeBlock(block.type) &amp;&amp; block.type !== 'storefront_page')" type="button" class="ab_editor__layer-settings" draggable="false" aria-label="Section settings" title="Section settings" t-att-disabled="isLocked || state.layoutMutation || state.layoutSaving || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click.stop="() => this.openSectionLibrary(block.id)"><i class="fa fa-list-ul" aria-hidden="true"/></button>
+                                    <span class="ab_editor__layer-controls">
+                                        <button type="button" class="ab_editor__layer-move" aria-label="Rename section" title="Rename section" t-att-disabled="isLocked || state.layoutMutation || state.layoutSaving || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click="() => this.renameBlock(block.id)"><i class="fa fa-pencil" aria-hidden="true"/></button>
+                                        <button t-if="!['template', 'storefront_page'].includes(block.type)" type="button" class="ab_editor__layer-move" t-att-aria-pressed="block.active !== false" aria-label="Active" t-att-title="block.active === false ? inactiveLabel : activeLabel" t-att-disabled="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click="() => this.toggleBlock(block.id)"><i t-att-class="block.active === false ? 'fa fa-eye-slash' : 'fa fa-eye'"/></button>
+                                        <button type="button" class="ab_editor__layer-move" aria-label="Move block up" t-att-disabled="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady) || block_index === 0" t-on-click="() => this.moveBlock(block.id, -1)"><i class="fa fa-chevron-up"/></button>
+                                        <button type="button" class="ab_editor__layer-move" aria-label="Move block down" t-att-disabled="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady) || block_index === layerBlocks.length - 1" t-on-click="() => this.moveBlock(block.id, 1)"><i class="fa fa-chevron-down"/></button>
+                                    </span>
+                                </div>
                             </div>
+                        </div>
+                        <div t-if="storefrontPalette.length" class="ab_editor__rail-section">
+                            <span class="ab_editor__rail-label">STOREFRONT SECTIONS</span>
+                            <span class="ab_editor__rail-sublabel">Sections</span>
+                            <div class="ab_editor__block-palette">
+                                <button t-foreach="storefrontPalette" t-as="item" t-key="item.type" type="button" t-att-disabled="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady)" t-att-draggable="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady) || productSource(item.type) || paletteContains(item.type) ? 'false' : 'true'" t-on-dragstart="(ev) => this.onPaletteDragStart(item.type, ev)" t-on-dragend="onDragEnd" t-on-dblclick="() => this.openStorefrontLayout(null, item.type)" t-on-click="() => this.openStorefrontSection(item.type)"><i t-att-class="item.icon" aria-hidden="true"/><span t-esc="item.label"/><small t-if="paletteContains(item.type)">Edit section</small></button>
+                            </div>
+                        </div>
+                        <div class="ab_editor__rail-section">
+                            <span class="ab_editor__rail-label">Elements</span>
+                            <div class="ab_editor__block-palette"><button type="button" t-att-disabled="!iconSection || isLocked || state.layoutMutation || state.layoutSaving || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click="addIconToSection"><i class="fa fa-star-o" aria-hidden="true"/><span>Add icon</span></button></div>
+                            <small t-if="iconSection" class="ab_editor__icon-target" t-esc="layerBlockLabel(iconSection)"/>
+                            <small t-else="" class="ab_editor__icon-target">Select a section first.</small>
                         </div>
                         <div t-if="state.templates.length &amp;&amp; !state.templateId" class="ab_editor__rail-section">
                             <span class="ab_editor__rail-label">REUSABLE BLOCKS</span>
-                            <button t-foreach="state.templates" t-as="template" t-key="template.id" t-if="template.active !== false &amp;&amp; template.website_id[0] === state.draft.website_id[0] &amp;&amp; (template.scope === 'global' || template.scope === state.draft.kind)" type="button" class="ab_editor__template-option" t-att-disabled="isLocked || !templateCompatible(template)" t-on-click="() => this.addTemplate(template.id)"><i class="fa fa-clone" aria-hidden="true"/><span t-esc="template.name"/><i class="fa fa-plus" aria-hidden="true"/></button>
-                        </div>
-                        <div class="ab_editor__rail-section ab_editor__rail-layers">
-                            <div class="ab_editor__layers-header"><strong>Layers</strong><span t-esc="blocks.length"/></div>
-                            <div class="ab_editor__layers" t-on-dragover="onRestoreDragOver" t-on-drop="onRestoreDrop">
-                                <div t-foreach="blocks" t-as="block" t-key="block.id" class="ab_editor__layer" t-att-data-motion-id="'layer-' + block.id" t-att-data-source-id="block.id" t-att-class="(state.selectedId === block.id ? 'is-selected' : '') + dragClass(block.id)" t-att-draggable="isLocked ? 'false' : 'true'" t-on-dragstart="(ev) => this.onDragStart(block.id, ev)" t-on-dragover="(ev) => this.onDragOver(block.id, ev)" t-on-dragend="onDragEnd" t-on-drop="(ev) => this.onDrop(block.id, ev)">
-                                    <button type="button" class="ab_editor__layer-select" t-on-click="() => this.selectBlock(block.id)"><i class="fa fa-bars" aria-hidden="true"/><span t-if="isNativeBlock(block.type)" class="ab_editor__layer-thumbnail ab_editor__layer-thumbnail--live" aria-hidden="true">
-                                        <iframe t-if="sectionThumbnail(block)" t-att-srcdoc="sectionThumbnail(block).html" t-att-style="sectionThumbnail(block).style" t-att-title="blockLabel(block.type)" sandbox="" tabindex="-1"/>
-                                        <span t-else="" class="ab_editor__thumbnail-loading"/>
-                                    </span><svg t-else="" class="ab_editor__layer-thumbnail" viewBox="0 0 80 56" aria-hidden="true" focusable="false"><use t-att-href="'/ab_ecommerce_editor/static/src/img/layer-previews.svg#' + block.type"/></svg><span class="ab_editor__layer-name" t-esc="blockLabel(block.type)"/></button>
-                                    <button t-if="!['template', 'storefront_page'].includes(block.type)" type="button" class="ab_editor__layer-move" t-att-aria-pressed="block.active !== false" aria-label="Active" t-att-title="block.active === false ? inactiveLabel : activeLabel" t-att-disabled="isLocked" t-on-click="() => this.toggleBlock(block.id)"><i t-att-class="block.active === false ? 'fa fa-eye-slash' : 'fa fa-eye'"/></button>
-                                    <button type="button" class="ab_editor__layer-move" aria-label="Move block up" t-att-disabled="isLocked || block_index === 0" t-on-click="() => this.moveBlock(block.id, -1)"><i class="fa fa-chevron-up"/></button>
-                                    <button type="button" class="ab_editor__layer-move" aria-label="Move block down" t-att-disabled="isLocked || block_index === blocks.length - 1" t-on-click="() => this.moveBlock(block.id, 1)"><i class="fa fa-chevron-down"/></button>
-                                </div>
+                            <div t-foreach="state.templates" t-as="template" t-key="template.id" t-if="template.active !== false &amp;&amp; template.website_id[0] === state.draft.website_id[0] &amp;&amp; (template.scope === 'global' || template.scope === state.draft.kind)" class="ab_editor__template-option" draggable="false">
+                                <button type="button" class="ab_editor__template-open" t-att-aria-label="template.name" title="Template preview" t-att-disabled="state.navigating || state.busy" t-on-click="() => this.previewTemplate(template.id)">
+                                    <TemplatePreview t-key="template.id + ':' + template.write_date + ':' + state.language" templateId="template.id" language="state.language"/>
+                                    <span class="ab_editor__template-option-info"><i class="fa fa-clone" aria-hidden="true"/><span class="ab_editor__template-option-name" t-esc="template.name"/><small class="ab_editor__template-usage" title="Uses on this page"><t t-esc="templateUsageCount(template)"/></small></span>
+                                </button>
+                                <button type="button" class="ab_editor__template-add" aria-label="Add section" title="Add section" t-att-disabled="isLocked || state.layoutMutation || state.layoutSaving || (state.layoutSession &amp;&amp; !state.layoutReady) || !templateCompatible(template)" t-on-click.stop="() => this.addTemplate(template.id)"><i class="fa fa-plus" aria-hidden="true"/></button>
                             </div>
                         </div>
                     </aside>
 
                     <div class="ab_editor__resize-handle ab_editor__resize-handle--tools" role="separator" tabindex="0" aria-label="Resize tools panel" aria-orientation="vertical" aria-controls="ab-editor-tools" aria-valuemin="150" aria-valuemax="500" t-att-aria-valuenow="state.toolsWidth" t-att-hidden="!state.toolsOpen" t-on-pointerdown="(ev) => this.startResize('tools', ev)" t-on-keydown="(ev) => this.onResizeKeydown('tools', ev)"/>
 
-                    <main class="ab_editor__canvas-area" t-att-class="state.canvasToolbarOpen ? '' : 'ab_editor__canvas-area--toolbar-collapsed'">
+                    <t t-if="state.layoutSession" t-component="LayoutBuilder" t-key="state.layoutKey" t-props="state.layoutSession" inspectorOpen="state.inspectorOpen &amp;&amp; !state.pageSettingsOpen" canvasToolbarOpen="state.canvasToolbarOpen" toolbarToggleLabel="canvasToolbarToggleLabel" toggleCanvasToolbar.bind="toggleCanvasToolbar" disabled="isLocked"/>
+                    <main t-elif="contentEditable" class="ab_editor__canvas-area ab_editor__native-loading" role="status">
+                        <span t-if="state.editorError" t-esc="state.editorError"/>
+                        <span t-else="">Loading editor...</span>
+                        <button t-if="state.editorError" type="button" class="ab_editor__button" t-on-click="() => this.state.editorError = ''">Retry</button>
+                    </main>
+                    <main t-else="" class="ab_editor__canvas-area" t-att-class="state.canvasToolbarOpen ? '' : 'ab_editor__canvas-area--toolbar-collapsed'">
                         <div id="ab-editor-canvas-toolbar" class="ab_editor__canvas-toolbar" t-att-aria-hidden="!state.canvasToolbarOpen">
                             <div class="ab_editor__canvas-title">
                                 <div class="ab_editor__breadcrumb"><span t-esc="kindLabel(state.draft.kind)"/><i class="fa fa-angle-right" aria-hidden="true"/><strong t-esc="state.draft.name"/></div>
@@ -139,11 +162,15 @@
                             <div class="ab_editor__canvas-preview-note"><span class="ab_editor__live-dot"/><span>Live preview of your draft. Your published page stays unchanged until you publish.</span><small t-esc="inlineTextHint"/></div>
                             <div class="ab_editor__canvas-controls">
                                 <div t-if="!state.templateId" class="ab_editor__segmented" role="group" aria-label="Preview language"><button type="button" t-att-class="state.language === 'en_US' ? 'is-active' : ''" t-att-aria-pressed="state.language === 'en_US'" t-on-click="() => this.state.language = 'en_US'">EN</button><button type="button" t-att-class="state.language === 'ar_001' ? 'is-active' : ''" t-att-aria-pressed="state.language === 'ar_001'" t-on-click="() => this.state.language = 'ar_001'">AR</button></div>
-                                <div class="ab_editor__segmented" role="group" aria-label="Preview device"><button type="button" aria-label="Desktop preview" t-att-class="state.device === 'desktop' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'desktop'" t-on-click="() => this.state.device = 'desktop'"><i class="fa fa-desktop"/></button><button type="button" aria-label="Mobile preview" t-att-class="state.device === 'mobile' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'mobile'" t-on-click="() => this.state.device = 'mobile'"><i class="fa fa-mobile"/></button></div>
+                                <div class="ab_editor__segmented ab_editor__devices" role="group" aria-label="Preview device" t-att-data-device="state.device">
+                                    <button type="button" aria-label="Desktop preview" title="Desktop preview" t-att-class="state.device === 'desktop' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'desktop' ? 'true' : 'false'" t-on-click="() => this.state.device = 'desktop'"><i class="fa fa-desktop" aria-hidden="true"/></button>
+                                    <button type="button" aria-label="Tablet preview" title="Tablet preview" t-att-class="state.device === 'tablet' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'tablet' ? 'true' : 'false'" t-on-click="() => this.state.device = 'tablet'"><i class="fa fa-tablet" aria-hidden="true"/></button>
+                                    <button type="button" aria-label="Mobile preview" title="Mobile preview" t-att-class="state.device === 'mobile' ? 'is-active' : ''" t-att-aria-pressed="state.device === 'mobile' ? 'true' : 'false'" t-on-click="() => this.state.device = 'mobile'"><i class="fa fa-mobile" aria-hidden="true"/></button>
+                                </div>
                             </div>
                         </div>
                         <button t-if="!state.canvasToolbarOpen" type="button" class="ab_editor__canvas-toolbar-reveal" t-att-title="canvasToolbarToggleLabel" t-att-aria-label="canvasToolbarToggleLabel" aria-expanded="false" aria-controls="ab-editor-canvas-toolbar" t-on-click="toggleCanvasToolbar"><span aria-hidden="true"/><i class="fa fa-chevron-down" aria-hidden="true"/></button>
-                        <div class="ab_editor__stage" t-att-class="state.device === 'mobile' ? 'ab_editor__stage--mobile' : ''">
+                        <div class="ab_editor__stage" t-att-class="'ab_editor__stage--' + state.device">
                             <div class="ab_editor__preview-shell" t-key="state.currentId + ':' + state.templateId" t-att-dir="state.language === 'ar_001' ? 'rtl' : 'ltr'" t-att-style="previewViewportStyle">
                                 <div class="ab_editor__preview-browser"><span/><span/><span/><small t-esc="state.draft.native_path || (isHomepage ? '/' : '/editor/' + state.draft.kind + '/' + state.draft.slug)"/></div>
                                 <div class="ab_editor__preview-page" t-att-class="state.draft.native_path ? 'ab_editor__preview-page--native ab_editor__preview-page--parts' : isHomepage ? 'ab_editor__preview-page--native' : ''" t-att-style="tokenStyle" t-on-dragover="onRestoreDragOver" t-on-drop="onRestoreDrop">
@@ -155,9 +182,10 @@
                                     </div>
                                     <div role="button" tabindex="0" class="ab_editor__preview-block" t-att-data-motion-id="'canvas-' + block.id" t-att-data-source-id="block.sourceId" t-att-class="(state.selectedId === block.sourceId ? 'is-selected ' : '') + (state.armedDeleteId === block.id ? 'is-delete-armed ' : '') + 'ae-visibility-' + (block.style?.visibility || 'all') + (isNativeBlock(block.type) ? ' ab_editor__preview-block--native' : '') + (state.inlineActiveId === block.sourceId ? ' is-inline-editing' : '') + dragClass(block.sourceId)" t-att-draggable="isLocked || state.inlineActiveId === block.sourceId ? 'false' : 'true'" title="Drag to reorder" t-on-pointerdown="(ev) => this.onPreviewPointerDown(block.sourceId, block.id, ev)" t-on-pointermove="onPreviewPointerMove" t-on-pointerup="onPreviewPointerUp" t-on-pointercancel="onPreviewPointerUp" t-on-pointerleave="cancelPreviewPress" t-on-keydown="(ev) => this.onPreviewKeydown(block.sourceId, block.id, ev)" t-on-dragstart="(ev) => this.onDragStart(block.sourceId, ev)" t-on-dragover="(ev) => this.onDragOver(block.sourceId, ev)" t-on-dragend="onDragEnd" t-on-drop="(ev) => this.onDrop(block.sourceId, ev)" t-att-style="styleFor(block.style)" t-on-click="(ev) => this.onPreviewClick(block.sourceId, block.id, ev)">
                                         <span class="ab_editor__preview-block-tag" t-esc="blockLabel(block.type)"/>
-                                        <span t-if="isNativeBlock(block.type)" class="ab_editor__native-section">
+                                        <span t-if="block.type === 'product_section'" class="ab_editor__native-section"><ProductSectionPreview block="block" websiteId="state.draft.website_id[0]" language="state.language" loaded="(ev) => this.refreshNativePreview(ev, block)"/></span>
+                                        <span t-elif="isNativeBlock(block.type)" class="ab_editor__native-section">
                                             <span class="ab_editor__native-status" t-esc="block.active === false ? inactiveLabel : activeLabel"/>
-                                            <iframe t-if="!state.templateId" t-att-data-native-id="block.id" t-on-load="(ev) => this.refreshNativePreview(ev, block)" t-att-src="isPagePart(block.type) ? undefined : nativePreviewUrl(block)" t-att-srcdoc="isPagePart(block.type) ? pagePartDocument(block) : undefined" t-att-title="blockLabel(block.type)" loading="eager" tabindex="-1" sandbox="allow-same-origin"/>
+                                            <iframe t-if="!state.templateId || block.type === 'product_section'" t-att-data-native-id="block.id" t-on-load="(ev) => this.refreshNativePreview(ev, block)" t-att-src="isPagePart(block.type) ? undefined : nativePreviewUrl(block)" t-att-srcdoc="isPagePart(block.type) ? pagePartDocument(block) : undefined" t-att-title="blockLabel(block.type)" loading="eager" tabindex="-1" sandbox="allow-same-origin"/>
                                             <span t-else="" class="ab_editor__native-note">Open a compatible storefront page to preview this section.</span>
                                         </span>
                                         <iframe t-elif="block.type === 'website_section'" class="ab-editor-section-preview" sandbox="" tabindex="-1" title="Draft layout" t-att-srcdoc="sectionPreview(block.html)"/>
@@ -182,16 +210,25 @@
                             <div class="ab_editor__trash-heading"><i class="fa fa-trash-o" aria-hidden="true"/><strong>Recently deleted</strong><small>Temporary session</small><b t-esc="sessionTrash.length"/></div>
                             <div class="ab_editor__trash-body">
                                 <p t-if="!sessionTrash.length" class="ab_editor__trash-empty">No deleted blocks in this session.</p>
-                                <div t-foreach="sessionTrash" t-as="entry" t-key="entry.id" class="ab_editor__trash-item" t-att-class="state.trashDragId === entry.id ? 'is-dragging' : ''" t-att-data-trash-id="entry.id" t-att-draggable="isLocked ? 'false' : 'true'" t-on-dragstart="(ev) => this.onTrashDragStart(entry.id, ev)" t-on-dragend="onDragEnd">
-                                    <span><strong t-esc="blockLabel(entry.block.type)"/><small t-esc="trashTitle(entry)"/></span>
-                                    <button type="button" aria-label="Restore block" title="Restore block" t-att-disabled="isLocked" t-on-click="() => this.restoreDeletedBlock(entry.id)"><i class="fa fa-undo" aria-hidden="true"/></button>
+                                <div t-foreach="sessionTrash" t-as="entry" t-key="entry.id" class="ab_editor__trash-item" t-att-class="state.trashDragId === entry.id ? 'is-dragging' : ''" t-att-data-trash-id="entry.id" t-att-draggable="isLocked || state.layoutMutation || (state.layoutSession &amp;&amp; !state.layoutReady) ? 'false' : 'true'" t-on-dragstart="(ev) => this.onTrashDragStart(entry.id, ev)" t-on-dragend="onDragEnd">
+                                    <span t-if="entry.thumbnail || entry.block.html" class="ab_editor__trash-thumbnail ab_editor__layer-thumbnail--live" aria-hidden="true">
+                                        <iframe t-att-srcdoc="entry.thumbnail?.html || sectionPreview(entry.block.html)" sandbox="allow-same-origin" tabindex="-1" title="Draft layout" t-on-load="(ev) => this.loadTrashThumbnail(entry, ev)"/>
+                                        <span class="ab_editor__template-skeleton"><span/><span/><span/><span/></span>
+                                    </span>
+                                    <span t-elif="entry.block.type === 'template' &amp;&amp; entry.block.template_id" class="ab_editor__trash-thumbnail ab_editor__layer-thumbnail--template" aria-hidden="true"><TemplatePreview templateId="entry.block.template_id" language="state.language"/></span>
+                                    <svg t-else="" class="ab_editor__trash-thumbnail" viewBox="0 0 80 56" aria-hidden="true" focusable="false"><use t-att-href="'/ab_ecommerce_editor/static/src/img/layer-previews.svg#' + entry.block.type"/></svg>
+                                    <div class="ab_editor__trash-details"><strong t-esc="trashTitle(entry)"/><small t-esc="blockLabel(entry.block.type)"/></div>
+                                    <div class="ab_editor__trash-actions">
+                                        <button type="button" aria-label="Restore block" title="Restore block" t-att-disabled="isLocked || state.layoutMutation || state.layoutSaving" t-on-click.stop="() => this.restoreDeletedBlock(entry.id)"><i class="fa fa-undo" aria-hidden="true"/></button>
+                                        <button type="button" class="ab_editor__trash-delete" aria-label="Delete permanently" title="Delete permanently" t-att-disabled="isLocked || state.layoutMutation || state.layoutSaving" t-on-click.stop="() => this.permanentlyDeleteBlock(entry.id)"><i class="fa fa-trash-o" aria-hidden="true"/></button>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </section>
 
-                    <aside id="ab-editor-inspector" class="ab_editor__inspector" aria-label="Content inspector" t-att-hidden="!state.inspectorOpen">
-                        <div class="ab_editor__inspector-head"><span class="ab_editor__overline">INSPECTOR</span><h2 t-esc="inspectorTitle"/></div>
+                    <aside t-if="state.pageSettingsOpen || !contentEditable" id="ab-editor-inspector" class="ab_editor__inspector" aria-label="Content inspector" t-att-inert="state.layoutSaving || state.busy ? '' : undefined" t-att-hidden="!state.inspectorOpen">
+                        <div class="ab_editor__inspector-head"><span class="ab_editor__overline">INSPECTOR</span><h2 t-esc="inspectorTitle"/><button t-if="selectedBlock &amp;&amp; componentKinds.length" type="button" class="ab_editor__button ab_editor__button--quiet" t-on-click="() => this.state.selectedId = null">Page settings</button></div>
                         <div class="ab_editor__inspector-tabs" role="group" aria-label="Inspector sections">
                             <button type="button" t-att-class="state.inspector === 'content' ? 'is-active' : ''" t-att-aria-pressed="state.inspector === 'content'" t-on-click="() => this.state.inspector = 'content'">Content</button>
                             <button type="button" t-att-class="state.inspector === 'design' ? 'is-active' : ''" t-att-aria-pressed="state.inspector === 'design'" t-on-click="() => this.state.inspector = 'design'">Design</button>
@@ -211,12 +248,11 @@
                                 <t t-elif="selectedBlock.type === 'template'"><p>This block stays linked to its reusable source in drafts.</p><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isLocked" t-on-click="detachTemplate">Detach for this page</button></t>
                                 <t t-else="">
                                     <label t-if="selectedBlock.type !== 'storefront_page'">Active<input type="checkbox" t-att-checked="selectedBlock.active !== false" t-att-disabled="isLocked" t-on-change="() => this.toggleBlock(selectedBlock.id)"/></label>
-                                    <t t-if="isNativeBlock(selectedBlock.type)">
+                                    <t t-if="!state.layoutSession &amp;&amp; isNativeBlock(selectedBlock.type)">
                                         <p>Live products and offers keep their storefront data. Empty sections appear when content is available.</p>
                                         <p t-if="['filters', 'products'].includes(partDefinition(selectedBlock.type)?.column)">Filters and products stay together in their layout row.</p>
-                                        <label t-foreach="nativeFields" t-as="field" t-key="field.key"><span t-esc="field.label"/><input t-if="field.kind === 'url'" type="url" dir="ltr" t-att-placeholder="field.placeholder" t-att-value="selectedBlock.content?.[field.key] ?? ''" t-att-disabled="isLocked" t-on-input="(ev) => this.updateNativeContent(field.key, ev)"/><textarea t-else="" rows="2" t-att-placeholder="field.label" t-att-value="selectedBlock.content?.[field.key] ?? ''" t-att-disabled="isLocked" t-on-input="(ev) => this.updateNativeContent(field.key, ev)"/></label>
+                                        <label t-foreach="nativeFields" t-as="field" t-key="field.key"><span t-esc="field.label"/><input t-if="field.kind === 'url'" type="url" dir="ltr" t-att-placeholder="field.placeholder" t-att-value="nativeContentValue(field)" t-att-disabled="isLocked" t-on-input="(ev) => this.updateNativeContent(field.key, ev)"/><textarea t-else="" rows="2" t-att-value="nativeContentValue(field)" t-att-disabled="isLocked" t-on-input="(ev) => this.updateNativeContent(field.key, ev)"/></label>
                                     </t>
-                                    <button type="button" class="ab_editor__button ab_editor__button--primary" t-if="selectedBlock.type === 'website_section'" t-att-disabled="isLocked || state.busy" t-on-click="() => this.designSection(selectedBlock.id)">Edit website section</button>
                                     <label t-if="['hero', 'heading'].includes(selectedBlock.type)">Heading<input type="text" t-att-value="selectedBlock.title || ''" t-att-disabled="isLocked" t-on-input="(ev) => this.updateBlock('title', ev)"/></label>
                                     <label t-if="['hero', 'text'].includes(selectedBlock.type)">Body text<textarea rows="5" t-att-value="selectedBlock.body || ''" t-att-disabled="isLocked" t-on-input="(ev) => this.updateBlock('body', ev)"/></label>
                                     <label t-if="['hero', 'button'].includes(selectedBlock.type)">Button label<input type="text" t-att-value="selectedBlock.label || ''" t-att-disabled="isLocked" t-on-input="(ev) => this.updateBlock('label', ev)"/></label>
@@ -234,7 +270,7 @@
                                         </label>
                                         <button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isLocked" t-on-click="() => this.saveComponentDesign(component)">Save design</button>
                                     </fieldset>
-                                    <div class="ab_editor__block-actions"><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isLocked" t-on-click="saveReusable"><i class="fa fa-clone" aria-hidden="true"/>Save reusable</button><button type="button" class="ab_editor__button ab_editor__button--danger" t-att-disabled="isLocked || selectedBlock.type === 'storefront_page'" t-on-click="() => this.removeBlock(selectedBlock.id)"><i class="fa fa-trash-o" aria-hidden="true"/>Remove block</button></div>
+                                    <div class="ab_editor__block-actions"><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isLocked" t-on-click="saveReusable"><i class="fa fa-clone" aria-hidden="true"/>Save reusable</button><button type="button" class="ab_editor__button ab_editor__button--danger" t-att-disabled="isLocked || selectedBlock.type === 'storefront_page'" t-on-click="() => this.deleteSelectedBlock(selectedBlock.id)"><i class="fa fa-trash-o" aria-hidden="true"/>Remove block</button></div>
                                 </t>
                             </div>
                             <div t-elif="state.inspector === 'design'" class="ab_editor__panel">
@@ -264,7 +300,7 @@
                                 <div t-foreach="state.versions" t-as="version" t-key="version.id" class="ab_editor__version"><strong>Version <t t-esc="version.number"/></strong><small t-esc="version.create_date"/><button type="button" t-att-disabled="isLocked" t-on-click="() => this.restoreVersion(version.id)">Restore</button></div>
                             </div>
                         </div>
-                        <div t-if="!state.templateId" class="ab_editor__publish-panel">
+                        <div t-if="!state.templateId &amp;&amp; !isHomepage" class="ab_editor__publish-panel">
                             <div class="ab_editor__publish-heading"><i class="fa fa-shield" aria-hidden="true"/><strong>Publishing</strong></div>
                             <p>Draft changes stay in the studio until a publisher releases a version.</p>
                             <button t-if="['draft', 'published'].includes(state.draft.state)" type="button" class="ab_editor__button ab_editor__button--quiet" t-on-click="submitReview">Submit for review</button>
@@ -273,6 +309,7 @@
                             <div t-if="state.canPublish &amp;&amp; state.draft.state === 'review'" class="ab_editor__schedule"><label>Schedule publication<input type="datetime-local" t-model="state.scheduleAt"/></label><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="!state.scheduleAt" t-on-click="schedule">Schedule</button></div>
                             <button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isHomepage" t-on-click="savePageTemplate">Save as template</button><button type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isHomepage" t-on-click="duplicateDocument">Duplicate as draft</button>
                         </div>
+                        <div t-if="!state.templateId &amp;&amp; isHomepage &amp;&amp; state.canPublish" class="ab_editor__publish-panel"><button type="button" class="ab_editor__button ab_editor__button--primary" t-att-disabled="state.busy || state.layoutSaving" t-on-click="() => this.activateHomepageTheme()">Set as default</button></div>
                         <div t-if="state.templateId" class="ab_editor__publish-panel"><p>Linked draft instances follow this template. Published versions keep their approved content.</p><button type="button" class="ab_editor__button ab_editor__button--primary" t-on-click="useTemplate">Use as new page</button><button type="button" class="ab_editor__button ab_editor__button--quiet" t-on-click="duplicateDocument">Duplicate template</button></div>
                     </aside>
                     <div class="ab_editor__resize-handle ab_editor__resize-handle--inspector" role="separator" tabindex="0" aria-label="Resize inspector panel" aria-orientation="vertical" aria-controls="ab-editor-inspector" aria-valuemin="180" aria-valuemax="520" t-att-aria-valuenow="state.inspectorWidth" t-att-hidden="!state.inspectorOpen" t-on-pointerdown="(ev) => this.startResize('inspector', ev)" t-on-keydown="(ev) => this.onResizeKeydown('inspector', ev)"/>
@@ -286,5 +323,11 @@
             <span t-if="state.failed" class="ab_editor__template-preview-error"><i class="fa fa-picture-o"/>Preview unavailable</span>
             <iframe t-elif="state.html" t-att-srcdoc="state.html" sandbox="allow-same-origin" t-att-tabindex="props.expanded ? 0 : -1" t-att-title="previewTitle" t-att-style="'transform:scale(' + state.scale + ')'" t-on-load="loaded"/>
         </span>
+    </t>
+    <t t-name="ab_ecommerce_editor.ReusableTemplatePreview">
+        <Dialog title="props.name" size="'xl'" contentClass="'ab-section-library-dialog ab-reusable-preview-dialog'">
+            <TemplatePreview templateId="props.templateId" language="props.language" expanded="true"/>
+            <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-on-click="props.close">Cancel</button></t>
+        </Dialog>
     </t>
 </templates>

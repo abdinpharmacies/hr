@@ -1,5 +1,12 @@
 import { _t } from "@web/core/l10n/translation";
 
+export function nativeFieldValue(field, content, root, language) {
+    if (content?.[field.key] != null) return content[field.key];
+    const key = CSS.escape(field.key);
+    if (field.kind === "url") return root?.querySelector(`[data-ae-url="${key}"]`)?.getAttribute("href") ?? field.placeholder ?? "";
+    return root?.querySelector(`[data-ae-field="${key}"]`)?.textContent.replace(/\s+/g, " ").trim() ?? field.defaults?.[language] ?? field.label ?? "";
+}
+
 export async function loadNativePage(record, language) {
     const url = `/editor/preview/${record.id}?lang=${language}&ae_source=1&v=${encodeURIComponent(record.draft_token || "")}`;
     const response = await fetch(url, { credentials: "same-origin", cache: "no-store" });

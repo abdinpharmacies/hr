@@ -9,6 +9,9 @@ from odoo.http import request
 from .editor_document import validate_website
 from .component_design import component_attributes
 from .native_sections import NATIVE_TYPE, assemble_native, native_parts, page_root, preview_catalog
+from .rich_text import apply_text_markup
+from .section_background import apply_backgrounds
+from .card_text import card_text_fields
 
 
 def normalize_native_path(path, deal=None):
@@ -56,6 +59,7 @@ def editable_text_fields(wrap):
         )
     headings = [(key, element) for key, element in editable_headings(wrap) if not protected(element)]
     heading_nodes = {element for _, element in headings}
+    card_fields = card_text_fields(wrap)
     tree = wrap.getroottree()
     root_path = tree.getpath(wrap)
     fragments = []
@@ -68,12 +72,12 @@ def editable_text_fields(wrap):
             if parent is None or parent is wrap or not value or not value.strip() or len(value.strip()) > 4000:
                 continue
             ancestors = [parent, *parent.iterancestors()]
-            if protected(parent) or any(node in heading_nodes for node in ancestors):
+            if protected(parent) or any(node in heading_nodes or node.get('data-ae-card-text') for node in ancestors):
                 continue
             identity = tree.getpath(element)[len(root_path):] + ':' + slot + ':' + value.strip()
             key = 'text_' + hashlib.sha256(identity.encode()).hexdigest()
             fragments.append((key, element, slot, value))
-    fields = list(headings)
+    fields = list(headings) + card_fields
     for key, element, slot, value in fragments:
         node = html.Element('span', {'class': 'ab-editor-native-text'})
         node.text = value.strip()
@@ -107,18 +111,21 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
         if preview:
             element.set('data-ae-original', element.text or '')
         if native and key in native.get('content', {}):
-            element.text = native['content'][key]
+            apply_text_markup(element, native, key)
     if preview and parts:
         for part in parts:
+            apply_backgrounds(part['element'])
             part['element'].set('data-ae-native-type', part['type'])
         preview_catalog(tree, wrap, parts, document_id)
     if native is None:
         wrap.set('class', (wrap.get('class') or '') + ' ab-editor-native-layout')
         def apply_part(element, block, part):
+            element.set('data-ae-section-layout', block.get('style', {}).get('section_layout', 'standard'))
+            apply_backgrounds(element, block.get('style', {}).get('backgrounds'), block.get('style', {}).get('icons'), block.get('style', {}).get('icon_colors'), block.get('style', {}).get('section_sizes'), block.get('style', {}).get('section_images'), block.get('style', {}).get('section_galleries'), block.get('style', {}).get('background_images'))
             for node in element.iter():
                 key = node.get('data-ae-field')
                 if key and key in block.get('content', {}):
-                    node.text = block['content'][key]
+                    apply_text_markup(node, block, key)
             attributes = component_attributes(block)
             if part['column'] == 'products':
                 target = part['container']
@@ -155,6 +162,8 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
     if native and native.get('style'):
         from ..controllers.editor_content import block_style
         wrap.set('style', (wrap.get('style') or '') + ';' + block_style(native['style']))
+    if native:
+        apply_backgrounds(wrap, native.get('style', {}).get('backgrounds'), native.get('style', {}).get('icons'), native.get('style', {}).get('icon_colors'), native.get('style', {}).get('section_sizes'), native.get('style', {}).get('section_images'), native.get('style', {}).get('section_galleries'), native.get('style', {}).get('background_images'))
     if preview:
         for image in tree.xpath('//img'):
             image.set('loading', 'eager')

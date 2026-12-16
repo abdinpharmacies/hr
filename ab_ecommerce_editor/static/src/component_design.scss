@@ -1,3 +1,7 @@
+.ab-storefront-product-card[data-ae-background-kind='product_card'][style*='--ae-card-background'] {
+    .ab-storefront-product-media, .ab-storefront-product-body { background-color: var(--ae-card-background) !important; background-image: none !important; }
+}
+
 [data-ae-product-card] {
     .ab-storefront-product-card { transition: background-color 180ms ease, color 180ms ease, border-radius 180ms ease, box-shadow 200ms ease; background: var(--ae-product-card-background, #fff); color: var(--ae-product-card-color, #173c32); border-radius: var(--ae-product-card-radius, 12px); text-align: var(--ae-product-card-text-align, start); }
     .ab-storefront-product-body { padding: var(--ae-product-card-padding, 12px); min-width: 0; }

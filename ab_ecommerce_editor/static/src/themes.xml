@@ -1,0 +1,43 @@
+<templates xml:space="preserve">
+    <t t-name="ab_ecommerce_editor.ThemePicker">
+        <Dialog title="title" size="'lg'" contentClass="'ab-editor-themes'">
+            <p>Choose the theme to use in the editor and site map. Selecting a card does not open the editor.</p>
+            <p>Saved edits go live only when you choose Set as default.</p>
+            <div class="ab-editor-themes__grid">
+                <div t-foreach="themes" t-as="theme" t-key="theme.id" class="ab-editor-themes__card-shell">
+                    <button type="button" class="ab-editor-themes__card" t-att-class="state.selected === theme.id ? 'is-selected' : ''" t-att-aria-pressed="state.selected === theme.id ? 'true' : 'false'" t-att-disabled="state.busy" t-on-click="() => this.selectTheme(theme.id)">
+                        <ThemeHomepagePreview html="state.previews[theme.id] || ''" failed="!!state.failures[theme.id]"/>
+                        <strong t-esc="theme.label"/>
+                        <small t-esc="theme.hint"/>
+                        <span class="ab-editor-themes__status"><span t-if="state.info.default === theme.id">Default</span></span>
+                    </button>
+                    <span class="ab-editor-themes__markers" style="right:26px">
+                        <span t-if="state.editing === theme.id" class="ab-editor-themes__editing-marker" role="img" title="Selected for editor" aria-label="Selected for editor"><i class="fa fa-check" aria-hidden="true"/></span>
+                        <span t-if="state.info.default === theme.id" class="ab-editor-themes__home-marker" role="img" title="Live on website" aria-label="Live on website"><i class="fa fa-home" aria-hidden="true"/></span>
+                    </span>
+                    <button type="button" class="ab-editor-themes__open-preview" style="left:26px" title="Homepage preview" aria-label="Homepage preview" t-att-disabled="state.busy || !state.previews[theme.id]" t-on-click="() => this.openPreview(theme.id)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button>
+                    <button type="button" class="ab-editor-themes__rename" title="Rename theme" aria-label="Rename theme" t-att-disabled="state.busy" t-on-click="() => this.rename(theme.id)"><i class="fa fa-pencil" aria-hidden="true"/></button>
+                </div>
+            </div>
+            <p t-if="state.error" class="text-danger" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="state.busy || !canSetDefault" t-on-click="setDefault">Set as default</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="copy">Create copy</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.ThemeHomepagePreview">
+        <span class="ab-editor-themes__preview" t-ref="preview" t-att-class="(state.loaded ? 'is-loaded' : '') + (props.expanded ? ' ab-editor-themes__preview--expanded' : '')" t-att-aria-hidden="props.expanded ? undefined : 'true'">
+            <span t-if="props.failed || state.failed" class="ab-editor-themes__preview-message">Preview unavailable</span>
+            <span t-elif="!state.loaded" class="ab-editor-themes__preview-message">Loading preview...</span>
+            <iframe t-if="props.html &amp;&amp; !props.failed &amp;&amp; !state.failed" t-att-srcdoc="props.html" sandbox="allow-same-origin" t-att-tabindex="props.expanded ? 0 : -1" title="Homepage preview" t-att-style="'transform:scale(' + state.scale + ');height:' + state.height + 'px'" t-on-load="loaded"/>
+        </span>
+    </t>
+    <t t-name="ab_ecommerce_editor.HomepageThemeDialog">
+        <Dialog title="title" size="'xl'" contentClass="'ab-editor-themes'">
+            <ThemeHomepagePreview html="props.html" failed="false" expanded="true"/>
+            <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+        </Dialog>
+    </t>
+</templates>

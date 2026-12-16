@@ -1,0 +1,41 @@
+<odoo>
+    <template id="product_section" name="Reusable product section">
+        <t t-set="config" t-value="block['config']"/>
+        <t t-set="ab_catalog" t-value="website._ab_editor_product_catalog(config)"/>
+        <t t-set="section_title" t-value="config.get('title') or website._ab_editor_product_title(config['source'])"/>
+        <t t-set="product_markup">
+        <section t-if="ab_catalog['products']" t-attf-class="ab-editor-products ab-editor-products--#{config['layout']}" t-att-style="website._ab_editor_component_style(block)" t-att-data-ae-product-card="block.get('design', {}).get('product_card', {}).get('variant', 'standard')" t-att-data-ae-carousel="'standard' if config['layout'] == 'carousel' else None" t-att-aria-label="section_title">
+            <div class="container">
+                <div class="ab-editor-products__heading">
+                    <h2 t-out="section_title"/>
+                    <a t-if="config.get('url')" t-att-href="config['url']" class="ab-storefront-view-all"><t t-if="config.get('label')" t-out="config['label']"/><t t-else="">View all products</t></a>
+                </div>
+                <div class="ab-editor-products__body">
+                    <a t-if="config['layout'] in ('banner', 'banner_top')" class="ab-editor-products__banner" t-att-href="config.get('url') or '/shop'">
+                        <img t-if="config.get('banner_image')" t-att-src="config['banner_image']" t-att-alt="config.get('banner_title') or config.get('title') or ''" loading="lazy"/>
+                        <strong t-out="config.get('banner_title') or section_title"/>
+                    </a>
+                    <div class="ab-editor-products__items" t-att-data-ab-history-products="'' if config['layout'] == 'carousel' else None">
+                        <div t-foreach="ab_catalog['products']" t-as="product" class="ab-editor-products__item">
+                            <t t-call="ab_ecommerce_storefront.home_product_card"/>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+        <div t-elif="ae_product_preview" class="ab-editor-products__empty container" role="status">No matching published products. Adjust the source or choose products for this website.</div>
+        </t>
+        <t t-out="website._ab_editor_background_markup(product_markup, block.get('style', {}).get('backgrounds'), block)"/>
+    </template>
+    <template id="product_section_preview" name="Product section draft preview">
+        <html t-att-lang="request.env.lang.replace('_', '-')" t-att-dir="'rtl' if request.env.lang.startswith('ar') else 'ltr'">
+            <head>
+                <meta charset="utf-8"/>
+                <meta name="viewport" content="width=device-width, initial-scale=1"/>
+                <t t-call-assets="web.assets_frontend" t-js="false"/>
+                <style>html,body{margin:0;overflow:hidden}#wrapwrap{min-height:0}*,*::before,*::after{animation:none!important;transition:none!important}</style>
+            </head>
+            <body><div id="wrapwrap"><main id="wrap" data-ae-native-page="1" t-att-data-ae-product-id="block['id']"><t t-set="ae_product_preview" t-value="True"/><t t-call="ab_ecommerce_editor.product_section"/></main></div></body>
+        </html>
+    </template>
+</odoo>

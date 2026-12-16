@@ -1,0 +1,32 @@
+.ab-editor-themes {
+    .ab-editor-themes__markers { position: absolute; top: 26px; z-index: 2; display: flex; flex-direction: row-reverse; direction: ltr; gap: 6px; pointer-events: none; }
+    .ab-editor-themes__markers > span { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; font-size: 20px; animation: ab-editor-theme-marker-in 180ms ease both; }
+    .ab-editor-themes__editing-marker { color: #5141b2; background: #edf2ff; border: 1px solid #b9b4f0; }
+    .ab-editor-themes__home-marker { color: #08734e; background: #e8f7ef; border: 1px solid #a9dcc5; }
+    .ab-editor-themes__status { display: flex; gap: 8px; min-height: 24px; margin-top: 8px; }
+    .ab-editor-themes__status > span { padding: 2px 8px; border-radius: 8px; background: #edf2ff; color: #3154a3; font-size: 12px; }
+    .ab-editor-themes__rename { position: absolute; bottom: 18px; left: 26px; width: 44px; height: 44px; border: 1px solid #dce1ef; border-radius: 10px; color: #5141b2; background: #fff; }
+    .ab-editor-themes__rename:focus-visible { outline: 3px solid #315bea; outline-offset: 3px; }
+    .ab-editor-themes__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); justify-content: center; gap: 18px; margin-block: 20px; }
+    .ab-editor-themes__card-shell:only-child { grid-column: 1 / -1; width: 100%; max-width: 460px; justify-self: center; }
+    .ab-editor-themes__card-shell { position: relative; min-width: 0; }
+    .ab-editor-themes__card { width: 100%; padding: 16px; border: 2px solid #dce1ef; border-radius: 18px; background: #fff; color: #202844; text-align: start; transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
+    .ab-editor-themes__card:hover { transform: translateY(-3px); border-color: #8170dd; }
+    .ab-editor-themes__card.is-selected { border-color: #6354cd; box-shadow: 0 0 0 3px #6354cd20; }
+    .ab-editor-themes__card:focus-visible { outline: 3px solid #315bea; outline-offset: 4px; }
+    .ab-editor-themes__open-preview { position: absolute; top: 26px; z-index: 2; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #dce1ef; border-radius: 12px; background: #fff; color: #5141b2; box-shadow: 0 3px 10px #20284420; transition: transform 180ms ease, background-color 180ms ease; }
+    .ab-editor-themes__open-preview:hover:enabled { transform: translateY(-2px); background: #f0edff; }
+    .ab-editor-themes__open-preview:focus-visible { outline: 3px solid #315bea; outline-offset: 3px; }
+    .ab-editor-themes__open-preview:disabled { opacity: .5; }
+    .ab-editor-themes__card strong { display: flex; justify-content: space-between; align-items: center; margin-block: 12px 6px; }
+    .ab-editor-themes__card small { display: block; color: #606a82; }
+    .ab-editor-themes__preview { position: relative; display: block; width: 100%; aspect-ratio: 3 / 2; overflow: hidden; isolation: isolate; border-radius: 12px; background: var(--ae-theme-background); border: 1px solid var(--ae-theme-border); }
+    .ab-editor-themes__preview iframe { position: absolute; top: 0; left: 0; width: 1200px; height: 1000px; max-width: none; border: 0; transform-origin: top left; pointer-events: none; opacity: 0; transition: opacity 180ms ease; }
+    .ab-editor-themes__preview--expanded { height: 72vh; max-height: 850px; aspect-ratio: auto; background: #fff; }
+    .ab-editor-themes__preview--expanded iframe { pointer-events: auto; }
+    .ab-editor-themes__preview.is-loaded iframe { opacity: 1; }
+    .ab-editor-themes__preview-message { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; color: #606a82; font-size: 13px; }
+    @media (max-width: 575px) { .ab-editor-themes__grid { grid-template-columns: minmax(0, 1fr); } }
+    @media (prefers-reduced-motion: reduce) { .ab-editor-themes__card, .ab-editor-themes__preview iframe, .ab-editor-themes__open-preview { transition: none; } .ab-editor-themes__markers > span { animation: none; } .ab-editor-themes__card:hover, .ab-editor-themes__open-preview:hover:enabled { transform: none; } }
+}
+@keyframes ab-editor-theme-marker-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }

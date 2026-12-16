@@ -1,5 +1,9 @@
+from copy import deepcopy
+
+from psycopg2.errors import UniqueViolation
+
 from odoo import _, api, fields, models
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 
 class EditorLayout(models.Model):
@@ -15,6 +19,7 @@ class EditorLayout(models.Model):
     tools_width = fields.Integer(default=224)
     layers_height = fields.Integer(default=180)
     inspector_width = fields.Integer(default=290)
+    homepage_theme_choices = fields.Json(default=dict, readonly=True, copy=False)
 
     _unique_user = models.Constraint('UNIQUE(user_id)', 'Each user can have only one editor layout.')
     _valid_sizes = models.Constraint(
@@ -25,10 +30,40 @@ class EditorLayout(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            if 'homepage_theme_choices' in vals or 'default_homepage_theme_choices' in self.env.context:
+                raise AccessError(_('Choose the editor theme through the theme selector.'))
             vals['user_id'] = self.env.uid
         return super().create(vals_list)
 
     def write(self, vals):
+        if 'homepage_theme_choices' in vals:
+            raise AccessError(_('Choose the editor theme through the theme selector.'))
         if 'user_id' in vals and vals['user_id'] != self.env.uid:
             raise AccessError(_('You can only edit your own editor layout.'))
         return super().write(vals)
+
+    @api.model
+    def _homepage_theme_choice(self, website_id):
+        layout = self.search(fields.Domain('user_id', '=', self.env.uid), limit=1)
+        choices = layout.homepage_theme_choices or {}
+        return layout.id or False, choices.get(str(website_id))
+
+    @api.model
+    def _select_homepage_theme(self, website_id, document_id):
+        layout = self.search(fields.Domain('user_id', '=', self.env.uid), limit=1)
+        if not layout:
+            try:
+                with self.env.cr.savepoint():
+                    layout = self.create({})
+            except UniqueViolation:
+                layout = self.search(fields.Domain('user_id', '=', self.env.uid), limit=1)
+                if not layout:
+                    raise
+        locked = layout.try_lock_for_update(allow_referencing=True)
+        if not locked:
+            raise ValidationError(_('Editor settings are changing. Try again.'))
+        layout.invalidate_recordset(['homepage_theme_choices'])
+        choices = deepcopy(layout.homepage_theme_choices or {})
+        choices[str(website_id)] = document_id or False
+        super(EditorLayout, layout).write({'homepage_theme_choices': choices})
+        return layout.id

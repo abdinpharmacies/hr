@@ -1,0 +1,118 @@
+.ab-editor-section-builder__canvas { container: ab-editor-canvas / inline-size; }
+
+@container ab-editor-canvas (max-width: 640px) {
+    .ab-editor-section-builder--embedded .ab-editor-section-builder__toolbar {
+        grid-template-columns: minmax(0, 1fr) auto;
+        max-height: none;
+        .ab_editor__canvas-title { grid-column: 1 / -1; flex-wrap: wrap; }
+        p { grid-column: 1 / -1; grid-row: 2; }
+    }
+}
+
+.o_dialog:has(.ab-editor-section-focus) > .modal {
+    background: transparent;
+    .modal-dialog { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; margin: 0; }
+}
+
+.ab-editor-section-focus {
+    position: static;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    pointer-events: none;
+    color: #172554;
+    .modal-body { position: static; overflow: visible; }
+    &__shield { position: fixed; inset: 0; pointer-events: auto; }
+    &__backdrop { position: fixed; inset: 0; background: #0c142c66; backdrop-filter: blur(10px) saturate(.75); -webkit-backdrop-filter: blur(10px) saturate(.75); animation: ae-context-in 180ms ease both; }
+    &__outline { position: fixed; box-shadow: 0 0 0 1px #ffffff44, 0 18px 54px #0006; }
+    &__overflow { position: fixed; overflow: hidden; pointer-events: none; opacity: .46; background: #ffffff12; backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+    &__overflow iframe { display: block; border: 0; max-width: none; transform-origin: top left; pointer-events: none; background: transparent; }
+    &__menu { position: fixed; z-index: 1; width: 272px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 32px); overflow: auto; pointer-events: auto; border: 1px solid #ffffff80; border-radius: 15px; background: #f6f8fff2; box-shadow: 0 16px 48px #060c2540; backdrop-filter: blur(18px); animation: ae-context-menu 180ms cubic-bezier(.2, .8, .2, 1) both; }
+    &__action { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 12px 16px; border: 0; background: transparent; color: inherit; text-align: start; }
+    &__action > span:nth-child(2) { flex: 1; }
+    &__action:hover { background: #6b63f612; }
+    &__swatch { width: 23px; height: 23px; flex: none; border: 1px solid #17255430; border-radius: 8px; box-shadow: inset 0 0 0 2px #ffffff70; }
+    &__picker { padding: 0 16px; border-top: 1px solid #17255415; }
+    &__text { display: grid; gap: 8px; padding: 12px 16px; font-size: 12px; }
+    &__text textarea, &__text input { width: 100%; min-height: 44px; padding: 9px; border: 1px solid #a9b7d0; border-radius: 8px; background: #fff; color: #172554; font: inherit; font-size: 14px; line-height: 1.5; }
+    &__text textarea { min-height: 76px; resize: vertical; }
+    &__label { padding-block: 12px; font-size: 12px; color: #56647d; }
+    &__font { display: grid; gap: 8px; font-size: 12px; }
+    &__font select { width: 100%; min-height: 44px; padding: 8px; border: 1px solid #a9b7d0; border-radius: 8px; background: #fff; color: #172554; font: inherit; }
+    &__font option { background: inherit; color: inherit; }
+    &__actions { display: flex; gap: 8px; padding: 12px 16px 16px; }
+    &__actions button { flex: 1; min-height: 44px; border-radius: 9px; }
+    .o_colorpicker_widget { width: 238px; max-width: 100%; }
+    .o_hex_input { color: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid #7867f4; outline-offset: -3px; }
+    &--dark {
+        color: #e7efff;
+        .ab-editor-section-focus__menu { background: #223049ed; border-color: #536582; }
+        .ab-editor-section-focus__picker { border-color: #ffffff20; }
+        .ab-editor-section-focus__label { color: #bfcee6; }
+        .ab-editor-section-focus__font select { background: #192134; color: #e7efff; border-color: #60708d; color-scheme: dark; }
+        .ab-editor-section-focus__text textarea, .ab-editor-section-focus__text input { background: #192134; color: #e7efff; border-color: #60708d; color-scheme: dark; }
+    }
+}
+
+@keyframes ae-context-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ae-context-menu { from { opacity: 0; transform: translateY(5px) scale(.97); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ab-editor-section-focus__backdrop, .ab-editor-section-focus__menu { animation: none; } }
+
+.ab-editor-section-focus__icons {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    padding: 0 16px 8px;
+    button { display: grid; place-items: center; min-height: 48px; border: 1px solid #a9b7d066; border-radius: 10px; color: inherit; background: transparent; transition: background-color 180ms ease, border-color 180ms ease; }
+    button:hover, button[aria-pressed="true"] { background: #7867f426; border-color: #7867f4; }
+    svg { width: 24px; height: 24px; }
+}
+@media (prefers-reduced-motion: reduce) { .ab-editor-section-focus__icons button { transition: none; } }
+
+.ab-editor-section-focus {
+    &__size-outline { position: fixed; pointer-events: none; }
+    &__resize { position: absolute; z-index: 2; width: 44px; height: 44px; pointer-events: auto; touch-action: none; border: 0; background: transparent; }
+    &__resize::after { content: ''; position: absolute; inset: 15px; border: 2px solid #fff; border-radius: 50%; background: #00b4d8; box-shadow: 0 0 0 1px #087c9a; }
+    &__resize--height { left: calc(50% - 22px); bottom: -22px; cursor: ns-resize; }
+    &__resize--width { right: -22px; top: calc(50% - 22px); cursor: ew-resize; }
+    &__size-fields { display: grid; gap: 10px; padding: 12px 16px; }
+    &__size-fields label { display: grid; gap: 6px; font-size: 12px; }
+    &__size-fields input { width: 100%; min-height: 44px; border: 1px solid currentColor; border-radius: 8px; padding: 8px; background: transparent; color: inherit; }
+    &__size-fields button, &__images button { min-height: 44px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; }
+    &__images { display: grid; gap: 10px; padding: 12px 16px; }
+    &__images > div { display: grid; gap: 6px; }
+    &__images img { width: 100%; height: 88px; object-fit: contain; background: #ffffff22; border-radius: 8px; }
+    &__images span { font-size: 12px; overflow-wrap: anywhere; }
+}
+
+.ab-editor-section-focus__images .ab-editor-section-focus__image-preview { padding: 0; overflow: hidden; transition: border-color 180ms ease; }
+.ab-editor-section-focus__images .ab-editor-section-focus__image-preview[aria-pressed='true'] { outline: 2px solid #7867f4; outline-offset: 1px; }
+@media (prefers-reduced-motion: reduce) { .ab-editor-section-focus__image-preview { transition: none !important; } }
+
+.ab-editor-section-focus__images {
+    > [data-image-key] { animation: ae-context-in 180ms ease both; }
+    .ab-editor-section-focus__image-status { justify-self: start; padding: 3px 8px; border-radius: 6px; background: #7867f422; }
+    .ab-editor-section-focus__image-actions { display: flex; gap: 8px; }
+    .ab-editor-section-focus__image-actions button { flex: 1; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .ab-editor-section-focus__images > [data-image-key] { animation: none; } }
+
+.ab-editor-section-focus__image-add { display: grid; gap: 6px; padding: 8px 16px; }
+.ab-editor-section-focus__image-add button { min-height: 44px; border: 1px solid currentColor; border-radius: 8px; color: inherit; background: transparent; }
+.ab-editor-section-focus__image-add small { font-size: 11px; }
+
+.ab-editor-section-focus__image-name { display: grid; gap: 6px; font-size: 12px; }
+.ab-editor-section-focus__image-name input { width: 100%; min-height: 44px; padding: 8px; border: 1px solid currentColor; border-radius: 8px; color: inherit; background: transparent; }
+
+.ab-editor-section-focus__size-fields .ab-editor-section-focus__size-error { color: #b42318; }
+.ab-editor-section-focus__size-fields input[aria-invalid='true'] { border-color: #d92d20; }
+.ab-editor-section-focus--dark .ab-editor-section-focus__size-fields .ab-editor-section-focus__size-error { color: #ffb4ab; }
+
+.ab-editor-add-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); gap: 8px; }
+.ab-editor-add-icon-grid button { display: grid; place-items: center; min-height: 52px; border: 1px solid var(--ae-border); border-radius: 10px; background: var(--ae-paper); color: var(--ae-ink); transition: border-color 180ms ease, background-color 180ms ease; }
+.ab-editor-add-icon-grid button:hover { border-color: var(--ae-violet); background: var(--ae-tint); }
+.ab-editor-add-icon-grid button:focus-visible { outline: 3px solid var(--ae-violet); outline-offset: 2px; }
+.ab-editor-add-icon-grid svg { width: 28px; height: 28px; }
+@media (prefers-reduced-motion: reduce) { .ab-editor-add-icon-grid button { transition: none; } }

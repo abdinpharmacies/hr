@@ -1,0 +1,80 @@
+<templates xml:space="preserve">
+    <t t-name="ab_ecommerce_editor.StorefrontSectionLayout">
+        <Dialog title="title" size="'xl'" contentClass="'ab-section-library-dialog'">
+            <div class="ab-section-library" t-att-dir="props.direction" t-att-inert="state.busy ? '' : undefined">
+                <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+                <div class="ab-section-library__settings">
+                    <div class="ab-section-library__fields">
+                        <p class="ab-section-library__intro">Choose another layout for the same section. Your content stays in place.</p>
+                        <fieldset><legend>Section layout</legend>
+                            <div class="ab-section-library__layouts">
+                                <button t-foreach="layouts" t-as="layout" t-key="layout.value" type="button" t-att-class="state.layout === layout.value ? 'is-active' : ''" t-att-aria-pressed="state.layout === layout.value ? 'true' : 'false'" t-on-click="() => state.layout = layout.value">
+                                    <span t-esc="layout.label"/>
+                                    <span class="ab-section-library__layout-preview" aria-hidden="true"><iframe class="is-loaded ab-section-library__static-thumbnail" t-att-srcdoc="preview(layout.value)" sandbox="allow-same-origin" tabindex="-1" title="Section layout preview"/></span>
+                                </button>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="ab-section-library__preview"><span class="ab-section-library__preview-label">Live section preview</span><iframe t-att-srcdoc="preview(state.layout)" sandbox="allow-same-origin" title="Section layout preview"/></div>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="apply">Apply to current page</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.SectionLibrary">
+        <Dialog title="title" size="'xl'" contentClass="'ab-section-library-dialog'">
+            <div class="ab-section-library" t-att-inert="state.busy ? '' : undefined" t-att-dir="props.direction">
+                <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+                <div class="ab-section-library__settings">
+                    <div class="ab-section-library__fields">
+                        <label>Content source<select t-att-value="state.config.source" t-on-change="(ev) => this.update('source', ev)"><option t-foreach="presets" t-as="preset" t-key="preset.source" t-att-value="preset.source" t-att-selected="state.config.source === preset.source" t-esc="preset.label"/></select></label>
+                        <p class="ab-section-library__intro" t-esc="sourceHint"/>
+                        <p t-if="state.config.source === 'best_sellers'" class="ab-section-library__intro">Ranking uses all confirmed sales on this website.</p>
+                        <t t-if="state.config.source === 'category'"><label>Find categories<input type="search" t-on-input="searchCategories"/></label><label>Category<select t-att-value="state.config.category_id" t-on-change="(ev) => this.update('category_id', ev)"><option value="0" t-att-selected="!state.config.category_id">Choose a category</option><option t-foreach="state.categories" t-as="category" t-key="category.id" t-att-value="category.id" t-att-selected="state.config.category_id === category.id" t-esc="category.name"/></select></label></t>
+                        <t t-if="state.config.source === 'selected'">
+                            <label>Find products<input type="search" t-att-value="state.search" t-on-input="searchProducts"/></label>
+                            <span t-if="state.searching" role="status">Searching products...</span>
+                            <div class="ab-section-library__results"><button t-foreach="state.results" t-as="product" t-key="product.id" type="button" t-att-disabled="state.config.product_ids.includes(product.id) || state.config.product_ids.length >= 24" t-on-click="() => this.addProduct(product)"><span t-esc="product.name"/><i class="fa fa-plus" aria-hidden="true"/></button></div>
+                            <p t-if="state.search &amp;&amp; !state.searching &amp;&amp; !state.results.length">No matching products on this website.</p>
+                            <div class="ab-section-library__selected" aria-label="Selected products">
+                                <div t-foreach="selectedProducts" t-as="product" t-key="product.id"><span t-esc="product.name"/><button type="button" aria-label="Move product up" t-att-disabled="product_index === 0" t-on-click="() => this.moveProduct(product_index, -1)"><i class="fa fa-chevron-up"/></button><button type="button" aria-label="Move product down" t-att-disabled="product_last" t-on-click="() => this.moveProduct(product_index, 1)"><i class="fa fa-chevron-down"/></button><button type="button" aria-label="Remove product" t-on-click="() => this.removeProduct(product.id)"><i class="fa fa-times"/></button></div>
+                            </div>
+                        </t>
+                        <label>Product limit<input type="number" min="1" max="24" t-att-value="state.config.limit" t-on-change="(ev) => this.update('limit', ev)"/></label>
+                        <fieldset>
+                            <legend>Section layout</legend>
+                            <div class="ab-section-library__layouts">
+                                <button t-foreach="layouts" t-as="layout" t-key="layout.value" type="button" t-att-class="state.config.layout === layout.value ? 'is-active' : ''" t-att-aria-label="layout.label" t-att-aria-pressed="state.config.layout === layout.value ? 'true' : 'false'" t-on-click="() => state.config.layout = layout.value">
+                                    <span t-att-class="'ab-section-library__layout-icon is-' + layout.value" aria-hidden="true"><i/><i/><i/><i/></span>
+                                    <span t-esc="layout.label"/>
+                                    <span class="ab-section-library__layout-preview" aria-hidden="true">
+                                        <ProductSectionPreview block="layoutBlock(layout.value)" websiteId="props.websiteId" language="props.language" decorative="true" rendered="(html, error) => this.previewRendered(layout.value, html, error)"/>
+                                    </span>
+                                </button>
+                            </div>
+                        </fieldset>
+                        <label>Heading<input type="text" maxlength="200" placeholder="Uses the content source name" t-att-value="state.config.title" t-on-change="(ev) => this.update('title', ev)"/></label>
+                        <label>Link label<input type="text" maxlength="200" placeholder="View all products" t-att-value="state.config.label" t-on-change="(ev) => this.update('label', ev)"/></label>
+                        <label>Link URL<input type="url" dir="ltr" t-att-value="state.config.url" t-on-change="(ev) => this.update('url', ev)"/></label>
+                        <t t-if="['banner', 'banner_top'].includes(state.config.layout)"><label>Banner heading<input type="text" maxlength="200" t-att-value="state.config.banner_title" t-on-change="(ev) => this.update('banner_title', ev)"/></label><label>Banner image URL<input type="url" dir="ltr" t-att-value="state.config.banner_image" t-on-change="(ev) => this.update('banner_image', ev)"/></label></t>
+                        <label>Saved card design<select t-att-value="state.design.product_card?.template_id || ''" t-on-change="updateCard"><option value="" t-att-selected="!state.design.product_card?.template_id">Custom design</option><option t-foreach="cardDesigns" t-as="design" t-key="design.id" t-att-value="design.id" t-att-selected="state.design.product_card?.template_id === design.id" t-esc="design.name"/></select></label>
+                        <label>Card template<select t-att-value="cardVariant" t-on-change="updateVariant"><option value="standard" t-att-selected="cardVariant === 'standard'">Standard</option><option value="image" t-att-selected="cardVariant === 'image'">Image focus</option><option value="compact" t-att-selected="cardVariant === 'compact'">Compact</option></select></label>
+                    </div>
+                    <div class="ab-section-library__preview"><span class="ab-section-library__preview-label">Live section preview</span><span t-if="state.layoutPreviews[state.config.layout]?.error" role="alert" t-esc="state.layoutPreviews[state.config.layout].error"/><iframe t-else="" t-att-srcdoc="state.layoutPreviews[state.config.layout]?.html || ''" title="Product section preview" sandbox="allow-same-origin" t-on-load="previewLoaded"/><p class="ab-section-library__intro">Prices and availability use the current storefront data. Empty sections are hidden on the live page.</p></div>
+                </div>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="state.busy" t-on-click="apply">Apply to current page</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="save">Save to reusable blocks</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.ProductSectionPreview">
+        <span t-if="state.error" role="alert" t-esc="state.error"/>
+        <iframe t-else="" t-att-srcdoc="state.html" title="Product section preview" sandbox="allow-same-origin" t-att-tabindex="props.decorative ? '-1' : undefined" t-att-aria-hidden="props.decorative ? 'true' : undefined" t-on-load="loaded"/>
+    </t>
+</templates>

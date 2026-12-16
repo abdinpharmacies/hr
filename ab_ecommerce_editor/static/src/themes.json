@@ -1,0 +1,42 @@
+{
+  "standard": {
+    "primary": "#16834f",
+    "dark": "#0b5f39",
+    "background": "#f7faf8",
+    "surface": "#ffffff",
+    "ink": "#19352b",
+    "soft": "#e9f6ef",
+    "border": "#e1ebe5",
+    "radius": "12px"
+  },
+  "ocean": {
+    "primary": "#1764b0",
+    "dark": "#124778",
+    "background": "#f1f7fd",
+    "surface": "#ffffff",
+    "ink": "#19344f",
+    "soft": "#e1effc",
+    "border": "#cedfee",
+    "radius": "16px"
+  },
+  "violet": {
+    "primary": "#7051b8",
+    "dark": "#51358e",
+    "background": "#f7f4fc",
+    "surface": "#ffffff",
+    "ink": "#35284f",
+    "soft": "#ece5fa",
+    "border": "#dfd4ef",
+    "radius": "20px"
+  },
+  "sand": {
+    "primary": "#916329",
+    "dark": "#67451c",
+    "background": "#faf7f0",
+    "surface": "#fffdf8",
+    "ink": "#443727",
+    "soft": "#f0e7d5",
+    "border": "#e6dbc6",
+    "radius": "8px"
+  }
+}

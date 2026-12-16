@@ -92,9 +92,14 @@ class EditorSiteMap(models.Model):
             for page in pages.search(fields.Domain('website_id', 'in', [False, website.id]), order='website_id desc, id'):
                 add(page.url, page.name)
         documents = self.search(fields.Domain('website_id', '=', website.id), order='kind, name, id') if include_documents else self.browse()
+        homepage_theme = self.homepage_theme_state(website.id)['working'] if include_documents else 'standard'
         arabic = (self.env.lang or '').startswith('ar')
         for document in documents:
+            if document.kind == 'homepage' and homepage_theme != 'theme_%s' % document.id:
+                continue
             url = document.native_path or ('/' if document.kind == 'homepage' else f'/editor/{document.kind}/{document.slug}')
             add(url, (document.title_ar if arabic else document.title_en) or document.name, document.id, document.kind)
         nodes['/']['kind'] = 'homepage'
-        return {'nodes': list(nodes.values()), 'website_id': website.id}
+        if homepage_theme == 'standard':
+            nodes['/']['preview_url'] = '/editor/theme-preview/%s/standard?lang=%s' % (website.id, self.env.lang or 'en_US')
+        return {'nodes': list(nodes.values()), 'website_id': website.id, 'working_theme': homepage_theme}

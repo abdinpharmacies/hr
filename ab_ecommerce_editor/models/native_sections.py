@@ -1,6 +1,7 @@
 import hashlib
 import json
 import re
+from copy import deepcopy
 
 from lxml import etree, html
 
@@ -81,7 +82,7 @@ def native_parts(root, path):
 
 
 def validate_native_block(block):
-    if set(block) - {'id', 'type', 'active', 'content', 'style', 'source', 'design', 'label', 'components', 'group'}:
+    if set(block) - {'layer_name', 'id', 'type', 'active', 'content', 'style', 'source', 'design', 'label', 'components', 'group', 'rich_text'}:
         raise ValidationError(_('This storefront section is invalid.'))
     if not isinstance(block.get('source'), str) or not block['source'].startswith('/') or len(block['source']) > 256:
         raise ValidationError(_('This storefront section is invalid.'))
@@ -94,7 +95,7 @@ def validate_native_block(block):
         raise ValidationError(_('This component design is not supported.'))
     content = block.get('content', {})
     if not isinstance(content, dict) or len(content) > 200 or any(
-        not isinstance(key, str) or not re.fullmatch(r'text_[a-f0-9]{64}', key) or not isinstance(value, str) or len(value) > 4000
+        not isinstance(key, str) or not re.fullmatch(r'text_(?:card_)?[a-f0-9]{64}', key) or not isinstance(value, str) or len(value) > 4000
         for key, value in content.items()
     ):
         raise ValidationError(_('This storefront section is invalid.'))
@@ -147,6 +148,24 @@ def assemble_native(root, parts, blocks, render_block, apply_block):
     parents = {part['type']: part['element'].getparent() for part in parts}
     slots = {}
     containers = {id(part['container']): part['container'] for part in parts}
+    repeated = {}
+    for part in parts:
+        if sum(block['type'] == part['type'] and block.get('active', True) for block in blocks) < 2:
+            continue
+        container = deepcopy(part['container'])
+        nodes = dict(zip(part['container'].iter(), container.iter()))
+        element = nodes[part['element']]
+        for other in parts:
+            if other['type'] != part['type'] and other['element'] in nodes:
+                sibling = nodes[other['element']]
+                if sibling is not element and sibling not in element.iterancestors() and sibling.getparent() is not None:
+                    sibling.getparent().remove(sibling)
+        path = []
+        while element is not container:
+            parent = element.getparent()
+            path.append(parent.index(element))
+            element = parent
+        repeated[part['type']] = (container, tuple(reversed(path)))
     for part in parts:
         if part['element'] is not part['container']:
             slot = html.Element('ae-native-slot')
@@ -157,6 +176,7 @@ def assemble_native(root, parts, blocks, render_block, apply_block):
         root.remove(child)
     root.text = None
     emitted = set()
+    used_types = set()
     for block in blocks:
         if not block.get('active', True):
             continue
@@ -164,6 +184,16 @@ def assemble_native(root, parts, blocks, render_block, apply_block):
             part = by_type.get(block['type'])
             if not part:
                 continue
+            if block['type'] in used_types:
+                source, path = repeated[block['type']]
+                container = deepcopy(source)
+                element = container
+                for index in path:
+                    element = element[index]
+                apply_block(element, block, {**part, 'container': container, 'element': element})
+                root.append(container)
+                continue
+            used_types.add(block['type'])
             element = part['element']
             apply_block(element, block, part)
             container = part['container']

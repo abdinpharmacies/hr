@@ -1,3 +1,4 @@
+import { Dialog } from "@web/core/dialog/dialog";
 import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { _t } from "@web/core/l10n/translation";
 
@@ -89,4 +90,10 @@ export class DocumentPreview extends TemplatePreview {
         style.textContent = 'html,body{margin:0;overflow:hidden}html,body,#wrapwrap{min-height:0!important}#wrapwrap{padding:0!important}*,*::before,*::after{animation:none!important;transition:none!important}';
         doc.head.append(style);
     }
+}
+
+export class ReusableTemplatePreview extends Component {
+    static template = "ab_ecommerce_editor.ReusableTemplatePreview";
+    static components = { Dialog, TemplatePreview };
+    static props = { close: Function, templateId: Number, language: String, name: String };
 }

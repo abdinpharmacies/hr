@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component, onMounted, onPatched, onWillStart, onWillUnmount, useRef, useState } from "@odoo/owl";
+import { Component, markRaw, onMounted, onPatched, onWillStart, onWillUnmount, useRef, useState } from "@odoo/owl";
 import { getBundle, loadBundle } from "@web/core/assets";
 import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
@@ -11,11 +11,18 @@ import { useSetupAction } from "@web/search/action_hook";
 import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
-import { TemplatePreview, DocumentPreview } from "./template_preview";
+
+import { ThemePicker, HomepageThemeDialog, loadHomepageThemePreview, loadThemes, themeStyle } from "./themes";
 
 import { EditorSiteMap } from "./site_map";
-import { loadNativePage, nativeSectionDocument } from "./native_page_parts";
+import { TemplatePreview, DocumentPreview, ReusableTemplatePreview } from "./template_preview";
+import { loadIconCatalog, renderAddedIcons } from "./section_icon";
+import { loadNativePage, nativeFieldValue, nativeSectionDocument } from "./native_page_parts";
 import { InlineTextEditor } from "./inline_text";
+import { useEditorNotification } from "./notifications";
+import { reconcileRichText, renderRichText, textRuns } from "./rich_text";
+import { synchronizeDesign } from "./bilingual_design";
+import { StorefrontSectionLayout, SectionLibrary, ProductSectionPreview, PRODUCT_PRESETS, productSectionUrl, loadProductSection } from "./section_library";
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const LAYOUT_FIELDS = ["tools_open", "layers_open", "inspector_open", "canvas_toolbar_open", "dark_mode", "tools_width", "layers_height", "inspector_width"];
@@ -62,18 +69,20 @@ const DEFAULT_BLOCK = {
 export class EditorWorkspace extends Component {
     static template = "ab_ecommerce_editor.Workspace";
     static props = { ...standardActionServiceProps };
-    static components = { EditorSiteMap, TemplatePreview, DocumentPreview, Dropdown, DropdownItem };
+    static components = { EditorSiteMap, TemplatePreview, DocumentPreview, ProductSectionPreview, Dropdown, DropdownItem };
 
     setup() {
         this.orm = useService("orm");
         this.previewStyles = "";
         this.siteMapPreviewCache = new Map();
         this.nativeSectionDocuments = new Map();
-        onPatched(() => { this.refreshNativePreviews(); this.inlineText.resumeHistory(); });
+        onPatched(() => { this.refreshNativePreviews(); this.ensureNativeEditor(); });
         this.dialog = useService("dialog");
-        this.notification = useService("notification");
+        this.notification = useEditorNotification();
         this.root = useRef("root");
         this.motionAnimations = new Set();
+        this.panelAnimations = new Set();
+        this.panelTransition = null;
         this.nativeObservers = new Map();
         this.stageObserver = new ResizeObserver(() => this.resizePreview());
         this.motionPositions = null;
@@ -88,14 +97,18 @@ export class EditorWorkspace extends Component {
         this.layoutSaving = Promise.resolve();
         this.resizeSession = null;
         this.state = useState({
-            inlineActiveId: null, nativeSources: {}, componentSchema: {}, previewScale: 1, nativeFields: {}, siteMap: null, ready: false, workspaceOpen: false, view: "library", filter: "all", documents: [], templates: [], websites: [], templateId: null, websiteId: null,
+            layoutSession: null, layoutKey: 0, layoutDirty: false, layoutReady: false, layoutCanUndo: false, layoutCanRedo: false, layoutOutline: [], layoutMutation: false, layoutSaving: false, pageSettingsOpen: false, editorError: "",
+            inlineActiveId: null, inlineToolbar: null, inlineColor: null, inlineColorValue: "", nativeSources: {}, componentSchema: {}, previewScale: 1, nativeFields: {}, siteMap: null, workingTheme: "", ready: false, workspaceOpen: false, view: "library", filter: "all", documents: [], templates: [], websites: [], templateId: null, websiteId: null,
             sectionThumbnails: {}, homeFields: [], paletteDragType: null, currentId: null, draft: null, selectedId: null, armedDeleteId: null, actionMenuId: null, deletedBlocks: [], trashOpen: false, inspector: "content", language: "en_US",
             device: "desktop", toolsOpen: true, layersOpen: true, inspectorOpen: true, canvasToolbarOpen: true, darkMode: false, toolsWidth: 224, layersHeight: 180, inspectorWidth: 290, history: [], future: [], dirty: false, busy: false, canReview: false,
-            canPublish: false, scheduleAt: "", dragId: null, trashDragId: null, trashDropActive: false, dropId: null, dropAfter: false, navigating: false, versions: [],
+            canPublish: false, scheduleAt: "", dragId: null, templateDragId: null, trashDragId: null, trashDropActive: false, dropId: null, dropAfter: false, navigating: false, versions: [],
         });
         this.inlineText = new InlineTextEditor({
             canEdit: (context) => !this.isLocked && context.scope === this.trashScope && context.language === this.state.language,
             canResume: (context) => this.state.selectedId === context.id,
+            formatting: (element, context) => this.blocks.find((block) => block.id === context.id)?.rich_text?.[context.key],
+            toolbarContains: (element) => !!element?.closest?.(".ab_editor__inline-toolbar"),
+            toolbar: (session) => this.updateInlineToolbar(session),
             value: (element, context) => {
                 const block = this.blocks.find((item) => item.id === context.id);
                 return context.native ? block?.content?.[context.key] ?? element.dataset.aeSaved ?? element.textContent : block?.[context.key];
@@ -108,7 +121,7 @@ export class EditorWorkspace extends Component {
                 this.state.armedDeleteId = null;
                 this.state.actionMenuId = null;
             },
-            change: (session, value, first) => {
+            change: (session, value, first, formatting) => {
                 if (this.isLocked || session.context.scope !== this.trashScope) return;
                 const update = (draft) => {
                     const field = session.context.language === "ar_001" ? "blocks_ar" : "blocks_en";
@@ -117,6 +130,10 @@ export class EditorWorkspace extends Component {
                     if (!block) return;
                     if (session.context.native) block.content = { ...block.content, [session.context.key]: value };
                     else block[session.context.key] = value;
+                    block.rich_text = { ...block.rich_text };
+                    if (formatting) block.rich_text[session.context.key] = formatting;
+                    else delete block.rich_text[session.context.key];
+                    if (!Object.keys(block.rich_text).length) delete block.rich_text;
                 };
                 if (first) this.edit(update);
                 else {
@@ -134,6 +151,8 @@ export class EditorWorkspace extends Component {
                     this.refreshDirty();
                 }
                 this.state.inlineActiveId = null;
+                this.state.inlineToolbar = null;
+                this.state.inlineColor = null;
             },
             save: () => this.saveDraft(),
             history: (redo) => {
@@ -143,7 +162,7 @@ export class EditorWorkspace extends Component {
             },
         });
         useSetupAction({
-            beforeLeave: () => { this.inlineText.finish(); return !this.state.dirty || window.confirm(_t("Discard unsaved changes?")); },
+            beforeLeave: () => { this.inlineText.finish(); return !(this.state.dirty || this.state.layoutDirty) || window.confirm(_t("Discard unsaved changes?")); },
             beforeUnload: this.beforeUnload,
         });
         onWillStart(async () => {
@@ -153,6 +172,7 @@ export class EditorWorkspace extends Component {
             ]);
             this.state.canReview = review;
             this.state.canPublish = publish;
+            this.themes = await loadThemes();
             this.state.componentSchema = await this.orm.call("ab_ecommerce_editor_document", "component_palette", []);
             const [, , assets] = await Promise.all([this.loadLibrary(), this.loadLayout(), getBundle("web.assets_frontend")]);
             this.previewStyles = assets.cssLibs.map((url) => {
@@ -164,6 +184,7 @@ export class EditorWorkspace extends Component {
             this.state.ready = true;
         });
         onMounted(() => {
+            this.ensureNativeEditor();
             window.addEventListener("keydown", this.onKeydown);
             window.addEventListener("pointermove", this.onResizeMove);
             window.addEventListener("pointerup", this.endResize);
@@ -172,6 +193,10 @@ export class EditorWorkspace extends Component {
         onWillUnmount(() => {
             if (this.layoutTimer) this.saveLayout(true);
             this.destroyed = true;
+            this.themePickerClose?.();
+            this.standardThemeController?.abort();
+            this.reusablePreviewClose?.();
+            this.addIconClose?.();
             this.inlineText.destroy();
             this.siteMapPreviewCache.clear();
             this.nativeSectionDocuments.clear();
@@ -180,13 +205,16 @@ export class EditorWorkspace extends Component {
             this.nativeObservers.clear();
             this.cancelPreviewPress();
             for (const animation of this.motionAnimations) animation.cancel();
+            this.panelAnimations.clear();
+            this.panelTransition?.workspace.removeAttribute("data-panel-motion");
+            this.panelTransition = null;
             document.body.classList.remove("ab_editor_active");
             window.removeEventListener("keydown", this.onKeydown);
             window.removeEventListener("pointermove", this.onResizeMove);
             window.removeEventListener("pointerup", this.endResize);
             window.removeEventListener("pointercancel", this.endResize);
         });
-        onPatched(() => { this.animatePositions(); this.resizePreview(); });
+        onPatched(() => { this.animatePanelTransition(); this.animatePositions(); this.resizePreview(); });
     }
 
     get reducedMotion() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
@@ -238,7 +266,47 @@ export class EditorWorkspace extends Component {
         else this.layoutTimer = setTimeout(persist, 300);
     }
 
+    capturePanelTransition() {
+        const workspace = this.root.el?.querySelector(".ab_editor__workspace");
+        const elements = workspace?.querySelectorAll(".ab_editor__canvas-area, .ab-editor-section-builder__canvas, #ab-editor-tools, #ab-editor-inspector, #ab-editor-trash") || [];
+        const positions = new Map([...elements].filter((element) => element.getClientRects().length).map((element) => [element, element.getBoundingClientRect()]));
+        for (const animation of this.panelAnimations) animation.cancel();
+        this.panelAnimations.clear();
+        this.panelTransition = null;
+        if (!workspace || this.reducedMotion) return;
+        workspace.dataset.panelMotion = "";
+        this.panelTransition = { workspace, positions, pending: true };
+    }
+
+    animatePanelTransition() {
+        const transition = this.panelTransition;
+        if (!transition?.pending) return;
+        transition.pending = false;
+        const elements = transition.workspace.querySelectorAll(".ab_editor__canvas-area, .ab-editor-section-builder__canvas, #ab-editor-tools, #ab-editor-inspector, #ab-editor-trash");
+        const movements = [...elements].filter((element) => element.getClientRects().length).map((element) => ({ element, previous: transition.positions.get(element), next: element.getBoundingClientRect() }));
+        const animations = [];
+        for (const { element, previous, next } of movements) {
+            if (!next.width || !next.height) continue;
+            const frames = previous ? [
+                { transformOrigin: "top left", transform: `translate(${previous.left - next.left}px,${previous.top - next.top}px) scale(${previous.width / next.width},${previous.height / next.height})` },
+                { transformOrigin: "top left", transform: "none" },
+            ] : [{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }];
+            if (previous && Math.abs(previous.left - next.left) < 1 && Math.abs(previous.top - next.top) < 1 && Math.abs(previous.width - next.width) < 1 && Math.abs(previous.height - next.height) < 1) continue;
+            const animation = this.animateElement(element, frames, 220);
+            if (animation) { animations.push(animation); this.panelAnimations.add(animation); }
+        }
+        Promise.all(animations.map((animation) => animation.finished.catch(() => {}))).then(() => {
+            if (this.panelTransition !== transition) return;
+            this.panelTransition = null;
+            this.panelAnimations.clear();
+            if (this.destroyed) return;
+            if (this.layoutBuilder) this.layoutBuilder.scheduleThumbnails();
+            else this.refreshNativePreviews();
+        });
+    }
+
     togglePanel(panel) {
+        this.capturePanelTransition();
         const field = { tools: "toolsOpen", layers: "layersOpen", inspector: "inspectorOpen" }[panel];
         this.state[field] = !this.state[field];
         this.saveLayout(true);
@@ -252,7 +320,7 @@ export class EditorWorkspace extends Component {
     toggleCanvasToolbar() {
         this.state.canvasToolbarOpen = !this.state.canvasToolbarOpen;
         this.saveLayout(true);
-        requestAnimationFrame(() => this.root.el?.querySelector(this.state.canvasToolbarOpen ? ".ab_editor__canvas-toolbar-toggle" : ".ab_editor__canvas-toolbar-reveal")?.focus());
+        requestAnimationFrame(() => this.root.el?.querySelector(this.state.canvasToolbarOpen ? ".ab_editor__canvas-toolbar-toggle" : ".ab_editor__canvas-toolbar-reveal")?.focus({ preventScroll: true }));
     }
 
     startResize(panel, event) {
@@ -397,7 +465,7 @@ export class EditorWorkspace extends Component {
     }
 
     get siteMapCacheScope() {
-        return JSON.stringify([this.state.websiteId, user.userId, user.context]);
+        return JSON.stringify([this.state.websiteId, user.userId, user.context, this.state.workingTheme]);
     }
 
     async openSiteMap() {
@@ -405,6 +473,7 @@ export class EditorWorkspace extends Component {
         await this.navigate(async () => {
             const siteMap = await this.orm.call("ab_ecommerce_editor_document", "get_site_map", [this.state.websiteId]);
             return () => {
+                this.state.workingTheme = siteMap.working_theme;
                 this.state.siteMap = siteMap;
                 this.state.view = "sitemap";
             };
@@ -412,8 +481,8 @@ export class EditorWorkspace extends Component {
     }
 
     async openSiteMapPage(node) {
-        if (node.document_id) return this.openDocument(node.document_id);
         if (node.kind === "homepage") return this.openHomepage();
+        if (node.document_id) return this.openDocument(node.document_id);
         if (this.state.busy) return;
         this.state.busy = true;
         try {
@@ -423,6 +492,8 @@ export class EditorWorkspace extends Component {
         } finally { this.state.busy = false; }
     }
 
+    get previewWidth() { return { desktop: 1280, tablet: 768, mobile: 390 }[this.state.device]; }
+
     resizePreview() {
         const stage = this.root.el?.querySelector(".ab_editor__stage");
         if (!stage) return;
@@ -431,7 +502,7 @@ export class EditorWorkspace extends Component {
             this.stageObserver.observe(stage);
             this.observedStage = stage;
         }
-        const width = this.state.device === "mobile" ? 390 : 1280;
+        const width = this.previewWidth;
         const available = Math.max(240, stage.clientWidth - 32);
         const scale = Math.min(1, available / width);
         if (Math.abs(this.state.previewScale - scale) > .001) this.state.previewScale = scale;
@@ -439,7 +510,7 @@ export class EditorWorkspace extends Component {
 
     get previewViewportStyle() {
         return this.isHomepage || this.state.draft?.native_path
-            ? `width:${this.state.device === "mobile" ? 390 : 1280}px;max-width:none;zoom:${this.state.previewScale}` : "";
+            ? `width:${this.previewWidth}px;max-width:none;zoom:${this.state.previewScale}` : "";
     }
 
     async loadLibrary() {
@@ -459,6 +530,9 @@ export class EditorWorkspace extends Component {
     get filteredDocuments() {
         return this.state.documents.filter((document) => document.website_id[0] === this.state.websiteId && (this.state.filter === "all" || document.kind === this.state.filter));
     }
+    selectWebsite(event) {
+        this.state.websiteId = Number(event.target.value);
+    }
 
     get filteredTemplates() { return this.state.templates.filter((template) => template.active !== false && template.website_id[0] === this.state.websiteId && !["product_card", "product_list", "carousel"].includes(template.scope)); }
 
@@ -467,6 +541,29 @@ export class EditorWorkspace extends Component {
         if (this.state.language === "ar_001" && this.isHomepage) return this.state.draft.blocks_ar || [];
         if (this.state.language === "ar_001") return this.state.draft.blocks_ar?.length ? this.state.draft.blocks_ar : this.state.draft.blocks_en || [];
         return this.state.draft.blocks_en || [];
+    }
+
+    get layerBlocks() { return this.state.layoutSession ? this.state.layoutOutline : this.blocks; }
+    get storefrontPalette() {
+        return [...PRODUCT_PRESETS.map((item) => ({ type: `product_source_${item.source}`, label: item.label, icon: item.icon })), ...this.blockPalette.filter((item) => this.isNativeBlock(item.type) && !["home_best_sellers", "home_offers"].includes(item.type))];
+    }
+    get contentEditable() { return !["review", "scheduled"].includes(this.state.draft?.state); }
+
+    ensureNativeEditor() {
+        if (this.destroyed || this.state.view !== "editor" || !this.state.draft || !this.contentEditable ||
+            this.state.busy || this.state.navigating || this.state.layoutSession || this.state.layoutMutation || this.layoutFinish || this.state.editorError || this.sectionLibraryOpen || this.addingIcon) return;
+        this.designSection(null, null, true).catch((error) => { if (!this.destroyed) this.state.editorError = error.message; });
+    }
+
+    async changeLayout(change) {
+        if (this.isLocked || this.state.layoutMutation || this.layoutFinish) return;
+        this.state.layoutMutation = true;
+        try {
+            if (this.state.layoutSession && !await this.finishLayout()) return;
+            return await change();
+        } finally {
+            this.state.layoutMutation = false;
+        }
     }
 
     get previewBlocks() {
@@ -493,12 +590,94 @@ export class EditorWorkspace extends Component {
     }
 
     trashTitle(entry) {
-        return entry.block.title || entry.block.label || entry.block.body || this.blockLabel(entry.block.type);
+        return this.layerBlockLabel(entry.block);
+    }
+
+    loadTrashThumbnail(entry, event) {
+        const frame = event.currentTarget;
+        const width = entry.thumbnail?.width || 1200;
+        const height = entry.thumbnail?.height || Math.max(1, frame.contentDocument?.body?.scrollHeight || 675);
+        const target = frame.parentElement;
+        const scale = Math.min(target.clientWidth / width, target.clientHeight / height);
+        Object.assign(frame.style, { width: `${width}px`, height: `${height}px`, left: `${(target.clientWidth - width * scale) / 2}px`, top: `${(target.clientHeight - height * scale) / 2}px`, transform: `scale(${scale})` });
+        frame.classList.add("is-loaded");
     }
 
     get activeLabel() { return _t("Active"); }
     get inactiveLabel() { return _t("Inactive"); }
     get inlineTextHint() { return _t("Click text to edit in place. Press Escape to cancel."); }
+    updateInlineToolbar(session) {
+        if (!session.toolbarVisible || !this.root.el || this.isLocked) return;
+        const root = this.root.el;
+        const bounds = root.getBoundingClientRect();
+        let text = session.element.getBoundingClientRect();
+        if (session.context.frame) {
+            const frame = session.context.frame;
+            const outer = frame.getBoundingClientRect();
+            const scaleX = outer.width / frame.clientWidth;
+            const scaleY = outer.height / frame.clientHeight;
+            text = { left: outer.left + text.left * scaleX, top: outer.top + text.top * scaleY, width: text.width * scaleX, bottom: outer.top + text.bottom * scaleY };
+        }
+        const width = Math.min(420, root.clientWidth - 24);
+        const height = Math.ceil((10 * (window.innerWidth <= 768 ? 46 : 38) + 13) / (width - 12)) * (window.innerWidth <= 768 ? 46 : 38) + 12 + (this.state.inlineColor ? window.innerWidth <= 768 ? 180 : 120 : 0);
+        const x = Math.max(12, Math.min(root.clientWidth - width - 12, text.left - bounds.left + text.width / 2 - width / 2));
+        const y = Math.max(12, Math.min(root.clientHeight - height - 12, text.top - bounds.top > height + 12 ? text.top - bounds.top - height - 8 : text.bottom - bounds.top + 8));
+        let offset = 0;
+        const selection = session.selection || { start: 0, end: 0 };
+        const selected = textRuns(session.element).filter((run) => {
+            const start = offset;
+            offset += run.text.length;
+            return start < selection.end && offset > selection.start;
+        });
+        const computed = session.element.ownerDocument.defaultView.getComputedStyle(session.element);
+        const toolbar = {
+            style: `left:${x + root.scrollLeft}px;top:${y + root.scrollTop}px;width:${width}px`,
+            hasSelection: selected.length > 0,
+            bold: selected.length > 0 && selected.every((run) => run.bold ?? Number(computed.fontWeight) >= 600),
+            italic: selected.length > 0 && selected.every((run) => run.italic ?? computed.fontStyle === "italic"),
+            underline: selected.length > 0 && selected.every((run) => run.underline ?? computed.textDecorationLine.includes("underline")),
+            color: selected[0]?.color || "#172554",
+            background: selected[0]?.background || "#fff099",
+            align: session.align || computed.textAlign,
+        };
+        if (JSON.stringify(toolbar) !== JSON.stringify(this.state.inlineToolbar)) this.state.inlineToolbar = toolbar;
+    }
+    formatInlineText(key, value) {
+        this.state.inlineColor = null;
+        this.inlineText.format(key, value);
+    }
+    get inlineColorLabel() { return this.state.inlineColor === "background" ? _t("Highlight color") : _t("Text color"); }
+    get inlineColorValid() { return /^#[\da-f]{6}$/i.test(this.state.inlineColorValue); }
+    get inlineColorSwatches() { return ["#172554", "#ffffff", "#315bea", "#7652df", "#08785c", "#e5484d", "#ff7a45", "#fff099"]; }
+    toggleInlineColor(key) {
+        if (this.state.inlineColor === key) {
+            this.state.inlineColor = null;
+            this.inlineText.focus();
+        } else {
+            this.state.inlineColor = key;
+            this.state.inlineColorValue = this.state.inlineToolbar[key];
+        }
+        if (this.inlineText.session) this.updateInlineToolbar(this.inlineText.session);
+    }
+    setInlineColor(value) {
+        this.state.inlineColorValue = value;
+        if (this.inlineColorValid) this.inlineText.format(this.state.inlineColor, value, true);
+    }
+    onInlineToolbarKeydown(event) {
+        if (event.key === "Escape") {
+            event.preventDefault();
+            event.stopPropagation();
+            if (this.state.inlineColor) {
+                this.state.inlineColor = null;
+                this.inlineText.focus();
+                if (this.inlineText.session) this.updateInlineToolbar(this.inlineText.session);
+                return;
+            }
+            const target = this.inlineText.session?.context.focusTarget;
+            this.inlineText.finish();
+            target?.focus({ preventScroll: true });
+        }
+    }
     inlineTextValue(block, key) {
         const session = this.inlineText.session;
         return session && session.context.id === block.sourceId && session.context.key === key && !session.context.native ? session.initial : block[key];
@@ -524,7 +703,7 @@ export class EditorWorkspace extends Component {
     get isHomepage() { return this.state.draft?.kind === "homepage"; }
     get nativePartPalette() { return (this.state.nativeSources[this.state.language]?.catalog.parts || []).map((part) => ({ ...part, label: part.column === "filters" ? _t("Product filters") : part.column === "products" ? _t("Product list") : part.label })); }
     get blockPalette() {
-        return this.isHomepage ? [...HOME_BLOCKS, ...BLOCKS] : [...this.nativePartPalette.map((part) => ({ ...part, icon: "fa fa-puzzle-piece" })), ...BLOCKS];
+        return [...HOME_BLOCKS, ...this.nativePartPalette.map((part) => ({ ...part, icon: "fa fa-puzzle-piece" })), ...BLOCKS];
     }
     isPagePart(type) { return /^native_[a-f0-9]{24}$/.test(type); }
     partDefinition(type) { return this.nativePartPalette.find((part) => part.type === type) || this.blocks.find((block) => block.type === type); }
@@ -536,7 +715,7 @@ export class EditorWorkspace extends Component {
     pagePartDocument(block) {
         const source = this.state.nativeSources[this.state.language];
         if (!source) return "";
-        const viewport = this.state.device === "mobile" ? 390 : 1280;
+        const viewport = this.previewWidth;
         const classes = this.nativePartClass(block);
         const width = this.state.device === "mobile" ? viewport : classes.includes("--filters") ? viewport / 4 : classes.includes("--products") ? viewport * .75 : viewport;
         const key = `${this.state.currentId}:${this.state.language}:${block.type}:${width}`;
@@ -544,13 +723,25 @@ export class EditorWorkspace extends Component {
         return this.nativeSectionDocuments.get(key);
     }
     isNativeBlock(type) { return this.isPagePart(type) || type === "storefront_page" || HOME_BLOCKS.some((block) => block.type === type); }
-    paletteContains(type) { return this.isNativeBlock(type) && this.previewBlocks.some((block) => block.type === type); }
+    productSource(type) { return PRODUCT_PRESETS.find((item) => type === `product_source_${item.source}`)?.source; }
+    matchesStorefrontType(block, type) {
+        const source = this.productSource(type);
+        if (source) return block.type === "product_section" && block.config?.source === source || source === "best_sellers" && block.type === "home_best_sellers" || source === "offers" && block.type === "home_offers";
+        return block.type === type || type === "home_best_sellers" && block.type === "product_section" && block.config?.source === "best_sellers";
+    }
+    paletteContains(type) { return (this.isNativeBlock(type) || !!this.productSource(type)) && this.previewBlocks.some((block) => this.matchesStorefrontType(block, type)); }
     fieldsFor(block) {
         if (this.isPagePart(block?.type || "")) return this.partDefinition(block.type)?.fields || [];
         if (block?.type === "storefront_page") return this.state.nativeFields[this.state.language] || [];
         return this.state.homeFields.find((section) => section.type === block?.type)?.fields || [];
     }
     get nativeFields() { return this.fieldsFor(this.selectedBlock); }
+    nativeContentValue(field) {
+        const block = this.selectedBlock;
+        const frame = this.root.el?.querySelector(`iframe[data-native-id="${CSS.escape(block.id)}"]`);
+        const page = frame && this.nativePreviewDocument(frame, block);
+        return nativeFieldValue(field, block.content, page || undefined, this.state.language);
+    }
     get componentKinds() {
         const block = this.selectedBlock;
         if (!block || block.type === "template") return [];
@@ -618,7 +809,11 @@ export class EditorWorkspace extends Component {
     templateCompatible(template) {
         if (template.active === false) return false;
         if (["product_card", "product_list", "carousel"].includes(template.scope)) return false;
-        return (template.blocks || []).every((block) => !this.isNativeBlock(block.type) || this.blockPalette.some((item) => item.type === block.type) && !this.previewBlocks.some((item) => item.type === block.type));
+        return (template.blocks || []).every((block) => !this.isNativeBlock(block.type) || this.blockPalette.some((item) => item.type === block.type));
+    }
+
+    templateUsageCount(template) {
+        return this.layerBlocks.filter((block) => block.type === "template" && block.template_id === template.id).length;
     }
 
     refreshNativePreview(event, block) {
@@ -636,7 +831,7 @@ export class EditorWorkspace extends Component {
             for (const element of page.querySelectorAll("[data-ae-field]")) {
                 if (!element.hasAttribute("data-ae-saved")) element.setAttribute("data-ae-saved", element.textContent);
                 const value = block.content?.[element.dataset.aeField] ?? element.dataset.aeSaved;
-                if (!this.inlineText.isEditing(element) && element.textContent !== value) element.textContent = value;
+                if (!this.inlineText.isEditing(element)) this.refreshRichText(element, value, block.rich_text?.[element.dataset.aeField]);
             }
             for (const element of page.querySelectorAll("[data-ae-url]")) {
                 if (!element.hasAttribute("data-ae-saved-url")) element.setAttribute("data-ae-saved-url", element.getAttribute("href") || "");
@@ -646,12 +841,17 @@ export class EditorWorkspace extends Component {
             if (this.isPagePart(block.type)) {
                 const target = page.querySelector("[data-ae-native-page]");
                 this.applyComponentDesign(target, block);
-                frame.style.width = `${this.state.device === "mobile" ? 390 : 1280}px`;
+                loadIconCatalog().then((catalog) => {
+                    if (!this.destroyed && frame.isConnected && frame.contentDocument === page) renderAddedIcons(page.querySelector(`[data-ae-native-type="${block.type}"]`), block.style?.icons, block.style?.icon_colors, catalog);
+                }).catch(() => {});
+                frame.style.width = `${this.previewWidth}px`;
             }
             if (this.isPagePart(block.type) && section) {
                 if (!section.hasAttribute("data-ae-saved-style")) section.setAttribute("data-ae-saved-style", section.getAttribute("style") || "");
                 section.setAttribute("style", section.dataset.aeSavedStyle + ";" + this.styleFor({ ...this.state.draft.design_tokens, ...this.state.draft.web_overrides, ...block.style }));
             } else if (block.type !== "storefront_page") section?.setAttribute("style", this.styleFor({ ...this.state.draft.design_tokens, ...this.state.draft.web_overrides }));
+            const layoutTarget = this.isPagePart(block.type) ? section : section?.querySelector(":scope > [data-ae-section-layout]") || section;
+            if (layoutTarget) layoutTarget.dataset.aeSectionLayout = block.style?.section_layout || "standard";
             if (block.type === "storefront_page" && section) {
                 if (!section.hasAttribute("data-ae-saved-style")) section.setAttribute("data-ae-saved-style", section.getAttribute("style") || "");
                 section.setAttribute("style", section.dataset.aeSavedStyle + ";" + this.styleFor(block.style));
@@ -685,6 +885,15 @@ export class EditorWorkspace extends Component {
         }
         const expected = new URL(this.nativePreviewUrl(block), window.location.href);
         const actual = new URL(page.URL);
+        if (block.type === "product_section") {
+            return actual.href === 'about:srcdoc' && page.documentElement.lang === this.state.language.replace('_', '-')
+                && page.querySelector('[data-ae-product-id]')?.dataset.aeProductId === block.id ? page : null;
+        }
+        if (this.state.templateId) {
+            return actual.origin === expected.origin && actual.pathname === expected.pathname
+                && ["section", "lang", "v"].every((key) => actual.searchParams.get(key) === expected.searchParams.get(key))
+                && page.body.dataset.aeTemplateId === String(this.state.templateId) ? page : null;
+        }
         if (block.type === "storefront_page") {
             return actual.origin === expected.origin && actual.searchParams.get("ae_preview") === String(this.state.currentId)
                 && ["section", "lang", "v"].every((key) => actual.searchParams.get(key) === expected.searchParams.get(key))
@@ -696,10 +905,47 @@ export class EditorWorkspace extends Component {
         return page;
     }
     sectionThumbnailKey(block) {
-        return `${this.state.currentId}:${this.state.language}:${block.id}`;
+        return `${this.state.templateId ? "template_" + this.state.templateId : this.state.currentId}:${this.state.language}:${block.id}`;
     }
     sectionThumbnail(block) {
         return this.state.sectionThumbnails[this.sectionThumbnailKey(block)];
+    }
+    patchSectionThumbnail(frame, html) {
+        const doc = frame?.contentDocument;
+        if (!doc?.body) return;
+        const source = new DOMParser().parseFromString(html, "text/html");
+        const patch = (current, next) => {
+            if (current.nodeType !== next.nodeType || current.nodeName !== next.nodeName) {
+                current.replaceWith(doc.importNode(next, true));
+                return;
+            }
+            if (current.nodeType !== 1) {
+                if (current.nodeValue !== next.nodeValue) current.nodeValue = next.nodeValue;
+                return;
+            }
+            for (const attribute of [...current.attributes]) {
+                if (!next.hasAttribute(attribute.name)) current.removeAttribute(attribute.name);
+            }
+            for (const attribute of next.attributes) {
+                if (current.getAttribute(attribute.name) !== attribute.value) current.setAttribute(attribute.name, attribute.value);
+            }
+            const children = [...current.childNodes];
+            [...next.childNodes].forEach((child, index) => {
+                if (children[index]) patch(children[index], child);
+                else current.appendChild(doc.importNode(child, true));
+            });
+            for (const child of children.slice(next.childNodes.length)) child.remove();
+        };
+        doc.documentElement.dir = source.documentElement.dir;
+        doc.documentElement.lang = source.documentElement.lang;
+        if (doc.head.innerHTML !== source.head.innerHTML) doc.head.replaceChildren(...[...source.head.childNodes].map((node) => doc.importNode(node, true)));
+        patch(doc.body, source.body);
+    }
+    loadSectionThumbnail(block, event) {
+        const frame = event.currentTarget;
+        const thumbnail = this.sectionThumbnail(block);
+        if (thumbnail) this.patchSectionThumbnail(frame, thumbnail.html);
+        frame.classList.add("is-loaded");
     }
     refreshSectionThumbnail(frame, block) {
         const page = this.nativePreviewDocument(frame, block);
@@ -707,22 +953,29 @@ export class EditorWorkspace extends Component {
         const section = this.isPagePart(block.type) ? page.querySelector(`[data-ae-native-type="${block.type}"]`) : page.querySelector("[data-ae-native-page], .ab-editor-homepage, #wrap.ab-storefront-home");
         if (!section) return;
         const width = Math.max(1, this.isPagePart(block.type) ? section.getBoundingClientRect().width : frame.clientWidth);
-        const height = Math.max(1, (block.type === "storefront_page" || this.isPagePart(block.type)) ? Math.min(720, section.scrollHeight) : section.scrollHeight);
+        const height = Math.max(1, section.scrollHeight, section.getBoundingClientRect().height);
+        this.updateSectionThumbnail(block, section, width, height);
+    }
+    updateSectionThumbnail(block, section, width, height) {
+        if (this.panelTransition) return;
+        if (!section.isConnected || width <= 0 || height <= 0) return;
+        const page = section.ownerDocument;
         const target = this.root.el?.querySelector(`.ab_editor__layer[data-source-id="${block.id}"] .ab_editor__layer-thumbnail--live`);
         const targetWidth = Math.max(1, (target?.clientWidth || 82));
         const targetHeight = Math.max(1, (target?.clientHeight || 52));
         const scale = Math.min(targetWidth / width, targetHeight / height);
         const key = this.sectionThumbnailKey(block);
-        const signature = JSON.stringify([page.URL, width, height, targetWidth, targetHeight, block.content, block.style, block.design, Object.keys(block.design || {}).map((kind) => this.componentValues(kind, block)), this.state.draft.design_tokens, this.state.draft.web_overrides]);
+        const signature = JSON.stringify([page.URL, width, height, targetWidth, targetHeight, section.outerHTML, block.content, block.style, block.design, Object.keys(block.design || {}).map((kind) => this.componentValues(kind, block)), this.state.draft.design_tokens, this.state.draft.web_overrides]);
         if (this.state.sectionThumbnails[key]?.signature === signature) return;
         let snapshot = section.cloneNode(true);
         for (let ancestor = section.parentElement; ancestor && ancestor !== page.body; ancestor = ancestor.parentElement) {
             const wrapper = ancestor.cloneNode(false);
+            wrapper.dataset.aeThumbnailShell = "";
             wrapper.appendChild(snapshot);
             snapshot = wrapper;
         }
         for (const node of snapshot.querySelectorAll("script, iframe, object, embed, audio, video")) node.remove();
-        for (const node of snapshot.querySelectorAll("*")) {
+        for (const node of [snapshot, ...snapshot.querySelectorAll("*")]) {
             node.removeAttribute("contenteditable");
             node.classList.remove("ab-editor-inline-active");
             for (const attribute of [...node.attributes]) {
@@ -738,33 +991,312 @@ export class EditorWorkspace extends Component {
         thumbnail.head.appendChild(base);
         for (const style of page.head.querySelectorAll('link[rel="stylesheet"], style')) thumbnail.head.appendChild(style.cloneNode(true));
         const reset = thumbnail.createElement("style");
-        reset.textContent = "html,body{margin:0!important;padding:0!important;min-height:0!important;overflow:hidden!important}#wrapwrap{min-height:0!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}";
+        reset.textContent = `html,body{margin:0!important;padding:0!important;min-height:0!important;overflow:hidden!important}body{width:${width}px!important}[data-ae-thumbnail-shell]{display:block!important;position:static!important;width:100%!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;transform:none!important}#wrapwrap{min-height:0!important}*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}`;
         thumbnail.head.appendChild(reset);
         thumbnail.body.className = page.body.className;
         thumbnail.body.appendChild(snapshot);
+        const html = "<!doctype html>" + thumbnail.documentElement.outerHTML;
+        const initialHtml = this.state.sectionThumbnails[key]?.initialHtml || html;
+        const frame = target?.querySelector(":scope > iframe");
+        if (frame?.classList.contains("is-loaded")) this.patchSectionThumbnail(frame, html);
         this.state.sectionThumbnails[key] = {
-            signature,
-            html: "<!doctype html>" + thumbnail.documentElement.outerHTML,
+            signature, html, initialHtml, width, height,
             style: `width:${width}px;height:${height}px;left:${(targetWidth - width * scale) / 2}px;top:${(targetHeight - height * scale) / 2}px;transform:scale(${scale})`,
         };
     }
     refreshNativePreviews() {
+        if (this.panelTransition) return;
         const session = this.inlineText.session;
         if (session && (!session.element.isConnected || session.context.language !== this.state.language || session.context.scope !== this.trashScope || this.isLocked)) this.inlineText.finish();
+        for (const element of this.root.el?.querySelectorAll("[data-ae-block-field]") || []) {
+            if (this.inlineText.isEditing(element)) continue;
+            const block = this.blocks.find((item) => item.id === element.closest("[data-source-id]")?.dataset.sourceId);
+            const key = element.dataset.aeBlockField;
+            if (block && block.type !== "template") this.refreshRichText(element, block[key] || "", block.rich_text?.[key]);
+        }
         for (const frame of this.root.el?.querySelectorAll("iframe[data-native-id]") || []) {
             const block = this.previewBlocks.find((item) => item.id === frame.dataset.nativeId);
             if (block) this.refreshNativePreview({ target: frame }, block);
         }
     }
-    nativePreviewUrl(block) {
-        return `/editor/preview/${this.state.currentId}?section=${block.type}&lang=${this.state.language}&v=${encodeURIComponent(this.state.draft.draft_token || "")}`;
+    refreshRichText(element, value, formatting) {
+        const fingerprint = JSON.stringify([value, formatting]);
+        if (element.dataset.aeRichFingerprint !== fingerprint || element.textContent !== value) {
+            renderRichText(element, value, formatting);
+            element.dataset.aeRichFingerprint = fingerprint;
+        }
     }
+    nativePreviewUrl(block) {
+        if (block.type === "product_section") return productSectionUrl(block, this.state.draft.website_id[0], this.state.language);
+        if (HOME_BLOCKS.some((item) => item.type === block.type)) {
+            const value = clone(block);
+            delete value.sourceId;
+            return `/editor/storefront-section/${this.state.draft.website_id[0]}?${new URLSearchParams({ block: JSON.stringify(value), lang: this.state.language })}`;
+        }
+        if (this.state.templateId) return `/editor/template-preview/${this.state.templateId}?section=${block.type}&block_id=${encodeURIComponent(block.id)}&lang=${this.state.language}&v=${encodeURIComponent(this.state.templates.find((item) => item.id === this.state.templateId)?.write_date || "")}`;
+        return `/editor/preview/${this.state.currentId}?section=${block.type}&block_id=${encodeURIComponent(block.id)}&lang=${this.state.language}&v=${encodeURIComponent(this.state.draft.draft_token || "")}`;
+    }
+    get iconSection() {
+        return this.layerBlocks.find((block) => block.id === this.state.selectedId && (block.type === "website_section" || block.type === "product_section" || this.isNativeBlock(block.type) && block.type !== "storefront_page"));
+    }
+
+    async addIconToSection() {
+        const selected = this.iconSection;
+        if (!selected || this.isLocked || this.addingIcon || this.sectionLibraryOpen || this.state.layoutMutation || this.state.layoutSaving || this.layoutFinish || this.state.layoutSession && !this.state.layoutReady) return;
+        const id = selected.id;
+        const scope = this.trashScope;
+        const language = this.state.language;
+        const inScope = () => !this.destroyed && scope === this.trashScope && language === this.state.language && !this.isLocked;
+        this.addingIcon = true;
+        let opened = false;
+        try {
+            this.inlineText.finish();
+            const session = this.state.layoutSession;
+            await loadBundle("ab_ecommerce_editor.assets_section_builder");
+            const catalog = await loadIconCatalog();
+            if (!inScope()) return;
+            this.addIconClose = this.dialog.add(registry.category("lazy_components").get("ab_ecommerce_editor.AddSectionIcon"), {
+                apply: async (key) => {
+                    if (!inScope() || !catalog.some((icon) => icon.key === key)) throw new Error(_t("The draft could not be saved."));
+                    if (session) {
+                        if (this.state.layoutSession !== session || !this.layoutBuilder) throw new Error(_t("The draft could not be saved."));
+                        await this.layoutBuilder.addSectionIcon(id, key);
+                        this.state.selectedId = id;
+                        return;
+                    }
+                    if (this.state.layoutSession) throw new Error(_t("The draft could not be saved."));
+                    this.edit((draft) => {
+                        const block = this.editableBlocks(draft).find((item) => item.id === id);
+                        if (!block || Object.keys(block.style?.icons || {}).length >= 128) throw new Error(_t("This design style is not supported."));
+                        const suffix = [...crypto.getRandomValues(new Uint8Array(12))].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+                        block.style = { ...block.style, icons: { ...block.style?.icons, [`added_icon_${suffix}`]: key } };
+                        this.state.selectedId = id;
+                    });
+                },
+            }, { onClose: () => { this.addIconClose = null; this.addingIcon = false; if (!this.destroyed) this.ensureNativeEditor(); } });
+            opened = true;
+        } catch (error) {
+            if (inScope()) this.notification.add(error.message, { type: "danger" });
+        } finally {
+            if (!opened) this.addingIcon = false;
+        }
+    }
+
+    async openStorefrontSection(type) {
+        const block = this.layerBlocks.find((item) => this.matchesStorefrontType(item, type));
+        const source = this.productSource(type);
+        if (source) return this.openSectionLibrary(block?.id || null, null, source);
+        if (block && ["home_best_sellers", "product_section"].includes(type)) return this.openSectionLibrary(block.id);
+        if (block) {
+            this.state.inspectorOpen = true;
+            this.state.pageSettingsOpen = false;
+            return this.selectBlock(block.id);
+        }
+        return this.openStorefrontLayout(null, type);
+    }
+
+    async openStorefrontLayout(blockId = null, type = null) {
+        if (this.productSource(type)) return this.openStorefrontSection(type);
+        const candidate = this.layerBlocks.find((item) => blockId ? item.id === blockId : this.matchesStorefrontType(item, type));
+        if (["home_best_sellers", "product_section"].includes(candidate?.type || type)) return this.openSectionLibrary(candidate?.id || null);
+        if (this.isLocked || this.sectionLibraryOpen || this.state.layoutMutation || this.layoutFinish || (this.state.layoutSession && !this.state.layoutReady)) return;
+        const scope = this.trashScope;
+        const language = this.state.language;
+        const inScope = () => !this.destroyed && scope === this.trashScope && language === this.state.language && !this.isLocked;
+        const session = this.state.layoutSession;
+        this.sectionLibraryOpen = true;
+        let opened = false;
+        try {
+            if (session && !await this.finishLayout(false)) return;
+            if (!inScope()) return;
+            const existing = this.blocks.find((item) => candidate && item.id === candidate.id);
+            if (candidate && !existing) return;
+            const part = this.partDefinition(type);
+            const block = clone(existing || { id: `b_${Date.now().toString(36)}`, type, active: true, style: {}, ...(this.isPagePart(type) ? { source: part.source, group: part.group, label: part.label, components: part.components, content: {} } : {}) });
+            if (!HOME_BLOCKS.some((item) => item.type === block.type) && !this.isPagePart(block.type)) return;
+            let markup;
+            if (this.isPagePart(block.type)) {
+                const frame = [...this.root.el.querySelectorAll("iframe[data-native-id]")].find((item) => item.dataset.nativeId === block.id);
+                markup = frame?.contentDocument?.documentElement.outerHTML || this.pagePartDocument(block);
+            } else {
+                const response = await fetch(this.nativePreviewUrl(block), { credentials: "same-origin", cache: "no-store" });
+                if (!response.ok || new URL(response.url).origin !== window.location.origin) throw new Error(_t("Page sections could not be loaded."));
+                markup = await response.text();
+            }
+            if (!inScope()) return;
+            this.dialog.add(StorefrontSectionLayout, {
+                block, markup, label: this.partDefinition(block.type)?.label || this.blockLabel(block.type), direction: this.interfaceDirection,
+                apply: async (value) => {
+                    if (!inScope()) throw new Error(_t("The draft could not be saved."));
+                    await this.changeLayout(() => {
+                        if (!inScope()) throw new Error(_t("The draft could not be saved."));
+                        this.edit((draft) => {
+                            const blocks = this.editableBlocks(draft);
+                            const at = existing ? blocks.findIndex((item) => item.id === existing.id) : -1;
+                            if (existing && at < 0) throw new Error(_t("The draft could not be saved."));
+                            if (existing) blocks.splice(at, 1, clone(value));
+                            else blocks.push(clone(value));
+                            this.state.selectedId = value.id;
+                        });
+                    });
+                },
+            }, { onClose: () => { this.sectionLibraryOpen = false; if (!this.destroyed) this.ensureNativeEditor(); } });
+            opened = true;
+        } catch (error) {
+            if (inScope()) this.notification.add(error.message, { type: "danger" });
+        } finally {
+            if (!opened) this.sectionLibraryOpen = false;
+        }
+    }
+
+    async openSectionLibrary(blockId = null, index = null, source = "best_sellers") {
+        const selected = this.layerBlocks.find((item) => item.id === blockId);
+        if (selected && !["product_section", "home_best_sellers"].includes(selected.type)) return this.openStorefrontLayout(blockId);
+        if (this.isLocked || this.sectionLibraryOpen || this.state.layoutMutation || this.layoutFinish || (this.state.layoutSession && !this.state.layoutReady)) return;
+        const session = this.state.layoutSession;
+        const scope = this.trashScope;
+        const language = this.state.language;
+        const inScope = () => !this.destroyed && scope === this.trashScope && language === this.state.language;
+        this.sectionLibraryOpen = true;
+        let opened = false;
+        try {
+            if (session && !await this.finishLayout(false)) return;
+            if (!inScope() || this.isLocked || session !== this.state.layoutSession) return;
+            const existing = this.blocks.find((item) => item.id === blockId);
+            if (blockId && !existing) return;
+            const conversion = existing?.type === "home_best_sellers";
+            const block = conversion ? { ...(existing.layer_name ? { layer_name: existing.layer_name } : {}), id: existing.id, type: "product_section", active: existing.active !== false, style: clone(existing.style || {}), design: clone(existing.design || {}), config: { source: "best_sellers", layout: "grid", limit: 8, title: existing.content?.text_0 || "", label: existing.content?.text_1 || "", url: existing.content?.link_1 || "/shop" } } : existing;
+            const cardOverrides = (item) => Object.fromEntries(Object.entries(item || {}).filter(([key]) => /^text_card_[a-f0-9]{64}$/.test(key)));
+            if (conversion) {
+                block.content = cardOverrides(existing.content);
+                block.rich_text = cardOverrides(existing.rich_text);
+            }
+            this.dialog.add(SectionLibrary, {
+                websiteId: this.state.draft.website_id[0], language: this.state.language, direction: this.interfaceDirection, kind: this.state.draft.kind, allowLinked: !this.state.templateId, source,
+                ...(block ? { block: clone(block) } : {}), templates: this.state.templates.filter((template) => template.active !== false),
+                apply: async (value) => {
+                    if (this.isLocked || !inScope()) return;
+                    let applied = false;
+                    await this.changeLayout(() => {
+                        if (this.isLocked || !inScope()) return;
+                        this.edit((draft) => {
+                            const blocks = this.editableBlocks(draft);
+                            const id = existing?.id || `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+                            const item = { ...clone(value), id };
+                            if (existing) blocks.splice(blocks.findIndex((entry) => entry.id === existing.id), 1, item);
+                            else blocks.splice(index ?? blocks.length, 0, item);
+                            if (conversion && !this.state.templateId) {
+                                const translated = draft[this.state.language === "ar_001" ? "blocks_en" : "blocks_ar"];
+                                const at = translated?.findIndex((entry) => entry.type === "home_best_sellers");
+                                if (at >= 0) translated.splice(at, 1, { ...clone(item), content: cardOverrides(translated[at].content), rich_text: cardOverrides(translated[at].rich_text), config: { ...item.config, title: translated[at].content?.text_0 || "", label: translated[at].content?.text_1 || "" } });
+                            }
+                            this.state.selectedId = id;
+                        });
+                        applied = true;
+                    });
+                    if (!applied) throw new Error(_t("The draft could not be saved."));
+                },
+                save: async (name, value) => {
+                    if (this.isLocked || !inScope()) return;
+                    await this.orm.create("ab_ecommerce_editor_template", [{ name, website_id: this.state.draft.website_id[0], scope: "global", blocks: [value] }]);
+                    await this.loadLibrary();
+                    this.notification.add(_t("Reusable block saved."), { type: "success" });
+                },
+            }, { onClose: () => { this.sectionLibraryOpen = false; if (!this.destroyed) this.ensureNativeEditor(); } });
+            opened = true;
+        } finally {
+            if (!opened) this.sectionLibraryOpen = false;
+        }
+    }
+
+    async openThemes() {
+        if (this.state.busy || this.state.navigating || this.state.layoutMutation || this.layoutFinish || this.themePickerClose || this.sectionLibraryOpen || !this.state.websiteId) return;
+        const websiteId = this.state.websiteId;
+        this.sectionLibraryOpen = true;
+        let editRequested = false;
+        try {
+            const info = await this.orm.call("ab_ecommerce_editor_document", "homepage_theme_state", [websiteId]);
+            if (this.destroyed || this.state.websiteId !== websiteId) return;
+            this.state.workingTheme = info.working;
+            this.themePickerClose = this.dialog.add(ThemePicker, {
+                palettes: this.themes, websiteId,
+                language: this.interfaceDirection === "rtl" ? "ar_001" : "en_US",
+                info, canPublish: this.state.canPublish,
+                choose: async (id) => {
+                    if (this.destroyed || this.state.websiteId !== websiteId) return false;
+                    if (this.layoutTimer) this.saveLayout(true);
+                    await this.layoutSaving;
+                    const selected = await this.orm.call("ab_ecommerce_editor_document", "select_homepage_theme", [websiteId, id || false]);
+                    if (this.destroyed || this.state.websiteId !== websiteId) return false;
+                    this.layoutId = selected.layout_id;
+                    this.state.workingTheme = selected.working;
+                    this.siteMapPreviewCache.clear();
+                    if (this.state.view === "sitemap") {
+                        const siteMap = await this.orm.call("ab_ecommerce_editor_document", "get_site_map", [websiteId]);
+                        if (!this.destroyed && this.state.websiteId === websiteId && this.state.view === "sitemap") this.state.siteMap = siteMap;
+                    }
+                    return selected;
+                },
+                rename: (id, name) => id
+                    ? this.orm.call("ab_ecommerce_editor_document", "rename_homepage_theme", [[id], name])
+                    : this.orm.call("ab_ecommerce_editor_document", "rename_standard_homepage_theme", [websiteId, name]),
+                copy: async (id, name) => {
+                    if (this.destroyed || this.state.websiteId !== websiteId) return false;
+                    if (id && this.state.currentId === id) { editRequested = true; await this.saveDraft(false); }
+                    const result = await this.orm.call("ab_ecommerce_editor_document", "copy_homepage_theme", [websiteId, id || false, name]);
+                    await this.loadLibrary();
+                    return result;
+                },
+                setDefault: async (id) => {
+                    if (this.destroyed || this.state.websiteId !== websiteId) return false;
+                    if (id && this.state.currentId === id) editRequested = true;
+                    return id ? this.activateHomepageTheme(id) : this.orm.call("ab_ecommerce_editor_document", "set_homepage_theme_default", [[info.document_id], "standard"]);
+                },
+            }, { onClose: () => { this.themePickerClose = null; this.sectionLibraryOpen = false; if (editRequested && !this.destroyed) this.ensureNativeEditor(); } });
+        } catch (error) {
+            this.sectionLibraryOpen = false;
+            throw error;
+        } finally {
+            if (!this.themePickerClose) this.sectionLibraryOpen = false;
+        }
+    }
+
+    async activateHomepageTheme(id = this.state.currentId) {
+        if (!id || this.state.busy || this.activatingHomepage) return;
+        this.activatingHomepage = true;
+        try {
+            if (this.state.currentId === id) await this.saveDraft(false);
+            if (this.destroyed) return;
+            this.state.busy = true;
+            const info = await this.orm.call("ab_ecommerce_editor_document", "set_homepage_theme_default", [[id], "custom"]);
+            if (!this.destroyed && this.state.currentId === id) {
+                const [metadata] = await this.orm.read("ab_ecommerce_editor_document", [id], ["state", "version", "draft_token", "published_at"]);
+                if (!this.destroyed && this.state.currentId === id) Object.assign(this.state.draft, metadata);
+            }
+            if (!this.destroyed) await this.loadLibrary();
+            return info;
+        } finally { this.activatingHomepage = false; if (!this.destroyed) this.state.busy = false; }
+    }
+
     async openHomepage() {
         if (this.state.busy || !this.state.websiteId) return;
         if (this.state.dirty && !window.confirm(_t("Discard unsaved changes?"))) return;
         this.state.busy = true;
         try {
-            const id = await this.orm.call("ab_ecommerce_editor_document", "open_homepage", [this.state.websiteId]);
+            const websiteId = this.state.websiteId;
+            const id = await this.orm.call("ab_ecommerce_editor_document", "open_homepage", [websiteId]);
+            if (this.destroyed || this.state.websiteId !== websiteId) return;
+            if (!id) {
+                this.standardThemeController?.abort();
+                const controller = new AbortController();
+                this.standardThemeController = controller;
+                const timer = setTimeout(() => controller.abort(), 12000);
+                try {
+                    const html = await loadHomepageThemePreview(websiteId, "standard", this.interfaceDirection === "rtl" ? "ar_001" : "en_US", controller.signal);
+                    if (!this.destroyed && this.state.websiteId === websiteId) this.dialog.add(HomepageThemeDialog, { html });
+                } finally { clearTimeout(timer); if (this.standardThemeController === controller) this.standardThemeController = null; }
+                return;
+            }
             this.state.dirty = false;
             await this.loadLibrary();
             await this.openDocument(id);
@@ -773,9 +1305,12 @@ export class EditorWorkspace extends Component {
     selectBlock(id) {
         this.inlineText.finish();
         this.state.selectedId = id;
+        if (this.state.layoutSession) return this.layoutBuilder?.selectBlock(id);
+        if (!this.isLocked && ["website_section", "image"].includes(this.selectedBlock?.type)) return this.designSection(id, null, true);
         this.root.el?.querySelector(`.ab_editor__preview-block[data-source-id="${id}"]`)?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
     }
     toggleBlock(id) {
+        if (this.state.layoutSession) return this.layoutBuilder?.toggleBlock(id);
         if (this.blocks.find((block) => block.id === id)?.type === "storefront_page") return;
         this.edit((draft) => {
             const block = this.editableBlocks(draft).find((item) => item.id === id);
@@ -790,6 +1325,7 @@ export class EditorWorkspace extends Component {
     }
     onPaletteDragStart(type, event) {
         if (this.isLocked || this.paletteContains(type)) { event.preventDefault(); return; }
+        this.onDragEnd();
         this.state.paletteDragType = type;
         event.dataTransfer.effectAllowed = "copy";
         event.dataTransfer.setData("text/plain", type);
@@ -798,9 +1334,38 @@ export class EditorWorkspace extends Component {
     fontLabel(font) { return { system: _t("System font"), arabic: _t("Arabic font"), georgia: _t("Georgia"), monospace: _t("Monospace") }[font]; }
 
     blockLabel(type) {
+        if (type === "product_section") return _t("Product section");
         if (this.isPagePart(type)) return this.partDefinition(type)?.label || _t("Page section");
         if (type === "storefront_page") return _t("Original page");
         return [...BLOCKS, ...HOME_BLOCKS].find((block) => block.type === type)?.label || _t("Reusable block");
+    }
+    layerBlockLabel(block) {
+        if (block.layer_name) return block.layer_name;
+        if (block.type === "template") return this.state.templates.find((template) => template.id === block.template_id)?.name || this.blockLabel(block.type);
+        return block.type === "product_section" ? this.productSectionLabel(block) : this.blockLabel(block.type);
+    }
+
+    renameBlock(id) {
+        if (this.isLocked || this.state.layoutMutation || this.state.layoutSaving || (this.state.layoutSession && !this.state.layoutReady)) return;
+        const block = this.layerBlocks.find((item) => item.id === id);
+        if (!block) return;
+        const value = window.prompt(_t("Section name"), this.layerBlockLabel(block));
+        if (value === null) return;
+        const name = value.trim();
+        if (!name || name.length > 160) {
+            this.notification.add(_t("Enter a section name from 1 to 160 characters."), { type: "warning" });
+            return;
+        }
+        if (name === this.layerBlockLabel(block)) return;
+        if (this.state.layoutSession) return this.layoutBuilder?.renameBlock(id, name);
+        this.edit((draft) => {
+            const target = this.editableBlocks(draft).find((item) => item.id === id);
+            if (target) target.layer_name = name;
+        });
+    }
+
+    productSectionLabel(block) {
+        return block.config?.title || PRODUCT_PRESETS.find((item) => item.source === block.config?.source)?.label || this.blockLabel(block.type);
     }
 
     stateLabel(state) {
@@ -847,7 +1412,8 @@ export class EditorWorkspace extends Component {
     }
 
     styleFor(style = {}) {
-        const rules = [];
+        const theme = themeStyle(style.theme, this.themes);
+        const rules = theme ? [theme] : [];
         if (style.weight) rules.push(`font-weight:${style.weight};--ae-font-weight:${style.weight}`);
         if (style.italic) rules.push("font-style:italic");
         if (style.border_color) rules.push(`border-color:${style.border_color};border-style:solid`);
@@ -867,7 +1433,7 @@ export class EditorWorkspace extends Component {
     }
 
     async openDocument(id) {
-        if (this.state.dirty && !window.confirm(_t("Discard unsaved changes?"))) return;
+        if ((this.state.dirty || this.state.layoutDirty) && !window.confirm(_t("Discard unsaved changes?"))) return;
         await this.navigate(async () => {
             const records = await this.orm.searchRead("ab_ecommerce_editor_document", [["id", "=", id]], DOCUMENT_FIELDS);
             if (!records.length) return;
@@ -880,9 +1446,14 @@ export class EditorWorkspace extends Component {
                     if (original) records[0][field] = blocks.flatMap((block) => block === original ? nativeSources[language].catalog.parts.map((part) => ({ id: part.type, type: part.type, source: part.source, group: part.group, label: part.label, components: part.components, active: true, content: clone(block.content || {}), style: clone(block.style || {}) })) : [block]);
                 }
             }
-            const homeFields = records[0].kind === "homepage" ? await this.orm.call("ab_ecommerce_editor_document", "homepage_palette", []) : [];
+            const homeFields = await this.orm.call("ab_ecommerce_editor_document", "homepage_palette", []);
             const versions = await this.orm.searchRead("ab_ecommerce_editor_revision", [["document_id", "=", id]], ["number", "author_id", "create_date"], { order: "number desc", limit: 30 });
             return () => {
+                this.state.layoutSession = null;
+                this.state.layoutDirty = false;
+                this.state.layoutOutline = [];
+                this.state.pageSettingsOpen = false;
+                this.state.editorError = "";
                 this.nativeSectionDocuments.clear();
                 this.state.nativeSources = nativeSources;
                 this.state.sectionThumbnails = {};
@@ -932,6 +1503,8 @@ export class EditorWorkspace extends Component {
         this.capturePositions();
         const next = clone(this.state.draft);
         mutator(next);
+        if (!this.state.templateId) synchronizeDesign(this.state.draft, next, this.state.language, this.state.nativeSources, this.state.homeFields);
+        reconcileRichText(next);
         this.normalizePageParts(next);
         this.state.history = [...this.state.history.slice(-29), clone(this.state.draft)];
         this.state.future = [];
@@ -998,42 +1571,130 @@ export class EditorWorkspace extends Component {
     }
 
     async designSection(id = null, index = null, wholePage = false) {
-        if (this.isLocked || this.state.busy) return;
+        if (this.isLocked || this.state.busy || this.state.layoutSession) return;
+        const scope = this.trashScope;
+        const language = this.state.language;
+        this.inlineText.finish();
         this.state.busy = true;
         try {
             await loadBundle("ab_ecommerce_editor.assets_section_builder");
+            if (this.destroyed || this.state.view !== "editor" || scope !== this.trashScope || language !== this.state.language) return;
             const block = this.blocks.find((item) => item.id === id);
-            const Builder = registry.category("lazy_components").get("ab_ecommerce_editor.SectionBuilder");
-            this.dialog.add(Builder, {
+            this.state.inspectorOpen = true;
+            this.state.layoutDirty = false;
+            this.state.layoutReady = false;
+            this.state.layoutCanUndo = false;
+            this.state.layoutCanRedo = false;
+            this.state.layoutOutline = clone(this.blocks);
+            const session = {
+                embedded: true,
+                focusId: id || undefined,
+                device: this.state.device,
+                changeDevice: (device) => { this.state.device = device; },
                 html: block?.html || "",
                 pageBlocks: wholePage ? clone(this.blocks) : undefined,
                 blockLabel: (type) => this.blockLabel(type),
                 fieldsFor: (item) => this.fieldsFor(item),
-                thumbnail: (item) => this.sectionThumbnail(item)?.html,
+                thumbnail: (item) => this.isPagePart(item.type) ? this.pagePartDocument(item) : this.sectionThumbnail(item)?.html,
+                deferThumbnails: () => !!this.panelTransition,
+                updateThumbnail: (item, section, width, height) => {
+                    if (this.state.layoutSession === session) this.updateSectionThumbnail(item, section, width, height);
+                },
+                previewUrl: (item) => item.type === "product_section" || this.isNativeBlock(item.type) && (!this.state.templateId || HOME_BLOCKS.some((entry) => entry.type === item.type)) ? this.nativePreviewUrl(item) : "",
+                resolveTemplate: (templateId) => this.state.templates.find((item) => item.id === templateId),
+                saveReusable: (selectedId) => this.saveReusable(selectedId),
+                renderProductSection: (item) => loadProductSection(item, this.state.draft.website_id[0], this.state.language),
+                externalDrag: () => this.canDropOnCanvas ? (this.state.templateDragId || this.state.paletteDragType ? "copy" : "move") : null,
+                externalDrop: (id, after, event) => this.onDrop(id, event, after),
+                currentBlock: (blockId) => this.blocks.find((item) => item.id === blockId),
+                pageStyle: this.tokenStyle,
                 styleFor: (style) => this.styleFor(style),
                 websiteId: this.state.draft.website_id[0],
                 documentId: this.state.currentId || 0,
                 language: this.state.language,
-                apply: (value) => this.edit((draft) => {
-                    const blocks = this.editableBlocks(draft);
-                    if (wholePage) {
-                        blocks.splice(0, blocks.length, ...value);
-                        this.state.selectedId = null;
-                    } else if (id) {
-                        blocks.find((item) => item.id === id).html = value;
-                    } else {
-                        const section = { id: `b_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, type: "website_section", html: value };
-                        blocks.splice(index ?? blocks.length, 0, section);
-                        this.state.selectedId = section.id;
-                    }
-                }),
-            });
+                connect: (builder) => { if (this.state.layoutSession === session) this.layoutBuilder = builder; },
+                changed: (status) => {
+                    if (this.state.layoutSession !== session) return;
+                    this.state.layoutDirty = status.dirty;
+                    this.state.layoutReady = status.ready;
+                    this.state.layoutCanUndo = status.canUndo;
+                    this.state.layoutCanRedo = status.canRedo;
+                },
+                save: () => this.saveDraft(),
+                deleteSelected: (selectedId) => this.deleteSelectedBlock(selectedId),
+                outline: (blocks) => {
+                    if (this.state.layoutSession !== session || JSON.stringify(blocks) === JSON.stringify(this.state.layoutOutline)) return;
+                    this.capturePositions();
+                    this.state.layoutOutline = blocks;
+                },
+                selected: (selectedId) => {
+                    if (this.state.layoutSession !== session) return;
+                    this.state.selectedId = selectedId;
+                    if (selectedId) this.state.pageSettingsOpen = false;
+                },
+                changeLanguage: this.state.templateId ? undefined : (language) => this.switchLayoutLanguage(language),
+                close: () => {
+                    if (this.state.layoutSession !== session) return;
+                    this.state.layoutSession = null;
+                    this.state.layoutDirty = false;
+                    this.state.layoutReady = false;
+                    this.state.layoutCanUndo = false;
+                    this.state.layoutCanRedo = false;
+                    this.layoutBuilder = null;
+                },
+                apply: (value) => {
+                    if (this.state.layoutSession !== session) return;
+                    if (wholePage && JSON.stringify(value) === JSON.stringify(this.blocks)) return;
+                    if (!wholePage && id && value === block.html) return;
+                    this.edit((draft) => {
+                        const blocks = this.editableBlocks(draft);
+                        if (wholePage) {
+                            blocks.splice(0, blocks.length, ...value);
+                            if (!value.some((item) => item.id === this.state.selectedId)) this.state.selectedId = null;
+                        } else if (id) {
+                            blocks.find((item) => item.id === id).html = value;
+                        } else {
+                            const section = { id: `b_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`, type: "website_section", html: value };
+                            blocks.splice(index ?? blocks.length, 0, section);
+                            this.state.selectedId = section.id;
+                        }
+                    });
+                },
+            };
+            this.state.layoutSession = markRaw(session);
+            this.state.layoutKey++;
         } finally {
             this.state.busy = false;
         }
     }
 
+    get LayoutBuilder() {
+        return registry.category("lazy_components").get("ab_ecommerce_editor.SectionBuilder");
+    }
+
+    finishLayout(close = true) {
+        if (!this.layoutFinish) {
+            this.state.layoutSaving = true;
+            this.layoutFinish = Promise.resolve(this.layoutBuilder?.apply(close)).finally(() => {
+                this.layoutFinish = null;
+                this.state.layoutSaving = false;
+            });
+        }
+        return this.layoutFinish;
+    }
+
+    cancelLayout() {
+        if (this.layoutBuilder) this.layoutBuilder.discard();
+        else this.state.layoutSession?.close();
+    }
+
+    async switchLayoutLanguage(language) {
+        if (language === this.state.language) return;
+        await this.changeLayout(() => { this.state.language = language; });
+    }
+
     addBlock(type, index = null) {
+        if (this.state.layoutSession) return this.changeLayout(() => this.addBlock(type, index));
         if (type === "website_section") return this.designSection(null, index);
         if (this.paletteContains(type)) return;
         this.edit((draft) => {
@@ -1044,6 +1705,7 @@ export class EditorWorkspace extends Component {
     }
 
     moveBlock(id, delta) {
+        if (this.state.layoutSession) return this.layoutBuilder?.moveBlock(id, delta);
         this.edit((draft) => {
             const blocks = this.editableBlocks(draft);
             const index = blocks.findIndex((block) => block.id === id);
@@ -1064,6 +1726,8 @@ export class EditorWorkspace extends Component {
             language: this.state.language,
             index,
             block: clone(this.blocks[index]),
+            thumbnail: clone(this.sectionThumbnail(this.blocks[index]) || null),
+            translation: clone((this.state.draft[this.state.language === "ar_001" ? "blocks_en" : "blocks_ar"] || []).find((block) => block.id === id) || null),
         };
         this.removingIds.add(id);
         let hiddenElements = [];
@@ -1094,10 +1758,27 @@ export class EditorWorkspace extends Component {
         }
     }
 
+    async deleteSelectedBlock(id = this.state.selectedId) {
+        if (!id || this.isLocked || this.layoutFinish || this.deletingSelection || this.blocks.find((block) => block.id === id)?.type === "storefront_page") return;
+        const scope = this.trashScope;
+        const language = this.state.language;
+        this.deletingSelection = true;
+        try {
+            if (this.state.layoutSession) return await this.changeLayout(() => {
+                if (!this.destroyed && scope === this.trashScope && language === this.state.language) return this.removeBlock(id);
+            });
+            if (this.destroyed || scope !== this.trashScope || language !== this.state.language) return;
+            await this.removeBlock(id);
+        } finally {
+            this.deletingSelection = false;
+        }
+    }
+
     async restoreDeletedBlock(entryId, targetIndex = null) {
+        if (this.state.layoutSession) return this.changeLayout(() => this.restoreDeletedBlock(entryId, targetIndex));
         if (this.isLocked) return;
         const entry = this.sessionTrash.find((item) => item.id === entryId);
-        if (!entry) return;
+        if (!entry || this.removingIds.has(entryId)) return;
         const card = Array.from(this.root.el?.querySelectorAll(".ab_editor__trash-item") || []).find((element) => element.dataset.trashId === entryId);
         const animation = this.animateElement(card, [
             { opacity: 1, transform: "translateY(0) scale(1)" },
@@ -1105,15 +1786,45 @@ export class EditorWorkspace extends Component {
         ], 160);
         if (animation) await animation.finished.catch(() => {});
         if (this.destroyed || this.isLocked || entry.scope !== this.trashScope || entry.language !== this.state.language) return;
+        if (this.removingIds.has(entryId) || !this.sessionTrash.some((item) => item.id === entryId)) return;
         this.edit((draft) => {
             const blocks = this.editableBlocks(draft);
             const restored = clone(entry.block);
             if (blocks.some((block) => block.id === restored.id)) restored.id = `b_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
             blocks.splice(Math.min(targetIndex ?? entry.index, blocks.length), 0, restored);
+            if (entry.translation && !this.state.templateId) {
+                const field = this.state.language === "ar_001" ? "blocks_en" : "blocks_ar";
+                draft[field] ||= [];
+                draft[field].push({ ...clone(entry.translation), id: restored.id });
+            }
             this.state.selectedId = restored.id;
         });
         this.state.armedDeleteId = null;
         this.state.actionMenuId = null;
+    }
+
+    async permanentlyDeleteBlock(entryId) {
+        if (this.state.layoutSession) return this.changeLayout(() => this.permanentlyDeleteBlock(entryId));
+        const entry = this.sessionTrash.find((item) => item.id === entryId);
+        if (!entry || this.isLocked || this.state.layoutSaving || this.removingIds.has(entryId)) return;
+        if (!window.confirm(_t("Permanently delete this section from recently deleted? It will also be removed from undo and redo history."))) return;
+        this.removingIds.add(entryId);
+        try {
+            const card = Array.from(this.root.el?.querySelectorAll(".ab_editor__trash-item") || []).find((element) => element.dataset.trashId === entryId);
+            const animation = this.animateElement(card, [{ opacity: 1, transform: "scale(1)" }, { opacity: 0, transform: "scale(.94)" }], 180);
+            if (animation) await animation.finished.catch(() => {});
+            if (this.destroyed || this.isLocked || entry.scope !== this.trashScope || entry.language !== this.state.language) return;
+            if (!this.sessionTrash.some((item) => item.id === entryId)) return;
+            for (const snapshot of [...this.state.history, ...this.state.future]) {
+                for (const field of ["blocks_en", "blocks_ar"]) {
+                    if (Array.isArray(snapshot[field])) snapshot[field] = snapshot[field].filter((block) => block.id !== entry.block.id);
+                }
+            }
+            this.state.deletedBlocks = this.state.deletedBlocks.filter((item) => item.scope !== entry.scope || item.block.id !== entry.block.id);
+            delete this.state.sectionThumbnails[this.sectionThumbnailKey(entry.block)];
+        } finally {
+            this.removingIds.delete(entryId);
+        }
     }
 
     duplicateBlock(id) {
@@ -1126,6 +1837,11 @@ export class EditorWorkspace extends Component {
             const copy = clone(blocks[index]);
             copy.id = `b_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
             blocks.splice(index + 1, 0, copy);
+            if (!this.state.templateId) {
+                const translations = draft[this.state.language === "ar_001" ? "blocks_en" : "blocks_ar"] || [];
+                const translation = translations.find((block) => block.id === id);
+                if (translation) translations.push({ ...clone(translation), id: copy.id });
+            }
             this.state.selectedId = copy.id;
         });
         this.state.actionMenuId = null;
@@ -1183,6 +1899,10 @@ export class EditorWorkspace extends Component {
         }
         this.state.armedDeleteId = null;
         this.state.selectedId = id;
+        if (event.detail < 2 && !this.isLocked && ["website_section", "image"].includes(this.selectedBlock?.type)) {
+            this.designSection(id, null, true);
+            return;
+        }
         if (event.detail >= 2 && !this.isLocked) this.state.actionMenuId = previewId;
         else if (this.state.actionMenuId !== previewId) this.state.actionMenuId = null;
     }
@@ -1210,13 +1930,20 @@ export class EditorWorkspace extends Component {
         requestAnimationFrame(() => this.root.el?.querySelector(".ab_editor__preview-item.has-actions .ab_editor__preview-actions button")?.focus());
     }
 
+    get canDropOnCanvas() {
+        return !this.isLocked && !this.state.layoutMutation && !this.state.layoutSaving &&
+            (!this.state.layoutSession || this.state.layoutReady) &&
+            !!(this.state.dragId || this.state.trashDragId || this.state.paletteDragType || this.state.templateDragId);
+    }
+
     onDragStart(id, event) {
         if (event.target.closest("[contenteditable]") || this.state.inlineActiveId === id) { event.preventDefault(); return; }
         this.cancelPreviewPress();
         this.ignorePreviewClickId = null;
         this.state.armedDeleteId = null;
         this.state.actionMenuId = null;
-        if (this.isLocked) { event.preventDefault(); return; }
+        if (this.isLocked || this.state.layoutMutation || this.state.layoutSaving || (this.state.layoutSession && !this.state.layoutReady)) { event.preventDefault(); return; }
+        this.onDragEnd();
         this.state.dragId = id;
         this.state.trashDragId = null;
         this.state.selectedId = id;
@@ -1249,17 +1976,18 @@ export class EditorWorkspace extends Component {
         event.preventDefault();
         const id = this.state.dragId;
         this.onDragEnd();
-        if (!this.isLocked) this.removeBlock(id);
+        if (!this.isLocked) this.deleteSelectedBlock(id);
     }
 
     onRestoreDragOver(event) {
-        if ((!this.state.trashDragId && !this.state.paletteDragType) || this.isLocked) return;
+        if (!this.canDropOnCanvas || (!this.state.templateDragId && !this.state.trashDragId && !this.state.paletteDragType)) return;
         event.preventDefault();
-        event.dataTransfer.dropEffect = "move";
+        event.dataTransfer.dropEffect = this.state.templateDragId || this.state.paletteDragType ? "copy" : "move";
         this.state.dropId = null;
     }
 
     onRestoreDrop(event) {
+        if (this.state.templateDragId) return this.onDrop(null, event, true);
         if (this.state.paletteDragType) {
             event.preventDefault();
             const type = this.state.paletteDragType;
@@ -1275,16 +2003,18 @@ export class EditorWorkspace extends Component {
     }
 
     onDragOver(id, event) {
-        if (this.isLocked || (!this.state.dragId && !this.state.trashDragId && !this.state.paletteDragType) || this.state.dragId === id) return;
+        if (!this.canDropOnCanvas || this.state.dragId === id) return;
         event.preventDefault();
         event.stopPropagation();
-        event.dataTransfer.dropEffect = "move";
+        event.dataTransfer.dropEffect = this.state.templateDragId || this.state.paletteDragType ? "copy" : "move";
         this.state.trashDropActive = false;
         this.state.dropId = id;
-        this.state.dropAfter = this.state.dragId ? this.blocks.findIndex((block) => block.id === this.state.dragId) < this.blocks.findIndex((block) => block.id === id) : false;
+        this.state.dropAfter = this.state.dragId ? this.layerBlocks.findIndex((block) => block.id === this.state.dragId) < this.layerBlocks.findIndex((block) => block.id === id) : false;
     }
 
     onDragEnd() {
+        this.layoutBuilder?.clearExternalDrop();
+        this.state.templateDragId = null;
         this.state.paletteDragType = null;
         this.state.dragId = null;
         this.state.trashDragId = null;
@@ -1297,14 +2027,24 @@ export class EditorWorkspace extends Component {
         return `${this.state.dragId === id ? " is-dragging" : ""}${this.state.dropId === id ? (this.state.dropAfter ? " is-drop-after" : " is-drop-before") : ""}`;
     }
 
-    onDrop(id, event) {
+    onDrop(id, event, dropAfter = null) {
+        if (!this.canDropOnCanvas) return;
+        const targetIndex = id ? this.layerBlocks.findIndex((block) => block.id === id) : this.layerBlocks.length;
+        if (targetIndex < 0) { this.onDragEnd(); return; }
+        const insertionIndex = targetIndex + (id && dropAfter ? 1 : 0);
+        if (this.state.templateDragId) {
+            event.preventDefault();
+            event.stopPropagation();
+            const templateId = this.state.templateDragId;
+            this.onDragEnd();
+            return this.addTemplate(templateId, insertionIndex);
+        }
         if (this.state.paletteDragType) {
             event.preventDefault();
             event.stopPropagation();
             const type = this.state.paletteDragType;
-            const index = this.blocks.findIndex((block) => block.id === id);
             this.onDragEnd();
-            this.addBlock(type, index);
+            this.addBlock(type, insertionIndex);
             return;
         }
         if (!this.state.dragId && !this.state.trashDragId && !this.state.paletteDragType) return;
@@ -1312,14 +2052,14 @@ export class EditorWorkspace extends Component {
         event.stopPropagation();
         const source = this.state.dragId;
         const entryId = this.state.trashDragId;
-        const after = this.blocks.findIndex((block) => block.id === source) < this.blocks.findIndex((block) => block.id === id);
-        const targetIndex = this.blocks.findIndex((block) => block.id === id);
+        const after = dropAfter ?? (this.layerBlocks.findIndex((block) => block.id === source) < targetIndex);
         this.onDragEnd();
         if (entryId) {
-            if (!this.isLocked && targetIndex >= 0) this.restoreDeletedBlock(entryId, targetIndex);
+            if (!this.isLocked && targetIndex >= 0) this.restoreDeletedBlock(entryId, insertionIndex);
             return;
         }
         if (this.isLocked || !source || source === id) return;
+        if (this.state.layoutSession) return this.layoutBuilder?.moveTo(source, id, after);
         this.edit((draft) => {
             const blocks = this.editableBlocks(draft);
             const from = blocks.findIndex((block) => block.id === source);
@@ -1331,6 +2071,11 @@ export class EditorWorkspace extends Component {
     }
 
     undo() {
+        if (this.state.layoutSession) {
+            if (this.state.layoutCanUndo) return this.layoutBuilder?.history();
+            if (this.state.history.length) return this.changeLayout(() => this.undo());
+            return;
+        }
         if (this.isLocked || !this.state.history.length) return;
         this.capturePositions();
         this.state.future = [clone(this.state.draft), ...this.state.future];
@@ -1340,6 +2085,11 @@ export class EditorWorkspace extends Component {
     }
 
     redo() {
+        if (this.state.layoutSession) {
+            if (this.state.layoutCanRedo) return this.layoutBuilder?.history(true);
+            if (this.state.future.length) return this.changeLayout(() => this.redo());
+            return;
+        }
         if (this.isLocked || !this.state.future.length) return;
         this.capturePositions();
         this.state.history = [...this.state.history, clone(this.state.draft)];
@@ -1354,6 +2104,21 @@ export class EditorWorkspace extends Component {
     }
 
     onKeydown = (event) => {
+        if (event.key === "Delete" && this.state.view === "editor" && !event.defaultPrevented &&
+            !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey &&
+            this.root.el?.contains(event.target) && !this.inlineText.session &&
+            !event.target.closest("input,textarea,select,[contenteditable]:not([contenteditable='false']),[role='textbox'],[role='combobox'],[role='listbox'],[role='dialog'],.ab-editor-section-builder__tools,.o_popover,.o-dropdown--menu")) {
+            event.preventDefault();
+            this.deleteSelectedBlock();
+            return;
+        }
+        if (this.state.layoutSession) {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+                event.preventDefault();
+                this.saveDraft();
+            }
+            return;
+        }
         if (document.querySelector(".ab-editor-section-builder")) return;
         if (this.state.view === "editor" && event.key === "Escape") {
             this.cancelPreviewPress();
@@ -1374,7 +2139,7 @@ export class EditorWorkspace extends Component {
 
     beforeUnload = (event) => {
         this.inlineText.finish();
-        if (this.state.dirty) {
+        if (this.state.dirty || this.state.layoutDirty) {
             event.preventDefault();
             event.returnValue = "";
         }
@@ -1382,6 +2147,8 @@ export class EditorWorkspace extends Component {
 
     async saveDraft(showToast = true) {
         this.inlineText.finish();
+        if (this.state.layoutSession && !await this.finishLayout(false)) throw new Error(_t("The draft could not be saved."));
+        if (this.state.busy) return;
         if (!this.state.dirty) return;
         if (this.state.templateId) {
             if (this.isLocked) return;
@@ -1472,6 +2239,7 @@ export class EditorWorkspace extends Component {
     }
 
     async duplicateDocument() {
+        if (this.state.layoutSession) return this.changeLayout(() => this.duplicateDocument());
         if (this.state.templateId) {
             const [id] = await this.orm.create("ab_ecommerce_editor_template", [{
                 name: `${this.state.draft.name} ${_t("Copy")}`, website_id: this.state.draft.website_id[0],
@@ -1493,20 +2261,24 @@ export class EditorWorkspace extends Component {
         await this.openDocument(id);
     }
 
-    async saveReusable() {
-        const block = this.selectedBlock;
+    async saveReusable(selectedId = null) {
+        const id = typeof selectedId === "string" ? selectedId : this.state.selectedId;
+        if (this.state.layoutSession) return this.changeLayout(() => this.saveReusable(id));
+        const block = this.blocks.find((item) => item.id === id);
         if (!block || block.type === "template") return;
         const name = window.prompt(_t("Reusable block name"));
         if (!name) return;
         await this.orm.create("ab_ecommerce_editor_template", [{
-            name, website_id: this.state.draft.website_id[0], scope: this.state.draft.kind,
+            name, website_id: this.state.draft.website_id[0], scope: block.type === "product_section" ? "global" : this.state.draft.kind,
             blocks: [clone(block)],
+            design_tokens: clone({ ...this.state.draft.design_tokens, ...this.state.draft.web_overrides }),
         }]);
         await this.loadLibrary();
         this.notification.add(_t("Reusable block saved."), { type: "success" });
     }
 
     async savePageTemplate() {
+        if (this.state.layoutSession) return this.changeLayout(() => this.savePageTemplate());
         const name = window.prompt(_t("Template name"));
         if (!name) return;
         const blocks = this.previewBlocks.map(({ sourceId, ...block }, index) => ({ ...clone(block), id: `block_${index}` }));
@@ -1577,7 +2349,6 @@ export class EditorWorkspace extends Component {
                         let restoring = false;
                         const close = this.notification.add(isTemplate ? _t("Template deleted.") : _t("Content deleted."), {
                             type: "danger",
-                            className: "ab_editor__notification",
                             autocloseDelay: 10000,
                             onClose: () => { expired = true; },
                             buttons: [{
@@ -1624,34 +2395,46 @@ export class EditorWorkspace extends Component {
 
     openTemplate(id) {
         if (this.state.busy || this.state.navigating) return;
-        if (this.state.dirty && !window.confirm(_t("Discard unsaved changes?"))) return;
+        if ((this.state.dirty || this.state.layoutDirty) && !window.confirm(_t("Discard unsaved changes?"))) return;
         const template = this.state.templates.find((item) => item.id === id);
         if (!template) return;
-        return this.navigate(async () => () => {
-            this.nativeSectionDocuments.clear();
-            this.state.nativeSources = {};
-            this.state.templateId = id;
-            this.state.currentId = null;
-            this.state.draft = {
-                name: template.name, title_en: template.name, kind: template.scope === "blog" ? "blog" : "page",
-                website_id: clone(template.website_id), slug: "template", state: "draft", version: 0,
-                blocks_en: clone(template.blocks || []), blocks_ar: [], design_tokens: clone(template.design_tokens || {}),
+        return this.navigate(async () => {
+            const homepage = template.blocks.some((block) => HOME_BLOCKS.some((item) => item.type === block.type));
+            const homeFields = await this.orm.call("ab_ecommerce_editor_document", "homepage_palette", []);
+            return () => {
+                this.state.layoutSession = null;
+                this.state.layoutDirty = false;
+                this.state.layoutOutline = [];
+                this.state.pageSettingsOpen = false;
+                this.state.editorError = "";
+                this.nativeSectionDocuments.clear();
+                this.state.nativeSources = {};
+                this.state.homeFields = homeFields;
+                this.state.sectionThumbnails = {};
+                this.state.templateId = id;
+                this.state.currentId = null;
+                this.state.draft = {
+                    name: template.name, title_en: template.name, kind: homepage ? "homepage" : template.scope === "blog" ? "blog" : "page",
+                    website_id: clone(template.website_id), slug: "template", state: "draft", version: 0,
+                    blocks_en: clone(template.blocks || []), blocks_ar: [], design_tokens: clone(template.design_tokens || {}),
+                };
+                this.savedDraftSnapshot = this.editableSnapshot(this.state.draft);
+                this.state.language = "en_US";
+                this.state.inspector = "content";
+                this.state.selectedId = null;
+                this.state.armedDeleteId = null;
+                this.state.actionMenuId = null;
+                this.state.dirty = false;
+                this.state.history = [];
+                this.state.future = [];
+                this.state.versions = [];
+                this.state.view = "editor";
             };
-            this.savedDraftSnapshot = this.editableSnapshot(this.state.draft);
-            this.state.language = "en_US";
-            this.state.inspector = "content";
-            this.state.selectedId = null;
-            this.state.armedDeleteId = null;
-            this.state.actionMenuId = null;
-            this.state.dirty = false;
-            this.state.history = [];
-            this.state.future = [];
-            this.state.versions = [];
-            this.state.view = "editor";
         });
     }
 
     async useTemplate() {
+        if (this.state.layoutSession) return this.changeLayout(() => this.useTemplate());
         if (this.blocks.some((block) => this.isNativeBlock(block.type))) {
             this.notification.add(_t("Add this section to a compatible storefront page."), { type: "info" });
             return;
@@ -1667,18 +2450,23 @@ export class EditorWorkspace extends Component {
         await this.openDocument(id);
     }
 
-    addTemplate(id) {
+    previewTemplate(id) {
+        if (this.destroyed || this.state.navigating || this.state.busy || this.reusablePreviewClose) return;
+        const template = this.state.templates.find((item) => item.id === id && item.website_id[0] === this.state.draft.website_id[0]);
+        if (!template) return;
+        this.reusablePreviewClose = this.dialog.add(ReusableTemplatePreview, {
+            templateId: template.id, name: template.name, language: this.state.language,
+        }, { onClose: () => { this.reusablePreviewClose = null; } });
+    }
+
+    addTemplate(id, index = null) {
+        if (this.isLocked) return;
+        if (this.state.layoutSession) return this.changeLayout(() => this.addTemplate(id, index));
         const template = this.state.templates.find((item) => item.id === id);
         if (!template || !this.templateCompatible(template)) return;
         this.edit((draft) => {
-            if (template.blocks.some((item) => this.isNativeBlock(item.type))) {
-                const copies = template.blocks.map((item, index) => ({ ...clone(item), style: { ...template.design_tokens, ...item.style }, id: `part_${Date.now().toString(36)}_${index}` }));
-                this.editableBlocks(draft).push(...copies);
-                this.state.selectedId = copies[0]?.id || null;
-                return;
-            }
             const block = { id: `t_${Date.now().toString(36)}`, type: "template", template_id: id };
-            this.editableBlocks(draft).push(block);
+            this.editableBlocks(draft).splice(index ?? this.editableBlocks(draft).length, 0, block);
             this.state.selectedId = block.id;
         });
     }
@@ -1690,15 +2478,18 @@ export class EditorWorkspace extends Component {
         this.edit((draft) => {
             const blocks = this.editableBlocks(draft);
             const index = blocks.findIndex((item) => item.id === selected.id);
-            const detached = template.blocks.map((item, index) => ({ ...clone(item), style: { ...template.design_tokens, ...item.style }, id: `d_${Date.now().toString(36)}_${index}` }));
+            const detached = template.blocks.map((item, index) => ({ ...clone(item), ...(index === 0 && selected.layer_name ? { layer_name: selected.layer_name } : {}), style: { ...template.design_tokens, ...item.style }, id: `d_${Date.now().toString(36)}_${index}` }));
             blocks.splice(index, 1, ...detached);
             this.state.selectedId = detached[0]?.id || null;
         });
     }
 
     backToLibrary() {
-        if (this.state.dirty && !window.confirm(_t("Discard unsaved changes?"))) return;
+        if ((this.state.dirty || this.state.layoutDirty) && !window.confirm(_t("Discard unsaved changes?"))) return;
         return this.navigate(async () => () => {
+            this.state.layoutSession = null;
+            this.state.layoutDirty = false;
+            this.layoutBuilder = null;
             this.nativeSectionDocuments.clear();
             this.state.nativeSources = {};
             this.state.view = "library";
@@ -1712,6 +2503,7 @@ export class EditorWorkspace extends Component {
     }
 
     onWorkspaceClick(event) {
+        if (this.state.layoutSession) return;
         if (this.state.view !== "editor") return;
         if (event.target.closest(".ab_editor__draft-actions, .ab_editor__preview-block, .ab_editor__preview-actions, .ab_editor__layer, .ab_editor__inspector, .ab_editor__block-palette, .ab_editor__template-option, .ab_editor__trash, .ab_editor__brand, .ab_editor__layout-controls, .ab_editor__theme-toggle, .ab_editor__canvas-toolbar-toggle, .ab_editor__canvas-toolbar-reveal, .ab_editor__layers-panel, .ab_editor__resize-handle")) return;
         this.state.selectedId = null;
