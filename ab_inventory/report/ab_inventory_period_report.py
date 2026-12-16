@@ -97,10 +97,10 @@ class AbInventoryPeriodReportLine(models.TransientModel):
     report_id = fields.Many2one('ab_inventory_period_report', required=True, ondelete='cascade')
     source_id = fields.Many2one('ab_product_source', string='Batch / Source', readonly=True)
     product_id = fields.Many2one('ab_product', related='source_id.product_id', string='Item')
-    opening_qty = fields.Integer(string='Opening', readonly=True)
-    incoming_qty = fields.Integer(string='Incoming', readonly=True)
-    outgoing_qty = fields.Integer(string='Outgoing', readonly=True)
-    closing_qty = fields.Integer(string='Closing', readonly=True)
+    opening_qty = fields.Float(digits=(16, 6), string='Opening', readonly=True)
+    incoming_qty = fields.Float(digits=(16, 6), string='Incoming', readonly=True)
+    outgoing_qty = fields.Float(digits=(16, 6), string='Outgoing', readonly=True)
+    closing_qty = fields.Float(digits=(16, 6), string='Closing', readonly=True)
 
 
 class AbInventoryPeriodMovementLine(models.TransientModel):
@@ -112,7 +112,7 @@ class AbInventoryPeriodMovementLine(models.TransientModel):
     movement_id = fields.Many2one('ab_inventory', string='Movement', readonly=True)
     recorded_at = fields.Datetime(related='movement_id.create_date', string='Recorded At')
     source_id = fields.Many2one('ab_product_source', string='Batch / Source', readonly=True)
-    opening_qty = fields.Integer(string='Opening', readonly=True)
-    incoming_qty = fields.Integer(string='Incoming', readonly=True)
-    outgoing_qty = fields.Integer(string='Outgoing', readonly=True)
-    closing_qty = fields.Integer(string='Closing', readonly=True)
+    opening_qty = fields.Float(digits=(16, 6), string='Opening', readonly=True)
+    incoming_qty = fields.Float(digits=(16, 6), string='Incoming', readonly=True)
+    outgoing_qty = fields.Float(digits=(16, 6), string='Outgoing', readonly=True)
+    closing_qty = fields.Float(digits=(16, 6), string='Closing', readonly=True)

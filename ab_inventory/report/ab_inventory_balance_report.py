@@ -48,4 +48,4 @@ class AbInventoryBalanceReportLine(models.TransientModel):
     report_id = fields.Many2one('ab_inventory_balance_report', required=True, ondelete='cascade')
     source_id = fields.Many2one('ab_product_source', string='Batch / Source', readonly=True)
     product_id = fields.Many2one('ab_product', related='source_id.product_id', string='Item')
-    balance_qty = fields.Integer(string='Balance (Smallest Unit)', readonly=True)
+    balance_qty = fields.Float(digits=(16, 6), string='Balance (Smallest Unit)', readonly=True)

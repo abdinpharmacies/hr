@@ -70,3 +70,18 @@ Files changed:
 
 - ab_inventory/changelog.d
 - ab_inventory/models/ab_inventory_process.py
+
+8b8db5b7 | emadco88 | 2026-12-07 | ab_inventory/ UPD from proxmox-3
+
+Current changes before commit:
+
+- Store inventory movement quantities with six decimal places on this deployment.
+- Keep existing whole-piece movements and preserve fractional quantities in the balance, period summary, and period movement reports.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/changelog.d
+- ab_inventory/report/ab_inventory_balance_report.py
+- ab_inventory/report/ab_inventory_period_report.py
