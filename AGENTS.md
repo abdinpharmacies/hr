@@ -35,6 +35,12 @@ Configure direct master-data replication separately using `ab_odoo_replication.c
 
 See [Branch synchronization](ab_branch_sync/README.md) and [Branch model gateway](ab_branch_gateway/README.md) for module-specific setup and recovery.
 
+### Branch pending inventory and saved stock
+
+- Central owns `pending_main` and `pending_store` for Branch stores. Central users may stage or recall these balances without Branch approval. Branch displays Central's current pending balances and must not independently change a pending stage or persist a second copy of it. Any Branch request to change a pending stage requires Central to be online and authoritative.
+- For Branch-bound stock, Central must not offer or accept a manual Save. Only an authorized receiver for the destination Branch can confirm receipt or release from POS Pending Stock or the Transfers Pending Stock screen. Keep purchase receipts and stock transfers on their existing confirmation workflows. A negative local hold is a reservation, not a saved receipt or a mirrored pending balance.
+- Branch posts sellable stock (`saved`, or saved store stock) only after Central acknowledges the original Branch confirmation. On rejection, do not credit Branch. If delivery is uncertain, check or retry the same request and reconcile it exactly once. Do not claim a local rollback reverses a committed HTTPS operation on Central.
+
 ### Branch POS sale lifecycle
 
 - **Draft:** Keep unsent bills in the POS workspace and its draft backup (`ab_sales_pos_draft_cache`), not in `ab_sales_header`. Draft edits and deletion do not affect inventory or the cashier. A rejected submission leaves the draft intact and creates no committed invoice.
