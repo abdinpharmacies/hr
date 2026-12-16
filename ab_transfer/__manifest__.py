@@ -1,6 +1,6 @@
 {
     'name': 'Branch Transfer Receiver',
-    'version': '19.0.1.0.3',
+    'version': '19.0.1.0.4',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',

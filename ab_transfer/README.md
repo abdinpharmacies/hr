@@ -72,7 +72,12 @@ balances. The destination store counts and confirms a **Reservation Release**
 from Branch Pending Stock. Central verifies the signed balance and records the
 approval once; Branch posts the released pieces against its original hold.
 Ordinary Branch purchase receipts and incoming transfers keep their own
-confirmation workflows.
+confirmation workflows. A destination receiver can reject an incoming
+transfer with a reason; the sender must confirm its physical return before
+the hold is released. A receiver can also reject a staged reservation batch
+with a reason, moving the selected balance back to Pending Main without
+crediting Branch stock. Central rejects stale snapshots and records the first
+successful decision so retrying it cannot move stock again.
 
 Branch **Pending Stock by Inventory Header** reads Central's positive net
 Pending Store balances per store, inventory header, and batch. Movements

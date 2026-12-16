@@ -341,20 +341,29 @@ class SalesReceiver(models.Model):
 
     @api.model
     def post_transfer_event(self, serial, origin, store, event):
-        """Dispatch, receive, cancel or confirm a returned transfer exactly once."""
+        """Dispatch, receive, reject, cancel or confirm a returned transfer exactly once."""
         replica, selected = self._transfer_scope(serial, origin, store, write=True)
         if not isinstance(event, dict) or event.get('action') not in (
-                'dispatch', 'receive', 'cancel', 'return', 'discrepancy'):
+                'dispatch', 'receive', 'reject', 'cancel', 'return', 'discrepancy'):
             raise _invalid()
         token, key = _uuid(event.get('token')), _uuid(event.get('key'))
         action = event['action']
         allowed = {'action', 'key', 'token'}
         if action == 'discrepancy':
             allowed.add('discrepancy')
+        if action == 'reject':
+            allowed.update(('reason', 'revision', 'operator'))
         if action != 'dispatch' and set(event) != allowed:
             raise _invalid()
         if action == 'discrepancy' and not isinstance(event['discrepancy'], dict):
             raise _invalid()
+        if action == 'reject':
+            revision = event['revision']
+            if (not isinstance(revision, str) or len(revision) != 64
+                    or any(char not in '0123456789abcdef' for char in revision)):
+                raise _invalid()
+            event = dict(event, reason=_text(event['reason'], 500).strip(),
+                         operator=_text(event['operator'], 512).strip())
         digest = sha256(json.dumps([store, event], sort_keys=True, allow_nan=False).encode()).hexdigest()
         journal = self._transfer_engine('ab_transfer_report_event')
         event_domain = [('replica_id', '=', replica.id), ('token', '=', token)]
@@ -375,10 +384,13 @@ class SalesReceiver(models.Model):
             stores = selected.sudo() | destination
         else:
             header = self._transfer_document(key, selected)
-            required = header.to_store_id if action in ('receive', 'discrepancy') else header.from_store_id
-            if required.id != selected.id or (header.is_receipt_return and action in ('receive', 'discrepancy')):
+            incoming = action in ('receive', 'discrepancy', 'reject')
+            required = header.to_store_id if incoming else header.from_store_id
+            if required.id != selected.id or (header.is_receipt_return and incoming):
                 raise AccessError(_('This transfer action is not available to this store.'))
             stores = header.from_store_id | header.to_store_id
+            if action == 'reject' and not self._transfer_rejection_matches(header, selected, event['revision']):
+                return dict(state='changed', key=key, token=token, store=store)
         self._transfer_lock(stores)
         prior = journal.search(event_domain, limit=1)
         if prior:
@@ -391,11 +403,26 @@ class SalesReceiver(models.Model):
             result = self._transfer_dispatch(replica, selected, destination, key, event)
         else:
             header.invalidate_recordset(['status'])
-            result = (self._transfer_discrepancy(header, event['discrepancy']) if action == 'discrepancy'
-                      else self._transfer_transition(header, action))
+            if action == 'reject':
+                if not self._transfer_rejection_matches(header, selected, event['revision']):
+                    return dict(state='changed', key=key, token=token, store=store)
+                # Keep both legs pending. Only the sender confirming physical
+                # return may release the original stock hold.
+                result = self._transfer_transition(header, 'cancel')
+            else:
+                result = (self._transfer_discrepancy(header, event['discrepancy']) if action == 'discrepancy'
+                          else self._transfer_transition(header, action))
         result = dict(result, key=key, token=token, store=store)
         journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest, result=result, event=event))
         return result
+
+    @api.model
+    def _transfer_rejection_matches(self, header, store, revision):
+        if header.status != 'pending':
+            return False
+        view = header._transfer_view(header, store)
+        snapshot = [view['key'], view.get('to'), view['status'], view['lines']]
+        return sha256(json.dumps(snapshot, sort_keys=True).encode()).hexdigest() == revision
 
     @api.model
     def _transfer_dispatch(self, replica, sender, destination, key, event):

@@ -9,7 +9,7 @@ from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
 
 from .inventory import RESERVATION_PREFIX
-from .workflow import _int, _invalid, _uuid
+from .workflow import _int, _invalid, _text, _uuid
 
 
 class ReservationReceiver(models.Model):
@@ -244,6 +244,18 @@ class ReservationReceiver(models.Model):
     @api.model
     def save_branch_reservation_release(self, serial, origin, store, header_id, batch_id, revision,
                                         pieces, reservations, operator):
+        return self._decide_branch_reservation_release(serial, origin, store, header_id, batch_id, revision,
+                                                       pieces, reservations, operator)
+
+    @api.model
+    def reject_branch_reservation_release(self, serial, origin, store, header_id, batch_id, revision,
+                                          pieces, reservations, operator, reason):
+        return self._decide_branch_reservation_release(serial, origin, store, header_id, batch_id, revision,
+                                                       pieces, reservations, operator, _text(reason, 500).strip())
+
+    @api.model
+    def _decide_branch_reservation_release(self, serial, origin, store, header_id, batch_id, revision,
+                                           pieces, reservations, operator, reason=None):
         replica, selected = self._transfer_scope(serial, origin, store, write=True)
         _int(header_id)
         _int(batch_id)
@@ -261,11 +273,22 @@ class ReservationReceiver(models.Model):
             raise _invalid()
         event = dict(action='save_reservation_release', header_id=header_id, batch=batch_id,
                      revision=revision, pieces=pieces, reservations=expected)
+        target, state = 'saved', 'saved'
+        if reason:
+            event.update(action='reject_reservation_release', reason=reason)
+            target, state = 'pending_main', 'rejected'
+        # Both decisions share the same snapshot token. An opposite decision
+        # cannot succeed later against the same released quantities.
         digest = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
         token = str(uuid5(NAMESPACE_URL, f'ab-release:{replica.id}:{store}:{header_id}:{batch_id}:{revision}'))
         journal = self._transfer_engine('ab_transfer_report_event')
         domain = [('replica_id', '=', replica.id), ('token', '=', token)]
         prior = journal.search(domain, limit=1)
+        result = dict(state=state, store=store, header_id=header_id, batch_id=batch_id, revision=revision)
+        if reason and not prior:
+            rows = self._branch_reservation_release_rows(replica, selected, header_id, batch_id)
+            if not self._reservation_release_matches(rows, revision, expected, pieces):
+                return dict(result, state='changed')
         if not prior:
             selected = selected.sudo()
             selected.lock_for_update(allow_referencing=True)
@@ -273,24 +296,33 @@ class ReservationReceiver(models.Model):
             prior = journal.search(domain, limit=1)
         if prior:
             if prior.payload_hash != digest:
+                if reason and prior.result.get('state') == 'saved':
+                    return dict(result, state='changed')
                 raise _invalid()
         else:
             source = self.env['ab_product_source'].sudo().browse(batch_id)
             self.env['ab_purchase_notice_header']._lock_submission_rows(source)
             rows = self._branch_reservation_release_rows(replica, selected, header_id, batch_id)
-            if (not rows or rows[0]['revision'] != revision or rows[0]['reservations'] != expected
-                    or rows[0]['pieces'] != pieces):
+            if not self._reservation_release_matches(rows, revision, expected, pieces):
+                if reason:
+                    return dict(result, state='changed')
                 raise ValidationError(_('The pending quantity changed. Refresh the batch balances and try again.'))
             self._transfer_engine('ab_inventory').create([
                 dict(header_id=header_id, header_ref=f'{RESERVATION_PREFIX}{replica.id}/{selected.id}/{key}',
                      res_id=header_id, store_id=selected.id, source_id=batch_id, qty=qty * sign, status=status)
-                for key, qty in expected.items() for sign, status in ((-1, 'pending_store'), (1, 'saved'))
+                for key, qty in expected.items() for sign, status in ((-1, 'pending_store'), (1, target))
             ])
             journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest,
-                                event=dict(event, operator=operator), result={'state': 'saved'}))
-        totals = self.stock_reservation_release_totals(serial, origin, store, list(expected))['totals']
-        return dict(state='saved', store=store, header_id=header_id, batch_id=batch_id, revision=revision,
-                    totals={key: {str(batch_id): totals[key][str(batch_id)]} for key in expected})
+                                event=dict(event, operator=operator), result={'state': state}))
+        if state == 'saved':
+            totals = self.stock_reservation_release_totals(serial, origin, store, list(expected))['totals']
+            result['totals'] = {key: {str(batch_id): totals[key][str(batch_id)]} for key in expected}
+        return result
+
+    @api.model
+    def _reservation_release_matches(self, rows, revision, expected, pieces):
+        return bool(rows and rows[0]['revision'] == revision and rows[0]['reservations'] == expected
+                    and rows[0]['pieces'] == pieces)
 
     @api.model
     def stock_reservation_release_totals(self, serial, origin, store, keys):
