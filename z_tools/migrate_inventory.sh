@@ -29,8 +29,8 @@ from odoo import fields
 # Edit the settings only in a private copy outside the Git checkout.
 MSSQL_HOST = '196.219.103.211'
 MSSQL_DATABASE = 'genius'
-MSSQL_USER = 'repl'
-MSSQL_PASSWORD = 'REPLACE_WITH_ROTATED_PASSWORD'
+MSSQL_USER = 'data'
+MSSQL_PASSWORD = '123'
 MSSQL_TLS_HOSTNAME = ''  # Certificate hostname when it differs from the IP address.
 
 # Both source prices must be for this product unit. Stock quantity is in pieces.
