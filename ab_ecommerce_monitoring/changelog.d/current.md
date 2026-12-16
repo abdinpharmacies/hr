@@ -2,6 +2,35 @@
 
 ## Current changes before commit:
 
+- Add an administrator-only Website requests tab that reads one bounded, sanitized Nginx snapshot on foreground entry or manual refresh.
+- Keep request filtering and pagination in browser memory, with no background reads, scheduled collection, PostgreSQL storage or retention changes.
+- Isolate file access in a restricted, per-connection systemd helper; enforce website company, domain and database access before calling it.
+- Translate the new screen and status messages in both Arabic catalogs and document optional host setup.
+
+Files changed:
+
+- README.md
+- __manifest__.py
+- changelog.d/current.md
+- controllers/monitor.py
+- i18n/ar.po
+- i18n/ar_001.po
+- security/systemd/ab-monitor-log-reader.socket
+- security/systemd/ab-monitor-log-reader@.service
+- security/systemd/odoo19-log-reader.conf
+- services/__init__.py
+- services/log_client.py
+- services/log_reader.py
+- static/src/dashboard.scss
+- static/src/requests.js
+- views/requests.xml
+
+## 6e9ddc5715a0b4bb7339ecdb392611a737874a3b
+
+Author: Mohamed Fawzy
+Date: 2026-12-08T11:06:50+02:00
+Original commit subject: ab_ecommerce_monitoring/IMP: add persistent operations journal and incident evidence
+
 - Add a bilingual operations workspace with a searchable activity timeline, saved before/after measurements and current application checks.
 - Retain operational events as company-isolated records that administrators can read and append, with editing/deletion denied by ACLs.
 - Preserve the original worker, integration and monitoring-configuration routes and menu XML IDs.

@@ -1,0 +1,32 @@
+[Unit]
+Description=Read one bounded storefront request snapshot
+Requires=ab-monitor-log-reader.socket
+After=ab-monitor-log-reader.socket
+
+[Service]
+Type=exec
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/python3 -I -B /opt/odoo19/custom-addons/ab_ecommerce_monitoring/services/log_reader.py
+StandardInput=socket
+StandardOutput=null
+StandardError=journal
+RuntimeMaxSec=4s
+MemoryMax=64M
+TasksMax=8
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+CapabilityBoundingSet=

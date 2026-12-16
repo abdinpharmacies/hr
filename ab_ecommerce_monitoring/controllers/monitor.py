@@ -1,17 +1,31 @@
 import hmac
 import os
 import time
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import psutil
 
-from werkzeug.exceptions import Forbidden, ServiceUnavailable
+from werkzeug.exceptions import BadRequest, Forbidden, ServiceUnavailable
 
 from odoo import fields, http, tools
 from odoo.http import request
 from odoo.tools.misc import format_datetime
 
 from .. import business, metrics
+from ..services import log_client
+
+
+def request_logs_allowed():
+    if not request.env.user.has_group('base.group_system'):
+        return False
+    if request.db != os.getenv('AB_MONITOR_LOG_DATABASE'):
+        return False
+    website = request.env.ref('website.default_website')
+    try:
+        hostname = urlsplit(website.domain or '').hostname
+    except ValueError:
+        return False
+    return hostname == log_client.log_reader.HOSTNAME and website.company_id in request.env.companies
 
 
 def internal():
@@ -22,6 +36,18 @@ def internal():
 
 
 class Monitoring(http.Controller):
+    @http.route('/ab/monitoring/requests/snapshot', type='http', auth='user', methods=['GET'], readonly=True, save_session=False)
+    def requests_snapshot(self, **parameters):
+        if not request_logs_allowed():
+            raise Forbidden()
+        if parameters:
+            raise BadRequest()
+        try:
+            snapshot = log_client.read_snapshot()
+        except log_client.ReaderUnavailable:
+            return request.make_json_response({'state': 'unavailable'}, status=503, headers=[('Cache-Control', 'no-store')])
+        return request.make_json_response(snapshot, headers=[('Cache-Control', 'no-store')])
+
     @http.route('/ab/monitoring/metrics', type='http', auth='public', methods=['GET'], readonly=True, save_session=False)
     def export(self):
         internal()
@@ -52,8 +78,11 @@ class Monitoring(http.Controller):
     def overview(self, section='overview', query='', kind='', page=1):
         if not request.env.user.has_group('base.group_system'):
             raise Forbidden()
-        sections = ('overview', 'activity', 'workers', 'integrations', 'configuration')
+        sections = ('overview', 'activity', 'requests', 'workers', 'integrations', 'configuration')
         section = section if section in sections else 'overview'
+        can_view_request_logs = request_logs_allowed()
+        if section == 'requests' and not can_view_request_logs:
+            raise Forbidden()
         event_model = request.env['ab_ecommerce_monitoring_event']
         kinds = dict(event_model.fields_get(['kind'])['kind']['selection'])
         severities = dict(event_model.fields_get(['severity'])['severity']['selection'])
@@ -118,6 +147,7 @@ class Monitoring(http.Controller):
             'format_event_time': lambda value: format_datetime(request.env, value, dt_format='d MMM y, HH:mm'),
             'timezone': request.env.user.tz or 'UTC',
             'events_action_url': '/odoo/action-' + str(request.env.ref('ab_ecommerce_monitoring.action_monitoring_events').id),
+            'can_view_request_logs': can_view_request_logs,
         })
         response.headers['Cache-Control'] = 'no-store'
         return response

@@ -675,3 +675,256 @@ msgstr "<span class=\"ab-monitor-sr-only\">بعد</span>"
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.dashboard
 msgid "<span class=\"ab-monitor-sr-only\">Before</span>"
 msgstr "<span class=\"ab-monitor-sr-only\">قبل</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"<select id=\"ab-request-period\"><option value=\"all\">All loaded "
+"requests</option><option value=\"900\">Last 15 minutes</option><option "
+"value=\"3600\">Last hour</option><option value=\"86400\">Last 24 "
+"hours</option></select>"
+msgstr ""
+"<select id=\"ab-request-period\"><option value=\"all\">كل الطلبات "
+"المحمّلة</option><option value=\"900\">آخر ١٥ دقيقة</option><option "
+"value=\"3600\">آخر ساعة</option><option value=\"86400\">آخر ٢٤ "
+"ساعة</option></select>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"<select id=\"ab-request-result\"><option value=\"all\">All "
+"results</option><option value=\"blocked\">Blocked before "
+"Odoo</option><option value=\"limited\">Rate limited</option><option "
+"value=\"errors\">HTTP 5xx responses</option><option "
+"value=\"upstream\">Reached Odoo</option></select>"
+msgstr ""
+"<select id=\"ab-request-result\"><option value=\"all\">كل "
+"النتائج</option><option value=\"blocked\">محظورة قبل أودو</option><option "
+"value=\"limited\">مقيّدة السرعة</option><option value=\"errors\">استجابات "
+"HTTP 5xx</option><option value=\"upstream\">وصل إلى أودو</option></select>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<span class=\"ab-monitor-eyebrow\">ON-DEMAND SNAPSHOT</span>"
+msgstr "<span class=\"ab-monitor-eyebrow\">لقطة عند الطلب</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"<span data-label=\"loading\">Reading a bounded snapshot.</span><span data-"
+"label=\"loaded\">Snapshot loaded. No further log reads occur until you "
+"request a new snapshot.</span><span data-label=\"unavailable\">The local log"
+" reader is unavailable. An administrator must configure its restricted "
+"socket service.</span><span data-label=\"denied\">Your session or website "
+"company does not allow this request.</span><span data-label=\"idle\">Open "
+"this tab in the foreground and choose Read a new snapshot.</span><span data-"
+"label=\"cancelled\">Reading was cancelled. Request a new snapshot when "
+"ready.</span><span data-label=\"blocked\">Blocked before Odoo</span><span "
+"data-label=\"limited\">Rate limited</span><span data-"
+"label=\"upstream\">Reached Odoo</span><span data-label=\"nginx\">Handled by "
+"Nginx</span><span data-label=\"human\">Unverified client</span><span data-"
+"label=\"search\">Declared crawler</span><span data-"
+"label=\"crawler_blocked\">Blocked crawler category</span><span data-"
+"label=\"unknown\">Unknown</span><span data-label=\"empty\">No available "
+"requests</span><span data-label=\"page\">Page</span><span data-"
+"label=\"of\">of</span><span data-label=\"seconds\">s</span><span data-"
+"label=\"read_time\">Reader time</span><span data-"
+"label=\"milliseconds\">ms</span>"
+msgstr ""
+"<span data-label=\"loading\">جارٍ قراءة لقطة محدودة.</span><span data-"
+"label=\"loaded\">تم تحميل اللقطة. لن تُقرأ السجلات مجددًا حتى تطلب لقطة "
+"جديدة.</span><span data-label=\"unavailable\">قارئ السجلات المحلي غير متاح. "
+"يلزم أن يضبط المسؤول خدمة الاتصال المحلي المقيّدة.</span><span data-"
+"label=\"denied\">جلستك أو شركة الموقع لا تسمح بهذا الطلب.</span><span data-"
+"label=\"idle\">افتح هذا التبويب في المقدمة واختر قراءة لقطة "
+"جديدة.</span><span data-label=\"cancelled\">أُلغيت القراءة. اطلب لقطة جديدة "
+"عندما تكون مستعدًا.</span><span data-label=\"blocked\">محظورة قبل "
+"أودو</span><span data-label=\"limited\">مقيّدة السرعة</span><span data-"
+"label=\"upstream\">وصل إلى أودو</span><span data-label=\"nginx\">عولج بواسطة"
+" Nginx</span><span data-label=\"human\">عميل غير موثّق</span><span data-"
+"label=\"search\">زاحف معلن</span><span data-label=\"crawler_blocked\">فئة "
+"زاحف محظورة</span><span data-label=\"unknown\">غير معروف</span><span data-"
+"label=\"empty\">لا توجد طلبات متاحة</span><span data-"
+"label=\"page\">صفحة</span><span data-label=\"of\">من</span><span data-"
+"label=\"seconds\">ث</span><span data-label=\"read_time\">زمن "
+"القراءة</span><span data-label=\"milliseconds\">مللي ثانية</span>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<span>Blocked before Odoo</span><strong data-stat=\"blocked\"/>"
+msgstr "<span>محظورة قبل أودو</span><strong data-stat=\"blocked\"/>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<span>HTTP 5xx responses</span><strong data-stat=\"errors\"/>"
+msgstr "<span>استجابات HTTP 5xx</span><strong data-stat=\"errors\"/>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<span>Matching requests</span><strong data-stat=\"requests\"/>"
+msgstr "<span>الطلبات المطابقة</span><strong data-stat=\"requests\"/>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<span>Rate limited</span><strong data-stat=\"limited\"/>"
+msgstr "<span>مقيّدة السرعة</span><strong data-stat=\"limited\"/>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"<span>Snapshot captured</span><time data-captured-at=\"\"/><span>Available "
+"period</span><span data-covered-period=\"\"/><span data-read-duration=\"\"/>"
+msgstr ""
+"<span>وقت التقاط اللقطة</span><time data-captured-at=\"\"/><span>الفترة "
+"المتاحة</span><span data-covered-period=\"\"/><span data-read-"
+"duration=\"\"/>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "<strong>No background reading</strong>"
+msgstr "<strong>لا توجد قراءة في الخلفية</strong>"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Clear filters"
+msgstr "مسح عوامل التصفية"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Client identification"
+msgstr "تعريف العميل"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"Client identification uses declared crawler names and does not verify "
+"identity or humanity. IP addresses, query strings, cookies and authorization"
+" headers are not displayed."
+msgstr ""
+"يعتمد تعريف العميل على أسماء الزواحف المعلنة ولا يثبت الهوية أو أن الزائر "
+"إنسان. لا تُعرض عناوين IP أو معاملات الاستعلام أو ملفات الارتباط أو ترويسات "
+"التفويض."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Filter request paths"
+msgstr "تصفية مسارات الطلبات"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "HTTP status"
+msgstr "حالة HTTP"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Handling"
+msgstr "معالجة الطلب"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"Logs are read once when you open this tab or request a new snapshot. "
+"Filtering and pagination use the same snapshot."
+msgstr ""
+"تُقرأ السجلات مرة واحدة عند فتح هذا التبويب أو طلب لقطة جديدة. تستخدم "
+"التصفية والتنقل بين الصفحات اللقطة نفسها."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Method"
+msgstr "الطريقة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"No matching requests in this snapshot. An empty result does not describe "
+"traffic outside the available sample."
+msgstr ""
+"لا توجد طلبات مطابقة في هذه اللقطة. النتيجة الفارغة لا تصف حركة الطلبات خارج"
+" العيّنة المتاحة."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"No polling, scheduled collection or request storage in Odoo. Existing server"
+" log rotation controls retention, whether this page is open or closed."
+msgstr ""
+"لا يوجد تحديث دوري أو جمع مجدول أو تخزين للطلبات داخل أودو. تتحكم سياسة "
+"تدوير سجلات السيرفر الحالية في مدة الاحتفاظ، سواء كانت الصفحة مفتوحة أو "
+"مغلقة."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Path"
+msgstr "المسار"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Period within this snapshot"
+msgstr "الفترة داخل هذه اللقطة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Preparing the request view."
+msgstr "جارٍ تجهيز عرض الطلبات."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Read a new snapshot"
+msgstr "قراءة لقطة جديدة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Request pages"
+msgstr "صفحات الطلبات"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Request result"
+msgstr "نتيجة الطلب"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Request time"
+msgstr "زمن الطلب"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Requests in the loaded snapshot"
+msgstr "الطلبات في اللقطة المحمّلة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Search the loaded paths"
+msgstr "ابحث في المسارات المحمّلة"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"This is a bounded recent sample, not the complete retained history. Searches"
+" and counters cover only the loaded requests."
+msgstr ""
+"هذه عيّنة حديثة محدودة وليست كامل السجل المحتفظ به. يشمل البحث والعدادات "
+"الطلبات المحمّلة فقط."
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Time"
+msgstr "الوقت"
+
+#. module: ab_ecommerce_monitoring
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid ""
+"Time filters are relative to the snapshot capture time. New traffic appears "
+"only after you request a new snapshot."
+msgstr ""
+"تُحسب فترات التصفية نسبةً إلى وقت التقاط اللقطة. تظهر الطلبات الجديدة فقط "
+"بعد طلب لقطة جديدة."
+
+#. module: ab_ecommerce_monitoring
+#: model:ir.actions.act_url,name:ab_ecommerce_monitoring.action_requests
+#: model:ir.ui.menu,name:ab_ecommerce_monitoring.menu_requests
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_dashboard
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_monitoring.request_logs_panel
+msgid "Website requests"
+msgstr "طلبات الموقع"

@@ -1,0 +1,44 @@
+<odoo>
+    <template id="request_logs_panel" name="On-demand Website Requests">
+        <section id="ab-monitor-requests" class="ab-monitor-panel ab-monitor-requests" data-endpoint="/ab/monitoring/requests/snapshot" t-att-data-locale="request.env.lang.replace('_', '-')" t-att-data-timezone="timezone">
+            <div class="ab-monitor-panel-heading">
+                <div><span class="ab-monitor-eyebrow">ON-DEMAND SNAPSHOT</span><h2>Website requests</h2></div>
+                <button type="button" class="ab-monitor-button" data-read-snapshot="">Read a new snapshot</button>
+            </div>
+            <p class="ab-monitor-description">Logs are read once when you open this tab or request a new snapshot. Filtering and pagination use the same snapshot.</p>
+            <div class="ab-monitor-request-notice"><strong>No background reading</strong><p>No polling, scheduled collection or request storage in Odoo. Existing server log rotation controls retention, whether this page is open or closed.</p></div>
+            <p data-request-status="" role="status" aria-atomic="true" class="ab-monitor-description">Preparing the request view.</p>
+            <div data-request-content="" hidden="hidden">
+                <div class="ab-monitor-request-meta"><span>Snapshot captured</span><time data-captured-at=""/><span>Available period</span><span data-covered-period=""/><span data-read-duration=""/></div>
+                <p class="ab-monitor-description" data-partial-notice="" hidden="hidden">This is a bounded recent sample, not the complete retained history. Searches and counters cover only the loaded requests.</p>
+                <div class="ab-monitor-stats ab-monitor-request-stats">
+                    <article class="ab-monitor-stat"><span>Matching requests</span><strong data-stat="requests"/></article>
+                    <article class="ab-monitor-stat"><span>Blocked before Odoo</span><strong data-stat="blocked"/></article>
+                    <article class="ab-monitor-stat"><span>Rate limited</span><strong data-stat="limited"/></article>
+                    <article class="ab-monitor-stat"><span>HTTP 5xx responses</span><strong data-stat="errors"/></article>
+                </div>
+                <form class="ab-monitor-filters" data-request-filters="">
+                    <div><label for="ab-request-query">Filter request paths</label><input id="ab-request-query" type="search" maxlength="120" placeholder="Search the loaded paths"/></div>
+                    <div><label for="ab-request-result">Request result</label><select id="ab-request-result"><option value="all">All results</option><option value="blocked">Blocked before Odoo</option><option value="limited">Rate limited</option><option value="errors">HTTP 5xx responses</option><option value="upstream">Reached Odoo</option></select></div>
+                    <div><label for="ab-request-period">Period within this snapshot</label><select id="ab-request-period"><option value="all">All loaded requests</option><option value="900">Last 15 minutes</option><option value="3600">Last hour</option><option value="86400">Last 24 hours</option></select></div>
+                    <button type="button" class="ab-monitor-button" data-clear-filters="">Clear filters</button>
+                </form>
+                <p class="ab-monitor-description">Time filters are relative to the snapshot capture time. New traffic appears only after you request a new snapshot.</p>
+                <div class="ab-monitor-table-wrap"><table class="ab-monitor-table ab-monitor-request-table"><caption>Requests in the loaded snapshot</caption><thead><tr><th>Time</th><th>Method</th><th>Path</th><th>HTTP status</th><th>Request time</th><th>Handling</th><th>Client identification</th></tr></thead><tbody data-request-rows=""/></table></div>
+                <p data-no-requests="" class="ab-monitor-description" hidden="hidden">No matching requests in this snapshot. An empty result does not describe traffic outside the available sample.</p>
+                <nav class="ab-monitor-pagination" aria-label="Request pages"><button type="button" data-previous-page="" class="ab-monitor-button">Previous</button><span data-page-label=""/><button type="button" data-next-page="" class="ab-monitor-button">Next</button></nav>
+                <p class="ab-monitor-description">Client identification uses declared crawler names and does not verify identity or humanity. IP addresses, query strings, cookies and authorization headers are not displayed.</p>
+            </div>
+            <div hidden="hidden" data-request-labels="">
+                <span data-label="loading">Reading a bounded snapshot.</span><span data-label="loaded">Snapshot loaded. No further log reads occur until you request a new snapshot.</span><span data-label="unavailable">The local log reader is unavailable. An administrator must configure its restricted socket service.</span><span data-label="denied">Your session or website company does not allow this request.</span><span data-label="idle">Open this tab in the foreground and choose Read a new snapshot.</span><span data-label="cancelled">Reading was cancelled. Request a new snapshot when ready.</span><span data-label="blocked">Blocked before Odoo</span><span data-label="limited">Rate limited</span><span data-label="upstream">Reached Odoo</span><span data-label="nginx">Handled by Nginx</span><span data-label="human">Unverified client</span><span data-label="search">Declared crawler</span><span data-label="crawler_blocked">Blocked crawler category</span><span data-label="unknown">Unknown</span><span data-label="empty">No available requests</span><span data-label="page">Page</span><span data-label="of">of</span><span data-label="seconds">s</span><span data-label="read_time">Reader time</span><span data-label="milliseconds">ms</span>
+            </div>
+        </section>
+    </template>
+    <template id="request_logs_dashboard" inherit_id="ab_ecommerce_monitoring.dashboard" name="Website Requests Dashboard Tab">
+        <xpath expr="//t[@t-set='head']" position="inside"><t t-if="section == 'requests'"><t t-call-assets="ab_ecommerce_monitoring.assets_requests" t-css="false" defer_load="True"/></t></xpath>
+        <xpath expr="//nav[hasclass('ab-monitor-nav')]/a[@href='?section=activity']" position="after"><a t-if="can_view_request_logs" href="?section=requests" t-att-class="'is-active' if section == 'requests' else ''" t-att-aria-current="'page' if section == 'requests' else None">Website requests</a></xpath>
+        <xpath expr="//div[@id='ab-monitor-content']/div[hasclass('ab-monitor-observed')]" position="after"><t t-if="section == 'requests'"><t t-call="ab_ecommerce_monitoring.request_logs_panel"/></t></xpath>
+    </template>
+    <record id="action_requests" model="ir.actions.act_url"><field name="name">Website requests</field><field name="url">/ab/monitoring/overview?section=requests</field><field name="target">self</field></record>
+    <menuitem id="menu_requests" name="Website requests" parent="menu_monitoring" action="action_requests" groups="base.group_system" sequence="3"/>
+</odoo>
