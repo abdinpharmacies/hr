@@ -518,6 +518,20 @@
             </main>
         </div>
     </div>
+                <footer class="ab_pos_keyboard_shortcuts" role="note" aria-label="Keyboard shortcuts">
+                    <strong>Keyboard shortcuts</strong>
+                    <span><kbd t-esc="'F1 / F6'"/><span>Search more in focused selector</span></span>
+                    <span><kbd t-esc="'F2'"/><span>Find products</span></span>
+                    <span><kbd t-esc="'F9'"/><span>Register barcode</span></span>
+                    <span><kbd t-esc="'F10'"/><span>Submit bill</span></span>
+                    <span><kbd t-esc="'↑ / ↓'"/><span>Navigate products or bill lines</span></span>
+                    <span><kbd t-esc="'Enter'"/><span>Add selected product</span></span>
+                    <span><kbd t-esc="'0–9 / .'"/><span>Set selected product quantity</span></span>
+                    <span><kbd t-esc="'Backspace'"/><span>Delete last typed quantity character</span></span>
+                    <span><kbd t-esc="'Ctrl+Delete'"/><span>Remove focused bill line</span></span>
+                    <span><kbd t-esc="'Esc'"/><span>Clear quantity or cancel barcode scan</span></span>
+                    <span><kbd t-esc="'F12'"/><span>Start barcode scan</span></span>
+                </footer>
                 <div class="o_ab_sales_pos_window_resizer ab_pos_window_resizer"
                      t-on-pointerdown="onWindowResizeStart"/>
             </div>

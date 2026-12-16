@@ -3819,3 +3819,75 @@ msgstr "السطور"
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_inventory_header__sales_purchase_state__attention
 msgid "Needs Attention"
 msgstr "بحاجة إلى مراجعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Keyboard shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Find products"
+msgstr "البحث عن الأصناف"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Register barcode"
+msgstr "تسجيل باركود"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Submit bill"
+msgstr "رفع الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Navigate products or bill lines"
+msgstr "التنقل بين الأصناف أو سطور الفاتورة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Add selected product"
+msgstr "إضافة الصنف المحدد"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Set selected product quantity"
+msgstr "تحديد كمية الصنف المحدد"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Remove focused bill line"
+msgstr "حذف سطر الفاتورة النشط"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Clear quantity or cancel barcode scan"
+msgstr "مسح الكمية أو إلغاء قراءة الباركود"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Start barcode scan"
+msgstr "بدء قراءة الباركود"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Search more in focused selector"
+msgstr "بحث موسع في حقل الاختيار النشط"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Delete last typed quantity character"
+msgstr "حذف آخر رمز من الكمية المكتوبة"
