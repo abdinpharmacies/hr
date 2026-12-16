@@ -21,15 +21,24 @@ Files changed:
 - `static/src/js/requests.js`
 - `static/src/js/monitor.js`
 
-## Current changes before commit:
+## e7a55f3d · Mohamed Fawzy · 2026-12-16
 
-- Hide the speed-monitor launcher on editor preview routes, catalog preview requests and iframe responses.
-- Remove the launcher and stop collector initialization in embedded frames, including cached preview markup.
-- Keep monitoring available on directly opened website pages, including published editor-created pages.
-- No user-facing strings changed; both Arabic catalogs remain applicable.
+Original commit subject: ab_navigation_performance/FIX: exclude editor previews from navigation tracking
+
+- Hide the speed-monitor launcher on editor previews and prevent collectors in embedded frames.
 
 Files changed:
 
-- `changelog.d/current.md`
-- `views/monitor.xml`
 - `static/src/js/collector.js`
+- `views/monitor.xml`
+- `changelog.d/current.md`
+
+## Current changes before commit:
+
+- Replace the preview-route generator expression with direct path comparisons. The deployed QWeb compiler rewrites generator variables to a forbidden internal name and otherwise rejects the shared website layout with HTTP 500.
+- Preserve the same exclusions, including language-prefixed preview paths; no source strings changed.
+
+Files changed:
+
+- `views/monitor.xml`
+- `changelog.d/current.md`

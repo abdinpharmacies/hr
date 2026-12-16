@@ -3,7 +3,7 @@
     <template id="launcher" inherit_id="website.layout" name="Speed Monitor Launcher">
         <xpath expr="//body" position="inside">
             <div id="ab-speed-launcher" groups="base.group_system" class="ab-speed-launcher"
-               t-if="request.httprequest.headers.get('Sec-Fetch-Dest') != 'iframe' and not request.httprequest.args.get('ae_preview') and not any(path in request.httprequest.path for path in ('/editor/preview/', '/editor/template-preview/', '/editor/storefront-section/', '/editor/product-section/', '/editor/site-map/preview/'))"
+               t-if="request.httprequest.headers.get('Sec-Fetch-Dest') != 'iframe' and not request.httprequest.args.get('ae_preview') and '/editor/preview/' not in request.httprequest.path and '/editor/template-preview/' not in request.httprequest.path and '/editor/storefront-section/' not in request.httprequest.path and '/editor/product-section/' not in request.httprequest.path and '/editor/site-map/preview/' not in request.httprequest.path"
                t-att-data-scope="'%s:%s:%s:%s' % (request.db, request.env.uid, website.id, website.company_id.id)">
                 <button type="button" data-action="toggle" aria-pressed="false">
                     <span data-state="start">Start tracking</span><span data-state="stop" hidden="hidden">Stop tracking</span>
