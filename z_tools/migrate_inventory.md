@@ -1,10 +1,14 @@
 # Demo inventory seed
 
 Run once from `proxmox-3` against an empty demo store in `abdin_replica19`.
-The script targets store E+ serial `1` and is not part of `upgrade_script.sh`.
-It does not check whether the store is empty or protect against a second run.
+SQL Server must have exactly one row in `store` with `activated = 1`. The
+script selects positive inventory for that store and uses its E+ serial to
+find the matching Odoo store. It stops before staging if there are no
+positive quantities or the serial does not match exactly one Odoo store.
+It is not part of `upgrade_script.sh` and does not check whether the store
+is empty or protect against a second run.
 
-1. Confirm the Branch and Central demo store have no inventory to merge.
+1. Confirm the selected demo store has no inventory to merge on Branch or Central.
    Make a private copy of `migrate_inventory.sh` outside the checkout (mode
    `0700`). Edit `MSSQL_PASSWORD` in that copy; do not commit it. The source
    is `repl` on `196.219.103.211`, database `genius`. Use the rotated password.

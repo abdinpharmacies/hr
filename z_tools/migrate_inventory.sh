@@ -51,7 +51,7 @@ SELECT ic.itm_code AS product_code,
        ics.itm_qty AS qty
 FROM item_class_store AS ics
 JOIN item_catalog AS ic ON ics.itm_id = ic.itm_id
-WHERE ics.sto_id = 1
+WHERE ics.sto_id = (SELECT sto_id FROM store WHERE activated = 1)
   AND ics.itm_qty > 0
 '''
 
@@ -69,7 +69,13 @@ with closing(pyodbc.connect(connection_string, autocommit=True, timeout=15)) as 
         cursor.execute(QUERY)
         rows = cursor.fetchall()
 
-store = env['ab_store'].search(fields.Domain('eplus_serial', '=', 1))
+store_serials = {row.store_eplus_serial for row in rows}
+if len(store_serials) != 1:
+    raise ValueError('Expected positive-quantity inventory for exactly one active source store.')
+store_serial, = store_serials
+store = env['ab_store'].search(fields.Domain('eplus_serial', '=', store_serial), limit=2)
+if len(store) != 1:
+    raise ValueError(f'Expected exactly one Odoo store with E+ serial {store_serial}.')
 products = env['ab_product'].with_context(lang='en_US').search(
     fields.Domain('eplus_serial', 'in', list({row.product_eplus_serial for row in rows})),
 ).grouped('eplus_serial')
