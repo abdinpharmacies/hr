@@ -20,7 +20,8 @@
                     <button name="action_refresh" type="object" string="Refresh Status"
                             groups="ab_transfer.group_transfer_operator"
                             invisible="status not in ['pending', 'cancel_pending'] or is_incoming_copy"/>
-                    <field name="status" widget="statusbar" statusbar_visible="draft,pending,saved,cancel_pending,cancelled"/>
+                    <field name="status" widget="statusbar"
+                           statusbar_visible="draft,pending,saved,cancel_pending,cancelled"/>
                 </header>
                 <sheet>
                     <h1><field name="name"/></h1>
@@ -39,9 +40,12 @@
                     <field name="line_ids" readonly="1">
                         <list>
                             <field name="product_code"/><field name="product_name"/><field name="batch_reference"/>
-                            <field name="expiry_date"/><field name="qty_sent"/><field name="qty_received"/><field name="qty_rejected"/>
-                            <field name="rejected_reason" optional="hide"/><field name="rejection_note" optional="hide"/>
-                            <field name="currency_id" column_invisible="1"/><field name="line_price"/><field name="line_cost"/>
+                            <field name="expiry_date"/><field name="qty_sent"/><field name="qty_received"/><field
+                                name="qty_rejected"/>
+                            <field name="rejected_reason" optional="hide"/><field name="rejection_note"
+                                                                                  optional="hide"/>
+                            <field name="currency_id" column_invisible="1"/><field name="line_price"/><field
+                                name="line_cost"/>
                         </list>
                     </field>
                 </sheet>
@@ -61,13 +65,15 @@
         <field name="name">Transfer POS</field>
         <field name="tag">ab_transfer.pos</field>
     </record>
-    <menuitem id="menu_transfer_root" name="Stock Transfers" sequence="102" groups="group_transfer_reader"/>
+    <menuitem id="menu_transfer_root" name="Transfers" sequence="102" groups="base.group_user"
+              web_icon="ab_transfer,static/description/icon.png"/>
     <menuitem id="menu_transfer_pos" name="Transfer POS" parent="menu_transfer_root" action="action_transfer_pos"
-              sequence="10" groups="group_transfer_reader"/>
+              sequence="10" groups="base.group_user"/>
     <menuitem id="menu_pending_stock" name="Pending Stock" parent="menu_transfer_root" action="action_pending_stock"
-              sequence="30" groups="group_transfer_reader"/>
-    <menuitem id="menu_transfer_history" name="Transfer History" parent="menu_transfer_root" action="action_transfer_history"
-              sequence="20" groups="group_transfer_reader"/>
+              sequence="30" groups="base.group_user"/>
+    <menuitem id="menu_transfer_history" name="Transfer History" parent="menu_transfer_root"
+              action="action_transfer_history"
+              sequence="20" groups="base.group_user"/>
 
     <record id="view_inventory_header_report_list" model="ir.ui.view">
         <field name="name">ab_inventory_header.report.list</field>
@@ -117,7 +123,8 @@
                         </group>
                     </group>
                     <notebook>
-                        <page name="movements" string="Stock Movements" groups="ab_inventory.group_inventory_user,base.group_system">
+                        <page name="movements" string="Stock Movements"
+                              groups="base.group_user">
                             <field name="line_ids" readonly="1" nolabel="1">
                                 <list create="0" edit="0" delete="0" duplicate="0" default_order="id">
                                     <field name="product_id" string="Product" options="{'no_open': True}"/>
@@ -126,8 +133,10 @@
                                     <field name="qty_in_source_unit" string="Quantity"/>
                                     <field name="source_uom_id" string="Unit" options="{'no_open': True}"/>
                                     <field name="price" string="Unit Price"/>
-                                    <field name="unit_cost" string="Unit Cost" groups="base.group_system,ab_transfer.group_transfer_manager"/>
-                                    <field name="unit_taxes_value" string="Unit Tax" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                    <field name="unit_cost" string="Unit Cost"
+                                           groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                    <field name="unit_taxes_value" string="Unit Tax"
+                                           groups="base.group_system,ab_transfer.group_transfer_manager"/>
                                     <field name="status" string="Status" widget="badge"/>
                                 </list>
                                 <form create="0" edit="0" delete="0" duplicate="0">
@@ -140,8 +149,10 @@
                                             <field name="qty_in_source_unit" string="Quantity"/>
                                             <field name="source_uom_id" string="Unit" options="{'no_open': True}"/>
                                             <field name="price" string="Unit Price"/>
-                                            <field name="unit_cost" string="Unit Cost" groups="base.group_system,ab_transfer.group_transfer_manager"/>
-                                            <field name="unit_taxes_value" string="Unit Tax" groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                            <field name="unit_cost" string="Unit Cost"
+                                                   groups="base.group_system,ab_transfer.group_transfer_manager"/>
+                                            <field name="unit_taxes_value" string="Unit Tax"
+                                                   groups="base.group_system,ab_transfer.group_transfer_manager"/>
                                         </group>
                                         <group>
                                             <field name="status" string="Status" widget="badge"/>
@@ -155,7 +166,8 @@
                                             <field name="create_date" string="Created On"/>
                                             <field name="create_uid" string="Created by" options="{'no_open': True}"/>
                                             <field name="write_date" string="Last Updated on"/>
-                                            <field name="write_uid" string="Last Updated by" options="{'no_open': True}"/>
+                                            <field name="write_uid" string="Last Updated by"
+                                                   options="{'no_open': True}"/>
                                         </group>
                                     </group>
                                 </form>
@@ -169,7 +181,8 @@
                                     <field name="model_ref" string="Source Model" invisible="not model_ref"/>
                                     <field name="res_id" string="Source Record ID" invisible="not res_id"/>
                                     <field name="transfer_key" invisible="not transfer_key"/>
-                                    <field name="sales_operation_id" string="Stock Operation" invisible="not sales_operation_id"/>
+                                    <field name="sales_operation_id" string="Stock Operation"
+                                           invisible="not sales_operation_id"/>
                                 </group>
                                 <group>
                                     <field name="write_date" string="Last Updated on"/>
