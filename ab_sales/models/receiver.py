@@ -7,6 +7,8 @@ from uuid import UUID, uuid5
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
+
 from .received_documents import _RECEIVING
 from .sales_metadata import sales_metadata
 
@@ -258,7 +260,7 @@ class SalesReceiver(models.Model):
             if qty <= 0 or (source.exp_date and source.exp_date < today):
                 continue
             rows.append({
-                'source': source.id, 'product': source.product_id.code, 'pieces': qty,
+                'source': source.id, 'product': source.product_id.code, 'pieces': stock_piece_payload(qty),
                 'reference_per_piece': self._reference_per_piece(source),
                 'reference_price': source.price / source.basis_unit_factor,
                 'expiry': fields.Date.to_string(source.exp_date),
@@ -338,7 +340,7 @@ class SalesReceiver(models.Model):
             result.append(dict(line_ref=line.id, batch=source.id, expiry=fields.Date.to_string(line.exp_date),
                                product=line.product_id.display_name, product_code=line.product_id.code,
                                unit=source.uom_id.display_name, factor=source.basis_unit_factor, qty=line.qty,
-                               bonus=line.bonus, pieces=move.qty,
+                               bonus=line.bonus, pieces=stock_piece_payload(move.qty),
                                reference_per_piece=self._reference_per_piece(source),
                                reference_price=source.price / float(_number(source.basis_unit_factor, True))))
         item = dict(key=str(purchase.id), invoice=purchase.doc_code, store=purchase.store_id.code,
@@ -583,7 +585,7 @@ class SalesReceiver(models.Model):
         else:
             balances = {}
             for _, source, qty in self._balances(store, codes):
-                balances[source.id] = qty
+                balances[source.id] = Decimal(str(qty))
                 if original or qty <= 0 or (source.exp_date and source.exp_date < today):
                     continue
                 unit_price = _number(source.price) / _number(source.basis_unit_factor, True)
@@ -594,7 +596,7 @@ class SalesReceiver(models.Model):
             previous = self.env['ab_sales_return_header'].sudo().search([('sale_id', '=', original.id)])
             if round(sum(previous.mapped('amount')) + amount, 4) > round(original.amount, 4):
                 raise _invalid()
-            issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
+            issued = {(line, source.id): -Decimal(str(qty)) for line, source, qty in moves._read_group([
                 ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
                 ('res_id', 'in', original.line_ids.ids),
             ], ['res_id', 'source_id'], ['qty:sum'])}
@@ -604,7 +606,7 @@ class SalesReceiver(models.Model):
                 ('res_id', 'in', returned.ids),
             ], ['res_id', 'source_id'], ['qty:sum']):
                 key = (returned.browse(line).sale_line_id.id, source.id)
-                issued[key] = issued.get(key, 0) - qty
+                issued[key] = issued.get(key, 0) - Decimal(str(qty))
         commands, allocations, seen = [], {}, set()
         for row in lines:
             if (not isinstance(row, dict) or not _STOCK_LINE_FIELDS <= row.keys()
@@ -630,10 +632,15 @@ class SalesReceiver(models.Model):
             sold_product = self.env['ab_product']
             for batch in batches:
                 if (not isinstance(batch, dict) or set(batch) != {'source', 'pieces'}
-                        or type(batch['source']) is not int or type(batch['pieces']) is not int
-                        or not 0 < batch['pieces'] < 2**31):
+                        or type(batch['source']) is not int):
                     raise _invalid()
-                source_id, pieces = batch['source'], batch['pieces']
+                try:
+                    pieces = stock_piece_quantity(batch['pieces'])
+                except ValueError:
+                    raise _invalid() from None
+                if pieces <= 0:
+                    raise _invalid()
+                source_id = batch['source']
                 if source_id not in balances:
                     raise _invalid()
                 source = self.env['ab_product_source'].browse(source_id)

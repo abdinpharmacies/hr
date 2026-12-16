@@ -9,6 +9,8 @@ from uuid import NAMESPACE_URL, uuid5
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_quantity
+
 from .received_documents import _RECEIVING
 from .receiver import _invalid, _number
 
@@ -145,14 +147,19 @@ class RecordSync(models.Model):
         wanted = defaultdict(set)
         for row in rows:
             if (not isinstance(row, dict) or set(row) != {'res_id', 'model_ref', 'line', 'source', 'qty'}
-                    or row['model_ref'] not in _LINES.values() or type(row['qty']) is not int
-                    or not -2**31 < row['qty'] < 2**31 or not row['qty']):
+                    or row['model_ref'] not in _LINES.values()):
+                raise _invalid()
+            try:
+                qty = stock_piece_quantity(row['qty'])
+            except ValueError:
+                raise _invalid() from None
+            if not qty:
                 raise _invalid()
             move_id, line_id = _id(row['res_id']), _id(row['line'])
             _id(row['source'])
             if move_id in incoming or (row['qty'] < 0) != (row['model_ref'] == 'ab_sales_line'):
                 raise _invalid()
-            incoming[move_id] = row
+            incoming[move_id] = dict(row, qty=qty)
             wanted[row['model_ref']].add(line_id)
         lines = {}
         for model, line_ids in wanted.items():
@@ -193,9 +200,9 @@ class RecordSync(models.Model):
             ('db_serial', '=', serial), ('store_id', '=', selected.id), ('status', '=', 'saved'),
             ('header_id', 'in', [header.id for header in headers.values()]),
         ], ['header_id', 'source_id'], ['qty:sum']):
-            quantities[header] += abs(qty) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+            quantities[header] += abs(Decimal(str(qty))) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
         vals = []
-        for row in rows:
+        for row in incoming.values():
             model = row['model_ref']
             line = lines[(model, row['line'])]
             source = source_map.get(row['source'])

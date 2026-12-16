@@ -7,6 +7,8 @@ from uuid import uuid4
 from odoo import api, fields, models
 from odoo.exceptions import AccessError
 
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload
+
 from .receiver import _invalid
 
 
@@ -70,7 +72,7 @@ class LocalStockReceiver(models.Model):
         grouped = moves._read_group(at_store & fields.Domain('status', '=', 'saved'), ['source_id'], ['qty:sum'])
         if any(not source for source, qty in grouped if qty):
             return {'store': store, 'state': 'mismatch'}
-        digest = sha256(json.dumps(sorted((source.id, qty) for source, qty in grouped if qty)).encode()).hexdigest()
+        digest = sha256(json.dumps(sorted((source.id, stock_piece_payload(qty)) for source, qty in grouped if qty)).encode()).hexdigest()
         if baseline != digest:
             return {'store': store, 'state': 'mismatch'}
         if not selected.sales_mirror_epoch:
