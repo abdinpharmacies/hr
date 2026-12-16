@@ -287,6 +287,44 @@ class SalesReceiver(models.Model):
         }
 
     @api.model
+    @api.readonly
+    def store_totals_all_branches(self, serial, origin, store, codes):
+        """Return a company-wide, display-only snapshot for an enrolled store."""
+        assigned = self._scope(serial, origin)[1]
+        selected = assigned.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        self._validate_codes(codes)
+        stores = self.env['ab_store'].sudo().search([
+            ('active', '=', True), ('allow_sale', '=', True),
+            ('sales_company_id', '=', selected.sudo().sales_company_id.id),
+        ], order='code, id')
+        if not all(stores.mapped('code')) or len(stores) != len(set(stores.mapped('code'))):
+            raise _invalid()
+
+        products = self.env['ab_product'].search([('code', 'in', codes)])
+        if len(products) != len(set(products.mapped('code'))):
+            raise _invalid()
+        balances = defaultdict(float)
+        today = fields.Date.context_today(self)
+        if products:
+            for location, source, qty in self._balances(stores, products.mapped('code')):
+                if not source.exp_date or source.exp_date >= today:
+                    balances[location.id, source.product_id.code] += qty * self._reference_per_piece(source)
+
+        rows = []
+        for product in products:
+            factor = float(_number(product.uom_id.factor, True))
+            rows.append(dict(code=product.code, unit=product.uom_id.name, quantities=[
+                round(balances[location.id, product.code] / factor, 8) for location in stores
+            ]))
+        return {
+            'at': fields.Datetime.to_string(fields.Datetime.now()),
+            'stores': [dict(code=location.code, name=location.name) for location in stores],
+            'products': rows,
+        }
+
+    @api.model
     def _validate_codes(self, codes):
         if not isinstance(codes, list) or not 0 < len(codes) <= 200 or any(
                 not isinstance(code, str) or not 0 < len(code) <= 128 for code in codes):
