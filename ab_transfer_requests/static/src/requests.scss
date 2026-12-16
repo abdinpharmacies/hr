@@ -1,0 +1,30 @@
+.o_ab_transfer_request_cart {
+    position: fixed;
+    z-index: 1050;
+    top: 3rem;
+    /* rtl:ignore */
+    right: 0;
+    bottom: 0;
+    display: flex;
+    flex-direction: column;
+    width: min(27rem, 100vw);
+    background: var(--bs-body-bg);
+
+    .o_ab_transfer_request_cart_lines {
+        flex: 1;
+        overflow-y: auto;
+    }
+
+    .o_ab_transfer_request_cart_qty {
+        width: 5.5rem;
+    }
+}
+
+.o_ab_transfer_request_pieces {
+    min-width: 7.5rem;
+}
+
+.o_ab_transfer_request_incoming thead {
+    --bs-table-bg: #e9e1f5;
+    --bs-table-color: #422764;
+}

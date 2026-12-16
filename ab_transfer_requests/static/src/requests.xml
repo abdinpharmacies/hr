@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_transfer_requests.PosControls" t-inherit="ab_sales.PosAction" t-inherit-mode="extension">
+        <xpath expr="//ShortageReconciliationTag" position="after">
+            <t t-if="matchingStockDraft and stockSession.permissions.allow_transfer_screen
+                     and (stockSession.permissions.allow_transfer_request or stockSession.permissions.allow_transfer_dispatch)">
+                <t t-component="env.services.ab_transfer_requests.RequestControls"
+                   t-key="'transfer-requests-' + stockSession.token + '-' + stockSession.store.id"
+                   scope="stockSession" onPosted.bind="refreshAfterOnlineConfirmation"/>
+            </t>
+        </xpath>
+    </t>
+
+    <t t-name="ab_transfer_requests.StoreBalanceControls" t-inherit="ab_sales.StoreTotalsDialog" t-inherit-mode="extension">
+        <xpath expr="//thead/tr" position="inside">
+            <th t-if="props.productCode and props.posSession?.permissions.allow_transfer_request">Request</th>
+        </xpath>
+        <xpath expr="//tr[@t-foreach='rows']" position="inside">
+            <td t-if="props.productCode and props.posSession?.permissions.allow_transfer_request">
+                <t t-component="env.services.ab_transfer_requests.StockRequestRow" scope="props.posSession"
+                   row="r" code="props.productCode" name="state.report.product"/>
+            </td>
+        </xpath>
+    </t>
+
+    <t t-name="ab_transfer_requests.StockRequestRow">
+        <div t-if="state.eligible" class="d-flex align-items-center gap-2 o_ab_transfer_request_pieces">
+            <input type="number" class="form-control form-control-sm" min="1" step="1" placeholder="Pieces"
+                   aria-label="Requested pieces" t-model="state.pieces" t-att-disabled="!!cart.pending"/>
+            <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="!canAdd" t-on-click="add">Add</button>
+        </div>
+    </t>
+
+    <t t-name="ab_transfer_requests.Controls">
+        <button t-if="props.scope.permissions.allow_transfer_dispatch" type="button" class="btn ab_pos_stock_button"
+                t-on-pointerdown.stop="() => {}" t-on-click.stop="incoming">
+            <i class="fa fa-inbox" aria-hidden="true"/><span>Transfer Requests</span>
+        </button>
+        <button t-if="props.scope.permissions.allow_transfer_request" type="button" class="btn ab_pos_stock_button"
+                t-att-aria-expanded="state.cartOpen ? 'true' : 'false'"
+                t-on-pointerdown.stop="() => {}" t-on-click.stop="toggleCart">
+            <i class="fa fa-shopping-cart" aria-hidden="true"/><span>Request Cart</span>
+            <span t-if="count" class="badge rounded-pill text-bg-primary" t-esc="count"/>
+        </button>
+        <t t-if="state.cartOpen" t-portal="'body'">
+            <aside class="o_ab_transfer_request_cart shadow" aria-label="Request Cart">
+                <header class="d-flex justify-content-between align-items-center p-3 border-bottom">
+                    <h2 class="h5 mb-0">Request Cart</h2>
+                    <button type="button" class="btn-close" aria-label="Close" t-on-click="toggleCart"/>
+                </header>
+                <div class="o_ab_transfer_request_cart_lines p-3">
+                    <p t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
+                    <p t-if="!count" class="text-muted">Your request cart is empty.</p>
+                    <p t-if="cart.pending" class="text-muted">Retry the original cart if Central has not confirmed it.</p>
+                    <section t-foreach="cart.groups" t-as="group" t-key="group.code" class="mb-3">
+                        <h3 class="h6 mb-2" t-esc="group.name"/>
+                        <div t-foreach="group.lines" t-as="line" t-key="line.product"
+                             class="d-flex align-items-center gap-2 py-2 border-top">
+                            <span class="flex-grow-1" t-esc="line.name"/>
+                            <input type="number" class="form-control form-control-sm o_ab_transfer_request_cart_qty"
+                                   min="1" step="1" aria-label="Requested pieces" t-att-value="line.pieces"
+                                   t-att-disabled="!!cart.pending" t-on-input="(ev) => this.edit(line, ev.target.value)"/>
+                            <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="!!cart.pending"
+                                    t-on-click="() => this.remove(group, line)">Remove</button>
+                        </div>
+                    </section>
+                </div>
+                <footer class="p-3 border-top">
+                    <button type="button" class="btn btn-primary w-100" t-att-disabled="!canSend" t-on-click="submit">
+                        <t t-if="cart.pending">Retry Original Cart</t><t t-else="">Confirm and Send Requests</t>
+                    </button>
+                </footer>
+            </aside>
+        </t>
+        <t t-if="state.review" t-portal="'body'">
+            <TransferWindow storeId="props.scope.store.id" sessionToken="props.scope.token" prefill="state.review.prefill"
+                            close="() => state.review = null" onPosted="props.onPosted" savePrefill.bind="savePrefill"/>
+        </t>
+    </t>
+
+    <t t-name="ab_transfer_requests.IncomingRequests">
+        <Dialog title="title" size="'lg'">
+            <div class="o_ab_transfer_request_incoming">
+                <p t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
+                <p t-if="state.busy" class="text-muted" role="status">Loading…</p>
+                <t t-if="!state.request">
+                    <div t-if="state.rows.length" class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Requesting Branch</th><th>Requested By</th><th>Items</th><th/></tr></thead>
+                            <tbody>
+                                <tr t-foreach="state.rows" t-as="row" t-key="row.key">
+                                    <td><strong t-esc="row.requester_name"/><br/><small class="text-muted" t-esc="row.created_at"/></td>
+                                    <td t-esc="row.requested_by"/>
+                                    <td t-esc="row.lines.length"/>
+                                    <td><button class="btn btn-outline-primary btn-sm" type="button" t-att-disabled="state.busy"
+                                                t-on-click="() => this.open(row)">Review Request</button></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <p t-elif="!state.busy and !state.error" class="text-muted">No open transfer requests.</p>
+                    <button t-if="state.next" type="button" class="btn btn-link" t-att-disabled="state.busy"
+                            t-on-click="() => this.load(true)">Load More</button>
+                </t>
+                <t t-else="">
+                    <h3 class="h6" t-esc="state.request.requester_name"/>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead><tr><th>Product</th><th>Requested Pieces</th><th>Available Pieces</th><th>Pieces to Send</th></tr></thead>
+                            <tbody>
+                                <tr t-foreach="state.request.lines" t-as="line" t-key="line.product">
+                                    <td t-esc="line.name"/>
+                                    <td t-esc="line.pieces"/><td t-esc="line.available"/>
+                                    <td class="o_ab_transfer_request_pieces">
+                                        <input type="number" class="form-control form-control-sm" min="0" step="1"
+                                               aria-label="Pieces to Send" t-att-max="maximum(line)"
+                                               t-att-disabled="state.busy || !maximum(line)" t-model="state.quantities[line.product]"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </t>
+            </div>
+            <t t-set-slot="footer">
+                <button t-if="state.request" type="button" class="btn btn-primary" t-att-disabled="state.busy || !canProceed"
+                        t-on-click="proceed">Proceed to Send</button>
+                <button t-if="state.request" type="button" class="btn btn-secondary" t-att-disabled="state.busy"
+                        t-on-click="() => this.load()">Back to Requests</button>
+                <button t-else="" type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

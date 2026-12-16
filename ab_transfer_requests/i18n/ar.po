@@ -1,0 +1,293 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_transfer_requests
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 13:38+0000\n"
+"PO-Revision-Date: 2026-12-16 13:38+0000\n"
+"Last-Translator: \n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "A branch request can contain up to 100 items."
+msgstr "يمكن أن يتضمن طلب الفرع حتى ١٠٠ صنف."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "A cart can contain up to 100 supplying branches."
+msgstr "يمكن أن تتضمن السلة حتى ١٠٠ فرع مورّد."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Add"
+msgstr "إضافة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Added to transfer request cart."
+msgstr "تمت الإضافة إلى سلة طلبات التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Available Pieces"
+msgstr "القطع المتاحة"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Available stock changed. Review the request quantities again."
+msgstr "تغيّر المخزون المتاح. راجع كميات الطلب مجددًا."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Back to Requests"
+msgstr "العودة إلى الطلبات"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Central did not authorize the transfer request."
+msgstr "لم يصرّح النظام المركزي بطلب التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid ""
+"Central did not confirm the transfer requests. Retry the original cart."
+msgstr "لم يؤكّد النظام المركزي طلبات التحويل. أعد إرسال السلة الأصلية."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Central rejected the cart. Review the supplying branches and items."
+msgstr "رفض النظام المركزي السلة. راجع الفروع المورّدة والأصناف."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Confirm and Send Requests"
+msgstr "تأكيد الطلبات وإرسالها"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Could not load transfer requests."
+msgstr "تعذّر تحميل طلبات التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Could not send transfer requests."
+msgstr "تعذّر إرسال طلبات التحويل."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_header__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Enter a valid quantity in whole pieces."
+msgstr "أدخل كمية صالحة بعدد صحيح من القطع."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Enter valid quantities for this transfer request."
+msgstr "أدخل كميات صالحة لطلب التحويل هذا."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_header__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Items"
+msgstr "الأصناف"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Load More"
+msgstr "تحميل المزيد"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "No open transfer requests."
+msgstr "لا توجد طلبات تحويل مفتوحة."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Pieces"
+msgstr "القطع"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Pieces to Send"
+msgstr "القطع المراد إرسالها"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Proceed to Send"
+msgstr "المتابعة للإرسال"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Remove"
+msgstr "إزالة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Request"
+msgstr "الطلب"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Request Cart"
+msgstr "سلة الطلبات"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Requested By"
+msgstr "مقدّم الطلب"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Requested Pieces"
+msgstr "القطع المطلوبة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Requested pieces"
+msgstr "القطع المطلوبة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Requesting Branch"
+msgstr "الفرع الطالب"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Retry Original Cart"
+msgstr "إعادة إرسال السلة الأصلية"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Retry the original cart if Central has not confirmed it."
+msgstr "أعد إرسال السلة الأصلية إذا لم يؤكّدها النظام المركزي."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Review Request"
+msgstr "مراجعة الطلب"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Select quantities that fit in 100 transfer batches."
+msgstr "اختر كميات يمكن تحويلها في ١٠٠ دفعة مخزون كحد أقصى."
+
+#. module: ab_transfer_requests
+#: model:ir.model,name:ab_transfer_requests.model_ab_transfer_header
+msgid "Stock Transfer"
+msgstr "تحويل مخزون"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "The transfer destination must match the requester."
+msgstr "يجب أن تكون وجهة التحويل هي الفرع الطالب."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "The transfer exceeds the requested items or quantities."
+msgstr "يتجاوز التحويل الأصناف أو الكميات المطلوبة."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "The transfer request cart could not be saved in this browser tab."
+msgstr "تعذّر حفظ سلة طلبات التحويل في علامة تبويب المتصفح هذه."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_header__request_uuid
+msgid "Transfer Request Reference"
+msgstr "مرجع طلب التحويل"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Transfer Requests"
+msgstr "طلبات التحويل"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Transfer requests sent."
+msgstr "تم إرسال طلبات التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Your POS role does not allow this transfer request action."
+msgstr "لا تسمح صلاحياتك في نقطة البيع بهذا الإجراء على طلب التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Your request cart is empty."
+msgstr "سلة الطلبات فارغة."
