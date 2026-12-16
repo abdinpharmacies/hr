@@ -569,6 +569,37 @@ class BranchTransfer(models.Model):
         return self._transfer_deliver(header, store, action)
 
     @api.model
+    def reject_pending_transfer(self, store_id, key, revision, reason, session_token=False):
+        store, rights = self._transfer_scope(store_id, session_token)
+        if not rights.get('receive'):
+            raise AccessError(_('This transfer action is not permitted.'))
+        if (not isinstance(revision, str) or len(revision) != 64
+                or any(char not in '0123456789abcdef' for char in revision)
+                or not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 500):
+            raise ValidationError(_('Invalid pending stock request.'))
+        key = _key(key)
+        store = self.env['ab_sales_inventory']._sales_stock_scope(store)
+        store._sales_ledger_lock()
+        doc = self._transfer_doc(key)
+        if doc and (not doc.is_incoming_copy or doc.to_store_id.id != store.id or doc.status == 'saved'):
+            raise AccessError(_('This transfer is no longer available to receive.'))
+        header = self._transfer_local_header(store, key)
+        if header.transfer_queued:
+            raise UserError(_('Retry the queued transfer request first.'))
+        token = str(uuid5(NAMESPACE_URL, f'ab-transfer-reject:{key}:{store.code}:{revision}'))
+        result = self._transfer_rpc('post_transfer_event', store, event=dict(
+            action='reject', key=key, token=token, revision=revision, reason=reason.strip(),
+            operator=rights.get('receiver') or self.env.user.display_name,
+        ))
+        state = result.get('state')
+        if (result.get('token') != token or result.get('key') != key or result.get('store') != store.code
+                or state not in ('cancel_pending', 'changed')):
+            raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
+        if doc and state == 'cancel_pending' and doc.status == 'pending':
+            doc.status = state
+        return {'state': state}
+
+    @api.model
     def _transfer_discrepancy(self, doc, discrepancy):
         if not isinstance(discrepancy, dict):
             raise ValidationError(_('Enter a valid quantity and reason for the discrepancy.'))

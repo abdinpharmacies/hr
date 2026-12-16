@@ -25,7 +25,7 @@ export class PendingTransferReceipt extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.s = useState({confirming: false, busy: false, error: ""});
+        this.s = useState({confirming: "", reason: "", busy: false, error: ""});
     }
 
     date(value) {
@@ -36,19 +36,34 @@ export class PendingTransferReceipt extends Component {
         return this.props.receipt.lines.reduce((total, line) => total + line.pieces, 0);
     }
 
+    choose(action) {
+        this.s.confirming = action;
+        this.s.reason = "";
+        this.s.error = "";
+    }
+
     async confirm() {
-        if (this.s.busy || !this.props.canReceive) {
+        const {receipt, storeId, sessionToken} = this.props;
+        const reject = !receipt.retry && this.s.confirming === "reject";
+        if (this.s.busy || !this.props.canReceive || (reject && !this.s.reason.trim())) {
             return;
         }
-        const {receipt, storeId, sessionToken} = this.props;
-        const kwargs = {revision: receipt.revision, ...(sessionToken ? {session_token: sessionToken} : {})};
+        const kwargs = sessionToken ? {session_token: sessionToken} : {};
         this.s.error = "";
         this.s.busy = true;
         try {
-            const {state} = await this.orm.call(model, "confirm_pending_stock",
-                [storeId, receipt.retry || "receive", receipt.key], kwargs);
-            this.notification.add(state === "saved" ? _t("Stock received.") : _t("Stock operation updated."),
-                {type: state === "saved" ? "success" : "info"});
+            const request = reject
+                ? this.orm.call(model, "reject_pending_transfer",
+                    [storeId, receipt.key, receipt.revision, this.s.reason.trim()], kwargs)
+                : this.orm.call(model, "confirm_pending_stock", [storeId, receipt.retry || "receive", receipt.key],
+                    {...kwargs, revision: receipt.revision});
+            const {state} = await request;
+            const message = {
+                saved: _t("Stock received."),
+                cancel_pending: _t("Transfer rejected. Awaiting return to the sending store."),
+                changed: _t("The receipt changed. Review the refreshed document."),
+            }[state] || _t("Stock operation updated.");
+            this.notification.add(message, {type: state === "changed" ? "warning" : "success"});
             await this.props.onPosted();
         } catch (error) {
             this.s.error = error.data?.message || error.message || _t("Could not load pending stock.");
@@ -172,11 +187,17 @@ class PendingStock extends Component {
 
     confirmRelease() {
         return this.run(async () => {
-            const {store, row} = this.s.release;
-            await this.call("receive_pending_reservation_release", [
-                store.id, row.header_id, row.batch_id, row.revision, row.reservations,
-            ]);
-            this.notification.add(_t("Stock received."), {type: "success"});
+            const {store, row, reject, reason} = this.s.release;
+            const args = [store.id, row.header_id, row.batch_id, row.revision, row.reservations];
+            const {state} = reject
+                ? await this.call("reject_pending_reservation_release", [...args, reason.trim()])
+                : await this.call("receive_pending_reservation_release", args);
+            const message = {
+                saved: _t("Stock received."),
+                rejected: _t("Reservation release rejected."),
+                changed: _t("The receipt changed. Review the refreshed document."),
+            }[state] || _t("Stock operation updated.");
+            this.notification.add(message, {type: state === "changed" ? "warning" : "success"});
             await this.refresh();
             await this.props.onPosted?.();
         });

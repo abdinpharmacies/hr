@@ -156,6 +156,19 @@ class StockReservation(models.Model):
     @api.model
     def receive_pending_reservation_release(self, store_id, header_id, batch_id, revision, reservations,
                                             session_token=False):
+        return self._decide_pending_reservation_release(store_id, header_id, batch_id, revision, reservations, session_token)
+
+    @api.model
+    def reject_pending_reservation_release(self, store_id, header_id, batch_id, revision, reservations, reason,
+                                           session_token=False):
+        if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 500:
+            raise ValidationError(_('Invalid pending stock request.'))
+        return self._decide_pending_reservation_release(store_id, header_id, batch_id, revision, reservations,
+                                                        session_token, reason=reason.strip())
+
+    @api.model
+    def _decide_pending_reservation_release(self, store_id, header_id, batch_id, revision, reservations,
+                                            session_token, reason=None):
         store, rights = self._transfer_scope(store_id, session_token)
         if not rights.get('receive'):
             raise AccessError(_('This transfer action is not permitted.'))
@@ -174,6 +187,17 @@ class StockReservation(models.Model):
             raise ValidationError(_('Invalid pending stock request.'))
 
         store = self.env['ab_sales_inventory']._sales_stock_scope(store)
+        payload = dict(header_id=header_id, batch_id=batch_id, revision=revision, pieces=stock_piece_payload(pieces),
+                       reservations={key: stock_piece_payload(qty) for key, qty in expected.items()},
+                       operator=rights.get('receiver') or self.env.user.display_name)
+        if reason:
+            result = self._transfer_rpc('reject_branch_reservation_release', store, reason=reason, **payload)
+            state = result.get('state')
+            if (state not in ('rejected', 'changed') or result.get('store') != store.code or result.get('header_id') != header_id
+                    or result.get('batch_id') != batch_id or result.get('revision') != revision):
+                raise ValidationError(_('Invalid transfer acknowledgement. Retry the original request.'))
+            return {'state': state}
+
         self._lock_stock_reservation_store(store)
         destination = self.env['ab_sales_inventory']._offline_destination()
         headers = self._transfer_local('ab_inventory_header').search([
@@ -192,11 +216,7 @@ class StockReservation(models.Model):
             held[keys_by_header[debit.header_id]] -= stock_piece_quantity(debit.qty)
         if any(held[key] < qty for key, qty in expected.items()):
             raise ValidationError(_('This reservation does not have a matching Branch stock hold.'))
-        result = self._transfer_rpc(
-            'save_branch_reservation_release', store, header_id=header_id, batch_id=batch_id, revision=revision,
-            pieces=stock_piece_payload(pieces), reservations={key: stock_piece_payload(qty) for key, qty in expected.items()},
-            operator=rights.get('receiver') or self.env.user.display_name,
-        )
+        result = self._transfer_rpc('save_branch_reservation_release', store, **payload)
         totals = result.get('totals')
         if (result.get('state') != 'saved' or result.get('store') != store.code or result.get('header_id') != header_id
                 or result.get('batch_id') != batch_id or result.get('revision') != revision

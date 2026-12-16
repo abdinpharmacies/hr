@@ -32,8 +32,11 @@ store. Movements without an inventory header are shown under
 a receiver with access to the selected store may review the rows and choose
 **Receive**, without entering a count. This section is available in the
 backend and to POS employees whose PIN session grants transfer receive access.
-The existing **Reject** action is available on purchase receipts; incoming
-transfer reversal and reservation recall still require their Central workflows.
+Use **Reject** with a reason to send an incoming transfer to **Awaiting
+Return** or a reservation release back to Pending Main on Central. A rejected
+transfer stays reserved at the sender until physical return is confirmed. A
+rejected reservation does not credit any Branch stock. All decisions require
+Central to be online and apply only to the displayed pending snapshot.
 
 Give backend users **Transfer Reader**, **Stock Receiver**, or **Transfer
 Operator** as appropriate, and assign stores in their inventory settings.

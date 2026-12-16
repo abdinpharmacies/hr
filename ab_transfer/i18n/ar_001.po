@@ -2023,3 +2023,15 @@ msgstr "رفض"
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Transfer"
 msgstr "تحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Transfer rejected. Awaiting return to the sending store."
+msgstr "تم رفض التحويل. بانتظار إرجاعه إلى المخزن المرسل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Reservation release rejected."
+msgstr "تم رفض الإفراج عن المخزون المحجوز."

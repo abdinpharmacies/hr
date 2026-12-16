@@ -116,17 +116,31 @@
                         </div>
                         <footer class="o_ab_transfer_receipt_footer">
                             <span>Pieces <strong t-esc="row.pieces"/></span>
-                            <div t-if="reservations.rights.receive" class="d-flex flex-wrap gap-2 ms-auto">
+                            <t t-if="reservations.rights.receive">
                                 <t t-if="s.release?.row.key === row.key &amp;&amp; s.release.store.id === group.store.id">
-                                    <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
-                                            t-on-click="() => s.release = null">Back</button>
-                                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
-                                            t-on-click="confirmRelease">Confirm Receipt</button>
+                                    <label t-if="s.release.reject" class="w-100">
+                                        Reason for rejection
+                                        <textarea class="form-control mt-1" rows="2" maxlength="500" required="required"
+                                                  t-model="s.release.reason" t-att-disabled="s.busy"/>
+                                    </label>
+                                    <div class="d-flex flex-wrap gap-2 ms-auto">
+                                        <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
+                                                t-on-click="() => s.release = null">Back</button>
+                                        <button type="button" t-att-class="s.release.reject ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
+                                                t-att-disabled="s.busy || (s.release.reject &amp;&amp; !s.release.reason.trim())"
+                                                t-on-click="confirmRelease">
+                                            <t t-if="s.release.reject">Confirm</t>
+                                            <t t-else="">Confirm Receipt</t>
+                                        </button>
+                                    </div>
                                 </t>
-                                <button t-else="" type="button" class="btn btn-primary btn-sm"
-                                        t-att-disabled="s.busy || !!s.release"
-                                        t-on-click="() => s.release = {store: group.store, row}">Receive</button>
-                            </div>
+                                <div t-else="" class="d-flex flex-wrap gap-2 ms-auto">
+                                    <button type="button" class="btn btn-outline-danger btn-sm" t-att-disabled="s.busy || !!s.release"
+                                            t-on-click="() => s.release = {store: group.store, row, reject: true, reason: ''}">Reject</button>
+                                    <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy || !!s.release"
+                                            t-on-click="() => s.release = {store: group.store, row}">Receive</button>
+                                </div>
+                            </t>
                         </footer>
                     </article>
                 </section>
@@ -220,21 +234,36 @@
             <footer class="o_ab_transfer_receipt_footer">
                 <span>Lines <strong t-esc="row.lines.length"/></span>
                 <span>Pieces <strong t-esc="totalPieces"/></span>
-                <div t-if="props.canReceive" class="d-flex flex-wrap gap-2 ms-auto">
-                    <button t-if="row.retry" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                <t t-if="props.canReceive">
+                    <button t-if="row.retry" type="button" class="btn btn-primary btn-sm ms-auto" t-att-disabled="s.busy"
                             t-on-click="confirm">Retry Original Request</button>
-                    <small t-elif="row.missing_products" class="text-warning">
-                        Synchronize the missing products before confirming this receipt.
-                    </small>
                     <t t-elif="s.confirming">
-                        <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
-                                t-on-click="() => s.confirming = false">Back</button>
-                        <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
-                                t-on-click="confirm">Confirm Receipt</button>
+                        <label t-if="s.confirming === 'reject'" class="w-100">
+                            Reason for rejection
+                            <textarea class="form-control mt-1" rows="2" maxlength="500" required="required"
+                                      t-model="s.reason" t-att-disabled="s.busy"/>
+                        </label>
+                        <div class="d-flex flex-wrap gap-2 ms-auto">
+                            <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
+                                    t-on-click="() => this.choose('')">Back</button>
+                            <button type="button" t-att-class="s.confirming === 'reject' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
+                                    t-att-disabled="s.busy || (s.confirming === 'reject' &amp;&amp; !s.reason.trim())"
+                                    t-on-click="confirm">
+                                <t t-if="s.confirming === 'reject'">Confirm</t>
+                                <t t-else="">Confirm Receipt</t>
+                            </button>
+                        </div>
                     </t>
-                    <button t-else="" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
-                            t-on-click="() => s.confirming = true">Receive</button>
-                </div>
+                    <div t-else="" class="d-flex flex-wrap gap-2 ms-auto">
+                        <button type="button" class="btn btn-outline-danger btn-sm" t-att-disabled="s.busy"
+                                t-on-click="() => this.choose('reject')">Reject</button>
+                        <small t-if="row.missing_products" class="text-warning">
+                            Synchronize the missing products before confirming this receipt.
+                        </small>
+                        <button t-else="" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                                t-on-click="() => this.choose('receive')">Receive</button>
+                    </div>
+                </t>
             </footer>
         </article>
     </t>
