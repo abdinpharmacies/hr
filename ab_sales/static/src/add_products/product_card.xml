@@ -82,16 +82,19 @@
                             <small class="text-danger" t-if="p.is_priced">Priced</small>
                         </div>
                         <div class="d-inline-flex align-items-center gap-1">
+                                    <t t-set="cardBalance" t-value="showAllBranchBalance ? p.all_branch_balance : p.balance"/>
+                                    <t t-set="cardBalanceUnknown" t-value="showAllBranchBalance ? cardBalance == null : p.stock_unknown"/>
                                     <button type="button"
                                             class="btn p-0 border-0 bg-transparent d-inline-flex align-items-center gap-1 o_ab_sales_balance_btn"
                                             t-on-click.stop="() => onOpenBalance ? onOpenBalance(p) : null"
                                             title="Stock by store">
                                 <span style="cursor:pointer;"
-                                      t-attf-class="#{(p.balance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
-                                      t-esc="p.stock_unknown ? '—' : formatQty(p.balance || 0)"/>
+                                      t-attf-class="#{(cardBalance || 0) > 0 ? 'fw-semibold text-success' : 'text-muted'}"
+                                      t-esc="cardBalanceUnknown ? '—' : formatQty(cardBalance || 0)"/>
                                         <i style="cursor:pointer;"
-                                           t-attf-class="#{(p.balance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
+                                           t-attf-class="#{(cardBalance || 0) > 0 ? 'fa fa-cubes text-success' : 'fa fa-cubes text-muted'}"
                                            aria-hidden="true"/>
+                                        <small t-if="showAllBranchBalance and p.all_branch_balance_cached" class="text-muted">Cached</small>
                             </button>
                         </div>
                     </div>

@@ -1287,6 +1287,7 @@ msgstr "الأصناف"
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
 #: model_terms:ir.ui.view,arch_db:ab_sales.product_store_balance_html
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
 msgid "Total"
 msgstr "الإجمالي"
 
@@ -3891,3 +3892,27 @@ msgstr "بحث موسع في حقل الاختيار النشط"
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 msgid "Delete last typed quantity character"
 msgstr "حذف آخر رمز من الكمية المكتوبة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Clear search"
+msgstr "مسح البحث"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "No branches match your search."
+msgstr "لا توجد فروع مطابقة للبحث."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Search branches by name or code"
+msgstr "البحث عن الفروع بالاسم أو الرمز"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
+msgid "Search branches by name or code..."
+msgstr "ابحث عن الفروع بالاسم أو الرمز..."

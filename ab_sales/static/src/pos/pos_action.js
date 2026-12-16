@@ -3280,11 +3280,37 @@ class AbSalesPosAction extends Component {
             clearTimeout(this._posBalanceTimer);
         }
         const requestId = ++this._posBalanceRequestId;
-        if (!results?.length || results.some(row => row.local_catalog)) return;
+        const searchId = this._productSearchRequestId;
+        if (!results?.length) return;
         this._posBalanceTimer = setTimeout(() => {
             this._posBalanceTimer = null;
-            this._refreshPosBalancesForResults(results, storeId, requestId);
+            if (!results.some(row => row.local_catalog)) {
+                this._refreshPosBalancesForResults(results, storeId, requestId);
+            }
+            this._refreshAllBranchTotals(results, storeId, requestId, searchId);
         }, 400);
+    }
+
+    async _refreshAllBranchTotals(results, storeId, requestId, searchId) {
+        const bill = this.currentBill;
+        const isCurrent = () => !this._balanceRefreshUnmounted && requestId === this._posBalanceRequestId &&
+            searchId === this._productSearchRequestId && this.currentBill === bill &&
+            bill?.header?.store_id === storeId && this.state.productResults === results;
+        if (!isCurrent()) return;
+        let reports;
+        try {
+            reports = await this.orm.call("ab_sales_pos_api", "pos_all_branch_totals", [], {
+                product_ids: results.map(product => product.id), store_id: storeId,
+            });
+        } catch {
+            reports = {};
+        }
+        if (!isCurrent()) return;
+        for (const product of results) {
+            const report = reports[product.id];
+            product.all_branch_balance = report?.total ?? null;
+            product.all_branch_balance_cached = report?.state === "cached";
+        }
     }
 
     _refreshPosBalancesForResults(results, storeId, requestId, targets = results, manual = false) {
@@ -4619,7 +4645,11 @@ class AbSalesPosAction extends Component {
         if (!product?.id) {
             return;
         }
-        this.dialog.add(StoreTotalsDialog, {productId: product.id, storeId: this.currentBill.header.store_id});
+        const storeId = this.currentBill.header.store_id;
+        const posSession = this.state.abSalesHr?.session;
+        this.dialog.add(StoreTotalsDialog, {productId: product.id, productCode: product.code || "", storeId,
+            ...(posSession?.state === "active" && posSession.store?.id === storeId ? {posSession} : {}),
+        });
     }
 
     async openBillWizard() {

@@ -60,6 +60,124 @@ class StoreTotalsPOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
     @api.model
+    def pos_all_branch_totals(self, product_ids, store_id, include_rows=False):
+        if (not isinstance(product_ids, list) or not 0 < len(product_ids) <= 200
+                or any(type(product_id) is not int or product_id <= 0 for product_id in product_ids)
+                or type(include_rows) is not bool):
+            raise ValidationError(_('Invalid central connection response.'))
+        store = self._online_stock_store(self._get_store_record(store_id).id)
+        products = self.env['ab_product'].browse(list(dict.fromkeys(product_ids))).exists()
+        products.check_access('read')
+        codes = list(dict.fromkeys(product.code for product in products if product.code))
+        reports = {product.id: dict(state='unavailable', total=None, rows=[], product=product.display_name)
+                   for product in products}
+        if not codes:
+            return reports
+
+        inventory = self.env['ab_sales_inventory']
+        try:
+            destination = 'all-branches:' + inventory._offline_destination()
+        except UserError:
+            return reports
+        scope = sha256(json.dumps([destination, self.env.uid, sorted(self.env.companies.ids),
+                                   store.code]).encode()).hexdigest()
+        caches = inventory.sudo().search([
+            ('store_totals_scope', '=', scope), ('product_id', 'in', products.ids),
+        ])
+        try:
+            data = inventory._sales_stock_rpc('store_totals_all_branches', store=store.code, codes=codes)
+        except (requests.RequestException, UserError) as exc:
+            response = getattr(exc, 'response', None)
+            if response is not None and response.status_code in (401, 403):
+                if not self.env.cr.readonly:
+                    inventory.sudo().search([('store_totals_destination', '=', destination)]).write(
+                        {'store_totals_report': False})
+                for report in reports.values():
+                    report['state'] = 'denied'
+            elif central_unreachable(exc):
+                since = fields.Datetime.now() - timedelta(days=1)
+                for cache in caches:
+                    if cache.store_totals_report and cache.last_sync_at and cache.last_sync_at >= since:
+                        saved = cache.store_totals_report
+                        reports[cache.product_id.id].update(state='cached', total=saved['total'], rows=[
+                            dict(row, source='cached') for row in saved['rows']
+                        ] if include_rows else [])
+            return reports
+
+        snapshots, stores = self._all_branch_snapshots(data, set(codes), store.code)
+        for product in products:
+            report = reports[product.id]
+            snapshot = snapshots.get(product.code)
+            if snapshot:
+                report.update(state='known', total=snapshot['total'], rows=snapshot['rows'] if include_rows else [])
+            elif include_rows:
+                report['rows'] = stores
+        if not self.env.cr.readonly:
+            self._cache_all_branch_snapshots(inventory, caches, scope, destination, products, snapshots)
+        return reports
+
+    @api.model
+    def _cache_all_branch_snapshots(self, inventory, caches, scope, destination, products, snapshots):
+        by_product = {cache.product_id.id: cache for cache in caches}
+        pending = []
+        now = fields.Datetime.now()
+        for product in products:
+            snapshot = snapshots.get(product.code)
+            cache = by_product.get(product.id)
+            values = dict(store_totals_report=snapshot or False, last_sync_at=now)
+            if cache:
+                cache.write(values)
+            elif snapshot:
+                pending.append(dict(values, product_id=product.id, store_totals_scope=scope,
+                                    store_totals_destination=destination, store_id=False))
+        if pending:
+            try:
+                with self.env.cr.savepoint():
+                    inventory.sudo().create(pending)
+            except errors.UniqueViolation as exc:
+                if exc.diag.constraint_name != 'ab_sales_inventory_remote_totals_unique':
+                    raise
+                for values in pending:
+                    inventory._remember_remote_totals(scope, destination, products.browse(values['product_id']),
+                                                      values['store_totals_report'])
+
+    @api.model
+    def _all_branch_snapshots(self, data, codes, current_code):
+        invalid = ValidationError(_('Invalid central connection response.'))
+        locations, products, at = data.get('stores'), data.get('products'), data.get('at')
+        if not isinstance(locations, list) or not isinstance(products, list) or not isinstance(at, str) or not at:
+            raise invalid
+        stores = {}
+        for location in locations:
+            if not isinstance(location, dict):
+                raise invalid
+            code, name = location.get('code'), location.get('name')
+            if not isinstance(code, str) or not code or code in stores or not isinstance(name, str):
+                raise invalid
+            stores[code] = dict(code=code, name=name, current=code == current_code,
+                                qty=None, source='unknown', at=False)
+        if current_code not in stores:
+            raise invalid
+
+        snapshots = {}
+        for product in products:
+            if not isinstance(product, dict):
+                raise invalid
+            code, unit, quantities = product.get('code'), product.get('unit'), product.get('quantities')
+            if (not isinstance(code, str) or code not in codes or code in snapshots or not isinstance(unit, str)
+                    or not isinstance(quantities, list) or len(quantities) != len(stores)
+                    or any(type(qty) not in (int, float) or not isfinite(qty) for qty in quantities)):
+                raise invalid
+            total = sum(quantities)
+            if not isfinite(total):
+                raise invalid
+            snapshots[code] = dict(total=round(total, 8), rows=[
+                dict(row, unit=unit, qty=qty, source='central', at=at)
+                for row, qty in zip(stores.values(), quantities)
+            ])
+        return snapshots, list(stores.values())
+
+    @api.model
     def pos_store_totals(self, product_id, store_id=None):
         store_id = store_id or self.env['ab_sales_header']._get_default_store_id()
         store = self._online_stock_store(self._get_store_record(store_id).id)
