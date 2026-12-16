@@ -5,6 +5,10 @@ import { observeRequests } from "@ab_navigation_performance/js/requests";
 
 async function initializeCollector() {
     const launcher = document.getElementById("ab-speed-launcher");
+    if (window.self !== window.top) {
+        launcher?.remove();
+        return;
+    }
     if (!launcher || location.pathname.replace(/\/$/, "").endsWith("/ab/performance")) return;
     const scope = launcher.dataset.scope;
     const toggle = launcher.querySelector("[data-action='toggle']");
