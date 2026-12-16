@@ -67,8 +67,8 @@ class StaffUserWizard(models.TransientModel):
     def action_save_user(self):
         self.ensure_one()
         actor = self.env.user
-        if not actor.has_group("website.group_website_designer"):
-            raise AccessError(_("Only Website editors can manage staff users here."))
+        if not actor.has_group("base.group_system"):
+            raise AccessError(_("Only administrators can manage staff users here."))
         name = (self.name or "").strip()
         login = (self.login or "").strip()
         email = (self.email or "").strip()

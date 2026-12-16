@@ -2,203 +2,26 @@
 
 ## Current changes before commit:
 
-- Restore the gift/sparkle selection animation for group offers, keep the product scroll position and footer stable while savings update, and reuse the shared storefront scrollbar; see [offer picker motion and scroll](2026-11-30-offer-picker-scroll-motion.md).
-- Refresh a viewed product's total stock from authorized sale-enabled Eplus stores, and allow checkout for successfully synchronized cart products while the full inventory job is still running; see [live stock and partial-sync checkout](2026-11-30-live-stock-checkout.md).
-- Show server-calculated savings below each two-item group choice and the selected offer-products total/savings above the add button. Keep the offer rule visible and use brief selection feedback with reduced-motion support; see [offer savings preview](2026-11-30-offer-savings-preview.md).
-- Simplify the two-item group-offer description, state one offer per order and group-only eligibility once, and remove the duplicate appended notice; see [group offer wording](2026-11-30-group-offer-wording.md).
-- Define group offers as buying two eligible items and applying the selected percentage or fixed final price to the cheapest item, once per order, with one offer per order. Add a discount-type selector that disables the inactive value in offer and import-review forms; see [group discount rules and selector](2026-11-30-group-discount-mode.md).
-- Fix eligible product previews collapsing into the icon column on product-page offers; reuse the horizontal collection cards for both offer containers. See [product offer layout correction](2026-11-30-product-offer-layout.md).
-- Show Offer Type after Name in the combined offers list, reusing the form's choices and Arabic labels; see [offer type column](2026-11-30-offer-type-column.md).
-- Keep image upload, review, application, progress and batch history inside the image synchronization dialog, with return navigation; see [image dialog changes](2026-11-29-image-dialog.md).
-- Replace offer-picker sliders with selectable product tiles, contextual actions and a separate footer; keep concise offer values visible and expand full conditions on demand. See [interactive offer selection](2026-11-29-interactive-offer-picker.md).
-- Make single-item offer cards select directly with a green outline and checkmark, allow switching choices in one click, and briefly celebrate selection with gift/sparkle icons. Keep quantity controls only on selected products when several items are required.
-- Add a read-only Applied Offers page, including deleted offers and each newly confirmed order's use; see [applied offer history](2026-11-29-applied-offers.md).
-- Allow authorized users to delete storefront offers while retaining confirmed order benefits and usage history; see [offer deletion changes](2026-11-29-offer-deletion.md).
-- Track image uploads, file review, selected retries and immutable batch activity with company isolation; see [image batch changes and validation](2026-11-29-image-batches.md).
-- Import ready spreadsheet rows and approved corrections as Storefront Offers. Keep source references unique per website/company and retain existing loyalty rule/reward IDs when reimporting a legacy offer.
-- Archive and restore the owning Storefront Offer during stock review. Keep unclear product identities, written terms, gifts and branch allocations in review drafts.
-- Apply one qualifying group once per order, using the cheapest eligible units, including repeated copies of the same product and separate cart lines. Recalculate after quantity changes and allow a new order to use an offer again.
-- Prevent multiple offer programs or price offers from stacking in a website order, including direct reward claims and confirmation. Keep gift-card/eWallet payments separate from promotional benefits.
-- Keep Once per Customer disabled and Maximum Benefit Applications per Order fixed at one, with server validation and readonly controls.
-- Show shared offer terms and the other eligible products on every group product card. Show three product previews and a picker for remaining products; retain ordinary cart addition and quantity selection in the group dialog.
-- Select another group product directly from its thumbnail without leaving the card. Highlight the current selection and let Get this offer add the selected qualifying quantities and open the cart directly; retain the dialog when no thumbnail is selected.
-- Maintain English source terms and both Arabic catalogs, including JavaScript translation markers and browser-loaded picker translations.
+- Show existing and inactive internal employees in the Staff Users directory for the selected companies, without requiring creator-tracking records.
+- Explicitly open the employee list before the detail form, using the same existing internal user records as Settings.
+- Remove the company field from the employee detail screen.
+- Restrict creation, editing, and password links to Settings administrators, including direct ORM/RPC calls; preserve native user permissions and company checks.
+- Display effective staff roles including inherited group membership.
+- Keep directory views read-only and translate the new views, roles, and administrator message into both Arabic locales.
+- See [staff directory validation](2026-12-14-staff-directory.md) for checks and relevant history.
 
 Files changed:
 
-- `ab_ecommerce_storefront/__manifest__.py`
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/controllers/second_item_offer.py`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
 - `ab_ecommerce_storefront/models/__init__.py`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/models/offer_order_policy.py`
-- `ab_ecommerce_storefront/models/offer_overview.py`
-- `ab_ecommerce_storefront/models/sheet_promotion.py`
-- `ab_ecommerce_storefront/models/storefront_offer.py`
-- `ab_ecommerce_storefront/models/website.py`
+- `ab_ecommerce_storefront/models/staff_account.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
 - `ab_ecommerce_storefront/security/ir.model.access.csv`
-- `ab_ecommerce_storefront/static/src/js/second_item_offer.js`
-- `ab_ecommerce_storefront/static/src/scss/storefront.scss`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/tests/test_sheet_promotion.py`
-- `ab_ecommerce_storefront/tests/test_storefront_offers.py`
-- `ab_ecommerce_storefront/views/homepage.xml`
-- `ab_ecommerce_storefront/views/product.xml`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
-- `ab_ecommerce_storefront/views/storefront_offer_views.xml`
-- `ab_ecommerce_storefront/wizard/offer_sheet.py`
-
-Validation:
-
-- Targeted upgrades on neutralized throwaway clone `scratch_storefront_offers_20261126`, HTTP/gevent 5069/5072, workers and cron disabled. The web database filter is explicitly pinned to the clone.
-- 41 import/group ORM tests and 64 manual-offer ORM tests passed with zero failures/errors. Coverage includes legacy adoption, source-key idempotency, cheapest-unit calculation, repeated products, single-application limits, new-order reuse, direct-claim blocking, stock allocations, company boundaries and denied actors.
-- One Chromium mobile test at 390×844 passed: all four product cards show the other three products, offer terms remain visible, the ordinary cart button stays available, the dialog requires the additional quantity, the viewport does not overflow, and the Arabic JavaScript translation is served over HTTP.
-- Card-selection follow-up passed on neutralized clone `scratch_offer_card_selection_20261126`: one mobile browser flow selects/switches thumbnails without navigation, cancels the picker, submits the chosen product, reaches the real cart and verifies two paid units plus the cheapest-unit discount. The existing controller test also passed for rejecting products outside the offer. Logs: `/tmp/ab_offer_card_selection/test2.log` and `/tmp/ab_offer_card_selection/final.log`. No new UI text was introduced; both Arabic catalogs and syntax/hygiene checks still pass.
-- Runtime `en_US`/`ar_001` form and offer-description checks passed. Both PO catalogs pass `msgfmt --check-format`; Python/XML parsing, JavaScript syntax and `git diff --check` passed.
-- Existing warnings concern duplicate contact Company labels, unrelated checkout XPath class selectors and an old testimonial translation occurrence. The two unlisted scripts reported by the trace helper are existing standalone operational tools, not addon imports.
-- The duplicate-key SQL message in the manual suite is expected: `test_unique_usage_and_same_order_retry` asserts the audit uniqueness constraint inside a rolled-back savepoint.
-- An optional existing tax-free suite could not enter setup because its tax fixture omits Odoo 19's required tax group. It was not changed; the changed offer suites include their own fixed-price/tax case.
-- Clean installation passed on `scratch_storefront_offers_clean_20261126`, with two focused business/access tests passing at 5169/5172. The existing `ab_website` dependency requires Arabic to be active, so `ar_001` was loaded before completing the install; no dependency code was changed. The throwaway databases and filestores were removed after retaining validation logs. No running-store upgrade, service restart, external SQL operation or production package was performed.
-- Detailed logs and language checks: `/tmp/ab_offer_20261126_groups_pass.log`, `/tmp/ab_offer_20261126_manual_pass.log`, `/tmp/ab_offer_20261126_browser_final.log`, `/tmp/ab_offer_20261126_languages.log` and `/tmp/ab_offer_20261126_clean_install_ar.log`.
-
-Commit: `600e810b240a1bc524ea218d357a88b67bcf6e2f`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/FIX: translate the description source on discount choices`
-
-User-facing changes:
-
-- Show the combined offer-row and description source in Arabic when both supply the same discount choice.
-
-Files changed:
-
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/views/staff_user_views.xml`
 - `ab_ecommerce_storefront/i18n/ar.po`
 - `ab_ecommerce_storefront/i18n/ar_001.po`
-
-Commit: `da65bb05`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/ADD: choose conflicting offer terms in the publish dialog`
-
-User-facing changes:
-
-- Choose a value directly under Offer Type in the draft publication dialog. Each button shows its source and applies its percentage, quantity or fixed-price terms to the full eligible group.
-- Show matching row and description terms as one option. Preserve distinct code values and keep complex written purchase conditions visible for review.
-- Save the published group terms on the applied draft. Cancelling the dialog leaves the draft available for review.
-- All 100 targeted tests passed, including publishing a two-product offer in Chrome after selecting 60% and switching to 50%.
-
-Files changed:
-
-- `ab_ecommerce_storefront/__manifest__.py`
 - `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/models/storefront_offer.py`
-- `ab_ecommerce_storefront/static/src/js/offer_term_choices.js`
-- `ab_ecommerce_storefront/static/src/xml/offer_term_choices.xml`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
-- `ab_ecommerce_storefront/wizard/offer_workbook.py`
-
-Commit: `4d27b9ed`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/FIX: sort draft reasons and link loyalty offer banners`
-
-User-facing changes:
-
-- Sort the Offer Drafts list by its displayed review reason in either direction across pages. Filter or group by the same reason in the employee's language.
-- Select a homepage carousel slide and preview its image in Discount & Loyalty. Programs generated from a storefront offer edit the same banner as the original offer.
-- Link eligible website programs to their published offer products or offer listing during the scheduled period. Check website, company and overlapping slide assignments.
-- All 98 targeted Odoo tests passed, including a Chrome test clicking the Arabic review reason header in both directions.
-
-Files changed:
-
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/models/sheet_promotion.py`
-- `ab_ecommerce_storefront/models/storefront_offer.py`
-- `ab_ecommerce_storefront/models/website.py`
-- `ab_ecommerce_storefront/models/website_carousel_slide.py`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/tests/test_sheet_promotion.py`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
-
-Commit: `cd05a6b4`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/ADD: publish a reviewed draft as a storefront offer`
-
-User-facing changes:
-
-- Open a regular Storefront Offer from a pending spreadsheet draft, choose its type, and publish it after confirming products, dates and terms. Sales managers can find the published offer from the original draft.
-- Check the purchased and benefit products against available website stock. Keep the entire offer pending if stock is missing, preserve branch allocation reviews, and prevent a second publication of the same draft.
-- Show one entry for the published offer in the Abdin Offers overview. The action and its confirmation are available in English and Arabic.
-- All 95 targeted offer, sheet promotion and import tests passed on the isolated Odoo 19 validation database.
-
-Files changed:
-
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/models/offer_overview.py`
-- `ab_ecommerce_storefront/models/storefront_offer.py`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
-
-Commit: `e117c942`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/FIX: filter translated draft reasons and label loyalty action`
-
-User-facing changes:
-
-- Filter Offer Drafts by the reason displayed in the reader's language, including partial matches and product names in stock warnings.
-- Show the Arabic Offer Drafts button label on the Discount & Loyalty list as well as the Storefront Offers list.
-- All 19 offer sheet and draft tests passed on the isolated Odoo 19 validation database.
-
-Files changed:
-
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
-
-Commit: `88bfc3af`
-Author: Mohamed Fawzy
-Date: 2026-11-24
-Original subject: `ab_ecommerce_storefront/FIX: localize draft reasons and show drafts in offers`
-
-User-facing changes:
-
-- Open Offer Drafts beside the spreadsheet import button in the Storefront Offers list as a sales manager or draft reviewer.
-- Show saved review reasons and stock warnings in the reader's language, including existing drafts. Preserve product names and quantities and the original import evidence.
-- All 18 offer sheet import and draft tests passed on the local Odoo 19 validation database.
-
-Files changed:
-
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
-- `ab_ecommerce_storefront/i18n/ar.po`
-- `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/models/offer_draft.py`
-- `ab_ecommerce_storefront/tests/test_offer_sheet_import.py`
-- `ab_ecommerce_storefront/views/offer_sheet_views.xml`
+- `ab_ecommerce_storefront/changelog.d/2026-12-14-staff-directory.md`
 
 ## November demo verification — 2026-11-24
 

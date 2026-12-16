@@ -39,8 +39,8 @@ class StaffAccount(models.Model):
 
     def _check_manage_access(self):
         actor = self.env.user
-        if not actor.has_group("website.group_website_designer"):
-            raise AccessError(_("Only Website editors can manage staff users here."))
+        if not actor.has_group("base.group_system"):
+            raise AccessError(_("Only administrators can manage staff users here."))
         for account in self:
             if account.owner_id != actor or account.company_id not in actor.company_ids:
                 raise AccessError(_("You can manage only staff users you created in your companies."))

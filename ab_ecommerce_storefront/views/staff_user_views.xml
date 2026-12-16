@@ -38,15 +38,15 @@
         <field name="arch" type="xml">
             <list string="Staff Users" create="0" edit="0" delete="0" duplicate="0">
                 <header>
-                    <button name="%(action_staff_user_wizard)d" type="action" string="New" class="btn-primary" display="always"/>
+                    <button name="%(action_staff_user_wizard)d" type="action" string="New" class="btn-primary" display="always" groups="base.group_system"/>
                 </header>
                 <field name="name"/>
                 <field name="login"/>
                 <field name="email" optional="hide"/>
                 <field name="access_role" widget="badge"/>
                 <field name="user_active" widget="boolean_toggle" readonly="1"/>
-                <button name="action_edit_user" type="object" string="Edit" icon="fa-pencil"/>
-                <button name="action_send_password_link" type="object" string="Send Password Link" icon="fa-envelope"/>
+                <button name="action_edit_user" type="object" string="Edit" icon="fa-pencil" groups="base.group_system"/>
+                <button name="action_send_password_link" type="object" string="Send Password Link" icon="fa-envelope" groups="base.group_system"/>
             </list>
         </field>
     </record>
@@ -56,8 +56,8 @@
         <field name="arch" type="xml">
             <form string="Staff User" create="0" edit="0" delete="0" duplicate="0">
                 <header>
-                    <button name="action_edit_user" type="object" string="Edit Staff User" class="btn-primary"/>
-                    <button name="action_send_password_link" type="object" string="Send Password Link" class="btn-secondary"/>
+                    <button name="action_edit_user" type="object" string="Edit Staff User" class="btn-primary" groups="base.group_system"/>
+                    <button name="action_send_password_link" type="object" string="Send Password Link" class="btn-secondary" groups="base.group_system"/>
                 </header>
                 <sheet>
                     <group>
@@ -84,12 +84,77 @@
             </search>
         </field>
     </record>
+    <record id="view_staff_directory_list" model="ir.ui.view">
+        <field name="name">ab.ecommerce.staff.directory.list</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <list string="Staff Users" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="%(action_staff_user_wizard)d" type="action" string="New" class="btn-primary" display="always" groups="base.group_system"/>
+                </header>
+                <field name="name"/>
+                <field name="login"/>
+                <field name="email" optional="hide"/>
+                <field name="ab_storefront_staff_access_role" widget="badge"/>
+                <field name="active" readonly="1"/>
+                <button name="action_storefront_edit_staff_user" type="object" string="Edit" icon="fa-pencil" groups="base.group_system"/>
+                <button name="action_storefront_send_staff_password_link" type="object" string="Send Password Link" icon="fa-envelope" groups="base.group_system"/>
+            </list>
+        </field>
+    </record>
+    <record id="view_staff_directory_form" model="ir.ui.view">
+        <field name="name">ab.ecommerce.staff.directory.form</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <form string="Staff User" create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <button name="action_storefront_edit_staff_user" type="object" string="Edit Staff User" class="btn-primary" groups="base.group_system"/>
+                    <button name="action_storefront_send_staff_password_link" type="object" string="Send Password Link" class="btn-secondary" groups="base.group_system"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="name"/>
+                        <field name="login"/>
+                        <field name="email"/>
+                        <field name="ab_storefront_staff_access_role"/>
+                        <field name="active"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_staff_directory_search" model="ir.ui.view">
+        <field name="name">ab.ecommerce.staff.directory.search</field>
+        <field name="model">res.users</field>
+        <field name="arch" type="xml">
+            <search string="Staff Users">
+                <field name="name"/>
+                <field name="login"/>
+                <field name="email"/>
+                <filter name="inactive" string="Inactive Users" domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
     <record id="action_staff_accounts" model="ir.actions.act_window">
         <field name="name">Staff Users</field>
-        <field name="res_model">ab_ecommerce_staff_account</field>
+        <field name="res_model">res.users</field>
         <field name="view_mode">list,form</field>
-        <field name="view_id" ref="view_staff_accounts_list"/>
-        <field name="search_view_id" ref="view_staff_accounts_search"/>
+        <field name="view_id" ref="view_staff_directory_list"/>
+        <field name="search_view_id" ref="view_staff_directory_search"/>
+        <field name="domain">[('share', '=', False), ('company_ids', 'in', allowed_company_ids)]</field>
+        <field name="context">{'active_test': False}</field>
+    </record>
+    <record id="action_staff_directory_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="view_staff_directory_list"/>
+        <field name="act_window_id" ref="action_staff_accounts"/>
+    </record>
+    <record id="action_staff_directory_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="view_staff_directory_form"/>
+        <field name="act_window_id" ref="action_staff_accounts"/>
     </record>
     <menuitem id="menu_staff_user_wizard" name="Add Staff User" parent="menu_abdin_management_root" action="action_staff_accounts" sequence="50" groups="website.group_website_designer"/>
 </odoo>

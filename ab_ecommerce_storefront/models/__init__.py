@@ -32,6 +32,7 @@ from . import live_stock
 from . import cart_hold
 from . import checkout_submission
 from . import staff_account
+from . import staff_directory
 from . import website_carousel_slide
 from . import legacy_seo_import
 from . import image_sync_batch
