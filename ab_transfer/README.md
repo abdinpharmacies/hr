@@ -32,11 +32,13 @@ store. Movements without an inventory header are shown under
 a receiver with access to the selected store may review the rows and choose
 **Receive**, without entering a count. This section is available in the
 backend and to POS employees whose PIN session grants transfer receive access.
-Use **Reject** with a reason to send an incoming transfer to **Awaiting
-Return** or a reservation release back to Pending Main on Central. A rejected
-transfer stays reserved at the sender until physical return is confirmed. A
-rejected reservation does not credit any Branch stock. All decisions require
-Central to be online and apply only to the displayed pending snapshot.
+Use **Reject** with a reason to cancel an incoming transfer or to move a
+reservation release back to Pending Main on Central. A rejected transfer
+creates a linked return receipt (`/R`) for the sending store. It receives
+the stock in normal **Pending Stock** once the pieces are physically back.
+Leave return receipts pending if the pieces are not back; do not bounce
+them to the original destination. All decisions require Central to be online
+and apply only to the displayed pending snapshot.
 
 Give backend users **Transfer Reader**, **Stock Receiver**, or **Transfer
 Operator** as appropriate, and assign stores in their inventory settings.
@@ -52,8 +54,8 @@ Sales can still use verified local stock during a later outage.
    search reads the Branch ledger (`ab_inventory`), including local holds.
 2. Submit it. The outgoing pieces are reserved locally before Central
    confirmation, so offline Sales cannot allocate them. Central records a
-   negative movement at the sender and a positive movement at the receiver,
-   both `pending_store`. The destination sees the transfer without any
+   negative `saved` movement at the sender and a positive `pending_store`
+   movement at the receiver. Branch converts its temporary hold to the saved debit. The destination sees the transfer without any
    sellable increase.
 3. Open **Pending Stock** in Sales POS or **Pending Receipts** in Transfer POS
    at the destination. Review the batch table and choose **Receive** for the
@@ -61,15 +63,13 @@ Sales can still use verified local stock during a later outage.
    pending. Branch rechecks the current transfer before submitting the
    confirmation; no incoming batch is sellable until Central confirms.
 4. If the sending store instead cancels before receipt, the destination
-   can no longer receive it. Confirm physical return at the sending store
-   before releasing the reservation.
+   can no longer receive it. The sending store receives the new return receipt.
 
 When a request times out, use **Retry Original Request** on the same row.
 Do not recreate the transfer. Refreshing **Outgoing** at the sender
 also reads back Central outcomes for unresolved outgoing stock reservations.
 You can use **Refresh Status** in Transfer History for a specific document.
-The stock remains deducted until the sender's ledger has reconciled the
-confirmation. When receiving, Branch imports missing batch definitions from
+The sender stays debited until it receives any physical return. When receiving, Branch imports missing batch definitions from
 the original Central transfer before confirmation. Products, units, and
 taxes must already exist locally; conflicting definitions for posted batches
 are not overwritten.

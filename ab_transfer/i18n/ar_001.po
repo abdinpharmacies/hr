@@ -2035,3 +2035,15 @@ msgstr "تم رفض التحويل. بانتظار إرجاعه إلى المخ�
 #: code:addons/ab_transfer/static/src/pending_stock.js:0
 msgid "Reservation release rejected."
 msgstr "تم رفض الإفراج عن المخزون المحجوز."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Transfer rejected. A return receipt is pending at the sending store."
+msgstr "تم رفض التحويل. يوجد إيصال إرجاع بانتظار الاستلام في المخزن المرسل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Cancellation creates a return receipt at the sending store."
+msgstr "يؤدي الإلغاء إلى إنشاء إيصال إرجاع في المخزن المرسل."

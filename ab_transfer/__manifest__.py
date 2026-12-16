@@ -1,6 +1,6 @@
 {
     'name': 'Branch Stock Transfers',
-    'version': '19.0.1.0.16',
+    'version': '19.0.1.0.17',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
