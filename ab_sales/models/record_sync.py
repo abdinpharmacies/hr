@@ -6,6 +6,8 @@ import requests
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload
+
 from .offline_sales import central_unreachable
 
 
@@ -81,7 +83,7 @@ class Store(models.Model):
                         or not move.source_id.res_id):
                     raise ValidationError(_('The original sale has no verified stock history.'))
                 payload.append(dict(res_id=move.id, model_ref=move.model_ref, line=line.id,
-                                    source=move.source_id.res_id, qty=move.qty))
+                                    source=move.source_id.res_id, qty=stock_piece_payload(move.qty)))
             result = self.env['ab_sales_inventory']._sales_stock_rpc(
                 'sync_branch_inventory', store=self.code, db_serial=replica.db_serial, rows=payload,
             )

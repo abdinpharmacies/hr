@@ -1,6 +1,6 @@
 """Stock movements and durable delivery for stores enrolled in the sales ledger."""
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, ROUND_DOWN
 from math import isclose, isfinite
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
@@ -8,6 +8,8 @@ import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+
+from odoo.addons.ab_inventory.models.ab_inventory import STOCK_PIECE_STEP, stock_piece_payload
 
 from .offline_sales import SYNC_STATES
 
@@ -114,7 +116,7 @@ class InventoryMove(models.Model):
         if any(move.status != 'saved' or not move.res_id or not move.source_id.res_id for move in moves):
             raise ValidationError(_('The original sale has no verified stock history.'))
         return [{'res_id': move.id, 'line': move.res_id, 'source': move.source_id.res_id,
-                 'model_ref': move.model_ref, 'qty': move.qty} for move in moves]
+                 'model_ref': move.model_ref, 'qty': stock_piece_payload(move.qty)} for move in moves]
 
 
 class InventoryHeader(models.Model):
@@ -314,7 +316,7 @@ class StockCache(models.Model):
     def _sales_local_batches(self, store, products):
         today = fields.Date.context_today(self)
         return [
-            dict(source=ref, product=source.product_id.code, pieces=qty,
+            dict(source=ref, product=source.product_id.code, pieces=stock_piece_payload(qty),
                  reference_per_piece=source.sales_reference_per_piece,
                  reference_price=source.price / source.uom_id.factor,
                  expiry=fields.Date.to_string(source.exp_date))
@@ -431,7 +433,8 @@ class StockSale(models.Model):
         """Allocate against the supplied batches and local stock under the store lock."""
         inventory = self.env['ab_sales_inventory']
         local = inventory._sales_local_sources(self.store_id, self.line_ids.product_id)
-        available = {key: qty for key, (_, qty) in local.items()}
+        step = (STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1))
+        available = {key: Decimal(str(qty)).quantize(step, rounding=ROUND_DOWN) for key, (_, qty) in local.items()}
         batches = {row['source']: row for row in batches_available}
         products = {product.code: product for product in self.line_ids.product_id}
         by_product = defaultdict(list)
@@ -476,7 +479,7 @@ class StockSale(models.Model):
             quantity = Decimal(str(row['qty'])) * factor
             reserved_price = None
             for reserved in row['batches']:
-                ref, count = reserved['source'], reserved['pieces']
+                ref, count = reserved['source'], Decimal(str(reserved['pieces']))
                 if ref in local and ref not in batches:
                     # A reserved batch may now have zero free pieces. It is
                     # valid for the original allocation, not for another line.
@@ -503,14 +506,15 @@ class StockSale(models.Model):
         postings, rows, short = [], [], set()
         for row in lines:
             quantity = remaining[row['line']]
-            allocated = {batch['source']: batch['pieces'] for batch in row['batches']}
+            allocated = {batch['source']: Decimal(str(batch['pieces'])) for batch in row['batches']}
             for ref in by_product[row['product']]:
                 if available.get(ref, 0) <= 0:
                     continue
                 rate = verified_rate(ref, row, stock_prices[row['line']])
                 if not rate:
                     continue
-                take = min(available[ref], int((quantity + Decimal('0.00000001')) / rate))
+                wanted = ((quantity + Decimal('0.00000001')) / rate).quantize(step, rounding=ROUND_DOWN)
+                take = min(available[ref], wanted)
                 if take <= 0:
                     continue
                 quantity -= take * rate
@@ -519,7 +523,8 @@ class StockSale(models.Model):
                 allocated[ref] = allocated.get(ref, 0) + take
             if not allocated or abs(quantity) > Decimal('0.000001'):
                 short.add(row['line'])
-            rows.append(dict(row, batches=[{'source': ref, 'pieces': count} for ref, count in allocated.items()]))
+            rows.append(dict(row, batches=[{'source': ref, 'pieces': stock_piece_payload(count)}
+                                           for ref, count in allocated.items()]))
         return rows, postings, short
 
     def _post_sales_stock(self):
@@ -573,7 +578,7 @@ class StockSale(models.Model):
         outstanding = {}
         for row in rows:
             required = Decimal(str(row['qty'])) * Decimal(str(row['factor']))
-            reserved = sum(batch['pieces'] * rates[batch['source']] for batch in row['batches'])
+            reserved = sum(Decimal(str(batch['pieces'])) * rates[batch['source']] for batch in row['batches'])
             remaining = required - reserved
             if remaining > Decimal('0.000001'):
                 outstanding[str(row['line'])] = {'qty': float(remaining), 'price': row['price'],
@@ -908,7 +913,8 @@ class StockReturn(models.Model):
                 if not source:
                     raise ValidationError(_('Select the verified, unexpired batch returned for this sale line.'))
                 pieces = needed / Decimal(str(source.sales_reference_per_piece))
-                count = int(pieces.to_integral_value())
+                step = STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1)
+                count = pieces.quantize(step)
                 movement = (sold.id, source.id)
                 if count <= 0 or abs(pieces - count) > Decimal('0.000001') or issued.get(movement, 0) < count:
                     raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
@@ -942,7 +948,7 @@ class StockReturn(models.Model):
     def _sales_return_batch_evidence(self, original):
         store = original.store_id
         moves = self.env['ab_inventory'].sudo()
-        issued = {(line, source.id): -qty for line, source, qty in moves._read_group([
+        issued = {(line, source.id): -Decimal(str(qty)) for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
             ('res_id', 'in', original.line_ids.ids),
         ], ['res_id', 'source_id'], ['qty:sum'])}
@@ -956,7 +962,7 @@ class StockReturn(models.Model):
             ('res_id', 'in', list(return_line_by_id)),
         ], ['res_id', 'source_id'], ['qty:sum']):
             key = (return_line_by_id[line], source.id)
-            issued[key] = issued.get(key, 0) - qty
+            issued[key] = issued.get(key, 0) - Decimal(str(qty))
         return issued, previous
 
     def _sales_return_batches_by_line(self, issued, original):
