@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_transfer.PendingStockAction">
-        <div class="o_action overflow-auto"><PendingStock/></div>
+        <div class="o_action overflow-auto">
+            <PendingStock storeId="props.storeId" initialReceiptKey="props.receiptKey"
+                          showPurchases="props.storeId ? false : undefined"/>
+        </div>
     </t>
     <t t-name="ab_transfer.PendingStockDialog">
         <Dialog title="title" size="'xl'">

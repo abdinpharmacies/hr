@@ -67,6 +67,7 @@ class PendingStock extends Component {
         onPosted: {type: Function, optional: true},
         showPurchases: {type: Boolean, optional: true},
         showTransfers: {type: Boolean, optional: true},
+        initialReceiptKey: {type: String, optional: true},
     };
 
     setup() {
@@ -78,6 +79,9 @@ class PendingStock extends Component {
                 : await this.call("pending_stock_stores");
             this.s.activeStore = this.props.storeId || 0;
             await this.refresh();
+            if (this.props.storeId && this.props.initialReceiptKey) {
+                this.s.selected = this.props.storeId + ":" + this.props.initialReceiptKey;
+            }
         }));
     }
 

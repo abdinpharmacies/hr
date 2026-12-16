@@ -65,8 +65,14 @@
         <field name="name">Transfer POS</field>
         <field name="tag">ab_transfer.pos</field>
     </record>
+    <record id="action_transfer_dashboard" model="ir.actions.client">
+        <field name="name">Transfer Dashboard</field>
+        <field name="tag">ab_transfer.dashboard</field>
+    </record>
     <menuitem id="menu_transfer_root" name="Transfers" sequence="102" groups="base.group_user"
               web_icon="ab_transfer,static/description/icon.png"/>
+    <menuitem id="menu_transfer_dashboard" name="Dashboard" parent="menu_transfer_root" action="action_transfer_dashboard"
+              sequence="5" groups="ab_transfer.group_transfer_reader"/>
     <menuitem id="menu_transfer_pos" name="Transfer POS" parent="menu_transfer_root" action="action_transfer_pos"
               sequence="10" groups="base.group_user"/>
     <menuitem id="menu_pending_stock" name="Pending Stock" parent="menu_transfer_root" action="action_pending_stock"

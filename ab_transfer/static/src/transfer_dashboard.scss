@@ -1,0 +1,36 @@
+.o_ab_transfer_dashboard {
+    background: var(--bs-tertiary-bg);
+
+    .o_ab_transfer_dashboard_grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+        gap: 0.75rem;
+
+        @media (max-width: 30rem) {
+            grid-template-columns: 1fr;
+        }
+    }
+
+    .o_ab_transfer_dashboard_shortcut {
+        flex-direction: row;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 1rem;
+        min-height: 4.5rem;
+        color: var(--bs-card-color, var(--bs-body-color));
+        text-align: start;
+
+        &:hover {
+            border-color: var(--bs-primary);
+        }
+    }
+
+    .o_ab_transfer_dashboard_icon {
+        display: inline-grid;
+        place-items: center;
+        flex: 0 0 auto;
+        width: 2rem;
+        height: 2rem;
+        border-radius: var(--bs-border-radius);
+    }
+}

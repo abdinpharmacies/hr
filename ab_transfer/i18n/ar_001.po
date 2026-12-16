@@ -36,6 +36,7 @@ msgstr "الكمية المتاحة"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__cancel_pending
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
 msgid "Awaiting Return"
 msgstr "بانتظار الإرجاع"
 
@@ -291,12 +292,15 @@ msgstr "المعرّف"
 
 #. module: ab_transfer
 #: model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_header__status__pending
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
 msgid "In Transit"
 msgstr "قيد النقل"
 
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
 msgid "Incoming"
 msgstr "وارد"
 
@@ -370,6 +374,7 @@ msgstr "المعرّف الفريد للسطر"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
@@ -404,6 +409,7 @@ msgstr "الاسم"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "New Transfer"
 msgstr "تحويل جديد"
 
@@ -416,6 +422,7 @@ msgstr "مسودة تحويل جديدة"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "No authorized stores are available."
 msgstr "لا توجد مخازن مصرح بها."
 
@@ -428,6 +435,7 @@ msgstr "لا توجد إيصالات وارد معلّقة."
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "No pending transfers."
 msgstr "لا توجد تحويلات معلّقة."
 
@@ -470,6 +478,7 @@ msgstr "أخرى"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
 msgid "Outgoing"
 msgstr "صادر"
 
@@ -577,6 +586,7 @@ msgstr "وقت الاستلام"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
@@ -713,6 +723,7 @@ msgstr "تحويل المخزون غير متاح لهذا المخزن."
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_list
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "Store"
 msgstr "المخزن"
 
@@ -832,6 +843,8 @@ msgstr "إجمالي السعر"
 
 #. module: ab_transfer
 #: model:ir.actions.act_window,name:ab_transfer.action_transfer_history model:ir.ui.menu,name:ab_transfer.menu_transfer_history
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "Transfer History"
 msgstr "سجل التحويلات"
 
@@ -1251,6 +1264,7 @@ msgstr "التحويلات"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
 msgid "Incoming Transfers"
 msgstr "التحويلات الواردة"
 
@@ -1841,3 +1855,74 @@ msgstr "تمت إعادة الحجز للمخزن"
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
 msgid "Released:"
 msgstr "المعاد للمخزن:"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
+msgid ""
+"Central receipt status is unavailable. Outgoing totals still reflect Branch "
+"records."
+msgstr ""
+"حالة الاستلام من المركز غير متاحة. لا تزال إجماليات التحويلات الصادرة تعكس "
+"سجلات الفرع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "Could not load the transfer dashboard."
+msgstr "تعذّر تحميل لوحة معلومات التحويلات."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "Dispatched Today"
+msgstr "أُرسل اليوم"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "Incoming to Receive"
+msgstr "الوارد بانتظار الاستلام"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "My Saved Drafts"
+msgstr "مسوداتي المحفوظة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
+msgid "Needs Attention"
+msgstr "يتطلب المتابعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "Outgoing Pending"
+msgstr "الصادر قيد الانتظار"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+msgid "Queued for Central"
+msgstr "بانتظار الإرسال إلى المركز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
+#: model:ir.actions.client,name:ab_transfer.action_transfer_dashboard
+msgid "Transfer Dashboard"
+msgstr "لوحة معلومات التحويلات"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_dashboard.js:0
+#: code:addons/ab_transfer/static/src/transfer_dashboard.xml:0
+msgid "Unavailable"
+msgstr "غير متاح"
+
+#. module: ab_transfer
+#: model:ir.ui.menu,name:ab_transfer.menu_transfer_dashboard
+msgid "Dashboard"
+msgstr "لوحة المعلومات"

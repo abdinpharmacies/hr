@@ -118,6 +118,8 @@ class TransferWindow extends Component {
     static props = {
         close: Function,
         storeId: {type: Number, optional: true},
+        openOutgoing: {type: Boolean, optional: true},
+        transferKey: {type: String, optional: true},
         sessionToken: {type: String, optional: true},
         onPosted: {type: Function, optional: true},
     };
@@ -150,7 +152,7 @@ class TransferWindow extends Component {
             this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
                 : await this.call(TRANSFER, "pending_stock_stores", []);
             if (this.s.stores.length) {
-                await this.loadStore(this.s.stores[0].id);
+                await this.loadStore(this.s.stores[0].id, this.props.openOutgoing);
             }
         }));
     }
@@ -177,7 +179,7 @@ class TransferWindow extends Component {
         }
     }
 
-    async loadStore(storeId) {
+    async loadStore(storeId, openOutgoing = false) {
         Object.assign(this.s, {storeId, rights: {}, selected: null, draft: null, receipts: [], outgoing: [],
             next: 0, history: [], historyNext: 0, available: true, reservationAvailable: false,
             products: [], destinations: [], query: ""});
@@ -187,16 +189,21 @@ class TransferWindow extends Component {
         this.s.operator = operator;
         this.s.showCost = show_cost;
         this.s.receiptReturn = null;
-        this.s.tab = rights.dispatch ? "editor" : "receipts";
+        if (rights.dispatch) {
+            this.initDraft();
+        }
+        this.s.tab = openOutgoing ? "outgoing" : (rights.dispatch ? "editor" : "receipts");
         if (!rights.dispatch) {
             await this.refresh();
-            return;
+        } else {
+            const responses = await Promise.allSettled([this.refresh(), this.loadDestinations(), this.loadCatalog()]);
+            const error = responses.find((response) => response.status === "rejected");
+            if (error) {
+                throw error.reason;
+            }
         }
-        this.initDraft();
-        const responses = await Promise.allSettled([this.refresh(), this.loadDestinations(), this.loadCatalog()]);
-        const error = responses.find((response) => response.status === "rejected");
-        if (error) {
-            throw error.reason;
+        if (openOutgoing && this.s.outgoing.some((row) => row.key === this.props.transferKey)) {
+            this.s.selected = this.props.transferKey;
         }
     }
 

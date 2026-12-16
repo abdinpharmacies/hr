@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_transfer.TransferDashboard">
+        <section class="o_action o_ab_transfer_dashboard overflow-auto p-3 p-lg-4">
+            <header class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+                <h1 class="h3 mb-0">Transfer Dashboard</h1>
+                <div class="d-flex align-items-center flex-wrap gap-2">
+                    <label t-if="s.stores.length" class="d-flex align-items-center gap-2">
+                        Store
+                        <select class="form-select w-auto" t-att-disabled="s.busy" t-on-change="changeStore">
+                            <option t-foreach="s.stores" t-as="store" t-key="store.id"
+                                    t-att-value="store.id" t-att-selected="store.id === s.storeId" t-esc="store.name"/>
+                        </select>
+                    </label>
+                    <button type="button" class="btn btn-outline-secondary" t-att-disabled="s.busy"
+                            t-on-click="() => this.refresh()">
+                        <i class="fa fa-refresh me-2" aria-hidden="true"/>Refresh
+                    </button>
+                </div>
+            </header>
+
+            <p t-if="s.busy" class="text-muted" role="status">Loading…</p>
+            <p t-elif="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+            <p t-elif="!s.stores.length" class="text-muted">No authorized stores are available.</p>
+            <t t-elif="s.data">
+                <div class="o_ab_transfer_dashboard_grid mb-3">
+                    <button t-if="s.data.can_dispatch" type="button" class="o_ab_transfer_dashboard_shortcut card"
+                            t-on-click="() => this.openTransfer()">
+                        <i class="fa fa-exchange o_ab_transfer_dashboard_icon text-bg-primary" aria-hidden="true"/>
+                        <strong>New Transfer</strong>
+                        <i class="fa fa-angle-right ms-auto text-muted" aria-hidden="true"/>
+                    </button>
+                    <button type="button" class="o_ab_transfer_dashboard_shortcut card"
+                            t-on-click="() => this.openReceipts()">
+                        <i class="fa fa-download o_ab_transfer_dashboard_icon text-bg-success" aria-hidden="true"/>
+                        <strong>Incoming Transfers</strong>
+                        <i class="fa fa-angle-right ms-auto text-muted" aria-hidden="true"/>
+                    </button>
+                    <button type="button" class="o_ab_transfer_dashboard_shortcut card" t-on-click="openHistory">
+                        <i class="fa fa-history o_ab_transfer_dashboard_icon text-bg-secondary" aria-hidden="true"/>
+                        <strong>Transfer History</strong>
+                        <i class="fa fa-angle-right ms-auto text-muted" aria-hidden="true"/>
+                    </button>
+                </div>
+
+                <div class="o_ab_transfer_dashboard_grid mb-4">
+                    <article t-foreach="metrics" t-as="metric" t-key="metric.key" class="card">
+                        <div class="card-body d-flex align-items-center gap-3">
+                            <i t-attf-class="fa #{metric.icon} o_ab_transfer_dashboard_icon text-bg-#{metric.tone}"
+                               aria-hidden="true"/>
+                            <div>
+                                <div class="h4 mb-0" t-esc="metric.value"/>
+                                <div class="text-muted" t-esc="metric.label"/>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+                <p t-if="s.data.incoming.count === null" class="alert alert-warning" role="status">
+                    Central receipt status is unavailable. Outgoing totals still reflect Branch records.
+                </p>
+
+                <h2 class="h5 mb-3">Needs Attention</h2>
+                <div class="o_ab_transfer_dashboard_grid">
+                    <section t-foreach="queues" t-as="queue" t-key="queue.key" class="card overflow-hidden">
+                        <h3 class="h6 card-header mb-0" t-esc="queue.heading"/>
+                        <div t-if="queue.rows.length" class="list-group list-group-flush">
+                            <button t-foreach="queue.rows" t-as="row" t-key="row.key" type="button"
+                                    class="list-group-item list-group-item-action d-flex flex-wrap align-items-center gap-2"
+                                    t-on-click="() => this.openRow(queue, row)">
+                                <span class="me-auto">
+                                    <strong class="d-block" t-esc="row.name"/>
+                                    <span class="text-muted" t-esc="row.counterpart"/>
+                                </span>
+                                <span class="badge text-bg-light" t-esc="this.statusLabel(row.status)"/>
+                            </button>
+                        </div>
+                        <p t-elif="!queue.unavailable" class="card-body text-muted mb-0">No pending transfers.</p>
+                        <p t-else="" class="card-body text-muted mb-0">Unavailable</p>
+                    </section>
+                </div>
+            </t>
+        </section>
+    </t>
+</templates>

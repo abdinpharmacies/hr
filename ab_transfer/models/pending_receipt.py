@@ -1,5 +1,8 @@
 """Read-only transfer desk projections; the transfer engine owns all posting."""
 from collections import defaultdict
+from datetime import datetime, time, timedelta
+
+import pytz
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
@@ -34,6 +37,72 @@ class PendingReceipt(models.AbstractModel):
     def _desk_show_cost(self, session_token):
         # The employee dispatch permission alone does not grant inventory cost access.
         return not session_token and self.env.user.has_group('ab_transfer.group_transfer_manager')
+
+    @api.model
+    @api.readonly
+    def desk_dashboard(self, store_id):
+        transfers, store, rights = self._desk_scope(store_id, False)
+        origin = (fields.Domain('from_store_id', '=', store.id)
+                  & fields.Domain('company_id', '=', store.company_id.id)
+                  & fields.Domain('is_incoming_copy', '=', False))
+        # The outbox has no user ACL. Read only transfer references at the
+        # authorized origin; the transfer document queries retain record rules.
+        queued = self.env['ab_inventory_header'].sudo().search_fetch(
+            fields.Domain('store_id', '=', store.id)
+            & fields.Domain('model_ref', '=', transfers._name)
+            & fields.Domain('transfer_queued', '=', True), ['res_id'],
+        ).mapped('res_id')
+        draft = fields.Domain('status', '=', 'draft')
+        queued_draft = draft & fields.Domain('id', 'in', queued)
+        outgoing = origin & (fields.Domain('status', 'in', ['pending', 'cancel_pending']) | queued_draft)
+        drafts = (transfers.search_count(origin & draft & fields.Domain('id', 'not in', queued)
+                                        & fields.Domain('create_uid', '=', self.env.uid))
+                  if rights['dispatch'] else None)
+        zone = pytz.timezone(self.env.user.tz or 'UTC')
+        day = datetime.now(zone).date()
+        start, end = (
+            zone.localize(datetime.combine(date, time.min)).astimezone(pytz.UTC).replace(tzinfo=None)
+            for date in (day, day + timedelta(days=1))
+        )
+        dispatched = transfers.search_count(origin & fields.Domain('dispatched_at', '>=', start)
+                                            & fields.Domain('dispatched_at', '<', end))
+        outgoing_rows = [
+            dict(key=doc.transfer_uuid, name=doc.name, counterpart=doc.to_store_id.display_name,
+                 status='queued' if doc.status == 'draft' else doc.status)
+            for doc in transfers.search(outgoing, order='id desc', limit=5)
+        ]
+        incoming = self._dashboard_incoming(transfers, store)
+        return dict(can_dispatch=rights['dispatch'], drafts=drafts, outgoing_count=transfers.search_count(outgoing),
+                    dispatched_today=dispatched, outgoing=outgoing_rows, incoming=incoming)
+
+    @api.model
+    def _dashboard_incoming(self, transfers, store):
+        # Do not call pending_stock_page: it can reconcile outgoing stock.
+        cursor = 0
+        seen = set()
+        preview = []
+        try:
+            # Bound the network work for a dashboard refresh. Report a lower
+            # bound if the Central queue extends beyond these pages.
+            for _page in range(20):
+                page = transfers._transfer_rpc('pending_stock_transfers', store, after=cursor)
+                for row in page['rows']:
+                    if row['direction'] != 'incoming' or row['status'] != 'pending' or row['key'] in seen:
+                        continue
+                    seen.add(row['key'])
+                    if len(preview) < 5:
+                        preview.append(dict(key=row['key'], name=row['name'], counterpart=row['peer'], status='pending'))
+                next_cursor = page['next']
+                if not next_cursor:
+                    return dict(count=len(seen), complete=True, rows=preview)
+                if not _positive(next_cursor) or next_cursor <= cursor:
+                    break
+                cursor = next_cursor
+            else:
+                return dict(count=len(seen), complete=False, rows=preview)
+        except (AccessError, UserError):
+            pass
+        return dict(count=None, complete=False, rows=[])
 
     @api.model
     def desk_destinations(self, store_id, session_token=False):

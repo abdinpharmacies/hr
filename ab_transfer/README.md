@@ -1,5 +1,17 @@
 # Branch Stock Transfers
 
+**Transfers → Dashboard** is the landing page for backend users with
+transfer access. Pick an authorized store to review pending outgoing
+transfers, incoming receipts, and today's dispatches in your Odoo timezone.
+Dispatch operators also see their own saved drafts; drafts already queued
+for dispatch appear under outgoing transfers instead. The cards open the
+existing Transfer POS, incoming Pending Stock, and Transfer History screens.
+The dashboard itself does not reconcile or post stock.
+
+Incoming counts come from Central. **Unavailable** means Central could not
+supply the count; a `+` indicates that there are more receipts than the
+bounded lookup counted. Outgoing counts use current Branch records.
+
 Open **Stock Transfers → Transfer POS** in the backend, or **Transfer POS**
 from Sales POS without leaving the current bill. Select an authorized store
 in the backend. From Sales POS, the origin and operator come from the active

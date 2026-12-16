@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_transfer.TransferWindowAction">
-        <TransferWindow t-if="open.value" close="() => open.value = false"/>
+        <TransferWindow t-if="open.value" close="() => open.value = false" storeId="props.storeId"
+                        openOutgoing="props.openOutgoing" transferKey="props.transferKey"/>
         <div t-else="" class="o_action p-3">
             <button type="button" class="btn btn-primary" t-on-click="() => open.value = true">Open Transfer POS</button>
         </div>
