@@ -1,5 +1,25 @@
+from decimal import Decimal
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, UserError
+
+
+STOCK_PIECE_STEP = Decimal('0.000001')
+
+
+def stock_piece_quantity(value):
+    if type(value) not in (int, float, Decimal):
+        raise ValueError('Invalid inventory quantity')
+    qty = Decimal(str(value))
+    if not qty.is_finite() or not -2**31 <= qty < 2**31 or qty != qty.quantize(STOCK_PIECE_STEP):
+        raise ValueError('Invalid inventory quantity')
+    return qty
+
+
+def stock_piece_payload(value):
+    """Maintain the whole-piece representation for peers with integer ledgers."""
+    qty = Decimal(str(value))
+    return int(qty) if qty == qty.to_integral_value() else float(qty)
 
 
 _BRANCH_MOVEMENT_SYNC = object()
@@ -18,7 +38,7 @@ class AbdinInventory(models.Model):
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
 
-    qty = fields.Integer(required=True, readonly=True)
+    qty = fields.Float(digits=(16, 6), required=True, readonly=True)
     source_uom_id = fields.Many2one(related='source_id.uom_id', string='UOM')
     qty_in_source_unit = fields.Float(compute='_compute_qty_in_source_unit', string='Quantity')
     location = fields.Char()
@@ -100,17 +120,22 @@ class AbdinInventory(models.Model):
             if (not required <= vals.keys() or vals.keys() - required - {'header_id', 'header_ref'}
                     or any(type(vals[key]) is not int or not 0 < vals[key] < 2**31
                            for key in ('res_id', 'store_id', 'source_id'))
-                    or type(vals['qty']) is not int or not -2**31 <= vals['qty'] < 2**31 or vals['qty'] == 0
                     or vals['res_id'] in by_id):
                 raise ValidationError(_('Invalid Branch stock movement reference.'))
-            by_id[vals['res_id']] = vals
+            try:
+                qty = stock_piece_quantity(vals['qty'])
+            except ValueError:
+                raise ValidationError(_('Invalid Branch stock movement reference.')) from None
+            if not qty:
+                raise ValidationError(_('Invalid Branch stock movement reference.'))
+            by_id[vals['res_id']] = dict(vals, qty=qty)
         if not by_id:
             return self.browse()
         existing = self.search(fields.Domain('db_serial', '=', db_serial)
                                & fields.Domain('res_id', 'in', list(by_id)))
         for move in existing:
             vals = by_id[move.res_id]
-            if (move.store_id.id, move.source_id.id, move.model_ref, move.qty) != (
+            if (move.store_id.id, move.source_id.id, move.model_ref, stock_piece_quantity(move.qty)) != (
                     vals['store_id'], vals['source_id'], vals['model_ref'], vals['qty']):
                 raise ValidationError(_('A Branch stock movement was received with different data.'))
         received_ids = set(existing.mapped('res_id'))
@@ -135,10 +160,22 @@ class AbdinInventory(models.Model):
             records |= self._create_one_ab_inventory_abdininventory(values)
         return records
 
+    @api.model
+    def _fractional_quantity_reports_ready(self):
+        period = ('opening_qty', 'incoming_qty', 'outgoing_qty', 'closing_qty')
+        return all(self.env[model]._fields[name].type == 'float' for model, names in (
+            ('ab_inventory_balance_report_line', ('balance_qty',)),
+            ('ab_inventory_period_report_line', period),
+            ('ab_inventory_period_movement_line', period),
+        ) for name in names)
+
     def _create_one_ab_inventory_abdininventory(self, vals):
-        qty = vals.get('qty')
-        if not isinstance(qty, int):
-            raise ValidationError(_("Invalid quantity Or Part of quantity."))
+        try:
+            qty = stock_piece_quantity(vals.get('qty'))
+            if qty != qty.to_integral_value() and not self._fractional_quantity_reports_ready():
+                raise ValueError('Inventory reports require whole pieces')
+        except ValueError:
+            raise ValidationError(_("Invalid quantity Or Part of quantity.")) from None
 
         return super(AbdinInventory, self).create(vals)
 

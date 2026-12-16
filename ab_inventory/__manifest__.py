@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.1.6',
+    'version': '19.0.1.1.8',
     'name': 'Abdin Inventory',
     'application': True,
     'license': 'LGPL-3',

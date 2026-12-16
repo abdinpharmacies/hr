@@ -138,3 +138,18 @@ Files changed:
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
 - ab_inventory/models/ab_inventory.py
+
+05fd6f34 | demo-erp19 | 2026-12-10 | Receive Branch sales, stock, and cashier records independently
+
+Current changes before commit:
+
+- Store inventory movement quantities with six decimal places on this deployment.
+- Keep existing whole-piece movements and preserve fractional quantities in the balance, period summary, and period movement reports.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/changelog.d
+- ab_inventory/report/ab_inventory_balance_report.py
+- ab_inventory/report/ab_inventory_period_report.py
