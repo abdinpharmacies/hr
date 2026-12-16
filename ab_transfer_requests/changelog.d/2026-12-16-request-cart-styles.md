@@ -1,6 +1,6 @@
-f1f3a446 | Hossam Elsheikh | 2026-12-16 | ab_transfer_requests: Add the POS request cart and supplier inbox
+c2eeb466 | emadco88 | 2026-12-16 | ab_transfer_requests/ FIX css issue
 
-- Add the Request Cart sidebar and the supplying branch's request inbox.
+- Cap the Request Cart sidebar width at the viewport using Odoo-compatible Sass.
 
 Files changed:
 
@@ -8,8 +8,7 @@ Files changed:
 
 Current changes before commit:
 
-- Give the Request Cart sidebar a solid white background.
-- Cap the sidebar width at the viewport with declarations that Odoo's Sass compiler supports.
+- Set the Request Cart background to solid white.
 
 Files changed:
 
