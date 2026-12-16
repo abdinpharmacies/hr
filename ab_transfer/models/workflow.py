@@ -286,6 +286,41 @@ class SalesReceiver(models.Model):
         return {'rows': rows, 'next': doc[49].id if len(doc) > 50 else 0}
 
     @api.model
+    @api.readonly
+    def pending_store_inventory(self, serial, origin, store):
+        """List positive pending store balances without reopening their documents."""
+        _replica, stores = self._scope(serial, origin)
+        selected = stores.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        balances = self.env['ab_inventory']._read_group(
+            fields.Domain('store_id', '=', selected.id) & fields.Domain('status', '=', 'pending_store'),
+            ['header_id', 'source_id'], ['qty:sum'],
+        )
+        # Old movements may store either NULL or zero for the integer header reference.
+        by_batch = defaultdict(float)
+        for header_id, source, total in balances:
+            by_batch[header_id or False, source] += float(total)
+        # Read only the references attached to the already store-scoped results.
+        header_ids = {header_id for (header_id, _source), total in by_batch.items() if header_id and total > 0}
+        headers = self.env['ab_inventory_header'].sudo().browse(sorted(header_ids)).exists()
+        references = {header.id: header.header_ref for header in headers}
+        groups = {}
+        for (header_id, source), pieces in by_batch.items():
+            if pieces <= 0:
+                continue
+            group = groups.setdefault(header_id, dict(header_id=header_id, reference=references.get(header_id), lines=[]))
+            unit = source.uom_id.display_name if (source and source.basis_box_factor > 0
+                                                   and source.basis_physical_per_box > 0
+                                                   and source.basis_unit_factor > 0) else False
+            group['lines'].append(dict(batch_id=source.id, product=source.product_id.display_name,
+                                       pieces=pieces, unit=unit,
+                                       quantity=round(source._from_physical(pieces), 8) if unit else None))
+        for group in groups.values():
+            group['lines'].sort(key=lambda line: line['batch_id'] or 0)
+        return dict(rows=sorted(groups.values(), key=lambda row: (not row['header_id'], row['header_id'])))
+
+    @api.model
     def transfer_status(self, serial, origin, store, key):
         """Read the latest state of a transfer touching the caller's store."""
         _, selected = self._transfer_scope(serial, origin, store)

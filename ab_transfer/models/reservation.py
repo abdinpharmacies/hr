@@ -1,9 +1,12 @@
 from collections import defaultdict
 from hashlib import sha256
 import json
+from uuid import NAMESPACE_URL, uuid5
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
 
 from .inventory import RESERVATION_PREFIX
 from .workflow import _int, _invalid, _uuid
@@ -184,6 +187,112 @@ class ReservationReceiver(models.Model):
         return 'cancelled'
 
     @api.model
+    def _branch_pending_stores(self, stores):
+        stores = stores.sudo()
+        replicas = self.env['ab_replica_db'].sudo().search([
+            ('active', '=', True), ('receive_branch_sales', '=', True), ('sales_api_user_id', '!=', False),
+            ('allowed_sales_store_ids', 'in', stores.ids),
+        ]) if stores else self.env['ab_replica_db'].sudo().browse()
+        return stores & replicas.allowed_sales_store_ids
+
+    @api.model
+    def _branch_reservation_release_rows(self, replica, store, header_id=None, batch_id=None):
+        prefix = f'{RESERVATION_PREFIX}{replica.id}/{store.id}/'
+        domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending_store')
+                  & fields.Domain('header_id', '>', 0) & fields.Domain('source_id', '!=', False)
+                  & fields.Domain('header_ref', '=like', prefix + '%'))
+        if header_id is not None:
+            domain &= fields.Domain('header_id', '=', header_id) & fields.Domain('source_id', '=', batch_id)
+        balances = self.env['ab_inventory']._read_group(
+            domain, ['header_id', 'source_id', 'header_ref'], ['qty:sum', 'id:max'],
+        )
+        grouped = defaultdict(list)
+        for hid, source, ref, qty, last_id in balances:
+            try:
+                key = _uuid(ref[len(prefix):])
+                pieces = stock_piece_quantity(qty)
+            except (ValidationError, ValueError):
+                continue
+            grouped[hid, source].append((key, pieces, last_id))
+        headers = self.env['ab_inventory_header'].sudo().browse(sorted({hid for hid, _ in grouped})).exists()
+        references = {header.id: header.header_ref for header in headers}
+        rows = []
+        for (hid, source), entries in grouped.items():
+            if hid not in references or any(pieces < 0 for _, pieces, _ in entries):
+                continue
+            active = sorted((key, stock_piece_payload(pieces), last_id) for key, pieces, last_id in entries if pieces > 0)
+            if not active or len(active) > 100:
+                continue
+            pieces = stock_piece_payload(sum(pieces for _, pieces, _ in entries))
+            revision = sha256(json.dumps([hid, source.id, active]).encode()).hexdigest()
+            unit = source.uom_id.display_name if (source.basis_box_factor > 0
+                                                   and source.basis_physical_per_box > 0
+                                                   and source.basis_unit_factor > 0) else False
+            rows.append(dict(key=f'{hid}:{source.id}', header_id=hid, reference=references[hid],
+                             batch_id=source.id, product=source.product_id.display_name, pieces=pieces,
+                             quantity=round(source._from_physical(pieces), 8) if unit else None, unit=unit,
+                             revision=revision, reservations={key: qty for key, qty, _ in active}))
+        return sorted(rows, key=lambda row: (row['header_id'], row['batch_id']))
+
+    @api.model
+    @api.readonly
+    def pending_branch_reservation_releases(self, serial, origin, store, count_only=False):
+        replica, selected = self._transfer_scope(serial, origin, store)
+        rows = self._branch_reservation_release_rows(replica, selected)
+        return {'count': len(rows)} if count_only else {'rows': rows}
+
+    @api.model
+    def save_branch_reservation_release(self, serial, origin, store, header_id, batch_id, revision,
+                                        pieces, reservations, operator):
+        replica, selected = self._transfer_scope(serial, origin, store, write=True)
+        _int(header_id)
+        _int(batch_id)
+        if (not isinstance(revision, str) or len(revision) != 64
+                or any(char not in '0123456789abcdef' for char in revision)
+                or not isinstance(reservations, dict) or not 0 < len(reservations) <= 100
+                or not isinstance(operator, str) or not operator.strip() or len(operator) > 512):
+            raise _invalid()
+        try:
+            pieces = stock_piece_payload(stock_piece_quantity(pieces))
+            expected = {_uuid(key): stock_piece_payload(stock_piece_quantity(qty)) for key, qty in reservations.items()}
+        except ValueError:
+            raise _invalid() from None
+        if pieces <= 0 or len(expected) != len(reservations) or any(qty <= 0 for qty in expected.values()):
+            raise _invalid()
+        event = dict(action='save_reservation_release', header_id=header_id, batch=batch_id,
+                     revision=revision, pieces=pieces, reservations=expected)
+        digest = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
+        token = str(uuid5(NAMESPACE_URL, f'ab-release:{replica.id}:{store}:{header_id}:{batch_id}:{revision}'))
+        journal = self._transfer_engine('ab_transfer_report_event')
+        domain = [('replica_id', '=', replica.id), ('token', '=', token)]
+        prior = journal.search(domain, limit=1)
+        if not prior:
+            selected = selected.sudo()
+            selected.lock_for_update(allow_referencing=True)
+            selected.sales_stock_revision += 1
+            prior = journal.search(domain, limit=1)
+        if prior:
+            if prior.payload_hash != digest:
+                raise _invalid()
+        else:
+            source = self.env['ab_product_source'].sudo().browse(batch_id)
+            self.env['ab_purchase_notice_header']._lock_submission_rows(source)
+            rows = self._branch_reservation_release_rows(replica, selected, header_id, batch_id)
+            if (not rows or rows[0]['revision'] != revision or rows[0]['reservations'] != expected
+                    or rows[0]['pieces'] != pieces):
+                raise ValidationError(_('The pending quantity changed. Refresh the batch balances and try again.'))
+            self._transfer_engine('ab_inventory').create([
+                dict(header_id=header_id, header_ref=f'{RESERVATION_PREFIX}{replica.id}/{selected.id}/{key}',
+                     res_id=header_id, store_id=selected.id, source_id=batch_id, qty=qty * sign, status=status)
+                for key, qty in expected.items() for sign, status in ((-1, 'pending_store'), (1, 'saved'))
+            ])
+            journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest,
+                                event=dict(event, operator=operator), result={'state': 'saved'}))
+        totals = self.stock_reservation_release_totals(serial, origin, store, list(expected))['totals']
+        return dict(state='saved', store=store, header_id=header_id, batch_id=batch_id, revision=revision,
+                    totals={key: {str(batch_id): totals[key][str(batch_id)]} for key in expected})
+
+    @api.model
     def stock_reservation_release_totals(self, serial, origin, store, keys):
         replica, selected = self._transfer_scope(serial, origin, store)
         if not isinstance(keys, list) or len(keys) > 100:
@@ -195,7 +304,7 @@ class ReservationReceiver(models.Model):
         ], ['header_ref', 'source_id'], ['qty:sum'])
         totals = defaultdict(dict)
         for ref, batch, qty in rows:
-            totals[refs[ref]][str(batch.id)] = qty
+            totals[refs[ref]][str(batch.id)] = stock_piece_payload(qty)
         return {'totals': dict(totals)}
 
 

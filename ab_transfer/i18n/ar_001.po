@@ -714,3 +714,15 @@ msgstr "لا تملك صلاحية نقل أرصدة التشغيلات المع
 #: code:addons/ab_transfer/models/pending_reservation.py:0
 msgid "Refresh the inventory screen to use the batch actions."
 msgstr "حدّث شاشة المخزون لاستخدام إجراءات التشغيلات."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Branch sales stock access is unavailable."
+msgstr "لا يمكن الوصول إلى مخزون مبيعات الفرع."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/pending_reservation.py:0
+msgid "Confirm Branch stock in the destination store."
+msgstr "أكّد مخزون الفرع في المخزن المستلم."

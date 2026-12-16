@@ -74,6 +74,10 @@ class PendingInventory(models.Model):
                              and move.status in ('pending_main', 'pending_store', 'saved') and move.qty < 0)
 
     def write(self, vals):
+        if vals.get('status') == 'saved' and not self.env.su:
+            pending = self.filtered(lambda row: row.status in ('pending_main', 'pending_store'))
+            if self.env['ab_sales_sync_request']._branch_pending_stores(pending.store_id):
+                raise AccessError(_('Confirm Branch stock in the destination store.'))
         stock_fields = {'status', 'qty', 'source_id', 'store_id', 'header_id', 'header_ref', 'model_ref', 'res_id'}
         if stock_fields.intersection(vals) and self._posted_pending_notice_debits():
             allowed = (self.env.su and self.env.context.get('_pending_batch_stage') is _BATCH_STAGE
@@ -253,8 +257,12 @@ class PendingHeader(models.Model):
         self.ensure_one()
         self.check_access('read')
         system, approve = self._batch_stage_roles()
+        projection = self._batch_stage_rows()
+        branch_ids = set(self.env['ab_sales_sync_request']._branch_pending_stores(
+            self.env['ab_store'].browse(sorted({store_id for store_id, _ in projection})),
+        ).ids)
         rows = []
-        for (store_id, source_id), row in self._batch_stage_rows().items():
+        for (store_id, source_id), row in projection.items():
             source = row['source']
             rows.append(dict(
                 store=store_id, store_name=row['store'].display_name, batch=source_id,
@@ -265,8 +273,8 @@ class PendingHeader(models.Model):
                               and self._batch_can_send(row, system, approve)),
                 can_recall=bool(system and row['store_net'] > 0 and not row['store_conflict']),
                 can_save=bool(system and row['store_net'] > 0 and not row['store_conflict']
-                              and not row['branch_receipt']),
-                branch_receipt=row['branch_receipt'] and row['store_net'] > 0,
+                              and store_id not in branch_ids and not row['branch_receipt']),
+                branch_receipt=(store_id in branch_ids or row['branch_receipt']) and row['store_net'] > 0,
                 review=row['main_conflict'] or row['store_conflict'],
                 stamp=self._batch_stage_stamp(row),
             ))
@@ -293,6 +301,8 @@ class PendingHeader(models.Model):
             raise ValidationError(_('The pending quantity changed. Refresh the batch balances and try again.'))
         stores = self.env['ab_store'].browse(sorted({store for store, _ in requested}))
         stores.check_access('read')
+        if action == 'save' and self.env['ab_sales_sync_request']._branch_pending_stores(stores):
+            raise AccessError(_('Confirm Branch stock in the destination store.'))
         for store in stores.sudo():
             store.lock_for_update(allow_referencing=True)
             store.sales_stock_revision += 1

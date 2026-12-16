@@ -67,8 +67,17 @@ inventory header; the movements still refer to the notice lines.
 Open **Pending by Batch** in Pending Inventory. **To Store** moves the signed
 net of each batch from Pending Main to Pending Store. **To Store All** applies
 that rule independently to each batch. **To Main** reverses the pending-store
-step. **Save** makes reserved stock sellable; ordinary Branch purchase receipts
-continue to be confirmed through the Branch receipt workflow.
+step. For enrolled Branch stores, Central cannot manually **Save** these
+balances. The destination store counts and confirms a **Reservation Release**
+from Branch Pending Stock. Central verifies the signed balance and records the
+approval once; Branch posts the released pieces against its original hold.
+Ordinary Branch purchase receipts and incoming transfers keep their own
+confirmation workflows.
+
+Branch **Pending Stock by Inventory Header** reads Central's positive net
+Pending Store balances per store, inventory header, and batch. Movements
+without an inventory header are listed under **Uncategorized**. The overview
+is read-only and does not create a receipt for an unverified balance.
 
 The **Lines** tab is read-only. For same-store reservations the original credit
 and any return debits remain traceable and stage transitions add signed
