@@ -140,8 +140,18 @@ class RequestControls extends Component {
     }
 
     get canSend() {
-        return !this.cart.sending && this.count > 0 && this.cart.groups.every((group) =>
-            group.lines.every((line) => validPieces(Number(line.pieces))));
+        return !this.cart.sending && (Boolean(this.cart.pending) || (this.count > 0 &&
+            this.cart.groups.every((group) => this.canSendGroup(group))));
+    }
+
+    isGroupRetry(group) {
+        return this.cart.pending?.length === 1 && this.cart.pending[0].supplier === group.code;
+    }
+
+    canSendGroup(group) {
+        if (this.cart.sending) return false;
+        if (this.cart.pending) return this.isGroupRetry(group);
+        return group.lines.length > 0 && group.lines.every((line) => validPieces(Number(line.pieces)));
     }
 
     toggleCart() {
@@ -168,13 +178,14 @@ class RequestControls extends Component {
         }
     }
 
-    async submit() {
-        if (!this.canSend) return;
+    async submit(group = null) {
+        if (group ? !this.canSendGroup(group) : !this.canSend) return;
         this.state.error = "";
         try {
-            await this.service.submit(this.props.scope, this.cart);
-            this.notification.add(_t("Transfer requests sent."), {type: "success"});
-            this.state.cartOpen = false;
+            await this.service.submit(this.props.scope, this.cart, group);
+            this.notification.add(group ? _t("Transfer request sent.") : _t("Transfer requests sent."),
+                {type: "success"});
+            if (!group) this.state.cartOpen = false;
         } catch (error) {
             this.state.error = error.data?.message || error.message || _t("Could not send transfer requests.");
         }
@@ -223,10 +234,13 @@ registry.category("services").add("ab_transfer_requests", {
             }
         }
 
-        async function submit(scope, draft) {
+        async function submit(scope, draft, group = null) {
             const isRetry = Boolean(draft.pending);
-            draft.pending ||= draft.groups.map((group) => ({key: window.crypto.randomUUID(), supplier: group.code,
-                lines: group.lines.map((line) => ({product: line.product, pieces: Number(line.pieces)}))}));
+            if (draft.sending || (isRetry && group &&
+                    (draft.pending.length !== 1 || draft.pending[0].supplier !== group.code))) return;
+            const selected = group ? [group] : draft.groups;
+            draft.pending ||= selected.map((entry) => ({key: window.crypto.randomUUID(), supplier: entry.code,
+                lines: entry.lines.map((line) => ({product: line.product, pieces: Number(line.pieces)}))}));
             try {
                 persist(scope, draft);
             } catch (error) {
@@ -241,9 +255,10 @@ registry.category("services").add("ab_transfer_requests", {
                         || !result.keys.every((key) => expected.delete(key))) {
                     throw new Error(_t("Central did not confirm the transfer requests. Retry the original cart."));
                 }
-                draft.groups = [];
-                draft.pending = null;
-                persist(scope, draft);
+                const sentSuppliers = new Set(draft.pending.map(({supplier}) => supplier));
+                const remaining = draft.groups.filter((entry) => !sentSuppliers.has(entry.code));
+                persist(scope, {groups: remaining, pending: null});
+                Object.assign(draft, {groups: remaining, pending: null});
             } catch (error) {
                 if (!isRetry && ["odoo.exceptions.ValidationError", "odoo.exceptions.AccessError"].includes(error.data?.name)) {
                     draft.pending = null;

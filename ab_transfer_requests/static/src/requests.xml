@@ -51,9 +51,15 @@
                 <div class="o_ab_transfer_request_cart_lines p-3">
                     <p t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
                     <p t-if="!count" class="text-muted">Your request cart is empty.</p>
-                    <p t-if="cart.pending" class="text-muted">Retry the original cart if Central has not confirmed it.</p>
+                    <p t-if="cart.pending?.length > 1" class="text-muted">Retry the original cart if Central has not confirmed it.</p>
                     <section t-foreach="cart.groups" t-as="group" t-key="group.code" class="mb-3">
-                        <h3 class="h6 mb-2" t-esc="group.name"/>
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <h3 class="h6 mb-0" t-esc="group.name"/>
+                            <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="!canSendGroup(group)"
+                                    t-on-click="() => this.submit(group)">
+                                <t t-if="isGroupRetry(group)">Retry Branch Request</t><t t-else="">Send to This Branch</t>
+                            </button>
+                        </div>
                         <div t-foreach="group.lines" t-as="line" t-key="line.product"
                              class="d-flex align-items-center gap-2 py-2 border-top">
                             <span class="flex-grow-1" t-esc="line.name"/>
@@ -65,8 +71,8 @@
                         </div>
                     </section>
                 </div>
-                <footer class="p-3 border-top">
-                    <button type="button" class="btn btn-primary w-100" t-att-disabled="!canSend" t-on-click="submit">
+                <footer t-if="cart.pending?.length !== 1" class="p-3 border-top">
+                    <button type="button" class="btn btn-primary w-100" t-att-disabled="!canSend" t-on-click="() => this.submit()">
                         <t t-if="cart.pending">Retry Original Cart</t><t t-else="">Confirm and Send Requests</t>
                     </button>
                 </footer>

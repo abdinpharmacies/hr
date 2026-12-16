@@ -291,3 +291,21 @@ msgstr "لا تسمح صلاحياتك في نقطة البيع بهذا الإ�
 #: code:addons/ab_transfer_requests/static/src/requests.xml:0
 msgid "Your request cart is empty."
 msgstr "سلة الطلبات فارغة."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Retry Branch Request"
+msgstr "إعادة إرسال طلب الفرع"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Send to This Branch"
+msgstr "إرسال الطلب إلى هذا الفرع"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Transfer request sent."
+msgstr "تم إرسال طلب التحويل."
