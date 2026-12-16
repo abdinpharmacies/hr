@@ -61,8 +61,8 @@ class PendingReceipt(models.AbstractModel):
         cost_by_batch = {}
         if available and self._desk_show_cost(session_token):
             sources = self.env['ab_product_source'].sudo().search(fields.Domain(
-                'sales_central_reference', 'in', [row['source'] for row in available]))
-            cost_by_batch = {source.sales_central_reference: (
+                'res_id', 'in', [row['source'] for row in available]))
+            cost_by_batch = {source.res_id: (
                 source.unit_cost * source.sales_reference_per_piece / source.uom_id.factor
             ) for source in sources if source.uom_id.factor}
         by_code = defaultdict(list)
