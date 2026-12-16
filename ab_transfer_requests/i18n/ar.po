@@ -1,0 +1,153 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_transfer_requests
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-16 13:37+0000\n"
+"PO-Revision-Date: 2026-12-16 13:37+0000\n"
+"Last-Translator: \n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_transfer_requests
+#: model:ir.model.constraint,message:ab_transfer_requests.constraint_ab_transfer_request_line_one_product
+msgid "A product may only appear once per request."
+msgstr "يمكن إدراج الصنف مرة واحدة فقط في كل طلب."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/request.py:0
+msgid "A requested product is unavailable."
+msgstr "أحد الأصناف المطلوبة غير متاح."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/request.py:0
+msgid "A supplying branch is unavailable for this transfer request."
+msgstr "أحد الفروع المورّدة غير متاح لطلب التحويل هذا."
+
+#. module: ab_transfer_requests
+#: model:ir.model,name:ab_transfer_requests.model_ab_transfer_request_header
+msgid "Branch Transfer Request"
+msgstr "طلب تحويل بين الفروع"
+
+#. module: ab_transfer_requests
+#: model:ir.model,name:ab_transfer_requests.model_ab_transfer_request_line
+msgid "Branch Transfer Request Line"
+msgstr "بند طلب تحويل بين الفروع"
+
+#. module: ab_transfer_requests
+#: model:ir.model,name:ab_transfer_requests.model_ab_sales_sync_request
+msgid "Branch sales stock request"
+msgstr "طلب مخزون مبيعات الفرع"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__create_uid
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__create_date
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_sales_sync_request__display_name
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__display_name
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__display_name
+msgid "Display Name"
+msgstr "الاسم المعروض"
+
+#. module: ab_transfer_requests
+#: model:ir.model.constraint,message:ab_transfer_requests.constraint_ab_transfer_request_line_positive_pieces
+msgid "Enter a positive quantity in pieces."
+msgstr "أدخل كمية موجبة بالقطع."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_sales_sync_request__id
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__id
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__write_uid
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__write_date
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__line_ids
+msgid "Line"
+msgstr "البند"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__pieces
+msgid "Pieces"
+msgstr "القطع"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_line__request_id
+msgid "Request"
+msgstr "الطلب"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__request_uuid
+msgid "Request Uuid"
+msgstr "المعرّف الفريد للطلب"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__requested_by
+msgid "Requested By"
+msgstr "مقدّم الطلب"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__requester_store_id
+msgid "Requester Store"
+msgstr "الفرع الطالب"
+
+#. module: ab_transfer_requests
+#: model:ir.model.constraint,message:ab_transfer_requests.constraint_ab_transfer_request_header_different_stores
+msgid "Select two different stores."
+msgstr "اختر فرعين مختلفين."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__shipment_id
+msgid "Shipment"
+msgstr "الشحنة"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__supplier_store_id
+msgid "Supplier Store"
+msgstr "الفرع المورّد"
+
+#. module: ab_transfer_requests
+#: model:ir.model.constraint,message:ab_transfer_requests.constraint_ab_transfer_request_header_uuid_unique
+msgid "The transfer request already exists."
+msgstr "طلب التحويل موجود بالفعل."
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/request.py:0
+msgid "This transfer request is unavailable."
+msgstr "طلب التحويل هذا غير متاح."
