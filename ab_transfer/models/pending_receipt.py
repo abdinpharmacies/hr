@@ -191,7 +191,9 @@ class PendingReceipt(models.AbstractModel):
     @api.model
     def pending_receipts_page(self, store_id, after=0, session_token=False):
         page = self.desk_page(store_id, after=after, session_token=session_token)
-        return dict(enabled=page['enabled'], rights=page['rights'], next=page['next'], rows=page['receipts'])
+        store = self.env['ab_store'].browse(store_id)
+        rows = self.env['ab_transfer_header']._pending_display_prices(store, 'transfer', page['receipts'])
+        return dict(enabled=page['enabled'], rights=page['rights'], next=page['next'], rows=rows)
 
     @api.model
     def desk_history(self, store_id, before=0, session_token=False):

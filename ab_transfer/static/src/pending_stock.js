@@ -2,7 +2,6 @@
 
 import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
 import {InventoryPendingStock} from "@ab_inventory/pending_stock";
-import {PurchaseReceiptTable} from "@ab_sales/pos/purchase_receipt_dialog";
 import {Many2One} from "@web/views/fields/many2one/many2one";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
@@ -20,6 +19,7 @@ export class PendingTransferReceipt extends Component {
         receipt: Object,
         canReceive: Boolean,
         highlighted: {type: Boolean, optional: true},
+        actionsOnly: {type: Boolean, optional: true},
         storeId: Number,
         sessionToken: {type: String, optional: true},
         onPosted: Function,
@@ -119,7 +119,7 @@ export class PendingTransferReceipt extends Component {
 
 class PendingStock extends InventoryPendingStock {
     static template = "ab_transfer.PendingStock";
-    static components = {PendingTransferReceipt, PurchaseReceiptTable};
+    static components = {PendingTransferReceipt};
     static props = {
         ...InventoryPendingStock.props,
         sessionToken: {type: String, optional: true},
@@ -178,6 +178,30 @@ class PendingStock extends InventoryPendingStock {
 
     submitInventory(store, header) {
         return this.call("receive_standalone_pending_stock", [store.id, header.header_id, header.revision]);
+    }
+
+    workflowReceipts(group) {
+        const {purchase, transfer, reservation} = group.pages;
+        return [
+            ...(purchase?.rows || []).map((row) => ({
+                key: row.key, kind: "purchase", references: [`P${row.key}`],
+                document: row.invoice, supplier: row.supplier, date: row.invoice_date,
+                lines: row.lines, row, allowed: !!purchase.rights.approve,
+            })),
+            ...(transfer?.rows || []).map((row) => ({
+                key: row.key, kind: "transfer", references: [`transfer/${row.key}`, `transfer-return/${row.key}`],
+                document: row.name, from: row.sender, lines: row.lines, row, allowed: !!transfer.rights.receive,
+            })),
+            ...(reservation?.rows || []).map((row) => ({
+                key: row.key, kind: "reservation", headerId: row.header_id, reference: row.reference,
+                references: [], batch: row.batch_id, lines: [row], row, allowed: !!reservation.rights.receive,
+            })),
+        ];
+    }
+
+    isHighlighted(group, card) {
+        return card.receipts.some((operation) => operation.kind === "transfer"
+            && this.s.selected === `${group.store.id}:${operation.key}`);
     }
 
     more(group, kind) {

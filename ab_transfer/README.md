@@ -135,3 +135,8 @@ Review the result before committing the shell transaction::
             break
 
 The backend and Sales POS Pending Stock popup share the same inventory view. POS uses the active employee session and store; standalone confirmation uses the existing receive permission. The badge counts actionable standalone headers and interrupted receipts once, in addition to the existing receipt types.
+
+Pending Stock shows one table per inventory header. Where receipts share a
+header, their buttons still act only on their own lines. The price columns show
+the recorded selling price in the product's largest and smallest units; an
+unavailable quote is left blank. No purchase cost is shown.

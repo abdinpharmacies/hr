@@ -220,12 +220,14 @@ class BranchTransfer(models.Model):
             if not rights.get('transfer'):
                 return dict(rows=[], enabled=False, next=0, rights=rights)
             result = self._transfer_rpc('pending_branch_reservation_releases', store)
-            return dict(result, enabled=True, next=0, rights=rights)
+            rows = self._pending_display_prices(store, kind, result['rows'])
+            return dict(result, rows=rows, enabled=True, next=0, rights=rights)
         if kind == 'inventory' and not after:
             store, rights = self._transfer_scope(store_id, session_token)
             if not rights.get('transfer'):
                 return dict(rows=[], enabled=False, next=0, rights=rights)
-            return dict(rows=self._pending_inventory_rows(store, rights), enabled=True, next=0, rights=rights)
+            rows = self._pending_display_prices(store, kind, self._pending_inventory_rows(store, rights))
+            return dict(rows=rows, enabled=True, next=0, rights=rights)
         if kind not in ('transfer', 'purchase') or (after != 0 and not _positive(after)):
             raise ValidationError(_('Invalid pending stock request.'))
         store, rights = self._transfer_scope(store_id, session_token)
@@ -270,6 +272,8 @@ class BranchTransfer(models.Model):
                 ], order='id desc', limit=50)
                 for doc in drafts.filtered(lambda record: record.transfer_uuid not in queued):
                     result['rows'].insert(0, self._transfer_draft_display(doc))
+        if kind == 'purchase':
+            result['rows'] = self._pending_display_prices(store, kind, result['rows'])
         return dict(result, enabled=enabled, rights=rights)
 
     @api.model
