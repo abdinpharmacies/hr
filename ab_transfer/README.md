@@ -83,7 +83,12 @@ successful decision so retrying it cannot move stock again.
 Branch **Pending Stock by Inventory Header** reads Central's positive net
 Pending Store balances per store, inventory header, and batch. Movements
 without an inventory header are listed under **Uncategorized**. The overview
-is read-only and does not create a receipt for an unverified balance.
+offers **Receive** to the destination store’s authorized receiver when the
+header holds standalone positive pending stock with valid batches. No
+transfer, purchase, or reservation is created. Those workflows keep their
+own receipt actions; uncategorized and ambiguous balances stay read-only.
+Central saves only the confirmed stock and records the original receipt so
+Branch can safely retry without another stock posting.
 
 The **Lines** tab is read-only. For same-store reservations the original credit
 and any return debits remain traceable and stage transitions add signed

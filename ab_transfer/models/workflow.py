@@ -291,7 +291,7 @@ class SalesReceiver(models.Model):
     @api.model
     @api.readonly
     def pending_store_inventory(self, serial, origin, store):
-        """List positive pending store balances without reopening their documents."""
+        """List positive pending store balances and identify standalone receipts."""
         _replica, stores = self._scope(serial, origin)
         selected = stores.filtered(lambda record: record.code == store)
         if len(selected) != 1:
@@ -321,6 +321,11 @@ class SalesReceiver(models.Model):
                                        quantity=round(source._from_physical(pieces), 8) if unit else None))
         for group in groups.values():
             group['lines'].sort(key=lambda line: line['batch_id'] or 0)
+        pending = self._standalone_pending_moves(selected, headers.ids).grouped('header_id') if headers else {}
+        for header in headers:
+            revision = self._standalone_pending_revision(header, pending.get(header.id), selected)
+            if revision:
+                groups[header.id]['revision'] = revision
         return dict(rows=sorted(groups.values(), key=lambda row: (not row['header_id'], row['header_id'])))
 
     @api.model
