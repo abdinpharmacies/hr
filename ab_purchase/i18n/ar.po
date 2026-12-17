@@ -671,3 +671,18 @@ msgstr "نعم"
 #: code:addons/ab_purchase/static/src/price_confirmation.xml:0
 msgid "No"
 msgstr "لا"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_product_card_manager
+msgid "Product Card Manager"
+msgstr "مدير كروت الأصناف"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_data_entry_manager
+msgid "Data Entry Manager"
+msgstr "مدير إدخال البيانات"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.managed_products_menu
+msgid "Products"
+msgstr "الأصناف"

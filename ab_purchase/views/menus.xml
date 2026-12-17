@@ -10,6 +10,9 @@
 
         <menuitem id="purchase_sub_menu" name="Purchase" parent="ab_product_source.menu_root" sequence="1"/>
 
+        <menuitem id="managed_products_menu" name="Products" parent="ab_product_source.menu_root" sequence="3"
+                  action="ab_product.ab_product_action" groups="group_ab_purchase_product_card_manager"/>
+
         <menuitem id="reports_menu" name="Reports" parent="ab_product_source.menu_root" sequence="4"
                   groups="ab_purchase.group_ab_purchase_manager"
         />
