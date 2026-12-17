@@ -53,7 +53,8 @@
                     <div class="table-responsive">
                         <table class="table table-sm align-middle mb-0">
                             <thead><tr>
-                                <th scope="col" class="ps-3">Product</th><th scope="col" class="text-end">Sold</th>
+                                <th scope="col" class="ps-3">Product</th>
+                                <th scope="col" class="text-end">Sold price</th><th scope="col" class="text-end">Sold</th>
                                 <th scope="col" class="text-end">Still needed</th><th scope="col" class="pe-3">Unit</th>
                             </tr></thead>
                             <tbody><tr t-foreach="bill.items" t-as="item" t-key="item.id">
@@ -61,6 +62,7 @@
                                     <strong t-esc="item.product"/> <small class="text-muted" t-esc="item.code"/>
                                     <small t-if="item.reason" class="d-block text-muted" t-esc="item.reason"/>
                                 </td>
+                                <td class="text-end text-nowrap" t-esc="price(item.sold_price)"/>
                                 <td class="text-end" t-esc="quantity(item.sold)"/>
                                 <td class="text-end fw-bold">
                                     <t t-if="item.needed !== null" t-esc="quantity(item.needed)"/>

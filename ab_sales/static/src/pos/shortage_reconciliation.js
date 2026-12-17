@@ -28,6 +28,7 @@ class ShortageReconciliationDialog extends Component {
     billLabel(bill) { return _t("Bill #%s", bill.id); }
     billDate(bill) { return formatDateTime(deserializeDateTime(bill.date)); }
     quantity(value) { return formatFloat(value, { digits: [0, 6], trailingZeros: false }); }
+    price(value) { return formatFloat(value, { digits: [0, 2] }); }
 
     async load(cursors = this.state.cursors, filter = this.state.filter) {
         this.state.loading = true;

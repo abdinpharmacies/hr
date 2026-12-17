@@ -7166,3 +7166,9 @@ msgstr "البحث عن الفروع بالاسم أو الرمز"
 #: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
 msgid "Search branches by name or code..."
 msgstr "ابحث عن الفروع بالاسم أو الرمز..."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
+msgid "Sold price"
+msgstr "سعر البيع"

@@ -71,7 +71,7 @@ class ShortageReconciliationPOS(models.TransientModel):
                 line = lines.get(int(key))
                 if line:
                     items.append(dict(id=line.id, product=line.product_id.display_name,
-                                      code=line.product_id.code, sold=line.qty,
+                                      code=line.product_id.code, sold=line.qty, sold_price=line.sell_price,
                                       needed=short['qty'] / short['factor'], unit=short['unit'],
                                       reason=line.unavailable_reason_other if line.unavailable_reason == 'other'
                                       else reasons.get(line.unavailable_reason)))
