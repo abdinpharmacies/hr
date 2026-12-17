@@ -1,13 +1,30 @@
 Current changes before commit:
 
-- Make Inventory Writer available to ERP integrations without native stock posting.
+- Define the existing inventory header destination in Inventory without changing stored values.
+- Share the Pending Stock view and group current ledger balances by inventory header and batch.
+- Translate the shared screen in both Arabic languages.
 
 Files changed:
+
 - ab_inventory/__manifest__.py
 - ab_inventory/changelog.d
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
-- ab_inventory/security/security_groups.xml
+- ab_inventory/models/ab_inventory_header.py
+- ab_inventory/static/src/pending_stock.js
+- ab_inventory/static/src/pending_stock.xml
+
+1a9c004d | emadco88 | 2026-12-16 | ab_inventory/ FIX qty to decimal
+
+- Support fractional stock quantities in inventory movements and reports.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/report/ab_inventory_balance_report.py
+- ab_inventory/report/ab_inventory_period_report.py
 
 Recent commit: 84a79a12a | Hossam Elsheikh | 2026-12-02 | ab_inventory/refactoring
 

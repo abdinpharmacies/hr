@@ -1,10 +1,16 @@
 {
-    'version': '19.0.1.1.2',
+    'version': '19.0.1.1.3',
     'name': 'Abdin Inventory',
     'application': True,
     'license': 'LGPL-3',
     'depends': ['base', 'ab_product_source', 'ab_store'],
     'category': 'AbdinSupplyChain',
+    'assets': {
+        'web.assets_backend': [
+            'ab_inventory/static/src/pending_stock.js',
+            'ab_inventory/static/src/pending_stock.xml',
+        ],
+    },
     'data': ['security/security_groups.xml',
              'security/ir.model.access.csv',
              'views/res_users_inventory.xml',

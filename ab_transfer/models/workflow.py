@@ -221,15 +221,11 @@ class BranchTransfer(models.Model):
                 return dict(rows=[], enabled=False, next=0, rights=rights)
             result = self._transfer_rpc('pending_branch_reservation_releases', store)
             return dict(result, enabled=True, next=0, rights=rights)
-        if kind == 'inventory' and not after and session_token is False:
-            store, rights = self._transfer_scope(store_id)
-            result = self._transfer_rpc('pending_store_inventory', store)
-            rows = {row['header_id']: row for row in result['rows']}
-            for header in self._standalone_receipts(store):
-                queued = header.transfer_outbox['display']
-                row = rows.get(queued['header_id'])
-                rows[queued['header_id']] = dict(queued, lines=row['lines'] if row else [])
-            return dict(rows=list(rows.values()), enabled=True, next=0, rights=rights)
+        if kind == 'inventory' and not after:
+            store, rights = self._transfer_scope(store_id, session_token)
+            if not rights.get('transfer'):
+                return dict(rows=[], enabled=False, next=0, rights=rights)
+            return dict(rows=self._pending_inventory_rows(store, rights), enabled=True, next=0, rights=rights)
         if kind not in ('transfer', 'purchase') or (after != 0 and not _positive(after)):
             raise ValidationError(_('Invalid pending stock request.'))
         store, rights = self._transfer_scope(store_id, session_token)
@@ -331,7 +327,18 @@ class BranchTransfer(models.Model):
             except AccessError:
                 pass
         if kind == 'incoming' and rights.get('receive'):
-            count += self._transfer_rpc('pending_branch_reservation_releases', store, count_only=True)['count']
+            try:
+                count += self._transfer_rpc('pending_branch_reservation_releases', store, count_only=True)['count']
+            except (AccessError, UserError):
+                pass
+            try:
+                inventory = self._transfer_rpc('pending_store_inventory', store, count_only=True)
+                ids = inventory.get('standalone_header_ids', [])
+            except (AccessError, UserError):
+                ids = []
+            # A lost acknowledgement can hide a Central balance before the
+            # Branch credits it. Count the original queued receipt once.
+            count += len(set(ids) | set(self._standalone_receipts(store).mapped('res_id')))
         return count
 
     @api.model

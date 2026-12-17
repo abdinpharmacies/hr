@@ -133,3 +133,5 @@ Review the result before committing the shell transaction::
         before = result['next']
         if not before:
             break
+
+The backend and Sales POS Pending Stock popup share the same inventory view. POS uses the active employee session and store; standalone confirmation uses the existing receive permission. The badge counts actionable standalone headers and interrupted receipts once, in addition to the existing receipt types.

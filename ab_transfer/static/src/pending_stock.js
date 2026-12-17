@@ -1,6 +1,7 @@
 /** @odoo-module **/
 
-import {Component, onMounted, onWillDestroy, onWillStart, useState} from "@odoo/owl";
+import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
+import {InventoryPendingStock} from "@ab_inventory/pending_stock";
 import {PurchaseReceiptTable} from "@ab_sales/pos/purchase_receipt_dialog";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
@@ -75,68 +76,41 @@ export class PendingTransferReceipt extends Component {
     }
 }
 
-class PendingStock extends Component {
+class PendingStock extends InventoryPendingStock {
     static template = "ab_transfer.PendingStock";
     static components = {PendingTransferReceipt, PurchaseReceiptTable};
     static props = {
-        storeId: {type: Number, optional: true},
+        ...InventoryPendingStock.props,
         sessionToken: {type: String, optional: true},
-        onPosted: {type: Function, optional: true},
         showPurchases: {type: Boolean, optional: true},
         showTransfers: {type: Boolean, optional: true},
         initialReceiptKey: {type: String, optional: true},
-        showInventory: {type: Boolean, optional: true},
         showReservations: {type: Boolean, optional: true},
     };
 
     setup() {
+        super.setup();
         this.orm = useService("orm");
-        this.notification = useService("notification");
-        this.s = useState({stores: [], activeStore: 0, groups: [], busy: false, error: "",
-            confirmation: null, selected: null, release: null, inventoryReceipt: null});
-        onWillStart(() => this.run(async () => {
-            this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
-                : await this.call("pending_stock_stores");
-            this.s.activeStore = this.props.storeId || 0;
-            await this.refresh();
-            if (this.props.storeId && this.props.initialReceiptKey) {
-                this.s.selected = this.props.storeId + ":" + this.props.initialReceiptKey;
-            }
-        }));
+        Object.assign(this.s, {confirmation: null, selected: null, release: null});
     }
 
-    call(method, args = [], kwargs = {}, target = model) {
-        return this.orm.call(target, method, args, {
-            ...kwargs,
-            ...(this.props.sessionToken ? {session_token: this.props.sessionToken} : {}),
-        });
+    loadStores() {
+        return this.call("pending_stock_stores");
     }
 
-    async run(task) {
-        if (this.s.busy) {
-            return;
-        }
-        this.s.busy = true;
-        this.s.error = "";
-        try {
-            await task();
-        } catch (error) {
-            this.s.error = error.data?.message || error.message || _t("Could not load pending stock.");
-        } finally {
-            this.s.busy = false;
+    afterInitialLoad() {
+        if (this.props.storeId && this.props.initialReceiptKey) {
+            this.s.selected = this.props.storeId + ":" + this.props.initialReceiptKey;
         }
     }
 
-    async refresh() {
-        this.s.confirmation = null;
-        this.s.selected = null;
-        this.s.release = null;
-        this.s.inventoryReceipt = null;
-        const stores = this.s.stores.filter((store) => !this.s.activeStore || store.id === this.s.activeStore);
-        const kinds = [];
-        if (this.props.showInventory) {
-            kinds.push("inventory");
-        }
+    resetSelections() {
+        super.resetSelections();
+        this.s.confirmation = this.s.selected = this.s.release = null;
+    }
+
+    pageKinds() {
+        const kinds = super.pageKinds();
         if (this.props.showReservations) {
             kinds.push("reservation");
         }
@@ -146,17 +120,14 @@ class PendingStock extends Component {
         if (this.props.showTransfers !== false) {
             kinds.push("transfer");
         }
-        this.s.groups = [];
-        for (const store of stores) {
-            const results = await Promise.allSettled(kinds.map((kind) => this.fetchPage(store.id, kind)));
-            const pages = {};
-            kinds.forEach((kind, index) => {
-                const result = results[index];
-                pages[kind] = result.status === "fulfilled" ? result.value
-                    : {error: result.reason?.data?.message || result.reason?.message || _t("Could not load pending stock.")};
-            });
-            this.s.groups.push({store, pages});
-        }
+        return kinds;
+    }
+
+    call(method, args = [], kwargs = {}, target = model) {
+        return this.orm.call(target, method, args, {
+            ...kwargs,
+            ...(this.props.sessionToken ? {session_token: this.props.sessionToken} : {}),
+        });
     }
 
     fetchPage(storeId, kind, after = 0) {
@@ -164,11 +135,8 @@ class PendingStock extends Component {
             : this.call("pending_stock_page", [storeId, kind, after]);
     }
 
-    changeStore(event) {
-        return this.run(async () => {
-            this.s.activeStore = Number(event.target.value);
-            await this.refresh();
-        });
+    submitInventory(store, header) {
+        return this.call("receive_standalone_pending_stock", [store.id, header.header_id, header.revision]);
     }
 
     more(group, kind) {
@@ -185,23 +153,6 @@ class PendingStock extends Component {
         return this.run(async () => {
             await this.refresh();
             await this.props.onPosted?.();
-        });
-    }
-
-    receiveInventory(store, header) {
-        return this.run(async () => {
-            const {state} = await this.call("receive_standalone_pending_stock",
-                [store.id, header.header_id, header.revision]);
-            const message = {
-                saved: _t("Stock received."),
-                changed: _t("The receipt changed. Review the refreshed document."),
-                queued: _t("Receipt queued. Stock is not available until confirmed."),
-            }[state];
-            this.notification.add(message, {type: state === "saved" ? "success" : "warning"});
-            await this.refresh();
-            if (state === "saved") {
-                await this.props.onPosted?.();
-            }
         });
     }
 

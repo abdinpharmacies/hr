@@ -1,12 +1,12 @@
 {
     'name': 'Branch Stock Transfers',
-    'version': '19.0.1.0.18',
+    'version': '19.0.1.0.19',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
     'developer': "'emadco88',",
     'application': True,
-    'depends': ['ab_sales', 'ab_employee_access_sales', 'ab_hr', 'ab_widgets'],
+    'depends': ['ab_inventory', 'ab_sales', 'ab_employee_access_sales', 'ab_hr', 'ab_widgets'],
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',

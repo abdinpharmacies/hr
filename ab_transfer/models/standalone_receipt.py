@@ -19,9 +19,26 @@ class StandalonePendingReceipt(models.Model):
         ])
 
     @api.model
-    def receive_standalone_pending_stock(self, store_id, header_id, revision):
-        store, rights = self._transfer_scope(store_id)
-        if not rights['receive']:
+    def _pending_inventory_rows(self, store, rights):
+        queued = self._standalone_receipts(store) if rights.get('receive') else self.env['ab_inventory_header']
+        try:
+            result = self._transfer_rpc('pending_store_inventory', store, receipt_view=True)
+        except (AccessError, UserError):
+            if not queued:
+                raise
+            result = {'rows': []}
+        rows = {(row['header_id'], bool(row.get('revision'))): row for row in result['rows']}
+        for header in queued:
+            row = header.transfer_outbox['display']
+            rows[row['header_id'], True] = row
+        return sorted(rows.values(), key=lambda row: (
+            not row['header_id'], row['header_id'], bool(row.get('revision')),
+        ))
+
+    @api.model
+    def receive_standalone_pending_stock(self, store_id, header_id, revision, session_token=False):
+        store, rights = self._transfer_scope(store_id, session_token)
+        if not rights.get('receive'):
             raise AccessError(self.env._('This transfer action is not permitted.'))
         if (not _positive(header_id) or not isinstance(revision, str) or len(revision) != 64
                 or any(char not in '0123456789abcdef' for char in revision)):
@@ -65,14 +82,16 @@ class StandalonePendingReceipt(models.Model):
                 metadata.append(dict(line, pieces=1))
             sources = self.env['ab_product_source']._import_receipt_batches(store, str(header_id), metadata, snapshot)
             reference = snapshot.get('reference')
-            if not isinstance(reference, str) or not reference:
+            display_lines = snapshot.get('display_lines', [])
+            if (reference is not False and not isinstance(reference, str)) or not isinstance(display_lines, list):
                 raise self._standalone_ack_error()
-            display = dict(header_id=header_id, revision=revision, reference=reference, queued=True, lines=[])
+            display = dict(header_id=header_id, revision=revision, reference=reference,
+                           queued=True, lines=display_lines)
             header = self._transfer_local('ab_inventory_header').create(dict(
                 store_id=store.id, res_id=header_id, transfer_key=key, sales_operation_id=key,
                 header_ref=STANDALONE_RECEIPT_PREFIX + key, transfer_queued=True,
                 transfer_outbox=dict(destination=destination, event=dict(header_id=header_id, revision=revision,
-                                     operator=self.env.user.display_name), display=display,
+                                     operator=rights.get('receiver') or self.env.user.display_name), display=display,
                                      lines=[dict(move, movement=movement, source=sources[move['batch']].id)
                                             for movement, move in moves.items()]),
             ))

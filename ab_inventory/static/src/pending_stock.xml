@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_inventory.PendingStockReceiptButton">
+        <t t-if="header.revision">
+            <t t-set="receiptKey" t-value="group.store.id + ':' + header.header_id + ':' + header.revision"/>
+            <div t-if="s.inventoryReceipt === receiptKey" class="d-flex flex-wrap justify-content-end gap-2">
+                <button type="button" class="btn btn-secondary btn-sm" t-att-disabled="s.busy"
+                        t-on-click="() => s.inventoryReceipt = null">Back</button>
+                <button type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                        t-on-click="() => this.receiveInventory(group.store, header)">Confirm Receipt</button>
+            </div>
+            <button t-elif="header.queued" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                    t-on-click="() => this.receiveInventory(group.store, header)">Retry Original Request</button>
+            <button t-else="" type="button" class="btn btn-primary btn-sm" t-att-disabled="s.busy"
+                    t-on-click="() => s.inventoryReceipt = receiptKey">Receive</button>
+        </t>
+    </t>
+    <t t-name="ab_inventory.PendingStockReference">
+        <t t-if="header.reference" t-esc="header.reference"/>
+        <t t-elif="header.header_id">Unknown Receipt Source <small t-esc="'#' + header.header_id"/></t>
+        <t t-else="">Uncategorized</t>
+        <small t-if="header.revision" class="d-block text-muted">Standalone Receipt</small>
+    </t>
+    <t t-name="ab_inventory.PendingStock">
+        <section t-att-class="props.storeId ? '' : 'container-fluid p-3'">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <h3 t-if="!props.storeId" class="mb-0">Pending Stock</h3>
+                <select t-if="!props.storeId" class="form-select w-auto" aria-label="Store"
+                        t-att-value="s.activeStore" t-att-disabled="s.busy" t-on-change="changeStore">
+                    <option value="0">All authorized stores</option>
+                    <option t-foreach="s.stores" t-as="store" t-key="store.id" t-att-value="store.id" t-esc="store.name"/>
+                </select>
+                <button type="button" class="btn btn-outline-secondary" t-att-disabled="s.busy"
+                        t-on-click="() => this.run(() => this.refresh())">Refresh</button>
+                <span t-if="s.busy" class="text-muted">Loading…</span>
+            </div>
+            <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+            <p t-if="!s.stores.length and !s.busy">No authorized stores are available.</p>
+            <section t-foreach="s.groups" t-as="group" t-key="group.store.id"
+                     t-att-class="props.storeId ? '' : 'border rounded p-3 mb-3'">
+                <h4 t-if="group.store.name" t-esc="group.store.name"/>
+                <t t-set="inventory" t-value="group.pages.inventory"/>
+                <section t-if="inventory?.enabled || inventory?.error" class="mb-3">
+                    <h5>Pending Stock by Inventory Header</h5>
+                    <div t-if="inventory.error" class="alert alert-warning" role="alert" t-esc="inventory.error"/>
+                    <p t-elif="!inventory.rows.length">No pending store balances.</p>
+                    <div t-else="" class="table-responsive">
+                        <table class="table table-sm align-middle">
+                            <thead>
+                                <tr>
+                                    <th>Inventory Header</th><th>Batch</th><th>Product</th><th>Expiry</th>
+                                    <th class="text-end">Pieces</th><th class="text-end">Quantity</th>
+                                    <th>Unit</th><th t-if="inventory.rights.receive"/>
+                                </tr>
+                            </thead>
+                            <tbody t-foreach="inventory.rows" t-as="header"
+                                   t-key="(header.header_id || 0) + ':' + !!header.revision">
+                                <tr t-foreach="header.lines" t-as="line" t-key="line.batch_id || 0">
+                                    <th t-if="line_first" scope="rowgroup" t-att-rowspan="header.lines.length">
+                                        <t t-call="ab_inventory.PendingStockReference"/>
+                                    </th>
+                                    <td t-esc="line.batch_id || '—'"/>
+                                    <td>
+                                        <bdi t-esc="line.product || '—'"/>
+                                        <small t-if="line.product_code" class="d-block text-muted" t-esc="line.product_code"/>
+                                    </td>
+                                    <td t-esc="date(line.expiry)"/>
+                                    <td class="text-end" t-esc="line.pieces"/>
+                                    <td class="text-end" t-esc="line.quantity ?? '—'"/>
+                                    <td t-esc="line.unit || '—'"/>
+                                    <td t-if="line_first &amp;&amp; inventory.rights.receive"
+                                        t-att-rowspan="header.lines.length" class="text-end">
+                                        <t t-call="ab_inventory.PendingStockReceiptButton"/>
+                                    </td>
+                                </tr>
+                                <tr t-if="!header.lines.length">
+                                    <th scope="row"><t t-call="ab_inventory.PendingStockReference"/></th>
+                                    <td colspan="6"/>
+                                    <td t-if="inventory.rights.receive" class="text-end">
+                                        <t t-call="ab_inventory.PendingStockReceiptButton"/>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+                <t t-slot="receipt_sections"/>
+            </section>
+        </section>
+    </t>
+</templates>
