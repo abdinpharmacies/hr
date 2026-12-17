@@ -1,16 +1,30 @@
 Current changes before commit:
 
-- Show existing ID and creation date columns in Pending Inventory and its Lines table.
-- Order both tables by creation date descending, then ID descending, using inherited views.
-- Add Arabic Date labels and ID view references for both Arabic language codes.
-- Bump the module version to 19.0.1.1.5.
+- Define the existing inventory header destination in Inventory without changing stored values.
+- Share the Pending Stock view and group current ledger balances by inventory header and batch.
+- Translate the shared screen in both Arabic languages.
 
 Files changed:
+
 - ab_inventory/__manifest__.py
 - ab_inventory/changelog.d
 - ab_inventory/i18n/ar.po
 - ab_inventory/i18n/ar_001.po
-- ab_inventory/views/ab_inventory_header.xml
+- ab_inventory/models/ab_inventory_header.py
+- ab_inventory/static/src/pending_stock.js
+- ab_inventory/static/src/pending_stock.xml
+
+3239bda1 | demo-erp19 | 2026-12-16 | ab_inventory/ FIX qty to decimal
+
+- Support fractional stock quantities in inventory movements and reports.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/report/ab_inventory_balance_report.py
+- ab_inventory/report/ab_inventory_period_report.py
 
 4d549761 | demo-erp19 | 2026-12-08 | ab_inventory UPD improve pending inventory access and movement details
 

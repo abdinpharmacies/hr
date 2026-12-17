@@ -95,3 +95,5 @@ and any return debits remain traceable and stage transitions add signed
 movements. Existing purchase and opening-balance receipts stage their signed
 movements together. Historical notice debits are used only when the receipt
 can be identified safely; negative or ambiguous balances require review.
+
+The Branch backend and POS use the same pending inventory projection. A header may appear again for a later pending batch. The standalone receipt validates only its own current movements; purchase, transfer and reservation movements retain their original receipt paths.

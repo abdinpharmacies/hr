@@ -15,26 +15,34 @@ class StandalonePendingReceipt(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
-    def _standalone_pending_moves(self, store, header_ids):
-        return self.env['ab_inventory'].search(
-            fields.Domain('store_id', '=', store.id)
-            & fields.Domain('header_id', 'in', header_ids)
-            & fields.Domain('status', '=', 'pending_store'), order='id',
-        )
+    def _standalone_pending_selection(self, header, movements, store):
+        prefixes = (RESERVATION_PREFIX, 'transfer/', 'transfer-return/')
+        if (not header or (header.header_ref or '').startswith(prefixes)
+                or (header.to_store_id and header.to_store_id != store)):
+            return movements.browse()
+        # The header can also own a purchase or reservation. Only claim plain
+        # ledger credits, never the document's movements or an offset batch.
+        offsets = movements.filtered(
+            lambda move: move.qty < 0 and not (move.header_ref or '').startswith(RESERVATION_PREFIX)
+        ).source_id
+        eligible = movements.filtered(lambda move: (
+            move.model_ref == 'ab_inventory' and not move.db_serial and move.qty > 0
+            and move.header_ref and not move.header_ref.startswith(prefixes)
+            and (not header.header_ref or move.header_ref == header.header_ref)
+            and move.source_id and move.source_id not in offsets
+        ))
+        if not header.header_ref and len(set(eligible.mapped('header_ref'))) > 1:
+            return movements.browse()
+        return eligible
 
     @api.model
     def _standalone_pending_revision(self, header, moves, store):
-        if (not header or not moves or not header.header_ref
-                or header.model_ref not in (False, 'ab_inventory')
-                or header.header_ref.startswith((RESERVATION_PREFIX, 'transfer/', 'transfer-return/'))
-                or (header.to_store_id and header.to_store_id != store)):
+        if not header or not moves:
             return False
         snapshot = []
         for move in moves:
             source = move.source_id
-            if (move.status != 'pending_store' or move.store_id != store
-                    or move.header_id != header.id or move.header_ref != header.header_ref
-                    or move.model_ref != 'ab_inventory' or move.db_serial or not source
+            if (move.status != 'pending_store' or move.store_id != store or move.header_id != header.id
                     or not source.product_id.code or not source.uom_id
                     or min(source.basis_box_factor, source.basis_physical_per_box, source.basis_unit_factor) <= 0):
                 return False
@@ -71,14 +79,18 @@ class StandalonePendingReceipt(models.Model):
     @api.readonly
     def standalone_pending_receipt_snapshot(self, serial, origin, store, header_id, revision):
         _replica, selected = self._standalone_pending_scope(serial, origin, store, header_id, revision)
-        moves = self._standalone_pending_moves(selected, [header_id])
-        header = self.env['ab_inventory_header'].sudo().browse(header_id).exists() if moves else False
+        inventory = self.env['ab_inventory_header']
+        moves = inventory._pending_store_movements(selected, [header_id])
+        header = inventory.sudo().browse(header_id).exists()
+        moves = self._standalone_pending_selection(header, moves, selected)
         result = dict(state='changed', store=store, header_id=header_id, revision=revision)
         if self._standalone_pending_revision(header, moves, selected) != revision:
             return result
         batches = self._receipt_batch_snapshot(moves.source_id)
         by_id = {batch['batch']: batch for batch in batches}
-        result.update(state='pending', reference=header.header_ref, key=str(header_id), batches=batches, lines=[
+        display_lines = inventory._pending_store_inventory_rows(moves)[0]['lines']
+        result.update(state='pending', reference=header.header_ref, key=str(header_id), batches=batches,
+                      display_lines=display_lines, lines=[
             dict(movement=move.id, batch=move.source_id.id, pieces=stock_piece_payload(move.qty),
                  product_code=by_id[move.source_id.id]['product_code'],
                  expiry=by_id[move.source_id.id]['expiry'],
@@ -104,10 +116,11 @@ class StandalonePendingReceipt(models.Model):
         prior = journal.search(domain, limit=1)
         if prior:
             return prior.result
-        moves = self._standalone_pending_moves(selected, [header_id])
+        inventory = self.env['ab_inventory_header']
+        moves = inventory._pending_store_movements(selected, [header_id])
         if not moves:
             return result
-        header = self.env['ab_inventory_header'].sudo().browse(header_id).exists()
+        header = inventory.sudo().browse(header_id).exists()
         if not header:
             return result
         header.lock_for_update(allow_referencing=True)
@@ -116,7 +129,9 @@ class StandalonePendingReceipt(models.Model):
         header.invalidate_recordset()
         moves.source_id.invalidate_recordset()
         moves.invalidate_recordset()
-        moves = self._standalone_pending_moves(selected, [header_id])
+        moves = self._standalone_pending_selection(
+            header, inventory._pending_store_movements(selected, [header_id]), selected,
+        )
         if self._standalone_pending_revision(header, moves, selected) != revision:
             return result
         moves.sudo().write({'status': 'saved'})

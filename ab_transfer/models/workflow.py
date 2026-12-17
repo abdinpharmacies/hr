@@ -1,4 +1,3 @@
-from collections import defaultdict
 from hashlib import sha256
 import json
 from math import isfinite
@@ -290,43 +289,43 @@ class SalesReceiver(models.Model):
 
     @api.model
     @api.readonly
-    def pending_store_inventory(self, serial, origin, store):
-        """List positive pending store balances and identify standalone receipts."""
+    def pending_store_inventory(self, serial, origin, store, receipt_view=False, count_only=False):
+        """Project pending stock after checking the destination's Branch scope."""
         _replica, stores = self._scope(serial, origin)
         selected = stores.filtered(lambda record: record.code == store)
         if len(selected) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
-        balances = self.env['ab_inventory']._read_group(
-            fields.Domain('store_id', '=', selected.id) & fields.Domain('status', '=', 'pending_store'),
-            ['header_id', 'source_id'], ['qty:sum'],
-        )
-        # Old movements may store either NULL or zero for the integer header reference.
-        by_batch = defaultdict(float)
-        for header_id, source, total in balances:
-            by_batch[header_id or False, source] += float(total)
-        # Read only the references attached to the already store-scoped results.
-        header_ids = {header_id for (header_id, _source), total in by_batch.items() if header_id and total > 0}
-        headers = self.env['ab_inventory_header'].sudo().browse(sorted(header_ids)).exists()
-        references = {header.id: header.header_ref for header in headers}
-        groups = {}
-        for (header_id, source), pieces in by_batch.items():
-            if pieces <= 0:
-                continue
-            group = groups.setdefault(header_id, dict(header_id=header_id, reference=references.get(header_id), lines=[]))
-            unit = source.uom_id.display_name if (source and source.basis_box_factor > 0
-                                                   and source.basis_physical_per_box > 0
-                                                   and source.basis_unit_factor > 0) else False
-            group['lines'].append(dict(batch_id=source.id, product=source.product_id.display_name,
-                                       pieces=pieces, unit=unit,
-                                       quantity=round(source._from_physical(pieces), 8) if unit else None))
-        for group in groups.values():
-            group['lines'].sort(key=lambda line: line['batch_id'] or 0)
-        pending = self._standalone_pending_moves(selected, headers.ids).grouped('header_id') if headers else {}
+        inventory = self.env['ab_inventory_header']
+        moves = inventory._pending_store_movements(selected)
+        groups = moves.grouped('header_id')
+        headers = inventory.sudo().browse(sorted(header_id for header_id in groups if header_id)).exists()
+        standalone = {}
         for header in headers:
-            revision = self._standalone_pending_revision(header, pending.get(header.id), selected)
+            eligible = self._standalone_pending_selection(header, groups[header.id], selected)
+            revision = self._standalone_pending_revision(header, eligible, selected)
             if revision:
-                groups[header.id]['revision'] = revision
-        return dict(rows=sorted(groups.values(), key=lambda row: (not row['header_id'], row['header_id'])))
+                standalone[header.id] = (eligible, revision)
+        if count_only:
+            return {'standalone_header_ids': list(standalone)}
+        if not receipt_view:
+            rows = inventory._pending_store_inventory_rows(moves)
+            # Older Branch versions show one row per header. Give them a Receive
+            # button only if that entire row matches the receivable snapshot.
+            for row in rows:
+                header_id = row['header_id']
+                receipt = standalone.get(header_id)
+                if receipt and receipt[0] == groups[header_id]:
+                    row['revision'] = receipt[1]
+            return {'rows': rows}
+
+        claimed = {move.id for selected_moves, _revision in standalone.values() for move in selected_moves}
+        overview = inventory._pending_store_inventory_rows(moves.filtered(lambda move: move.id not in claimed))
+        eligible = inventory._pending_store_inventory_rows(moves.filtered(lambda move: move.id in claimed))
+        for row in eligible:
+            row['revision'] = standalone[row['header_id']][1]
+        return {'rows': sorted(overview + eligible, key=lambda row: (
+            not row['header_id'], row['header_id'], bool(row.get('revision')),
+        ))}
 
     @api.model
     def transfer_status(self, serial, origin, store, key):

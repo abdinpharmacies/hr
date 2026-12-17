@@ -13,6 +13,7 @@ class AbInventoryHeader(models.Model):
     res_id = fields.Integer(readonly=True, index=True)
     header_ref = fields.Char(index=True, readonly=True)
     store_id = fields.Many2one('ab_store', readonly=True, index=True)
+    to_store_id = fields.Many2one('ab_store', readonly=True, ondelete='restrict', index=True)
 
     pending_main_count = fields.Integer(compute='_compute_pending')
     pending_store_count = fields.Integer(compute='_compute_pending')
@@ -81,3 +82,45 @@ class AbInventoryHeader(models.Model):
         if operator != '=':  # that means it is '!='
             val = not val
         return [('id', 'in' if val else 'not in', ids)]
+
+    @api.model
+    def _pending_store_movements(self, store, header_ids=None):
+        domain = fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'pending_store')
+        if header_ids is not None:
+            domain &= fields.Domain('header_id', 'in', header_ids)
+        return self.env['ab_inventory'].search(domain, order='id')
+
+    @api.model
+    def _pending_store_inventory_rows(self, movements):
+        """Project already scoped pending movements, including those without a header."""
+        batches = movements.grouped(lambda move: (move.header_id or False, move.source_id))
+        balances = {
+            key: round(sum(batch.mapped('qty')), 6)
+            for key, batch in batches.items()
+        }
+        # An integer header link can be absent even when there is a ledger reference.
+        header_ids = {header_id for (header_id, _source), qty in balances.items() if header_id and qty > 0}
+        headers = self.sudo().browse(sorted(header_ids)).exists()
+        references = {header.id: header.header_ref for header in headers}
+        rows = {}
+        for (header_id, source), pieces in balances.items():
+            if pieces <= 0:
+                continue
+            row = rows.setdefault(header_id, dict(header_id=header_id, reference=references.get(header_id), lines=[]))
+            unit = source.uom_id
+            quantity = None
+            if unit and 'basis_box_factor' in source._fields:
+                if min(source.basis_box_factor, source.basis_physical_per_box, source.basis_unit_factor) > 0:
+                    quantity = round(source._from_physical(pieces), 8)
+            elif unit and 'sales_reference_per_piece' in source._fields and unit.factor > 0:
+                per_piece = source.sudo().sales_reference_per_piece
+                if per_piece > 0:
+                    quantity = round(pieces * per_piece / unit.factor, 8)
+            row['lines'].append(dict(
+                batch_id=source.id, product=source.product_id.display_name, product_code=source.product_id.code,
+                expiry=fields.Date.to_string(source.exp_date) if source.exp_date else False,
+                pieces=pieces, unit=unit.display_name if quantity is not None else False, quantity=quantity,
+            ))
+        for row in rows.values():
+            row['lines'].sort(key=lambda line: line['batch_id'] or 0)
+        return sorted(rows.values(), key=lambda row: (not row['header_id'], row['header_id']))
