@@ -1,7 +1,7 @@
 /** @odoo-module **/
 import {Component, onMounted, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
-import {useService} from "@web/core/utils/hooks";
+import {useAutofocus, useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
 import {user} from "@web/core/user";
 
@@ -14,6 +14,7 @@ export class StoreTotalsDialog extends Component {
     };
     setup() {
         this.orm = useService("orm");
+        this.branchSearch = useAutofocus({refName: "branchSearch", mobile: true});
         this.collator = new Intl.Collator(user.lang);
         this.state = useState({report: null, error: "", search: "", showZero: false, tab: "balance"});
         onMounted(async () => {
@@ -31,6 +32,11 @@ export class StoreTotalsDialog extends Component {
         });
     }
     get title() { return _t("Store Balances"); }
+    clearSearch() {
+        this.state.search = "";
+        this.branchSearch.el?.focus();
+    }
+
     get rows() {
         const terms = this.state.search.trim().toLocaleLowerCase(user.lang).split(/\s+/);
         return this.state.report.rows.filter(row => {

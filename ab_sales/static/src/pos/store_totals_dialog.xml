@@ -1,56 +1,54 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_sales.StoreTotalsDialog">
-        <Dialog title="title" size="'lg'">
+        <Dialog title="title" size="'lg'" bodyClass="'o_ab_sales_store_totals'">
+            <div class="d-flex align-items-center gap-2 mb-3">
+                <input type="search" t-ref="branchSearch" class="form-control" t-model="state.search"
+                       placeholder="Search branches by name or code..." aria-label="Search branches by name or code"/>
+                <button t-if="state.search" type="button" class="btn btn-outline-secondary text-nowrap"
+                        t-on-click="clearSearch">Clear search</button>
+            </div>
             <p t-if="state.error" role="alert" t-esc="state.error"/>
             <p t-elif="!state.report" role="status">Loading balances…</p>
             <t t-else="">
                 <p t-if="state.report.state === 'denied'" role="alert">Central denied access to store balances.</p>
                 <p t-elif="state.report.state === 'unavailable'">Central balances are unavailable.</p>
-                <div class="d-flex justify-content-between align-items-center gap-2 mb-2">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <strong t-esc="state.report.product"/>
                     <div t-if="state.report.total != null">
-                        <span class="text-muted">Total</span>
-                        <strong class="ms-2" t-esc="state.report.total"/>
-                        <span t-if="state.report.state === 'cached'" class="ms-2 text-muted">Cached</span>
+                        <span class="text-muted me-2">Total</span>
+                        <strong class="o_ab_sales_store_totals_badge">
+                            <t t-esc="state.report.total"/> <t t-esc="state.report.rows[0]?.unit"/>
+                        </strong>
                     </div>
                 </div>
-                <div t-if="state.report.rows.length" class="d-flex align-items-center gap-2 mb-2">
-                    <input type="search" class="form-control" t-model="state.search"
-                           placeholder="Search branches by name or code..." aria-label="Search branches by name or code"/>
-                    <button t-if="state.search" type="button" class="btn btn-outline-secondary text-nowrap"
-                            t-on-click="() => { this.state.search = ''; }">Clear search</button>
-                </div>
+                <p t-if="state.report.state === 'cached'" class="text-muted small mb-2">
+                    <strong>Cached</strong>
+                    <span t-if="state.report.rows[0]?.at"> · <t t-esc="state.report.rows[0].at"/> UTC</span>
+                </p>
                 <label><input type="checkbox" class="form-check-input me-2" t-att-checked="state.showZero" t-on-change="toggleZero"/>Show zero-stock stores</label>
                 <div class="nav nav-tabs my-2">
                     <button class="nav-link" t-att-class="{active: state.tab === 'balance'}" t-on-click="() => this.state.tab = 'balance'">Balance</button>
                     <button t-if="state.showZero" class="nav-link" t-att-class="{active: state.tab === 'zero'}" t-on-click="() => this.state.tab = 'zero'">Zero Stock</button>
                 </div>
-                <div class="table-responsive">
-                    <table class="table table-sm align-middle">
-                        <thead><tr><th>Store</th><th>Quantity</th><th>Source</th></tr></thead>
-                        <tbody>
-                            <tr t-foreach="rows" t-as="r" t-key="r.code">
-                                <td>
-                                    <div class="fw-semibold" t-esc="r.name"/>
-                                    <small class="text-muted" t-esc="r.code"/>
-                                </td>
-                                <td>
-                                    <span t-if="r.qty != null" class="badge rounded-pill text-bg-light">
-                                        <t t-esc="r.qty"/> <t t-esc="r.unit"/>
-                                    </span>
-                                    <span t-else="" class="text-muted">Unavailable</span>
-                                </td>
-                                <td>
-                                    <strong t-if="r.source === 'central'">Central</strong>
-                                    <strong t-elif="r.source === 'cached'">Cached</strong>
-                                    <span t-if="r.at"> · <t t-esc="r.at"/> UTC</span>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
+                <div class="o_ab_sales_store_totals_grid">
+                    <article t-foreach="rows" t-as="r" t-key="r.code" class="o_ab_sales_store_totals_card">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div>
+                                <div class="fw-semibold" t-esc="r.name"/>
+                                <small class="text-muted" t-esc="r.code"/>
+                            </div>
+                            <div class="text-end">
+                                <small class="d-block text-muted">Balance</small>
+                                <span t-if="r.qty != null" class="o_ab_sales_store_totals_badge">
+                                    <t t-esc="r.qty"/> <t t-esc="r.unit"/>
+                                </span>
+                                <span t-else="" class="text-warning">Unavailable</span>
+                            </div>
+                        </div>
+                    </article>
                 </div>
-                <p t-if="state.search and !rows.length" class="text-muted">No branches match your search.</p>
+                <p t-if="state.search and !rows.length and state.report.rows.length" class="text-muted">No branches match your search.</p>
             </t>
         </Dialog>
     </t>
