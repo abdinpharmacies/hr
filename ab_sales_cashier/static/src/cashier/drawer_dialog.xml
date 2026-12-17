@@ -15,13 +15,12 @@
             </div>
             <div class="ab_accounts" t-ref="accounts" t-on-keydown="onAmountKeyDown">
                 <div class="ab_account_row ab_column_heads">
-                    <span>Payment account</span><span>Balance</span>
+                    <span>Payment account</span>
                     <span t-if="props.refund">Amount to refund</span><span t-else="">Amount received</span>
                 </div>
                 <label t-foreach="state.rows" t-as="row" t-key="row.id" class="ab_account_row">
                     <span class="ab_account_name"><i t-att-class="row.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/>
                         <bdi t-esc="row.name"/></span>
-                    <bdi class="ab_balance" t-esc="row.balance !== undefined ? row.balance.toFixed(2) : '—'"/>
                     <input class="form-control" type="text" inputmode="decimal" dir="ltr" autocomplete="off"
                         placeholder="0.00" t-att-aria-label="row.name" t-model="row.amount" t-on-focus="ev => ev.target.select()"/>
                 </label>
@@ -60,6 +59,7 @@
                     <t t-set="i" t-value="rowInfo(r)"/>
                     <div class="ab_ho_main">
                         <div class="ab_ho_account"><i t-att-class="r.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/><strong><bdi t-esc="r.name"/></strong></div>
+                        <div class="ab_ho_balance"><span class="d-block">Balance</span><strong><bdi dir="ltr" t-esc="money(r.balance)"/></strong></div>
                         <label>Declared amount<input class="form-control ab_count_input" dir="ltr" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" t-model="r.amount" t-on-focus="ev => ev.target.select()" t-on-keydown="countKey"/></label>
                     </div>
                     <div t-foreach="r.transfers" t-as="t" t-key="t.id" class="ab_ho_transfer">

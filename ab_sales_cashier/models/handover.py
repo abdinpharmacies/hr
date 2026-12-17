@@ -87,10 +87,7 @@ class HandoverAPI(models.TransientModel):
                 total = record._posted_sync_amount()
             result['due'] = (store.company_id.currency_id or self.env.company.currency_id).round(total)
         wallets = self.env['ab_sales_cashier_account']._operation_wallets(store, refund=document_type == 'return')
-        balances = self._balances(store)
-        result['wallets'] = [dict(id=w.id, name=w.name, cash=w.is_cash,
-                            **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {}))
-                            for w in wallets]
+        result['wallets'] = [dict(id=w.id, name=w.name, cash=w.is_cash) for w in wallets]
         return result
 
     @api.model

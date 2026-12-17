@@ -1,5 +1,5 @@
 .ab_cashier_tender {
-    .ab_ticket, .ab_column_heads, .ab_balance, .ab_hint { color: var(--body-color, #526270); }
+    .ab_ticket, .ab_column_heads, .ab_hint { color: var(--body-color, #526270); }
     .ab_ticket { display: flex; align-items: center; gap: .5rem; margin-bottom: .75rem; }
     .ab_summary {
         display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -12,7 +12,7 @@
     }
     .ab_accounts { border: 1px solid var(--border-color, #ccd5db); border-radius: .65rem; overflow: hidden; }
     .ab_account_row {
-        display: grid; grid-template-columns: minmax(0, 1fr) minmax(4rem, .45fr) minmax(6rem, .65fr);
+        display: grid; grid-template-columns: minmax(0, 1fr) minmax(6rem, .65fr);
         align-items: center; gap: .75rem; padding: .7rem 1rem; margin: 0;
         + .ab_account_row { border-top: 1px solid var(--border-color, #ccd5db); }
         &:focus-within { box-shadow: inset 0 0 0 2px var(--primary, #29647a); }
@@ -20,7 +20,7 @@
     }
     .ab_column_heads { background: var(--o-gray-100, #f2f5f7); font-size: .85rem; }
     .ab_account_name { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere; }
-    .ab_summary, input, .ab_balance { font-variant-numeric: tabular-nums; }
+    .ab_summary, input { font-variant-numeric: tabular-nums; }
     .ab_hint { display: block; margin-top: .65rem; }
     @media (max-width: 480px) {
         .ab_summary { gap: .3rem; }

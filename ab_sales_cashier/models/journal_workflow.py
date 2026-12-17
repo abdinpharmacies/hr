@@ -200,13 +200,15 @@ class JournalHandover(models.TransientModel):
         drawer = self.env['ab_sales_cashier_header']._journal_drawer(store)
         if drawer.employee and drawer.employee != emp:
             raise AccessError(_('The drawer must be handed over by its current cashier.'))
-        wallets, relays, _short_over = self._count_accounts(store, self._balances(store))
-        # Never include the expected amounts in the form payload.
+        balances = self._balances(store)
+        wallets, relays, _short_over = self._count_accounts(store, balances)
         return dict(
             reference=drawer.reference, cutoff=str(drawer.cutoff), state='prepared', notes='',
             previous=(drawer.previous.reference
                       if drawer.previous.close_report and drawer.previous.employee_id == emp else False),
-            lines=[dict(wallet=w.reference, name=w.name, cash=w.is_cash, amount='', transfers=[]) for w in wallets],
+            lines=[dict(wallet=w.reference, name=w.name, cash=w.is_cash, amount='', transfers=[],
+                        **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {}))
+                   for w in wallets],
             relays=[dict(wallet=r.reference, name=r.name) for r in relays],
             pending_delivery=bool(self._pending_closes(store, limit=1)),
         )
