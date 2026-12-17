@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Allow authorized product editors to create products from the standalone product form and generate unit tags when saving a unit category.
+
+Files changed:
+
+- ab_product/changelog.d
+- ab_product/models/ab_product.py
+
+d15b882f | emadco88 | 2026-12-06 | ab_product: clarify external references on products, cards, and barcodes
+
 - Clarify external system references in the addon’s user-facing terminology. Includes Arabic translations.
 
 Files changed:

@@ -106,7 +106,8 @@ class AbdinProduct(models.Model):
             tag_model = self.env['ab_product_tag']
             tag = tag_model.search([('name', '=ilike', category.name)], limit=1)
             if not tag:
-                tag = tag_model.create({'name': category.name, 'tag_type': 'unit'})
+                # Generate the unit tag without applying caller-provided defaults.
+                tag = tag_model.sudo().with_context({}).create({'name': category.name, 'tag_type': 'unit'})
             if tag.tag_type == 'unit':
                 for product in products:
                     old = product.tag_ids.filtered(lambda item: item.tag_type == 'unit') - tag
@@ -114,6 +115,20 @@ class AbdinProduct(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        defaults = self.default_get(['product_card_id', 'product_card_name'])
+        cards_to_create = [
+            (index, vals.get('product_card_name', defaults.get('product_card_name')))
+            for index, vals in enumerate(vals_list)
+            if not vals.get('product_card_id', defaults.get('product_card_id'))
+            and vals.get('product_card_name', defaults.get('product_card_name'))
+        ]
+        if cards_to_create:
+            self.check_access('create')
+            # The delegate needs its name before Odoo applies the related field inverse.
+            cards = self.env['ab_product_card'].create([{'name': name} for _, name in cards_to_create])
+            vals_list = list(vals_list)
+            for (index, _name), card in zip(cards_to_create, cards):
+                vals_list[index] = dict(vals_list[index], product_card_id=card.id)
         products = super().create(vals_list)
         products._update_unit_tag()
         return products
