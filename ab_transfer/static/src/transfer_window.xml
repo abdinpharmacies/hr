@@ -383,7 +383,9 @@
                                             t-att-disabled="s.busy || draft.reservationAttempt"
                                             t-on-change="(ev) => this.changeBatch(line, ev.target.value)">
                                         <option t-foreach="batchesFor(line.product, line)" t-as="batch" t-key="batch.batch"
-                                                t-att-value="batch.batch" t-att-selected="batch.batch === line.batch" t-esc="batch.batch"/>
+                                                t-att-value="batch.batch" t-att-selected="batch.batch === line.batch">
+                                            <t t-esc="batch.batch"/> — <t t-esc="batch.pieces"/> <t>Pieces</t>
+                                        </option>
                                     </select>
                                 </td>
                                 <td>
