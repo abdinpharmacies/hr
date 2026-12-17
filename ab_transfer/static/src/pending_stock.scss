@@ -23,6 +23,9 @@
 .o_ab_transfer_receipt {
     margin-bottom: 1rem;
     overflow: hidden;
+
+    &.o_ab_transfer_employee_picker { overflow: visible; }
+
     border: 1px solid var(--border-color, #dce2e8);
     border-radius: .625rem;
     background: var(--body-bg, #fff);

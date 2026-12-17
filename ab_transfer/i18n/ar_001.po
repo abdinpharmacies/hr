@@ -2090,3 +2090,53 @@ msgstr "دورة قريب منتهي الصلاحية"
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
 msgid "Open Transfer POS to submit this draft."
 msgstr "افتح نقطة التحويل لإرسال هذه المسودة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Delivery employee"
+msgstr "مندوب التوصيل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Search employees..."
+msgstr "ابحث عن موظف..."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "No delivery representative"
+msgstr "لا يوجد مندوب توصيل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Could not load employees."
+msgstr "تعذر تحميل الموظفين."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Transfer receipt permission is required."
+msgstr "صلاحية استلام التحويلات مطلوبة."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Invalid employee search."
+msgstr "بحث الموظفين غير صالح."
+
+#. module: ab_transfer
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Select a delivery employee or choose No delivery representative."
+msgstr "اختر مندوب التوصيل أو فعّل خيار لا يوجد مندوب توصيل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "The selected delivery employee no longer exists."
+msgstr "الموظف المحدد لمندوب التوصيل لم يعد موجودًا."

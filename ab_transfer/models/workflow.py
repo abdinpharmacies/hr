@@ -513,8 +513,20 @@ class BranchTransfer(models.Model):
         ))
 
     @api.model
+    def _receipt_delivery_choice(self, employee_id, no_representative):
+        if type(no_representative) is not bool or (employee_id and not _positive(employee_id)):
+            raise ValidationError(_('Select a delivery employee or choose No delivery representative.'))
+        if bool(employee_id) == no_representative:
+            raise ValidationError(_('Select a delivery employee or choose No delivery representative.'))
+        employee = self.env['ab_hr_employee'].sudo().with_context(active_test=False).browse(employee_id or []).exists()
+        if employee_id and not employee:
+            raise ValidationError(_('The selected delivery employee no longer exists.'))
+        return {'employee_id': employee.id or False, 'employee_name': employee.display_name if employee else False,
+                'no_representative': no_representative}
+
+    @api.model
     def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
-                              reason=None, stock_move_reason=None):
+                              reason=None, stock_move_reason=None, delivery_employee_id=False, no_delivery_representative=False):
         store, rights = self._transfer_scope(store_id, session_token)
         purchase_methods = {'purchase': 'approve_purchase_receipt', 'reject_purchase': 'reject_purchase_receipt',
                             'deliver_purchase': 'deliver_purchase_receipt'}
@@ -535,6 +547,9 @@ class BranchTransfer(models.Model):
         store._sales_ledger_lock()
         doc = self._transfer_doc(key)
         header = self._transfer_local_header(store, key)
+        delivery = None
+        if action == 'receive' and not (header and header.transfer_queued):
+            delivery = self._receipt_delivery_choice(delivery_employee_id, no_delivery_representative)
         if action not in ('receive', 'discrepancy') and (
                 not doc or doc.from_store_id.id != store.id or doc.is_incoming_copy):
             raise AccessError(_('Stock transfer is not available to this store.'))
@@ -580,9 +595,10 @@ class BranchTransfer(models.Model):
                          token=str(uuid4() if action == 'discrepancy'
                                    else uuid5(NAMESPACE_URL, f'ab-transfer:{key}:{store.code}:{action}')))
             destination = self.env['ab_sales_inventory']._offline_destination()
-            header.write(dict(transfer_queued=True,
-                              transfer_outbox=dict(header.transfer_outbox or {}, event=event, display=display,
-                                                   destination=destination)))
+            outbox = dict(header.transfer_outbox or {}, event=event, display=display, destination=destination)
+            if delivery is not None:
+                outbox['receipt_delivery'] = delivery
+            header.write(dict(transfer_queued=True, transfer_outbox=outbox))
         # Durably stage the exact request and sender's hold at this RPC boundary,
         # like Sales, before a network failure can leave Central's outcome uncertain.
         self.env.cr.commit()
@@ -679,6 +695,9 @@ class BranchTransfer(models.Model):
             self._transfer_moves(header).filtered(lambda m: m.status == 'pending_store').write({'status': status})
         if state in ('pending', 'saved', 'cancelled'):
             changes = {'status': state}
+            attribution = (header.transfer_outbox or {}).get('receipt_delivery')
+            if not outgoing and state == 'saved' and attribution:
+                changes['delivery_id'] = attribution['employee_id']
             if state == 'pending' and not doc.dispatched_at:
                 changes['dispatched_at'] = fields.Datetime.now()
             if state == 'saved' and not doc.received_at:

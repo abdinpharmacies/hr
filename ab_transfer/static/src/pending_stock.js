@@ -3,6 +3,7 @@
 import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
 import {InventoryPendingStock} from "@ab_inventory/pending_stock";
 import {PurchaseReceiptTable} from "@ab_sales/pos/purchase_receipt_dialog";
+import {Many2One} from "@web/views/fields/many2one/many2one";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
@@ -14,6 +15,7 @@ const inbox = "ab_transfer_pending_receipt";
 
 export class PendingTransferReceipt extends Component {
     static template = "ab_transfer.TransferReceipt";
+    static components = {Many2One};
     static props = {
         receipt: Object,
         canReceive: Boolean,
@@ -26,7 +28,41 @@ export class PendingTransferReceipt extends Component {
     setup() {
         this.orm = useService("orm");
         this.notification = useService("notification");
-        this.s = useState({confirming: "", reason: "", busy: false, error: ""});
+        this.deliverySelection = 0;
+        this.s = useState({confirming: "", reason: "", busy: false, error: "", employee: null, employeeFloating: false, noRepresentative: false});
+    }
+
+    get deliveryMissing() {
+        return !this.s.noRepresentative && (!this.s.employee || this.s.employeeFloating);
+    }
+
+    get deliveryContext() {
+        return {active_test: false, list_view_ref: "ab_hr.ab_hr_employee_view_tree",
+            search_view_ref: "ab_hr.ab_hr_employee_view_search"};
+    }
+
+    deliveryDomain() {
+        return [["name", "not in", [false, "", " ", "  ", "   "]]];
+    }
+
+    async updateDeliveryEmployee(value) {
+        const selection = ++this.deliverySelection;
+        this.s.employee = null;
+        this.s.employeeFloating = true;
+        if (value?.id) {
+            const employee = value.display_name ? value : (await this.orm.read(
+                "ab_hr_employee", [value.id], ["display_name"], {context: this.deliveryContext}))[0];
+            if (selection !== this.deliverySelection || this.s.noRepresentative) return;
+            this.s.employee = employee || null;
+        }
+        this.s.employeeFloating = false;
+    }
+
+    toggleNoRepresentative(event) {
+        this.deliverySelection++;
+        this.s.noRepresentative = event.target.checked;
+        this.s.employee = null;
+        this.s.employeeFloating = false;
     }
 
     date(value) {
@@ -49,6 +85,10 @@ export class PendingTransferReceipt extends Component {
         if (this.s.busy || !this.props.canReceive || (reject && !this.s.reason.trim())) {
             return;
         }
+        if (!receipt.retry && !reject && this.deliveryMissing) {
+            this.s.error = _t("Select a delivery employee or choose No delivery representative.");
+            return;
+        }
         const kwargs = sessionToken ? {session_token: sessionToken} : {};
         this.s.error = "";
         this.s.busy = true;
@@ -57,7 +97,8 @@ export class PendingTransferReceipt extends Component {
                 ? this.orm.call(model, "reject_pending_transfer",
                     [storeId, receipt.key, receipt.revision, this.s.reason.trim()], kwargs)
                 : this.orm.call(model, "confirm_pending_stock", [storeId, receipt.retry || "receive", receipt.key],
-                    {...kwargs, revision: receipt.revision});
+                    {...kwargs, revision: receipt.revision, delivery_employee_id: this.s.employee?.id || false,
+                        no_delivery_representative: this.s.noRepresentative});
             const {state} = await request;
             const message = {
                 saved: _t("Stock received."),

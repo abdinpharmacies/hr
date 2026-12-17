@@ -152,7 +152,7 @@
 
     <t t-name="ab_transfer.TransferReceipt">
         <t t-set="row" t-value="props.receipt"/>
-        <article class="o_ab_transfer_receipt" t-att-class="{'border-primary': props.highlighted}">
+        <article class="o_ab_transfer_receipt" t-att-class="{'border-primary': props.highlighted, 'o_ab_transfer_employee_picker': s.confirming === 'receive' &amp;&amp; !s.noRepresentative}">
             <header class="o_ab_transfer_receipt_header">
                 <div><span class="text-muted">Transfer</span><strong t-esc="row.name"/></div>
                 <div><span class="text-muted">From Store</span><strong t-esc="row.sender"/></div>
@@ -191,6 +191,22 @@
                     <button t-if="row.retry" type="button" class="btn btn-primary btn-sm ms-auto" t-att-disabled="s.busy"
                             t-on-click="confirm">Retry Original Request</button>
                     <t t-elif="s.confirming">
+                        <div t-if="s.confirming !== 'reject'" class="w-100">
+                            <label class="form-label">Delivery employee</label>
+                            <div t-on-input="() => s.employeeFloating = true">
+                                <Many2One relation="'ab_hr_employee'" value="s.employee || false"
+                                          update.bind="updateDeliveryEmployee" domain.bind="deliveryDomain"
+                                          context="deliveryContext" string.translate="Delivery employee"
+                                          readonly="s.noRepresentative || s.busy" canCreate="false"
+                                          canCreateEdit="false" canQuickCreate="false" canWrite="false" canOpen="false"
+                                          placeholder.translate="Search employees..."/>
+                            </div>
+                            <label class="form-check mt-2">
+                                <input type="checkbox" class="form-check-input" t-att-checked="s.noRepresentative"
+                                       t-att-disabled="s.busy" t-on-change="toggleNoRepresentative"/>
+                                <span class="form-check-label">No delivery representative</span>
+                            </label>
+                        </div>
                         <label t-if="s.confirming === 'reject'" class="w-100">
                             Reason for rejection
                             <textarea class="form-control mt-1" rows="2" maxlength="500" required="required"
@@ -200,7 +216,7 @@
                             <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy"
                                     t-on-click="() => this.choose('')">Back</button>
                             <button type="button" t-att-class="s.confirming === 'reject' ? 'btn btn-danger btn-sm' : 'btn btn-primary btn-sm'"
-                                    t-att-disabled="s.busy || (s.confirming === 'reject' &amp;&amp; !s.reason.trim())"
+                                    t-att-disabled="s.busy || (s.confirming === 'reject' ? !s.reason.trim() : deliveryMissing)"
                                     t-on-click="confirm">
                                 <t t-if="s.confirming === 'reject'">Confirm</t>
                                 <t t-else="">Confirm Receipt</t>
