@@ -1,4 +1,5 @@
 from collections import defaultdict
+from math import isfinite
 from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from odoo import api, fields, models, _
@@ -148,6 +149,20 @@ class ReceiptReturn(models.Model):
         return totals
 
     @api.model
+    def _return_units(self, move):
+        source = move.source_id.sudo()
+        reference = source.sales_reference_per_piece
+        if (not isfinite(reference) or reference <= 0
+                or source.uom_id.category_id != move.product_id.uom_category_id):
+            return dict(units=[], default_unit_id=False)
+        units = move.product_id.uom_ids.filtered(
+            lambda unit: unit.active and isfinite(unit.factor) and unit.factor > 0
+            and isfinite(unit.factor / reference) and unit.factor / reference > 0
+        ).sorted('factor', reverse=True)
+        return dict(units=[dict(id=unit.id, name=unit.display_name, pieces_per_unit=unit.factor / reference)
+                           for unit in units], default_unit_id=units[:1].id or False)
+
+    @api.model
     def _return_rows(self, store, receipt, moves, requested):
         cache = self.env['ab_sales_inventory']
         batches = cache._sales_local_batches(store, self.env['ab_product'].browse(moves.product_id.ids))
@@ -173,7 +188,8 @@ class ReceiptReturn(models.Model):
             rows.append(dict(id=move.id, product=move.product_id.display_name, batch=batch,
                              expiry=fields.Date.to_string(move.source_id.exp_date),
                              received=move.qty, returned=returned, pending=pending, remaining=remaining,
-                             available=available, maximum=maximum, affected=qty > maximum))
+                             available=available, maximum=maximum, affected=qty > maximum,
+                             **self._return_units(move)))
         return rows
 
     @api.model

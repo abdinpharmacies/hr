@@ -197,21 +197,35 @@
                 </p>
                 <table class="table table-sm align-middle">
                     <thead><tr>
-                        <th>Product</th><th>Batch</th><th>Received</th><th>Previously Returned</th>
+                        <th>Product</th><th>Batch</th><th>Unit</th><th>Received</th><th>Previously Returned</th>
                         <th>In Transit</th><th>Remaining</th><th>Available</th><th>Maximum Return</th><th>Return Quantity</th>
                     </tr></thead>
                     <tbody>
                         <tr t-foreach="view.lines" t-as="line" t-key="line.id" t-att-class="{'table-warning': line.affected}">
-                            <td t-esc="line.product"/><td t-esc="line.batch"/><td t-esc="line.received"/>
-                            <td t-esc="line.returned"/><td t-esc="line.pending"/><td t-esc="line.remaining"/>
-                            <td t-esc="line.available"/><td t-esc="line.maximum"/>
+                            <td t-esc="line.product"/><td t-esc="line.batch"/>
+                            <td>
+                                <select class="form-select form-select-sm" aria-label="Return Unit"
+                                        t-att-disabled="s.busy || view.submitted || !line.units.length"
+                                        t-on-change="(event) => this.changeReturnUnit(line, event.target.value)">
+                                    <option t-foreach="line.units" t-as="unit" t-key="unit.id"
+                                            t-att-value="unit.id" t-att-selected="unit.id === Number(line.unitId)" t-esc="unit.name"/>
+                                </select>
+                                <small t-if="!line.units.length" class="text-danger">Check product units and recorded batch conversion before returning this line.</small>
+                                <small t-if="line.unitMessage" class="text-warning" t-esc="line.unitMessage"/>
+                            </td>
+                            <td t-esc="returnBalance(line, 'received')"/>
+                            <td t-esc="returnBalance(line, 'returned')"/><td t-esc="returnBalance(line, 'pending')"/>
+                            <td t-esc="returnBalance(line, 'remaining')"/><td t-esc="returnBalance(line, 'available')"/>
+                            <td t-esc="returnMaximum(line)"/>
                             <td><input type="number" min="0" step="1" class="form-control form-control-sm" aria-label="Return Quantity"
-                                       t-att-disabled="s.busy || view.submitted" t-model="line.pieces"/></td>
+                                       t-att-max="returnMaximum(line)" t-att-disabled="s.busy || view.submitted || !line.units.length" t-model="line.quantity"/></td>
                         </tr>
                     </tbody>
                 </table>
                 <button class="btn ab_transfer_primary" type="button" t-att-disabled="s.busy"
-                        t-on-click="submitReceiptReturn">Transfer to Central</button>
+                        t-on-click="submitReceiptReturn">
+                    <t t-if="view.submitted">Retry Original Request</t><t t-else="">Transfer to Central</t>
+                </button>
             </t>
         </section>
     </t>

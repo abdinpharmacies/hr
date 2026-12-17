@@ -2146,3 +2146,44 @@ msgstr "الموظف المحدد لمندوب التوصيل لم يعد موج
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 msgid "Unknown Receipt Source"
 msgstr "مصدر الاستلام غير معروف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Return Unit"
+msgstr "وحدة المرتجع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Check product units and recorded batch conversion before returning this "
+"line."
+msgstr "راجع وحدات الصنف ومعامل تحويل الباتش المسجل قبل إرجاع هذا السطر."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Enter return quantities as whole numbers in the selected unit."
+msgstr "أدخل كميات المرتجع بأعداد صحيحة بالوحدة المختارة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "The selected quantity must represent whole pieces."
+msgstr "يجب أن تمثل الكمية المختارة عددًا صحيحًا من القطع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid ""
+"The quantity was cleared because it cannot be expressed as a whole number in"
+" the selected unit."
+msgstr ""
+"تم تصفير الكمية لأن تحويلها إلى الوحدة المختارة ينتج كسرًا غير مسموح به."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Return quantity exceeds the available return limit."
+msgstr "كمية المرتجع تتجاوز الحد المتاح للإرجاع."

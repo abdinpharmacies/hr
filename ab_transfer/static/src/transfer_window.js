@@ -489,11 +489,77 @@ export class TransferWindow extends Component {
         });
     }
 
+    returnUnit(line) {
+        return line.units?.find((unit) => unit.id === Number(line.unitId));
+    }
+
+    returnBalance(line, field) {
+        const unit = this.returnUnit(line);
+        return unit ? formatFloat(line[field] / unit.pieces_per_unit,
+            {digits: [16, 6], trailingZeros: false}) : "—";
+    }
+
+    returnMaximum(line) {
+        const unit = this.returnUnit(line);
+        return unit ? Math.max(0, Math.floor(line.maximum / unit.pieces_per_unit + 1e-8)) : 0;
+    }
+
+    returnPieces(line) {
+        const quantity = Number(line.quantity);
+        if (!Number.isSafeInteger(quantity) || quantity < 0) {
+            throw new Error(_t("Enter return quantities as whole numbers in the selected unit."));
+        }
+        if (!quantity) return 0;
+        const unit = this.returnUnit(line);
+        const pieces = quantity * (unit?.pieces_per_unit || 0);
+        const rounded = Math.round(pieces);
+        if (!unit || !Number.isFinite(pieces) || !Number.isSafeInteger(rounded)
+                || rounded <= 0 || Math.abs(pieces - rounded) > 1e-8) {
+            throw new Error(_t("The selected quantity must represent whole pieces."));
+        }
+        return rounded;
+    }
+
+    returnLine(row, previous = null) {
+        const line = {...row, units: row.units || [], unitId: row.default_unit_id || false, quantity: 0, unitMessage: ""};
+        if (previous && row.units?.some((unit) => unit.id === Number(previous.unitId))) {
+            line.unitId = previous.unitId;
+        }
+        if (previous?.pieces) {
+            const quantity = previous.pieces / (this.returnUnit(line)?.pieces_per_unit || 0);
+            if (Number.isSafeInteger(Math.round(quantity)) && Math.abs(quantity - Math.round(quantity)) <= 1e-8) {
+                line.quantity = Math.round(quantity);
+            } else {
+                line.unitMessage = _t("The quantity was cleared because it cannot be expressed as a whole number in the selected unit.");
+            }
+        }
+        return line;
+    }
+
+    changeReturnUnit(line, value) {
+        let pieces;
+        try {
+            pieces = this.returnPieces(line);
+        } catch {
+            pieces = null;
+        }
+        line.unitId = Number(value);
+        line.quantity = 0;
+        line.unitMessage = "";
+        const quantity = pieces / (this.returnUnit(line)?.pieces_per_unit || 0);
+        if (pieces !== null && Number.isSafeInteger(Math.round(quantity))
+                && Math.abs(quantity - Math.round(quantity)) <= 1e-8) {
+            line.quantity = Math.round(quantity);
+        } else {
+            line.unitMessage = _t("The quantity was cleared because it cannot be expressed as a whole number in the selected unit.");
+        }
+    }
+
     selectReturnReceipt(receipt) {
         return this.run(async () => {
             const {key, rows} = await this.call(TRANSFER, "return_receipt_lines", [this.s.storeId, receipt.id]);
             Object.assign(this.s.receiptReturn, {
-                receipt, lines: rows.map((line) => ({...line, pieces: 0})),
+                receipt, lines: rows.map((line) => this.returnLine(line)), attempt: null,
                 key, changed: false, submitted: false,
             });
         });
@@ -502,25 +568,33 @@ export class TransferWindow extends Component {
     submitReceiptReturn() {
         return this.run(async () => {
             const view = this.s.receiptReturn;
-            const lines = view.lines.map(({id, pieces}) => ({id, pieces: Number(pieces)}));
+            const lines = view.attempt?.lines || view.lines.map((line) => ({id: line.id, pieces: this.returnPieces(line)}));
             if (!lines.some((line) => line.pieces > 0)
                 || lines.some((line) => !Number.isInteger(line.pieces) || line.pieces < 0)) {
                 throw new Error(_t("Enter valid return quantities in whole pieces."));
             }
+            if (!view.attempt && lines.some((line) => line.pieces > view.lines.find((row) => row.id === line.id).maximum)) {
+                throw new Error(_t("Return quantity exceeds the available return limit."));
+            }
+            view.attempt ||= {storeId: this.s.storeId, receiptId: view.receipt.id, key: view.key,
+                lines: lines.filter((line) => line.pieces > 0)};
             view.submitted = true;
             let result;
             try {
                 result = await this.call(TRANSFER, "confirm_receipt_return", [
-                    this.s.storeId, view.receipt.id, view.key, lines.filter((line) => line.pieces > 0),
+                    view.attempt.storeId, view.attempt.receiptId, view.attempt.key, view.attempt.lines,
                 ]);
             } catch (error) {
                 // Odoo validation errors roll back the confirmation. A connection failure may follow a commit.
                 view.submitted = !error.data;
+                if (error.data) view.attempt = null;
                 throw error;
             }
             if (result.state === "changed") {
-                const quantities = new Map(lines.map((line) => [line.id, line.pieces]));
-                view.lines = result.rows.map((line) => ({...line, pieces: quantities.get(line.id) || 0}));
+                const previous = new Map(view.lines.map((line) => [line.id, {...line,
+                    pieces: lines.find((item) => item.id === line.id)?.pieces || 0}]));
+                view.lines = result.rows.map((line) => this.returnLine(line, previous.get(line.id)));
+                view.attempt = null;
                 view.changed = true;
                 view.submitted = false;
                 return;
