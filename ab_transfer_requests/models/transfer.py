@@ -110,7 +110,7 @@ class TransferRequestBranch(models.Model):
 
     @api.model
     def create_transfer_draft(self, store_id, to, lines, description='', transport='delivery',
-                              session_token=False, delivery_name='', request_key=False):
+                              session_token=False, delivery_name='', request_key=False, stock_move_reason=False):
         request = None
         if request_key:
             store, _employee = self._request_employee(store_id, session_token, 'allow_transfer_dispatch')
@@ -118,7 +118,8 @@ class TransferRequestBranch(models.Model):
             if to != request['requester']:
                 raise AccessError(_('The transfer destination must match the requester.'))
         result = super().create_transfer_draft(store_id, to, lines, description, transport,
-                                               session_token=session_token, delivery_name=delivery_name)
+                                               session_token=session_token, delivery_name=delivery_name,
+                                               stock_move_reason=stock_move_reason)
         if request:
             draft = self._transfer_doc(result['key'])
             self._check_requested_quantities(request, self._request_quantities([
