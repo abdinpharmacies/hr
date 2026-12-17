@@ -309,3 +309,9 @@ msgstr "إرسال الطلب إلى هذا الفرع"
 #: code:addons/ab_transfer_requests/static/src/requests.js:0
 msgid "Transfer request sent."
 msgstr "تم إرسال طلب التحويل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Request quantity (pieces)"
+msgstr "الكمية المطلوبة (بالقطع)"

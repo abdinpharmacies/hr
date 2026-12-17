@@ -12,21 +12,20 @@
     </t>
 
     <t t-name="ab_transfer_requests.StoreBalanceControls" t-inherit="ab_sales.StoreTotalsDialog" t-inherit-mode="extension">
-        <xpath expr="//thead/tr" position="inside">
-            <th t-if="props.productCode and props.posSession?.permissions.allow_transfer_request">Request</th>
-        </xpath>
-        <xpath expr="//tr[@t-foreach='rows']" position="inside">
-            <td t-if="props.productCode and props.posSession?.permissions.allow_transfer_request">
-                <t t-component="env.services.ab_transfer_requests.StockRequestRow" scope="props.posSession"
-                   row="r" code="props.productCode" name="state.report.product"/>
-            </td>
+        <xpath expr="//article[@t-foreach='rows']" position="inside">
+            <t t-if="props.productCode and props.posSession?.permissions.allow_transfer_request"
+               t-component="env.services.ab_transfer_requests.StockRequestRow" scope="props.posSession"
+               row="r" code="props.productCode" name="state.report.product"/>
         </xpath>
     </t>
 
     <t t-name="ab_transfer_requests.StockRequestRow">
-        <div t-if="state.eligible" class="d-flex align-items-center gap-2 o_ab_transfer_request_pieces">
-            <input type="number" class="form-control form-control-sm" min="1" step="1" placeholder="Pieces"
-                   aria-label="Requested pieces" t-model="state.pieces" t-att-disabled="!!cart.pending"/>
+        <div t-if="state.eligible" class="d-flex align-items-end gap-2 mt-2 pt-2 border-top">
+            <label class="flex-grow-1">
+                <span class="d-block small text-muted mb-1">Request quantity (pieces)</span>
+                <input type="number" class="form-control form-control-sm" min="1" step="1"
+                       t-model="state.pieces" t-att-disabled="!!cart.pending"/>
+            </label>
             <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="!canAdd" t-on-click="add">Add</button>
         </div>
     </t>
