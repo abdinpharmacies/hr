@@ -3,7 +3,7 @@
 import argparse
 import ast
 from collections import Counter, defaultdict
-from contextlib import closing
+from contextlib import closing, contextmanager
 import csv
 from decimal import Decimal, InvalidOperation
 import fcntl
@@ -16,6 +16,7 @@ from pathlib import Path
 import re
 import shlex
 import socket
+import stat
 import subprocess
 import tempfile
 
@@ -67,13 +68,17 @@ def decimal_setting(node):
 
 
 def settings():
-    text = (HERE / 'migrate_inventory.sh').read_text(encoding='utf-8')
-    begin, end = "<<'PY'\n", '\nPY'
-    if begin not in text or end not in text:
-        raise MigrationError('The legacy script does not contain the expected settings block.')
-    tree = ast.parse(text.split(begin, 1)[1].rsplit(end, 1)[0])
+    path = DATA_ROOT / 'bconnect.settings.py'
+    try:
+        info = path.lstat()
+        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.geteuid() or info.st_mode & 0o077:
+            raise MigrationError('BConnect settings must be a private regular file owned by the operator (mode 0600).')
+        tree = ast.parse(path.read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        raise MigrationError('Private BConnect settings are missing. See migrate_inventory_central.md.') from None
     allowed = {'MSSQL_DATABASE', 'MSSQL_USER', 'MSSQL_PASSWORD', 'MSSQL_TLS_HOSTNAME',
-               'PRICE_UNIT_FIELD', 'EXPIRY_DATE', 'TAX_NAMES_BY_AMOUNT', 'TAX_NAMES_BY_PRODUCT_AND_AMOUNT'}
+               'PRICE_UNIT_FIELD', 'EXPIRY_DATE', 'TAX_NAMES_BY_AMOUNT', 'TAX_NAMES_BY_PRODUCT_AND_AMOUNT',
+               'TRUST_BCONNECT_CERTIFICATE'}
     config = {node.targets[0].id: decimal_setting(node.value) for node in tree.body
               if isinstance(node, ast.Assign) and len(node.targets) == 1
               and isinstance(node.targets[0], ast.Name) and node.targets[0].id in allowed}
@@ -81,9 +86,11 @@ def settings():
         raise MigrationError('Expected the configured legacy SQL Server account for Genius.')
     password = config.get('MSSQL_PASSWORD', '')
     if not isinstance(password, str) or not password or password.startswith(('<', 'REPLACE_', 'YOUR_')):
-        raise MigrationError('BConnect password is not configured in the legacy script.')
+        raise MigrationError('BConnect password is not configured in the private settings.')
     if config.get('PRICE_UNIT_FIELD') != 'unit_l_id' or config.get('EXPIRY_DATE') is not False:
         raise MigrationError('This importer expects large-unit prices and no source expiry date.')
+    if type(config.get('TRUST_BCONNECT_CERTIFICATE', False)) is not bool:
+        raise MigrationError('TRUST_BCONNECT_CERTIFICATE must be True or False.')
     return config
 
 
@@ -111,7 +118,9 @@ def load_servers(path):
     return result
 
 
-def extract(server, config, trust_certificate):
+@contextmanager
+def source_cursor(server, config, trust_certificate, tables):
+    """Open the existing read-only BConnect account for explicit source tables."""
     import pyodbc
 
     options = {'SERVER': server['bconnect_branch_ip'], 'DATABASE': config['MSSQL_DATABASE'],
@@ -121,43 +130,43 @@ def extract(server, config, trust_certificate):
     dsn = ('DRIVER={ODBC Driver 18 for SQL Server};Encrypt=yes;TrustServerCertificate='
            + ('yes;' if trust_certificate else 'no;')
            + ';'.join(f'{key}={{{value.replace("}", "}}")}}}' for key, value in options.items()))
-    output = io.StringIO(newline='')
-    writer = csv.writer(output, lineterminator='\n')
-    writer.writerow(CSV_HEADER)
     try:
         with closing(pyodbc.connect(dsn, autocommit=True, timeout=15)) as connection, closing(connection.cursor()) as cur:
             connection.timeout = 120
-            cur.execute('SELECT DB_NAME()')
-            actual_db = cur.fetchone()[0]
+            cur.execute("SELECT DB_NAME(), HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL')")
+            actual_db, control = cur.fetchone()
             if actual_db.casefold() != config['MSSQL_DATABASE'].casefold():
                 raise MigrationError('BConnect returned a different database than configured.')
-            cur.execute('''SELECT HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL'),
-                           HAS_PERMS_BY_NAME(N'store', 'OBJECT', 'INSERT'),
-                           HAS_PERMS_BY_NAME(N'store', 'OBJECT', 'UPDATE'),
-                           HAS_PERMS_BY_NAME(N'store', 'OBJECT', 'DELETE'),
-                           HAS_PERMS_BY_NAME(N'item_catalog', 'OBJECT', 'INSERT'),
-                           HAS_PERMS_BY_NAME(N'item_catalog', 'OBJECT', 'UPDATE'),
-                           HAS_PERMS_BY_NAME(N'item_catalog', 'OBJECT', 'DELETE'),
-                           HAS_PERMS_BY_NAME(N'item_class_store', 'OBJECT', 'INSERT'),
-                           HAS_PERMS_BY_NAME(N'item_class_store', 'OBJECT', 'UPDATE'),
-                           HAS_PERMS_BY_NAME(N'item_class_store', 'OBJECT', 'DELETE')''')
-            if any(permission != 0 for permission in cur.fetchone()):
-                raise MigrationError('Could not verify that the BConnect login has no writes on the stock source tables.')
-            cur.execute('SELECT sto_id FROM store WHERE activated = 1 ORDER BY sto_id')
-            stores = [positive_int(row[0]) for row in cur.fetchall()]
-            if not stores or len(set(stores)) != len(stores):
-                raise MigrationError('Expected distinct active source stores.')
-            cur.execute(QUERY)
-            for index, row in enumerate(cur, 1):
-                writer.writerow((index, positive_int(row[0]), positive_int(row[1]), *row[2:]))
-            cur.execute('SELECT sto_id FROM store WHERE activated = 1 ORDER BY sto_id')
-            if stores != [positive_int(row[0]) for row in cur.fetchall()]:
-                raise MigrationError('The set of active stores changed during extraction.')
+            if control != 0:
+                raise MigrationError('Could not verify that the BConnect login has no database control permission.')
+            for table in tables:
+                cur.execute("""SELECT HAS_PERMS_BY_NAME(?, 'OBJECT', 'INSERT'),
+                                      HAS_PERMS_BY_NAME(?, 'OBJECT', 'UPDATE'),
+                                      HAS_PERMS_BY_NAME(?, 'OBJECT', 'DELETE')""", table, table, table)
+                if any(permission != 0 for permission in cur.fetchone()):
+                    raise MigrationError(f'Could not verify read-only access to the BConnect {table} table.')
+            yield cur
     except pyodbc.Error as exc:
         category = 'certificate validation' if 'certificate' in str(exc).lower() else 'connection/query'
         raise MigrationError(f'BConnect {category} failed (SQLSTATE {exc.args[0]}).') from None
-    return stores, output.getvalue().encode('utf-8')
 
+
+def extract(server, config, trust_certificate):
+    output = io.StringIO(newline='')
+    writer = csv.writer(output, lineterminator='\n')
+    writer.writerow(CSV_HEADER)
+    with source_cursor(server, config, trust_certificate, ('store', 'item_catalog', 'item_class_store')) as cur:
+        cur.execute('SELECT sto_id FROM store WHERE activated = 1 ORDER BY sto_id')
+        stores = [positive_int(row[0]) for row in cur.fetchall()]
+        if not stores or len(set(stores)) != len(stores):
+            raise MigrationError('Expected distinct active source stores.')
+        cur.execute(QUERY)
+        for index, row in enumerate(cur, 1):
+            writer.writerow((index, positive_int(row[0]), positive_int(row[1]), *row[2:]))
+        cur.execute('SELECT sto_id FROM store WHERE activated = 1 ORDER BY sto_id')
+        if stores != [positive_int(row[0]) for row in cur.fetchall()]:
+            raise MigrationError('The set of active stores changed during extraction.')
+    return stores, output.getvalue().encode('utf-8')
 
 def create_once(path, contents):
     """Publish a complete private file without replacing an existing one."""
@@ -303,6 +312,17 @@ def worker(server, role, request):
         result = subprocess.run(cmd, input=wire, capture_output=True, timeout=180, check=False)
     except subprocess.TimeoutExpired:
         raise MigrationError(f'{role} did not report a result. Check the same run before retrying.') from None
+    if role == 'branch' and result.returncode == 255:
+        diagnostic = result.stderr.decode('utf-8', errors='replace').lower()
+        reasons = {
+            'no route to host': 'no route to host',
+            'connection timed out': 'the SSH connection timed out',
+            'could not resolve hostname': 'the SSH hostname could not be resolved',
+            'host key verification failed': 'SSH host-key verification failed',
+            'permission denied': 'noninteractive SSH authentication failed',
+        }
+        reason = next((reason for fragment, reason in reasons.items() if fragment in diagnostic), 'SSH connection failed')
+        raise MigrationError(f'{server["ssh_alias"]}: {reason}; no SSH safeguards were disabled.')
     try:
         response = json.loads(result.stdout)
     except (UnicodeError, ValueError):
@@ -312,7 +332,7 @@ def worker(server, role, request):
     return response
 
 
-def main():
+def main(argv=None, *, configured_stores=False):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--servers', type=Path, default=HERE / 'servers.csv')
     parser.add_argument('--run-id', required=True)
@@ -322,7 +342,7 @@ def main():
     parser.add_argument('--apply', action='store_true', help='Commit a per-store transaction on each side after all preflights pass.')
     parser.add_argument('--stores-closed', action='store_true', help='Confirm stock writers are paused for the selected stores.')
     parser.add_argument('--trust-bconnect-certificate', action='store_true', help='Encrypt SQL Server traffic without authenticating its certificate.')
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if socket.gethostname().split('.')[0] != 'demo-erp':
         parser.error('Run only on the confirmed Central host (demo-erp).')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,63}', args.run_id):
@@ -356,7 +376,14 @@ def main():
             groups = snapshot(server, args.run_id, folder, config, args.trust_bconnect_certificate)
             if set(args.store) - groups.keys():
                 raise MigrationError(f'{alias}: selected E+ store is not in the saved active-store list.')
-            identity = None if args.extract_only else worker(server, 'branch', {'action': 'identify'})
+            identity = None
+            if not args.extract_only:
+                identity = worker(server, 'branch', {'action': 'pending_routes' if configured_stores else 'identify'})
+                if configured_stores:
+                    allowed = {route['store_serial'] for route in identity['stores']}
+                    groups = {serial: rows for serial, rows in groups.items() if serial in allowed}
+                    if not groups:
+                        raise MigrationError(f'{alias}: no BConnect active stores match the configured Branch stores.')
             for serial, rows in groups.items():
                 if args.store and serial not in args.store:
                     continue
@@ -457,6 +484,6 @@ if __name__ == '__main__':
     try:
         main()
     except (MigrationError, OSError, ValueError, TypeError, ArithmeticError, SyntaxError, ImportError) as exc:
-        # Do not show raw exceptions from parsing the credential-bearing script or config.
+        # Do not show raw exceptions from parsing the credential-bearing config.
         message = str(exc) if isinstance(exc, MigrationError) else type(exc).__name__
         raise SystemExit(f'Inventory migration stopped: {message}') from None

@@ -184,7 +184,7 @@ def product_mapping(cur, serials, branch):
             invalid_units += 1
             continue
         if not branch:
-            box_factors[category] = boxes[0] if boxes else large
+            box_factors[category] = decimal(boxes[0]) if boxes else decimal(large)
         mapped[serial] = (id_, code, category, uom, name, decimal(large), decimal(small), decimal(medium))
     problems = []
     if len(products) != len(serials):
@@ -359,10 +359,39 @@ def fractional_reports(cur):
     return True
 
 
+def pending_catalog(cur, req, branch):
+    """Compare the metadata Branch needs to import the batches on receipt."""
+    prepared, signature = prepare(cur, {'rows': req['rows'], 'prefix': ''}, branch)
+    tax_ids = sorted({tax for item in prepared.values() for tax in item['tax_ids']})
+    cur.execute('SELECT name, status FROM ab_taxes WHERE id = ANY(%s) ORDER BY name', (tax_ids,))
+    contract = {
+        'signature': signature,
+        'units': {str(item['product']): item['unit'] for item in prepared.values()},
+        'tax_statuses': [list(row) for row in cur.fetchall()],
+    }
+    if any(item['qty'] != item['qty'].to_integral_value() for item in prepared.values()) and not fractional_reports(cur):
+        raise CheckError('inventory reports still use integer quantities')
+    return prepared, contract
+
+
+def pending_routes(cur, serial):
+    cur.execute('''SELECT s.eplus_serial, s.id, s.code FROM ab_replica_db r
+                   JOIN ab_replica_db_store_rel relation ON relation.replica_db_id = r.id
+                   JOIN ab_store s ON s.id = relation.store_id
+                   WHERE r.db_serial = %s AND r.active AND s.active AND s.allow_sale
+                     AND s.eplus_serial > 0 ORDER BY s.eplus_serial''', (serial,))
+    rows = cur.fetchall()
+    if not rows or len({row[0] for row in rows}) != len(rows) or any(not row[2] for row in rows):
+        raise CheckError('expected distinct active E+ stores with a configured store code')
+    return {'serial': serial, 'stores': [dict(store_serial=legacy, store_id=id_, store_code=code)
+                                        for legacy, id_, code in rows]}
+
 def run(cur, req, options):
     branch = req['role'] == 'branch'
     action = req['action']
-    if req['role'] not in ('central', 'branch') or action not in ('identify', 'inspect', 'check', 'apply'):
+    if (req['role'] not in ('central', 'branch') or action not in (
+            'identify', 'inspect', 'check', 'apply', 'pending_routes', 'pending_catalog',
+    ) or (not branch and action in ('pending_routes', 'pending_catalog'))):
         raise CheckError('invalid worker request')
     cur.execute('SELECT current_database()')
     if cur.fetchone()[0] != req['database']:
@@ -372,8 +401,17 @@ def run(cur, req, options):
         serial = replica_serial(cur, options)
         if action == 'identify':
             return {'serial': serial}
+        if action == 'pending_routes':
+            return pending_routes(cur, serial)
         if serial != req['replica_serial']:
             raise CheckError('Branch replica identity changed since preflight')
+        if action == 'pending_catalog':
+            store, _epoch = resolve_store(cur, req, True, False)
+            cur.execute('SELECT code FROM ab_store WHERE id = %s', (store,))
+            if cur.fetchone()[0] != req['store_code']:
+                raise CheckError('Branch destination store code changed since preflight')
+            _prepared, contract = pending_catalog(cur, req, True)
+            return {'contract': contract}
     if not re.fullmatch(r'eplus-seed/[A-Za-z0-9][A-Za-z0-9.-]{0,63}/[a-f0-9]{16}/', req['prefix']):
         raise CheckError('invalid inventory reference prefix')
     store, epoch = resolve_store(cur, req, branch, action == 'apply')

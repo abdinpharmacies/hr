@@ -1,97 +1,84 @@
-# Central-first E+ inventory cutover
+# BConnect inventory migration
 
-Run on `vps-demo-erp19` (hostname `demo-erp`) from `/opt/odoo19/custom-addons`.
-The tool targets Central database `erp19`. It sends the SQL worker via SSH to
-Branch and runs it under `sudo -n -u odoo19`; there is no addon upgrade, service
-restart, or file installation on Branch. This is an offline stock seed, not a
-normal Opening Balance document or an ongoing synchronization job.
-
-## Branch registry and source
-
-Use the existing `z_tools/servers.csv`:
-
-```csv
-enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db
-0,192.0.2.10,proxmox-2,abdin_replica19
-```
-
-Use the Branch's BConnect IP separately from its Odoo SSH alias. Only enable
-verified destinations. Central must already trust the SSH host keys and reach
-the Branch with noninteractive SSH and the existing `sudo` access. The local
-Branch replica serial and allowed sales stores must match Central. No password
-belongs in `servers.csv` or any artifact. The importer reads the source login,
-password and tax mapping from literal settings in `migrate_inventory.sh`; it
-never runs that legacy Branch script or changes its contents. The legacy script
-contains credentials on Central: do not publish it with credentials in Git.
-
-SQL Server uses encryption and verifies the certificate by default. For an
-approved BConnect server without a verifiable certificate, explicitly pass
-`--trust-bconnect-certificate` on a trusted route. That preserves encryption but
-**does not authenticate the SQL Server**. SSH host verification stays enabled.
-
-## Extract and check before applying
+Run on `vps-demo-erp19` (hostname `demo-erp`) from the SSH checkout
+`/opt/odoo19/custom-addons`. Central Odoo database: `erp19`.
 
 ```bash
-/opt/odoo19/venv19/bin/python -B z_tools/migrate_inventory_central.py \
-  --run-id pilot-20261216 --branch proxmox-2 --extract-only --trust-bconnect-certificate
-
-/opt/odoo19/venv19/bin/python -B z_tools/migrate_inventory_central.py \
-  --run-id pilot-20261216 --branch proxmox-2
+cd /opt/odoo19/custom-addons/z_tools
+bash migrate_inventory.sh servers.csv
+bash migrate_inventory.sh servers.csv --migrate-stock
+bash migrate_inventory.sh servers.csv --migrate-transfer
 ```
 
-The first command saves an immutable source CSV and identity/checksum manifest
-under `/opt/odoo19/inventory-migration/<run-id>/` (private to the operator). It
-exports positive inventory from **all** active E+ stores. The second reuses that
-CSV without connecting to BConnect, verifies the two databases, and cannot write
-stock. An incomplete or mismatching snapshot stops the run without replacing
-it. Do not edit these artifacts or put them in Git. Use a new run ID for a new
-source snapshot only after verifying that no stock was committed for the prior
-snapshot. Existing data is never cleared by this tool.
+With no option, choose **Migrate Stock (item_class_store)** or **Migrate Pending
+Transfers (Store_Trans_h)**. Both modes use every enabled row in `servers.csv`;
+there is no pilot, Branch picker, or store picker.
 
-The Central and pilot Branch `ab_inventory.qty` fields support six decimal
-places. Quantities are physical pieces: `0.5` remains half a piece. A tax with
-no configured mapping uses the active **Exempt (0%)** definition on both
-systems; explicit mappings take precedence. Skip a source row on both systems
-if either side lacks an active product match. A conflicting replicated ID or
-ambiguous active product still blocks the store. The private selection CSV
-records skipped rows and tax fallbacks with their original E+ values.
+## Configuration
 
-For the Dec 16 pilot (`proxmox-2`, store 54), the immutable source CSV contained
-5,655 rows. The new preflight selected 5,644 rows, including 734 fractional
-quantities and 1,553 Exempt fallbacks, and reported 11 skipped rows. Central
-and the pilot Branch now have all nine balance and period report fields in
-six-decimal format; read-only checks verified that the fields preserve `0.5`.
-The importer raises a selling price below the mapped tax-inclusive cost to
-that cost plus `0.01`. It leaves prices at or above cost unchanged. The private
-`*.price-adjustments.csv` records the original price, mapped cost, and adjusted
-price. Central saves the adjusted price in the handoff for Branch; neither the
-original E+ snapshot nor its purchase price is changed. Pilot row 991 was the
-only adjustment. The pilot passed read-only preflight on both databases; no
-stock was written. The importer still blocks fractional writes on sites whose
-reports would truncate them.
+The existing CSV columns are `enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db`.
+Use the SQL Server IP separately from the Odoo SSH alias. Only enable verified
+Branch entries. The running Branch must report the same replica/store identities
+as Central. The script uses noninteractive SSH with host-key verification and
+the existing Odoo OS user; no files are installed on Branch.
 
-## Apply, verify, and resume
+Keep BConnect settings in the operator-owned mode-0600 file
+`/opt/odoo19/inventory-migration/bconnect.settings.py`. It contains literal
+`MSSQL_DATABASE`, `MSSQL_USER`, `MSSQL_PASSWORD`, `MSSQL_TLS_HOSTNAME`,
+`PRICE_UNIT_FIELD`, `EXPIRY_DATE`, and the existing `TAX_NAMES_BY_*` settings.
+Do not put credentials into `servers.csv`, a Git commit, or diagnostic output.
+The BConnect login must have no write permissions to the source tables.
 
-Keep stock writers paused for the selected stores on **both** systems, and make
-sure the snapshot is the intended opening balance. After preflight passes, an
-operator can apply explicitly:
+SQL Server certificate verification is on by default. Use a trusted
+certificate. For an explicitly approved legacy SQL Server on a trusted
+network only, the private settings can set `TRUST_BCONNECT_CERTIFICATE = True`.
+That keeps encryption but does not authenticate SQL Server. It does not change
+SSH verification.
 
-```bash
-/opt/odoo19/venv19/bin/python -B z_tools/migrate_inventory_central.py \
-  --run-id pilot-20261216 --branch proxmox-2 --store 54 --apply --stores-closed
-```
+## Stock (`item_class_store`)
 
-The tool validates product/store IDs and unit/tax equivalence. It writes a
-saved movement, source, and tax links in one transaction per store on Central.
-It then saves a committed handoff CSV and sends the mapped rows to Branch.
-Branch saves its own batch and movement; its source `res_id` points to the
-Central batch, while the movement points to its local source and is not queued
-back to Central. The tool does not create purchasing or accounting documents.
+This is the existing opening-stock cutover, with no manual destination or run-ID
+selection. The launcher asks the operator to type `PAUSED` after stopping stock
+writers on Central and all enabled Branches. It will not silently assert that
+writers are stopped or overwrite live balances. The automatic resume ID is
+stable for the same enabled server identities. Immutable source files and
+handoffs remain under `/opt/odoo19/inventory-migration/<run-id>/`.
 
-Check saved balances per batch, conversion to pieces, and POS availability
-before reopening each store. Recheck the same run while the stores are still
-closed to verify that it inserts nothing twice. If Central committed and
-Branch did not, use exactly the same run ID and selection again; deterministic
-movement references recover the committed Central IDs. If any saved row differs
-from the input, stop for investigation rather than supplying a new run ID.
-Confirm a full pilot before processing additional branches in small waves.
+All store, product, stock, tax, UoM, and synchronization preflights still apply.
+The worker writes the verified stock as `saved` on Central and applies the
+committed batch handoff to Branch. Check the same run after an interrupted
+delivery; do not generate a replacement snapshot to work around a mismatch.
+The low-level coordinator retains its explicit run-ID interface for recovery
+of earlier runs.
+
+## Pending transfers (`Store_Trans_h`)
+
+The script reads BConnect's `stnh_flag = 's'` transfers to activated stores
+assigned to the enabled Branches. It joins lines on the transfer ID and both
+store IDs, and rechecks the sent transfer snapshot immediately before staging.
+Run it at the BConnect cutover so staff do not receive the same goods in both
+systems. BConnect is never changed by this tool.
+
+Quantities remain positive physical pieces, including up to six decimal
+places. The script uses the unique destination `item_class_store` price and
+tax facts, or the sending store's if none exist at the destination. It applies
+the existing stock importer’s tax rules and below-cost price check. The source
+query does not carry batch expiry; new sources follow the existing no-expiry
+seed policy. Missing or ambiguous metadata blocks the transfer batch rather
+than silently omitting lines.
+
+The Central Odoo shell uses parameterized PostgreSQL inserts in one transaction.
+It creates one `ab_inventory_header` per destination/legacy transfer ID, and
+links new `ab_product_source`, tax relationships and positive `ab_inventory`
+lines in `pending_store`. It checks the deployed receipt engine before the
+commit. **It does not create a transfer document, debit the sender, or insert a
+pending copy or sellable stock on Branch.** A receiver confirms the stock from
+Branch Pending Stock. Central references use
+`bconnect-pending/<destination E+ store>/<stnh_id>`.
+
+Matching imports are skipped on reruns, including when the destination already
+received them. A conflicting or incomplete reference stops the transaction;
+do not delete an existing movement or change its reference to force a retry.
+The private `pending-transfer-*.json` report records the Central inventory
+header IDs, including the ones already present. No addon upgrade or service
+restart is needed to use either migration mode.
