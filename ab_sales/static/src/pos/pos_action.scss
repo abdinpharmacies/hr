@@ -533,6 +533,7 @@
 
 .o_ab_sales_pos_main {
   flex: 1;
+  min-width: 0;
   padding: 16px;
   display: flex;
   flex-direction: column;
@@ -1317,6 +1318,7 @@
 }
 
 .o_ab_sales_pos_window .ab_pos_keyboard_shortcuts {
+    margin-top: auto;
     display: flex;
     flex: 0 0 auto;
     flex-wrap: wrap;
