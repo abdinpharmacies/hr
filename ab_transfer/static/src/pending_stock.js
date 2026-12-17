@@ -93,7 +93,7 @@ class PendingStock extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.s = useState({stores: [], activeStore: 0, groups: [], busy: false, error: "",
-            confirmation: null, selected: null, release: null});
+            confirmation: null, selected: null, release: null, inventoryReceipt: null});
         onWillStart(() => this.run(async () => {
             this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
                 : await this.call("pending_stock_stores");
@@ -131,6 +131,7 @@ class PendingStock extends Component {
         this.s.confirmation = null;
         this.s.selected = null;
         this.s.release = null;
+        this.s.inventoryReceipt = null;
         const stores = this.s.stores.filter((store) => !this.s.activeStore || store.id === this.s.activeStore);
         const kinds = [];
         if (this.props.showInventory) {
@@ -184,6 +185,23 @@ class PendingStock extends Component {
         return this.run(async () => {
             await this.refresh();
             await this.props.onPosted?.();
+        });
+    }
+
+    receiveInventory(store, header) {
+        return this.run(async () => {
+            const {state} = await this.call("receive_standalone_pending_stock",
+                [store.id, header.header_id, header.revision]);
+            const message = {
+                saved: _t("Stock received."),
+                changed: _t("The receipt changed. Review the refreshed document."),
+                queued: _t("Receipt queued. Stock is not available until confirmed."),
+            }[state];
+            this.notification.add(message, {type: state === "saved" ? "success" : "warning"});
+            await this.refresh();
+            if (state === "saved") {
+                await this.props.onPosted?.();
+            }
         });
     }
 

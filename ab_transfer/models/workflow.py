@@ -9,6 +9,9 @@ from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from .inventory import RESERVATION_PREFIX, TRANSFER_ENGINE
 
 
+STANDALONE_RECEIPT_PREFIX = 'pending-receipt/'
+
+
 def _key(value):
     try:
         return str(UUID(value))
@@ -221,7 +224,12 @@ class BranchTransfer(models.Model):
         if kind == 'inventory' and not after and session_token is False:
             store, rights = self._transfer_scope(store_id)
             result = self._transfer_rpc('pending_store_inventory', store)
-            return dict(result, enabled=True, next=0, rights=rights)
+            rows = {row['header_id']: row for row in result['rows']}
+            for header in self._standalone_receipts(store):
+                queued = header.transfer_outbox['display']
+                row = rows.get(queued['header_id'])
+                rows[queued['header_id']] = dict(queued, lines=row['lines'] if row else [])
+            return dict(rows=list(rows.values()), enabled=True, next=0, rights=rights)
         if kind not in ('transfer', 'purchase') or (after != 0 and not _positive(after)):
             raise ValidationError(_('Invalid pending stock request.'))
         store, rights = self._transfer_scope(store_id, session_token)
@@ -248,6 +256,7 @@ class BranchTransfer(models.Model):
                     pass
             local = self._transfer_local('ab_inventory_header').search([
                 ('store_id', '=', store.id), ('transfer_queued', '=', True),
+                ('header_ref', 'not like', STANDALONE_RECEIPT_PREFIX + '%'),
             ], order='id', limit=100)
             queued = {row.transfer_key: row for row in local}
             result['rows'] = [r for r in result['rows'] if r['key'] not in queued]

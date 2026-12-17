@@ -28,7 +28,12 @@ purchase and transfer confirmations retain their workflow.
 The backend **Transfers → Pending Stock** also shows the Central Pending
 Store balance grouped by inventory header and batch for each authorized
 store. Movements without an inventory header are shown under
-**Uncategorized**. This table is read-only. In **Reservation Releases**,
+**Uncategorized**. An authorized receiver can **Receive** verified standalone
+stock from this table. Unverified or ambiguous rows stay read-only. If
+confirmation is interrupted, use **Retry Original Request**. Branch makes the
+stock sellable only after Central acknowledges the same receipt.
+
+In **Reservation Releases**,
 a receiver with access to the selected store may review the rows and choose
 **Receive**, without entering a count. This section is available in the
 backend and to POS employees whose PIN session grants transfer receive access.
