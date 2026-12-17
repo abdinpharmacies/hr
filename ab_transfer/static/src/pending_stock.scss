@@ -12,6 +12,78 @@
         min-height: 0;
         overflow: auto;
         overscroll-behavior: contain;
+        scrollbar-gutter: stable;
+    }
+
+    .o_ab_pending_summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: .75rem;
+        width: 100%;
+        padding: .75rem;
+        border: 0;
+        border-radius: inherit;
+        background: var(--bs-tertiary-bg, #f3f5f7);
+        color: inherit;
+        text-align: start;
+
+        &:hover, &[aria-expanded="true"] {
+            background: var(--bs-secondary-bg, #e5eaef);
+        }
+
+        &:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -3px;
+        }
+
+        &[aria-disabled="true"] { cursor: default; }
+    }
+
+    .o_ab_pending_identity {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: .1rem .75rem;
+        overflow-wrap: anywhere;
+    }
+
+    .o_ab_pending_count {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .o_ab_pending_lines {
+        border-top: 1px solid var(--border-color, #dce2e8);
+        overflow-x: auto;
+
+        &:focus-visible {
+            outline: 2px solid currentColor;
+            outline-offset: -2px;
+        }
+
+        table { min-width: 42rem; }
+    }
+
+    @media (min-width: 992px) {
+        .o_ab_pending_lines {
+            overflow: visible;
+
+            table {
+                min-width: 0;
+                table-layout: fixed;
+                overflow-wrap: anywhere;
+            }
+
+            thead th {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                background: var(--bs-tertiary-bg, #f3f5f7);
+            }
+
+            thead th:first-child { width: 21%; }
+        }
     }
 }
 

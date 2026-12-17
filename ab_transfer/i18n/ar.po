@@ -2140,3 +2140,9 @@ msgstr "اختر مندوب التوصيل أو فعّل خيار لا يوجد 
 #: code:addons/ab_transfer/models/workflow.py:0
 msgid "The selected delivery employee no longer exists."
 msgstr "الموظف المحدد لمندوب التوصيل لم يعد موجودًا."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Unknown Receipt Source"
+msgstr "مصدر الاستلام غير معروف"

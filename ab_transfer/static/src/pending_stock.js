@@ -1,16 +1,18 @@
 /** @odoo-module **/
 
-import {Component, onMounted, onWillDestroy, useState} from "@odoo/owl";
+import {Component, onMounted, onPatched, onWillDestroy, useState} from "@odoo/owl";
 import {InventoryPendingStock} from "@ab_inventory/pending_stock";
 import {Many2One} from "@web/views/fields/many2one/many2one";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
 import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
 import {deserializeDate, formatDate} from "@web/core/l10n/dates";
+import {formatInteger} from "@web/views/fields/formatters";
 import {_t} from "@web/core/l10n/translation";
 
 const model = "ab_transfer_header";
 const inbox = "ab_transfer_pending_receipt";
+let pendingPopupId = 0;
 
 export class PendingTransferReceipt extends Component {
     static template = "ab_transfer.TransferReceipt";
@@ -23,6 +25,7 @@ export class PendingTransferReceipt extends Component {
         storeId: Number,
         sessionToken: {type: String, optional: true},
         onPosted: Function,
+        onActivity: {type: Function, optional: true},
     };
 
     setup() {
@@ -30,6 +33,10 @@ export class PendingTransferReceipt extends Component {
         this.notification = useService("notification");
         this.deliverySelection = 0;
         this.s = useState({confirming: "", reason: "", busy: false, error: "", employee: null, employeeFloating: false, noRepresentative: false});
+        onWillDestroy(() => {
+            this.destroyed = true;
+            this.props.onActivity?.(false);
+        });
     }
 
     get deliveryMissing() {
@@ -77,6 +84,7 @@ export class PendingTransferReceipt extends Component {
         this.s.confirming = action;
         this.s.reason = "";
         this.s.error = "";
+        this.props.onActivity?.(Boolean(action));
     }
 
     async confirm() {
@@ -92,6 +100,7 @@ export class PendingTransferReceipt extends Component {
         const kwargs = sessionToken ? {session_token: sessionToken} : {};
         this.s.error = "";
         this.s.busy = true;
+        this.props.onActivity?.(true);
         try {
             const request = reject
                 ? this.orm.call(model, "reject_pending_transfer",
@@ -113,6 +122,9 @@ export class PendingTransferReceipt extends Component {
             this.s.error = error.data?.message || error.message || _t("Could not load pending stock.");
         } finally {
             this.s.busy = false;
+            if (!this.destroyed) {
+                this.props.onActivity?.(Boolean(this.s.confirming));
+            }
         }
     }
 }
@@ -266,6 +278,55 @@ class PendingStock extends InventoryPendingStock {
     }
 }
 
+class PopupPendingStock extends PendingStock {
+    static template = "ab_transfer.PopupPendingStock";
+
+    setup() {
+        super.setup();
+        this.popupId = ++pendingPopupId;
+        this.s.openCard = null;
+        this.activeTransfers = useState(new Set());
+        onPatched(() => {
+            if (this.toggledSummary?.isConnected) {
+                this.toggledSummary.scrollIntoView({block: "nearest", inline: "nearest"});
+            }
+            this.toggledSummary = null;
+        });
+    }
+
+    get cardLocked() {
+        return Boolean(this.s.busy || this.s.inventoryReceipt || this.s.confirmation ||
+            this.s.release || this.activeTransfers.size);
+    }
+
+    cardId(group, card) {
+        return `ab-pending-${this.popupId}-${group.store.id}-${encodeURIComponent(card.key)}`;
+    }
+
+    cardSources(card) {
+        return [...new Set(card.details.map((detail) => detail.supplier || detail.from).filter(Boolean))].join(" · ");
+    }
+
+    lineCount(card) {
+        return formatInteger(card.lines.length);
+    }
+
+    toggleCard(id, event) {
+        if (!this.cardLocked) {
+            this.toggledSummary = event.currentTarget;
+            this.s.openCard = this.s.openCard === id ? null : id;
+        }
+    }
+
+    trackTransferActivity(key, active) {
+        if (active) {
+            this.activeTransfers.add(key);
+        } else {
+            this.activeTransfers.delete(key);
+        }
+    }
+}
+
 class PendingStockAction extends Component {
     static template = "ab_transfer.PendingStockAction";
     static components = {PendingStock};
@@ -274,7 +335,7 @@ class PendingStockAction extends Component {
 
 class PendingStockDialog extends Component {
     static template = "ab_transfer.PendingStockDialog";
-    static components = {Dialog, PendingStock};
+    static components = {Dialog, PopupPendingStock};
     static props = {
         close: Function, storeId: Number, sessionToken: String, onPosted: Function,
         showPurchases: Boolean, showTransfers: Boolean,

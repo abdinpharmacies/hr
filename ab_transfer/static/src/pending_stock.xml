@@ -10,9 +10,9 @@
     <t t-name="ab_transfer.PendingStockDialog">
         <Dialog title="title" size="'xl'" contentClass="'o_ab_transfer_pending_dialog'"
                 bodyClass="'o_ab_transfer_pending_body'">
-            <PendingStock storeId="props.storeId" sessionToken="props.sessionToken" onPosted="props.onPosted"
-                          showPurchases="props.showPurchases" showTransfers="props.showTransfers"
-                          showReservations="props.showTransfers" showInventory="props.showTransfers"/>
+            <PopupPendingStock storeId="props.storeId" sessionToken="props.sessionToken" onPosted="props.onPosted"
+                               showPurchases="props.showPurchases" showTransfers="props.showTransfers"
+                               showReservations="props.showTransfers" showInventory="props.showTransfers"/>
             <t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
         </Dialog>
     </t>
@@ -96,6 +96,46 @@
                     t-on-click="() => this.more(group, 'purchase')">More Purchase Receipts</button>
             <button t-if="group.pages.transfer?.next" type="button" class="btn btn-link" t-att-disabled="s.busy"
                     t-on-click="() => this.more(group, 'transfer')">More Transfers</button>
+        </xpath>
+    </t>
+
+    <t t-name="ab_transfer.PopupPendingStock" t-inherit="ab_transfer.PendingStock" t-inherit-mode="primary">
+        <xpath expr="//article[@t-as='card']" position="attributes">
+            <attribute name="class" add="o_ab_pending_card" separator=" "/>
+        </xpath>
+        <xpath expr="//article[@t-as='card']/div[@class='table-responsive']" position="attributes">
+            <attribute name="class" add="o_ab_pending_lines" separator=" "/>
+            <attribute name="tabindex">0</attribute>
+        </xpath>
+        <xpath expr="//t[@t-as='operation']/div/small/t[@t-if='operation.batch']" position="after">
+            <t t-elif="operation.document || operation.reference"> · <t t-esc="operation.document || operation.reference"/></t>
+        </xpath>
+        <xpath expr="//PendingTransferReceipt[@actionsOnly]" position="attributes">
+            <attribute name="onActivity">active => this.trackTransferActivity(operation.key, active)</attribute>
+        </xpath>
+        <xpath expr="//article[@t-as='card']" position="inside">
+            <t t-set="panelId" t-value="this.cardId(group, card)"/>
+            <t t-set="isOpen" t-value="s.openCard === panelId"/>
+            <button type="button" class="o_ab_pending_summary" t-on-click="ev => this.toggleCard(panelId, ev)"
+                    t-att-aria-expanded="isOpen ? 'true' : 'false'" t-att-aria-controls="panelId"
+                    t-att-aria-disabled="cardLocked ? 'true' : undefined">
+                <span class="o_ab_pending_identity">
+                    <strong t-if="card.kinds.length" t-esc="this.cardTitle(card)"/>
+                    <strong t-else="">Unknown Receipt Source</strong>
+                    <bdi class="text-muted" t-esc="card.reference || card.details[0]?.document"/>
+                    <bdi class="text-muted" t-esc="this.cardSources(card)"/>
+                </span>
+                <span class="o_ab_pending_count">Lines <bdi class="fw-semibold" t-esc="this.lineCount(card)"/></span>
+                <i t-att-class="isOpen ? 'fa fa-chevron-up' : 'fa fa-chevron-down'" aria-hidden="true"/>
+            </button>
+            <div t-att-id="panelId" t-att-hidden="!isOpen">
+                <t t-if="isOpen"/>
+            </div>
+        </xpath>
+        <xpath expr="//div[@t-att-id='panelId']/t" position="inside">
+            <xpath expr="//article[@t-as='card']/header" position="move"/>
+            <xpath expr="//article[@t-as='card']/t[@t-as='operation']" position="move"/>
+            <xpath expr="//article[@t-as='card']/div[contains(@class, 'o_ab_pending_lines')]" position="move"/>
         </xpath>
     </t>
 
