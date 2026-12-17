@@ -15,12 +15,6 @@
                     t-on-click="() => s.inventoryReceipt = receiptKey">Receive</button>
         </t>
     </t>
-    <t t-name="ab_inventory.PendingStockReference">
-        <t t-if="header.reference" t-esc="header.reference"/>
-        <t t-elif="header.header_id">Unknown Receipt Source <small t-esc="'#' + header.header_id"/></t>
-        <t t-else="">Uncategorized</t>
-        <small t-if="header.revision" class="d-block text-muted">Standalone Receipt</small>
-    </t>
     <t t-name="ab_inventory.PendingStock">
         <section t-att-class="props.storeId ? '' : 'container-fluid p-3'">
             <div class="d-flex align-items-center gap-2 mb-3">
@@ -39,52 +33,77 @@
             <section t-foreach="s.groups" t-as="group" t-key="group.store.id"
                      t-att-class="props.storeId ? '' : 'border rounded p-3 mb-3'">
                 <h4 t-if="group.store.name" t-esc="group.store.name"/>
-                <t t-set="inventory" t-value="group.pages.inventory"/>
-                <section t-if="inventory?.enabled || inventory?.error" class="mb-3">
-                    <h5>Pending Stock by Inventory Header</h5>
-                    <div t-if="inventory.error" class="alert alert-warning" role="alert" t-esc="inventory.error"/>
-                    <p t-elif="!inventory.rows.length">No pending store balances.</p>
-                    <div t-else="" class="table-responsive">
-                        <table class="table table-sm align-middle">
+                <div t-foreach="this.pageErrors(group)" t-as="error" t-key="error" class="alert alert-warning"
+                     role="alert" t-esc="error"/>
+                <t t-set="cards" t-value="this.cards(group)"/>
+                <p t-if="!cards.length and !this.pageErrors(group).length">No pending store balances.</p>
+                <article t-foreach="cards" t-as="card" t-key="card.key" class="border rounded mb-3"
+                         t-att-class="{'border-primary': this.isHighlighted(group, card)}">
+                    <header class="px-3 py-2 bg-body-tertiary d-flex flex-wrap align-items-center gap-2">
+                        <strong t-if="card.kinds.length" t-esc="this.cardTitle(card)"/>
+                        <strong t-else="">Unknown Receipt Source</strong>
+                        <small t-if="card.reference" class="text-muted text-break" t-esc="card.reference"/>
+                        <div t-foreach="card.details" t-as="detail" t-key="detail.kind + ':' + detail.key"
+                             class="d-flex flex-wrap gap-2">
+                            <strong t-if="detail.document and detail.document !== card.reference" t-esc="detail.document"/>
+                            <small t-if="detail.from"><span class="text-muted">From Store:</span> <t t-esc="detail.from"/></small>
+                            <small t-if="detail.supplier"><span class="text-muted">Supplier:</span> <t t-esc="detail.supplier"/></small>
+                            <small t-if="detail.date"><span class="text-muted">Date:</span> <t t-esc="date(detail.date)"/></small>
+                        </div>
+                    </header>
+                    <div t-if="card.lines.length" class="table-responsive">
+                        <table class="table table-sm table-striped align-middle mb-0">
                             <thead>
                                 <tr>
-                                    <th>Inventory Header</th><th>Batch</th><th>Product</th><th>Expiry</th>
-                                    <th class="text-end">Pieces</th><th class="text-end">Quantity</th>
-                                    <th>Unit</th><th t-if="inventory.rights.receive"/>
+                                    <th scope="col">Product</th><th scope="col">Batch</th><th scope="col">Expiry</th>
+                                    <th scope="col" class="text-end">Pieces</th><th scope="col" class="text-end">Quantity</th>
+                                    <th scope="col">Unit</th>
+                                    <th scope="col" class="text-end">Price (Largest UoM)</th>
+                                    <th scope="col" class="text-end">Price (Smallest UoM)</th>
                                 </tr>
                             </thead>
-                            <tbody t-foreach="inventory.rows" t-as="header"
-                                   t-key="(header.header_id || 0) + ':' + !!header.revision">
-                                <tr t-foreach="header.lines" t-as="line" t-key="line.batch_id || 0">
-                                    <th t-if="line_first" scope="rowgroup" t-att-rowspan="header.lines.length">
-                                        <t t-call="ab_inventory.PendingStockReference"/>
+                            <tbody>
+                                <tr t-foreach="card.lines" t-as="line" t-key="line.key">
+                                    <th scope="row">
+                                        <bdi t-esc="line.product || '—'"/>
+                                        <small t-if="line.product_code" class="d-block text-muted fw-normal" t-esc="line.product_code"/>
+                                        <small t-if="card.mixed and line.kind" class="d-block text-muted fw-normal"
+                                               t-esc="this.kindTitle(line.kind)"/>
                                     </th>
                                     <td t-esc="line.batch_id || '—'"/>
-                                    <td>
-                                        <bdi t-esc="line.product || '—'"/>
-                                        <small t-if="line.product_code" class="d-block text-muted" t-esc="line.product_code"/>
-                                    </td>
                                     <td t-esc="date(line.expiry)"/>
-                                    <td class="text-end" t-esc="line.pieces"/>
+                                    <td class="text-end">
+                                        <t t-esc="line.pieces"/>
+                                        <small t-if="line.rejected" class="d-block text-warning">
+                                            Discrepancy: <t t-esc="line.rejected"/>
+                                        </small>
+                                    </td>
                                     <td class="text-end" t-esc="line.quantity ?? '—'"/>
                                     <td t-esc="line.unit || '—'"/>
-                                    <td t-if="line_first &amp;&amp; inventory.rights.receive"
-                                        t-att-rowspan="header.lines.length" class="text-end">
-                                        <t t-call="ab_inventory.PendingStockReceiptButton"/>
-                                    </td>
-                                </tr>
-                                <tr t-if="!header.lines.length">
-                                    <th scope="row"><t t-call="ab_inventory.PendingStockReference"/></th>
-                                    <td colspan="6"/>
-                                    <td t-if="inventory.rights.receive" class="text-end">
-                                        <t t-call="ab_inventory.PendingStockReceiptButton"/>
+                                    <td t-foreach="['large', 'small']" t-as="size" t-key="size" class="text-end">
+                                        <t t-esc="this.price(line, size)"/>
+                                        <small t-if="line.prices?.[size]?.unit" class="d-block text-muted"
+                                               t-esc="line.prices[size].unit"/>
                                     </td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                </section>
-                <t t-slot="receipt_sections"/>
+                    <t t-foreach="card.receipts" t-as="operation" t-key="operation.kind + ':' + operation.key">
+                        <div t-if="operation.allowed" class="px-3 py-2 border-top">
+                            <small t-if="card.mixed" class="text-muted">
+                                <t t-esc="this.kindTitle(operation.kind)"/>
+                                <t t-if="operation.batch"> · <t t-esc="operation.batch"/></t>
+                            </small>
+                            <t t-if="operation.kind === 'standalone'">
+                                <t t-set="header" t-value="operation.row"/>
+                                <t t-call="ab_inventory.PendingStockReceiptButton"/>
+                            </t>
+                            <t t-slot="document_actions"/>
+                        </div>
+                    </t>
+                </article>
+                <t t-slot="receipt_navigation"/>
             </section>
         </section>
     </t>

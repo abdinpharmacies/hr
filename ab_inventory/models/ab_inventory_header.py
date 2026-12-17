@@ -1,3 +1,5 @@
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
@@ -124,3 +126,15 @@ class AbInventoryHeader(models.Model):
         for row in rows.values():
             row['lines'].sort(key=lambda line: line['batch_id'] or 0)
         return sorted(rows.values(), key=lambda row: (not row['header_id'], row['header_id']))
+
+    @api.model
+    def _pending_unit_prices(self, product, reference_price, currency):
+        """Selling quotes in the product's largest and smallest units."""
+        if not product or type(reference_price) not in (int, float) or not isfinite(reference_price) or reference_price < 0:
+            return {}
+        units = {'large': product.unit_l_id, 'small': product.unit_s_id}
+        return {
+            key: dict(unit=unit.display_name, amount=currency.round(reference_price * unit.factor))
+            for key, unit in units.items()
+            if unit and unit.category_id == product.uom_category_id and unit.factor > 0
+        }

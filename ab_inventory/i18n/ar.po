@@ -337,6 +337,7 @@ msgid "Saved"
 msgstr "محفوظ"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__store_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_balance_report__store_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_header__store_id
@@ -387,6 +388,7 @@ msgid "Price"
 msgstr "السعر"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__product_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__product_id
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
@@ -400,6 +402,7 @@ msgid "Qty"
 msgstr "الكمية"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__qty_in_source_unit
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Quantity"
@@ -427,31 +430,37 @@ msgid "User"
 msgstr "المستخدم"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "All authorized stores"
 msgstr "جميع المخازن المصرح بها"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Back"
 msgstr "رجوع"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Batch"
 msgstr "الدفعة"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Confirm Receipt"
 msgstr "تأكيد الاستلام"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Could not load pending stock."
 msgstr "تعذّر تحميل المخزون المعلّق."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Expiry"
 msgstr "تاريخ الصلاحية"
@@ -462,21 +471,25 @@ msgid "Inventory Header"
 msgstr "مستند المخزون"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "No authorized stores are available."
 msgstr "لا توجد مخازن مصرح بها."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "No pending store balances."
 msgstr "لا توجد أرصدة معلّقة بالمخزن."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Pending Stock"
 msgstr "المخزون المعلّق"
@@ -487,41 +500,50 @@ msgid "Pending Stock by Inventory Header"
 msgstr "المخزون المعلّق حسب مستند المخزون"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Pieces"
 msgstr "القطع"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Receipt queued. Stock is not available until confirmed."
 msgstr "طلب الاستلام في قائمة الانتظار. لن يتاح المخزون حتى تأكيده."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Receive"
 msgstr "استلام"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Retry Original Request"
 msgstr "إعادة محاولة الطلب الأصلي"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
+#: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Standalone Receipt"
 msgstr "استلام مستقل"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Stock received."
 msgstr "تم استلام المخزون."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "The receipt changed. Review the refreshed document."
 msgstr "تغيّر الإيصال. راجع المستند المحدّث."
@@ -537,11 +559,67 @@ msgid "Uncategorized"
 msgstr "غير مصنّف"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Unit"
 msgstr "الوحدة"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Unknown Receipt Source"
 msgstr "مصدر الاستلام غير معروف"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "Date:"
+msgstr "التاريخ:"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "Discrepancy:"
+msgstr "فرق:"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "From Store:"
+msgstr "من المخزن:"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "Price (Largest UoM)"
+msgstr "سعر أكبر وحدة قياس"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "Price (Smallest UoM)"
+msgstr "سعر أصغر وحدة قياس"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.js:0
+msgid "Purchase"
+msgstr "شراء"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.js:0
+msgid "Reservation Release"
+msgstr "تحرير الحجز"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.xml:0
+msgid "Supplier:"
+msgstr "المورد:"
+
+#. module: ab_inventory
+#. odoo-javascript
+#: code:addons/ab_inventory/static/src/pending_stock.js:0
+msgid "Transfer"
+msgstr "تحويل"

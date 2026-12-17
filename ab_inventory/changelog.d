@@ -1,8 +1,22 @@
 Current changes before commit:
 
-- Define the existing inventory header destination in Inventory without changing stored values.
-- Share the Pending Stock view and group current ledger balances by inventory header and batch.
-- Translate the shared screen in both Arabic languages.
+- List pending stock once per inventory header with a single line table and receipt metadata.
+- Show the selling price in the largest and smallest units when a verified quote is available.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/ab_inventory_header.py
+- ab_inventory/static/src/pending_stock.js
+- ab_inventory/static/src/pending_stock.xml
+- ab_inventory/static/src/pending_stock_cards.js
+
+20f40244 | emadco88 | 2026-12-17 | ab_inventory: Share Pending Stock across the backend and POS
+
+- Shared Pending Stock across the backend and POS.
 
 Files changed:
 

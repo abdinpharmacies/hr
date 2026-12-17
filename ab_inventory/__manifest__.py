@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.1.3',
+    'version': '19.0.1.1.4',
     'name': 'Abdin Inventory',
     'application': True,
     'license': 'LGPL-3',
@@ -7,6 +7,7 @@
     'category': 'AbdinSupplyChain',
     'assets': {
         'web.assets_backend': [
+            'ab_inventory/static/src/pending_stock_cards.js',
             'ab_inventory/static/src/pending_stock.js',
             'ab_inventory/static/src/pending_stock.xml',
         ],

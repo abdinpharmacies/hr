@@ -4,6 +4,8 @@ import {Component, onWillStart, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
 import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {_t} from "@web/core/l10n/translation";
+import {formatCurrency} from "@web/core/currency";
+import {pendingStockCards} from "./pending_stock_cards";
 
 export class InventoryPendingStock extends Component {
     static template = "ab_inventory.PendingStock";
@@ -78,6 +80,46 @@ export class InventoryPendingStock extends Component {
             this.s.activeStore = Number(event.target.value);
             await this.refresh();
         });
+    }
+
+    kindTitle(kind) {
+        return {
+            purchase: _t("Purchase"),
+            transfer: _t("Transfer"),
+            reservation: _t("Reservation Release"),
+            standalone: _t("Standalone Receipt"),
+        }[kind];
+    }
+
+    cardTitle(card) {
+        return card.kinds.map((kind) => this.kindTitle(kind)).join(" / ");
+    }
+
+    pageErrors(group) {
+        return [...new Set(Object.values(group.pages).map((page) => page.error).filter(Boolean))];
+    }
+
+    isHighlighted() {
+        return false;
+    }
+
+    workflowReceipts() {
+        return [];
+    }
+
+    cards(group) {
+        const {inventory} = group.pages;
+        const rows = inventory?.rows || [];
+        const standalone = rows.filter((row) => row.revision).map((row) => ({
+            key: row.header_id, kind: "standalone", headerId: row.header_id, reference: row.reference,
+            references: [], lines: row.lines, row, allowed: !!inventory.rights.receive,
+        }));
+        return pendingStockCards(rows.filter((row) => !row.revision), [...standalone, ...this.workflowReceipts(group)]);
+    }
+
+    price(line, size) {
+        const price = line.prices?.[size];
+        return price ? formatCurrency(price.amount, line.currency_id) : "—";
     }
 
     receiveInventory(store, header) {
