@@ -208,7 +208,7 @@
                                         t-att-disabled="s.busy || view.submitted || !line.units.length"
                                         t-on-change="(event) => this.changeReturnUnit(line, event.target.value)">
                                     <option t-foreach="line.units" t-as="unit" t-key="unit.id"
-                                            t-att-value="unit.id" t-att-selected="unit.id === Number(line.unitId)" t-esc="unit.name"/>
+                                            t-att-value="unit.id" t-att-selected="unit.id === returnUnit(line)?.id" t-esc="unit.name"/>
                                 </select>
                                 <small t-if="!line.units.length" class="text-danger">Check product units and recorded batch conversion before returning this line.</small>
                                 <small t-if="line.unitMessage" class="text-warning" t-esc="line.unitMessage"/>
@@ -403,12 +403,31 @@
                                     </select>
                                 </td>
                                 <td>
-                                    <input class="form-control form-control-sm ab_transfer_quantity" type="number" step="1"
+                                    <input t-if="draft.mode === 'reservation'" class="form-control form-control-sm ab_transfer_quantity"
+                                           type="number" min="0" step="1" aria-label="Return Quantity"
+                                           t-att-max="returnMaximum(line)" t-model="line.quantity"
+                                           t-att-disabled="s.busy || draft.reservationAttempt || !line.units.length"/>
+                                    <input t-else="" class="form-control form-control-sm ab_transfer_quantity" type="number" step="1"
                                            t-att-min="line.receiptLine ? 0 : 1" aria-label="Pieces" t-att-max="line.available" t-model="line.pieces"
                                            t-att-disabled="s.busy || draft.reservationAttempt"/>
                                 </td>
-                                <td t-esc="line.available"/><td t-esc="line.expiry || '—'"/><td>Pieces</td>
-                                <td t-esc="money(line.price)"/><td t-if="s.showCost" t-esc="line.cost == null ? '—' : money(line.cost)"/>
+                                <td t-esc="draft.mode === 'reservation' ? returnBalance(line, 'available') : line.available"/>
+                                <td t-esc="line.expiry || '—'"/>
+                                <td>
+                                    <t t-if="draft.mode === 'reservation'">
+                                        <select class="form-select form-select-sm" aria-label="Return Unit"
+                                                t-att-disabled="s.busy || draft.reservationAttempt || !line.units.length"
+                                                t-on-change="(event) => this.changeReturnUnit(line, event.target.value)">
+                                            <option t-foreach="line.units" t-as="unit" t-key="unit.id" t-att-value="unit.id"
+                                                    t-att-selected="unit.id === returnUnit(line)?.id" t-esc="unit.name"/>
+                                        </select>
+                                        <small t-if="!line.units.length" class="text-danger">Check product units and recorded batch conversion before returning this line.</small>
+                                        <small t-if="line.unitMessage" class="text-warning" t-esc="line.unitMessage"/>
+                                    </t>
+                                    <t t-else="">Pieces</t>
+                                </td>
+                                <td t-esc="money(line.price * (draft.mode === 'reservation' ? (returnUnit(line)?.pieces_per_unit || 0) : 1))"/>
+                                <td t-if="s.showCost" t-esc="line.cost == null ? '—' : money(line.cost * (draft.mode === 'reservation' ? (returnUnit(line)?.pieces_per_unit || 0) : 1))"/>
                                 <td>
                                     <button type="button" class="btn btn-outline-danger btn-sm" title="Remove" aria-label="Remove"
                                             t-att-disabled="s.busy || draft.reservationAttempt"

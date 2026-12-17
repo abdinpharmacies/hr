@@ -390,6 +390,7 @@ export class TransferWindow extends Component {
                     if (!used.has(line.batch)) {
                         used.add(line.batch);
                         draft.lines.push({
+                            ...this.returnLine({...line, maximum: Math.min(line.maximum, line.available)}),
                             uid: (this.lineSerial = (this.lineSerial || 0) + 1),
                             product: {product: line.product, batches: []},
                             batch: line.batch, available: line.available, expiry: line.expiry,
@@ -423,16 +424,17 @@ export class TransferWindow extends Component {
             if (draft.mode !== "reservation" || !this.s.reservationAvailable) {
                 return;
             }
-            const lines = draft.lines.filter((line) => !(line.receiptLine && Number(line.pieces) === 0))
-                .map((line) => ({batch: line.batch, pieces: Number(line.pieces),
-                    receipt: line.receiptId || false, move: line.receiptLine || false, available: line.available}));
-            if (!lines.length || lines.some(({pieces, available}) => !Number.isInteger(pieces)
-                    || pieces < 1 || pieces > available)) {
-                throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
+            if (!draft.reservationAttempt) {
+                const lines = draft.lines.map((line) => ({batch: line.batch, pieces: this.returnPieces(line),
+                    receipt: line.receiptId || false, move: line.receiptLine || false, available: line.available}))
+                    .filter((line) => line.pieces !== 0);
+                if (!lines.length || lines.some(({pieces, available}) => pieces > available)) {
+                    throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
+                }
+                draft.reservationAttempt = {key: window.crypto.randomUUID(),
+                    lines: lines.map(({batch, pieces, receipt, move}) => ({batch, pieces, receipt, move})),
+                    description: draft.description};
             }
-            draft.reservationAttempt ||= {key: window.crypto.randomUUID(),
-                lines: lines.map(({batch, pieces, receipt, move}) => ({batch, pieces, receipt, move})),
-                description: draft.description};
             const {key, lines: original, description} = draft.reservationAttempt;
             let result;
             try {
@@ -686,7 +688,8 @@ export class TransferWindow extends Component {
     addProduct(product) {
         const item = this.batchesFor(product)[0];
         if (item && !this.s.busy && !this.s.draft.reservationAttempt) {
-            this.s.draft.lines.push({uid: (this.lineSerial = (this.lineSerial || 0) + 1), product,
+            this.s.draft.lines.push({...this.returnLine({...item, maximum: item.pieces}),
+                uid: (this.lineSerial = (this.lineSerial || 0) + 1), product,
                 batch: item.batch, available: item.pieces, expiry: item.expiry, price: item.price,
                 cost: item.cost, pieces: 1});
             this.s.error = "";
@@ -696,15 +699,19 @@ export class TransferWindow extends Component {
     changeBatch(line, value) {
         const batch = this.batchesFor(line.product, line).find((item) => item.batch === Number(value));
         if (batch) {
-            Object.assign(line, {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
-                price: batch.price, cost: batch.cost});
-            line.pieces = Math.min(Number(line.pieces) || 1, batch.pieces);
+            const pieces = Number(line.pieces) || 1;
+            Object.assign(line, this.returnLine({...batch, maximum: batch.pieces}),
+                {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
+                    price: batch.price, cost: batch.cost});
+            line.pieces = Math.min(pieces, batch.pieces);
         }
     }
 
     get totals() {
         return this.s.draft.lines.reduce((totals, line) => {
-            const pieces = Number(line.pieces) || 0;
+            const pieces = this.s.draft.mode === "reservation"
+                ? (Number(line.quantity) || 0) * (this.returnUnit(line)?.pieces_per_unit || 0)
+                : Number(line.pieces) || 0;
             totals.pieces += pieces;
             totals.sale += pieces * line.price;
             totals.cost += pieces * (line.cost || 0);

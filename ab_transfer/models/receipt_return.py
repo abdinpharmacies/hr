@@ -150,12 +150,16 @@ class ReceiptReturn(models.Model):
 
     @api.model
     def _return_units(self, move):
-        source = move.source_id.sudo()
+        return self._return_source_units(move.source_id)
+
+    @api.model
+    def _return_source_units(self, source):
+        source = source.sudo()
         reference = source.sales_reference_per_piece
         if (not isfinite(reference) or reference <= 0
-                or source.uom_id.category_id != move.product_id.uom_category_id):
+                or source.uom_id.category_id != source.product_id.uom_category_id):
             return dict(units=[], default_unit_id=False)
-        units = move.product_id.uom_ids.filtered(
+        units = source.product_id.uom_ids.filtered(
             lambda unit: unit.active and isfinite(unit.factor) and unit.factor > 0
             and isfinite(unit.factor / reference) and unit.factor / reference > 0
         ).sorted('factor', reverse=True)

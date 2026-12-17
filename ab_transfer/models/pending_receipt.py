@@ -129,10 +129,11 @@ class PendingReceipt(models.AbstractModel):
             domain &= fields.Domain('code', 'ilike', query) | fields.Domain('name', 'ilike', query)
         products = self.env['ab_product'].search(domain, limit=24)
         available = self.env['ab_sales_inventory']._sales_local_batches(store, products)
+        sources = self.env['ab_product_source'].sudo().search(fields.Domain(
+            'res_id', 'in', [row['source'] for row in available]))
+        source_by_ref = {source.res_id: source for source in sources}
         cost_by_batch = {}
         if available and self._desk_show_cost(session_token):
-            sources = self.env['ab_product_source'].sudo().search(fields.Domain(
-                'res_id', 'in', [row['source'] for row in available]))
             cost_by_batch = {source.res_id: (
                 source.unit_cost * source.sales_reference_per_piece / source.uom_id.factor
             ) for source in sources if source.uom_id.factor}
@@ -140,7 +141,8 @@ class PendingReceipt(models.AbstractModel):
         for row in sorted(available, key=lambda batch: (not batch['expiry'], batch['expiry'] or '', batch['source'])):
             ref = row['source']
             batch = dict(batch=ref, pieces=row['pieces'], expiry=row['expiry'] or '',
-                         price=row['reference_price'] * row['reference_per_piece'])
+                         price=row['reference_price'] * row['reference_per_piece'],
+                         **_transfers._return_source_units(source_by_ref[ref]))
             if ref in cost_by_batch:
                 batch['cost'] = cost_by_batch[ref]
             by_code[row['product']].append(batch)
