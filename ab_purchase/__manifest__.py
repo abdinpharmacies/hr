@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.0.4',
+    'version': '19.0.1.0.5',
     'name': 'Abdin Purchase',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
@@ -7,6 +7,12 @@
     'depends': ['base', 'mail', 'abdin_et', 'ab_hr',
                 'ab_accounting', 'ab_product_source', 'ab_store', 'ab_supplier',
                 'ab_inventory'],
+    'assets': {
+        'web.assets_backend': [
+            'ab_purchase/static/src/price_confirmation.js',
+            'ab_purchase/static/src/price_confirmation.xml',
+        ],
+    },
     'data': [
         'security/security_groups.xml',
         'security/record_rules_purchase_header.xml',

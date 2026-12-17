@@ -5,7 +5,7 @@
             <field name="name">ab_purchase_header_view_form</field>
             <field name="model">ab_purchase_header</field>
             <field name="arch" type="xml">
-                <form string="ab_purchase_header_form">
+                <form string="ab_purchase_header_form" js_class="ab_purchase_price_form">
                     <header class="w-100">
                         <button string="Submit" type="object" name="btn_submit_inventory" class="btn-info"
 

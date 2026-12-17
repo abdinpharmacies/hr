@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_purchase.PriceConfirmation">
+        <Dialog title="title">
+            <p>The following item-card prices will change. Do you want to update them?</p>
+            <table t-if="props.preview.rows.length" class="table table-sm">
+                <thead><tr><th>Product</th><th>Unit</th><th>Current price</th><th>New price</th></tr></thead>
+                <tbody>
+                    <tr t-foreach="props.preview.rows" t-as="row" t-key="row.product_id">
+                        <td t-esc="row.name"/><td t-esc="row.unit"/>
+                        <td t-esc="price(row.old_price)"/><td t-esc="price(row.new_price)"/>
+                    </tr>
+                </tbody>
+            </table>
+            <div t-if="props.preview.conflicts.length" class="alert alert-warning">
+                <p>These products have conflicting prices or invalid unit conversions. Their item-card prices will remain unchanged. Correct the invoice to update them.</p>
+                <ul><li t-foreach="props.preview.conflicts" t-as="name" t-key="name_index" t-esc="name"/></ul>
+            </div>
+            <t t-set-slot="footer">
+                <button t-if="props.preview.rows.length" class="btn btn-primary" t-on-click="() => this.choose(true)">Yes</button>
+                <button class="btn btn-secondary" t-on-click="() => this.choose(false)">No</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

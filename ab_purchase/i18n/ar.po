@@ -205,7 +205,9 @@ msgstr "الوحدة المسجلة"
 msgid "UoM Category"
 msgstr "فئة وحدة القياس"
 
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
 #. module: ab_purchase
+#. odoo-javascript
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_tree
@@ -610,3 +612,62 @@ msgid ""
 msgstr ""
 "مصدر الشراء %(source)s به تحويلات وحدات مسجلة مفقودة أو غير صالحة. اختر "
 "مصدرًا صالحًا أو اطلب من المسؤول مراجعة سجل المخزون الأصلي."
+
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.js:0
+msgid "Update item-card prices?"
+msgstr "تحديث أسعار كارت الصنف؟"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid ""
+"The following item-card prices will change. Do you want to update them?"
+msgstr ""
+"سعر كارت الصنف هيتغير من السعر الحالي للسعر الجديد الموضح أدناه. هل تريد "
+"تحديث كارت الصنف؟"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid ""
+"These products have conflicting prices or invalid unit conversions. Their "
+"item-card prices will remain unchanged. Correct the invoice to update them."
+msgstr ""
+"هذه الأصناف لها أسعار متعارضة أو تحويلات وحدات غير صحيحة. لن تتغير أسعار "
+"كارت الصنف لها. صحح الفاتورة لتحديثها."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__product_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "Current price"
+msgstr "السعر الحالي"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "New price"
+msgstr "السعر الجديد"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "Yes"
+msgstr "نعم"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "No"
+msgstr "لا"

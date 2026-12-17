@@ -1,0 +1,73 @@
+import hashlib
+import json
+from math import isfinite
+
+from odoo import models
+from odoo.tools.float_utils import float_round
+
+
+class PurchaseHeader(models.Model):
+    _inherit = 'ab_purchase_header'
+
+    def preview_card_prices(self):
+        self.ensure_one()
+        self.check_access('read')
+        self.check_access('write')
+        rows = []
+        conflicts = []
+        state = []
+        for product, lines in self.line_ids.grouped('product_id').items():
+            product.check_access('read')
+            candidates = set()
+            box = self.env['ab_product_source']._batch_box_unit(product)
+            valid = bool(product.uom_id and isfinite(product.uom_id.factor) and product.uom_id.factor > 0)
+            for line in lines.sorted('id'):
+                state.append([line.id, line.source_id.id, product.id, line.price,
+                              line.basis_box_factor, line.basis_unit_factor,
+                              product.uom_id.id, product.uom_id.factor, box.factor,
+                              product.default_price])
+                factors = (line.basis_box_factor, line.basis_unit_factor, box.factor)
+                if not all(isfinite(value) and value > 0 for value in factors) or not isfinite(line.price):
+                    valid = False
+                    continue
+                price = line.price * line.basis_box_factor / line.basis_unit_factor
+                price *= product.uom_id.factor / box.factor
+                if not isfinite(price) or price < 0:
+                    valid = False
+                    continue
+                candidates.add(float_round(price, precision_digits=2))
+            if not valid or len(candidates) != 1:
+                conflicts.append(product.display_name)
+                continue
+            price = candidates.pop()
+            if price != float_round(product.default_price, precision_digits=2):
+                rows.append({'product_id': product.id, 'name': product.display_name,
+                             'unit': product.uom_id.display_name,
+                             'old_price': product.default_price, 'new_price': price})
+        payload = json.dumps([self.id, sorted(state)], sort_keys=True)
+        return {'snapshot': hashlib.sha256(payload.encode()).hexdigest(),
+                'rows': rows, 'conflicts': conflicts}
+
+    def apply_card_prices(self, snapshot):
+        self.ensure_one()
+        self.check_access('write')
+        self._lock_submission_rows(self)
+        lines = self.line_ids
+        products = lines.product_id
+        self._lock_submission_rows(lines)
+        self._lock_submission_rows(lines.source_id)
+        self._lock_submission_rows(products)
+        self._lock_submission_rows(products.uom_category_id.uom_ids)
+        self.invalidate_recordset()
+        lines.invalidate_recordset()
+        lines.source_id.invalidate_recordset()
+        products.invalidate_recordset()
+        products.uom_category_id.uom_ids.invalidate_recordset()
+        preview = self.preview_card_prices()
+        if preview['snapshot'] != snapshot:
+            return {'stale': True}
+        changed = self.env['ab_product'].browse([row['product_id'] for row in preview['rows']])
+        changed.check_access('write')
+        for row in preview['rows']:
+            self.env['ab_product'].browse(row['product_id']).write({'default_price': row['new_price']})
+        return {'stale': False}
