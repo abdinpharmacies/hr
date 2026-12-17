@@ -6,6 +6,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import format_datetime
 
 from .journal import amount
 
@@ -329,15 +330,22 @@ class JournalHandover(models.TransientModel):
 
     def _journal_result(self, h):
         report = h.close_report or {}
+        lines = []
+        for row in report.get('counts', []):
+            values = {
+                field: float(row[field]) if row[field] is not None else None
+                for field in ('declared', 'expected', 'difference', 'carry')
+            }
+            transferred = row.get('transferred')
+            if transferred is None and row['declared'] is not None and row['carry'] is not None:
+                transferred = amount(row['declared']) - amount(row['carry'])
+            lines.append(dict(row, **values, transferred=float(transferred or 0)))
+
         return dict(
             state='closed', reference=h.reference, review=bool(report.get('issues')), delivery=h.delivery_state,
-            lines=[
-                dict(row, **{
-                    field: float(row[field]) if row[field] is not None else None
-                    for field in ('declared', 'expected', 'difference', 'carry')
-                })
-                for row in report.get('counts', [])
-            ],
+            number=h.shift_serial, store_id=h.store_id.id, store=h.store_id.name, employee=h.employee_id.name,
+            closed_at=format_datetime(self.env, h.posted_at or h.payment_date, tz=self.env.context.get('tz')),
+            has_transfers=any(row['transferred'] for row in lines), lines=lines,
         )
 
     @api.model

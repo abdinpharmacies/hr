@@ -10,6 +10,7 @@
         "views/cashier_action.xml",
         "views/wallet_handover.xml",
         "views/journal.xml",
+        "report/handover_receipt.xml",
     ],
     "assets": {
         "web.assets_backend": [

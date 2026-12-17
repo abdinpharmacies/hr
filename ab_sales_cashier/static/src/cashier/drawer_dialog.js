@@ -82,14 +82,17 @@ export class AllocationDialog extends Component {
 export class HandoverDialog extends Component {
     static template = 'ab_sales_cashier.HandoverDialog';
     static components = { Dialog };
-    static props = { prepared: Object, confirm: Function, close: Function, previous: Function, deliver: Function };
+    static props = {
+        prepared: Object, confirm: Function, close: Function, previous: Function,
+        deliver: Function, printReceipt: Function,
+    };
     setup() {
         const p = this.props.prepared;
         this.nextId = 1;
         this.state = useState({rows: p.lines.map(w => ({...w, amount:String(w.amount ?? ''),
             transfers:(w.transfers || []).map(t => ({...t,id:this.nextId++}))})), notes:p.notes || '',
             result: p.state === 'closed' ? p : null, previousResult:false, busy:false, error:'',
-            pending:p.pending_delivery || p.delivery === 'pending', delivering:false, deliveryError:'' });
+            pending:p.pending_delivery || p.delivery === 'pending', delivering:false, deliveryError:'', printing:false });
         this.form = useRef('handoverForm');
         useEffect(id => {
             if (id) this.form.el?.querySelector(`[data-transfer="${id}"]`)?.focus();
@@ -138,9 +141,22 @@ export class HandoverDialog extends Component {
     resume() {
         this.state.result = null;
         this.state.previousResult = false;
+        this.state.error = '';
     }
     money(value) {
         return value == null ? '—' : value.toFixed(2);
+    }
+    async printReceipt() {
+        if (this.state.printing) return;
+        this.state.printing = true;
+        this.state.error = '';
+        try {
+            await this.props.printReceipt(this.state.result.reference);
+        } catch {
+            this.state.error = _t('Could not download the handover PDF.');
+        } finally {
+            this.state.printing = false;
+        }
     }
     async retry() {
         if (this.state.delivering) return;

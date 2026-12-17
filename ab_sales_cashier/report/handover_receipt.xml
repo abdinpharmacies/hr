@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+    <template id="report_handover_receipt">
+        <t t-call="web.basic_layout">
+            <t t-set="data_report_margin_top" t-value="12"/>
+            <div class="page" t-if="receipt" t-att-dir="env['res.lang']._get_data(code=env.lang).direction"
+                 style="font-family: 'DejaVu Sans', sans-serif;">
+                <h2>Drawer Handover</h2>
+                <p class="mb-3"><strong t-out="receipt['store']"/></p>
+                <dl class="mb-3">
+                    <dt>Handover Number</dt>
+                    <dd><bdi t-out="receipt['number']"/></dd>
+                    <dt>Handed Over By</dt>
+                    <dd><bdi t-out="receipt['employee']"/></dd>
+                    <dt>Handover Time</dt>
+                    <dd><bdi t-out="receipt['closed_at']"/></dd>
+                </dl>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Wallet</th>
+                            <th>Expected</th>
+                            <th>Declared</th>
+                            <th>Short</th>
+                            <th>Over</th>
+                            <th t-if="receipt['has_transfers']">Transferred to Treasury</th>
+                            <th>Remaining in drawer</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="receipt['lines']" t-as="line">
+                            <th><bdi t-out="line['name']"/></th>
+                            <td><span dir="ltr" t-out="'%.2f' % line['expected'] if line['expected'] is not None else '-'"/></td>
+                            <td><span dir="ltr" t-out="'%.2f' % line['declared'] if line['declared'] is not None else '-'"/></td>
+                            <td><span dir="ltr" t-out="'%.2f' % line['difference'] if (line['difference'] or 0) > 0 else '-'"/></td>
+                            <td><span dir="ltr" t-out="'(%.2f)' % -line['difference'] if (line['difference'] or 0) &lt; 0 else '-'"/></td>
+                            <td t-if="receipt['has_transfers']"><span dir="ltr" t-out="'%.2f' % line['transferred'] if line['transferred'] else '-'"/></td>
+                            <td><span dir="ltr" t-out="'%.2f' % line['carry'] if line['carry'] is not None else '-'"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </t>
+    </template>
+
+    <record id="action_report_handover_receipt" model="ir.actions.report">
+        <field name="name">Drawer Handover</field>
+        <field name="model">ab_sales_cashier_header</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ab_sales_cashier.report_handover_receipt</field>
+    </record>
+</odoo>

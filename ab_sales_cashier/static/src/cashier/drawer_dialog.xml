@@ -39,13 +39,33 @@
                 <div class="ab_ho_banner ab_ho_done" role="status"><i class="fa fa-check-circle" aria-hidden="true"/>
                     <strong t-if="state.previousResult">Previous handover result</strong><strong t-else="">Shift closed on Branch</strong>
                 </div>
+                <dl class="d-flex flex-wrap gap-3 mb-3">
+                    <div>
+                        <dt>Handover Number</dt>
+                        <dd class="mb-0"><bdi t-esc="state.result.number"/></dd>
+                    </div>
+                    <div>
+                        <dt>Handed Over By</dt>
+                        <dd class="mb-0"><bdi t-esc="state.result.employee"/></dd>
+                    </div>
+                    <div>
+                        <dt>Handover Time</dt>
+                        <dd class="mb-0"><bdi t-esc="state.result.closed_at"/></dd>
+                    </div>
+                </dl>
                 <p t-if="state.result.review || state.result.delivery === 'needs_review'" class="alert alert-warning mt-2" role="status">This close needs review.</p>
                 <div class="table-responsive"><table class="table ab_ho_receipt">
-                    <thead><tr><th>Wallet</th><th>Expected</th><th>Declared</th><th>Short</th><th>Over</th><th>Remaining in drawer</th></tr></thead>
+                    <thead>
+                        <tr>
+                            <th>Wallet</th><th>Expected</th><th>Declared</th><th>Short</th><th>Over</th>
+                            <th t-if="state.result.has_transfers">Transferred to Treasury</th><th>Remaining in drawer</th>
+                        </tr>
+                    </thead>
                      <tbody><tr t-foreach="state.result.lines" t-as="r" t-key="r.wallet"><th><bdi t-esc="r.name"/></th>
                          <td><bdi t-esc="money(r.expected)"/></td><td><bdi t-esc="money(r.declared)"/></td>
                          <td t-att-class="r.difference > 0 ? 'text-danger fw-bold' : ''"><bdi dir="ltr" t-esc="r.difference > 0 ? money(r.difference) : '-'"/></td>
                          <td t-att-class="r.difference &lt; 0 ? 'text-success fw-bold' : ''"><bdi dir="ltr" t-esc="r.difference &lt; 0 ? '(' + money(-r.difference) + ')' : '-'"/></td>
+                         <td t-if="state.result.has_transfers"><bdi dir="ltr" t-esc="r.transferred ? money(r.transferred) : '-'"/></td>
                          <td><bdi t-esc="money(r.carry)"/></td></tr></tbody>
                 </table></div>
             </t>
@@ -85,6 +105,9 @@
                 <button t-if="!state.result" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.submit(true)">Save Draft</button>
                 <button t-if="props.prepared.previous &amp;&amp; !state.result" class="btn btn-link" t-att-disabled="state.busy" t-on-click="previous">Previous handover result</button>
                 <button t-if="state.previousResult" class="btn btn-primary" t-on-click="resume">Back to count</button>
+                <button t-if="state.result" class="btn btn-outline-primary" t-att-disabled="state.printing" t-on-click="printReceipt">
+                    <i class="fa fa-print me-1" aria-hidden="true"/> <span>Print Handover PDF</span>
+                </button>
                 <button t-if="state.pending" class="btn btn-link" t-att-disabled="state.busy || state.delivering" t-on-click="retry">Retry Sending to Central</button>
                 <button class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button>
             </t>

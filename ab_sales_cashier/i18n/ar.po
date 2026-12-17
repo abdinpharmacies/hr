@@ -879,6 +879,7 @@ msgstr "الوحدة"
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__wallet_id
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__wallet
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Wallet"
 msgstr "الخزينة"
 
@@ -1089,6 +1090,7 @@ msgstr "مرجع حصر العمليات"
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Declared"
 msgstr "المبلغ المُقر به"
 
@@ -1110,6 +1112,8 @@ msgstr "تنزيل المحافظ"
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model:ir.actions.report,name:ab_sales_cashier.action_report_handover_receipt
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Drawer Handover"
 msgstr "تسليم الدرج"
 
@@ -1156,6 +1160,7 @@ msgstr "أدخل توزيع قيمة الفاتورة على المحافظ."
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Expected"
 msgstr "المتوقع"
 
@@ -1288,6 +1293,7 @@ msgstr "حدّث الدرج قبل التأكيد."
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Remaining in drawer"
 msgstr "المتبقي في الدرج"
 
@@ -2207,11 +2213,53 @@ msgstr "يحتاج إلى مراجعة"
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Short"
 msgstr "عجز"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Over"
 msgstr "زيادة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Could not download the handover PDF."
+msgstr "تعذّر تنزيل ملف PDF للتسليم."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
+msgid "Handed Over By"
+msgstr "القائم بالتسليم"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
+msgid "Handover Number"
+msgstr "مسلسل التسليم"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
+msgid "Handover Time"
+msgstr "وقت التسليم"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Print Handover PDF"
+msgstr "طباعة التسليم (PDF)"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
+msgid "Transferred to Treasury"
+msgstr "المحوّل للخزينة"

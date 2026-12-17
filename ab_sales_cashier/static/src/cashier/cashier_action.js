@@ -5,6 +5,7 @@ import { HandoverDraftCache } from "./handover_draft_cache";
 import {registry} from "@web/core/registry";
 import {Component, onMounted, onWillStart, onWillUnmount, useExternalListener, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
+import {download} from "@web/core/network/download";
 import {useService} from "@web/core/utils/hooks";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {session} from "@web/session";
@@ -667,6 +668,10 @@ class AbSalesCashierAction extends Component {
             }
             this.dialog.add(HandoverDialog, {prepared,
                 previous: () => receipt(prepared.previous),
+                printReceipt: reference => download({
+                    url: "/ab_sales_cashier/handover/pdf",
+                    data: {...context, reference},
+                }),
                 confirm: async (declarations, notes, draft) => {
                     let pending;
                     try {
