@@ -348,7 +348,7 @@ class BranchTransfer(models.Model):
 
     @api.model
     def create_transfer_draft(self, store_id, to, lines, description='', transport='delivery',
-                              session_token=False, delivery_name=''):
+                              session_token=False, delivery_name='', stock_move_reason=False):
         store, rights = self._transfer_scope(store_id, session_token)
         if not rights.get('dispatch'):
             raise AccessError(_('Transfer dispatch permission is required.'))
@@ -384,6 +384,7 @@ class BranchTransfer(models.Model):
             name='/', transfer_uuid=str(uuid4()), company_id=store.company_id.id,
             currency_id=store.company_id.currency_id.id, from_store_id=store.id, to_store_id=target.id,
             description=description, transmitted_by=transport, delivery_name=delivery_name.strip(),
+            stock_move_reason=stock_move_reason,
             line_ids=[fields.Command.create(dict(source_id=by_ref[ref].id, qty_sent=qty, line_uuid=str(uuid4()),
                                                  batch_reference=ref,
                                                  product_name=by_ref[ref].product_id.display_name,
@@ -400,7 +401,7 @@ class BranchTransfer(models.Model):
     @api.model
     def _transfer_draft_display(self, doc):
         return dict(key=doc.transfer_uuid, name=doc.name, status='draft', peer=doc.to_store_id.name,
-                    direction='outgoing',
+                    direction='outgoing', stock_move_reason=doc.stock_move_reason,
                     lines=[dict(product=line.product_name, pieces=line.qty_sent, batch=line.batch_reference,
                                 expiry=fields.Date.to_string(line.expiry_date or line.source_id.exp_date))
                            for line in doc.line_ids])
@@ -416,6 +417,7 @@ class BranchTransfer(models.Model):
         return self._transfer_local('ab_inventory_header').create(dict(
             transfer_key=doc.transfer_uuid, model_ref=self._name, res_id=doc.id,
             header_ref=f'transfer/{store.id}/{doc.transfer_uuid}', store_id=store.id, to_store_id=doc.to_store_id.id,
+            stock_move_reason=doc.stock_move_reason,
         ))
 
     @api.model
@@ -458,9 +460,12 @@ class BranchTransfer(models.Model):
         doc.write(dict(product_count=len({row['product_code'] for row in lines}),
                        total_price=sum(doc.line_ids.mapped('line_price')),
                        total_cost=sum(doc.line_ids.mapped('line_cost'))))
-        return dict(db_serial=self._transfer_replica().db_serial, res_id=doc.id, to=doc.to_store_id.code,
-                    currency=currency.name, transport=doc.transmitted_by, name=doc.name,
-                    description=doc.description or '', delivery_name=doc.delivery_name or '', lines=lines)
+        event = dict(db_serial=self._transfer_replica().db_serial, res_id=doc.id, to=doc.to_store_id.code,
+                     currency=currency.name, transport=doc.transmitted_by, name=doc.name,
+                     description=doc.description or '', delivery_name=doc.delivery_name or '', lines=lines)
+        if doc.stock_move_reason:
+            event['stock_move_reason'] = doc.stock_move_reason
+        return event
 
     @api.model
     def _transfer_incoming_doc(self, row, store, doc):
@@ -483,6 +488,7 @@ class BranchTransfer(models.Model):
             name=row['name'], from_store_id=sender.id, to_store_id=store.id, is_incoming_copy=True,
             company_id=store.company_id.id, currency_id=store.company_id.currency_id.id,
             transfer_uuid=_key(row['key']), status='pending',
+            stock_move_reason=row.get('stock_move_reason') or False,
             product_count=len({item['product_code'] for item in row['lines']}),
             line_ids=[fields.Command.create(dict(line_uuid=_key(item['line']), qty_sent=item['pieces'],
                                                  source_id=by_ref[item['batch']].id, batch_reference=item['batch'],
@@ -492,7 +498,7 @@ class BranchTransfer(models.Model):
 
     @api.model
     def confirm_pending_stock(self, store_id, action, key, revision=False, session_token=False, discrepancy=None,
-                              reason=None):
+                              reason=None, stock_move_reason=None):
         store, rights = self._transfer_scope(store_id, session_token)
         purchase_methods = {'purchase': 'approve_purchase_receipt', 'reject_purchase': 'reject_purchase_receipt',
                             'deliver_purchase': 'deliver_purchase_receipt'}
@@ -533,6 +539,8 @@ class BranchTransfer(models.Model):
                 allowed = self._transfer_rpc('transfer_destinations', store)['rows']
                 if doc.to_store_id.code not in {row['code'] for row in allowed}:
                     raise AccessError(_('This transfer destination is not authorized.'))
+                if stock_move_reason is not None:
+                    doc.stock_move_reason = stock_move_reason
                 payload = self._transfer_dispatch_event(doc, store)
                 header = self._transfer_create_header(store, doc)
                 self._transfer_local('ab_inventory').create(self._transfer_move_values(header, doc, -1, 'pending_store'))

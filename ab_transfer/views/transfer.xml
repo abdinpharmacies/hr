@@ -1,4 +1,15 @@
 <odoo>
+    <record id="view_inventory_header_stock_move_reason" model="ir.ui.view">
+        <field name="name">ab_inventory_header.stock_move_reason</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_form"/>
+        <field name="arch" type="xml">
+            <field name="header_ref" position="after">
+                <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"
+                       invisible="not stock_move_reason"/>
+            </field>
+        </field>
+    </record>
     <record id="view_transfer_list" model="ir.ui.view">
         <field name="name">Branch Stock Transfers</field>
         <field name="model">ab_transfer_header</field>
@@ -16,7 +27,7 @@
             <form create="0" edit="0" delete="0" duplicate="0">
                 <header>
                     <button name="action_dispatch" type="object" string="Submit Transfer" class="oe_highlight"
-                            groups="ab_transfer.group_transfer_operator" invisible="status != 'draft'"/>
+                            groups="ab_transfer.group_transfer_operator" invisible="status != 'draft' or not stock_move_reason"/>
                     <button name="action_refresh" type="object" string="Refresh Status"
                             groups="ab_transfer.group_transfer_operator"
                             invisible="status != 'pending' or is_incoming_copy"/>
@@ -25,11 +36,14 @@
                 </header>
                 <sheet>
                     <h1><field name="name"/></h1>
+                    <p class="text-muted" groups="ab_transfer.group_transfer_operator"
+                       invisible="status != 'draft' or stock_move_reason">Open Transfer POS to submit this draft.</p>
                     <group>
                         <group>
                             <field name="is_incoming_copy" invisible="1"/>
                             <field name="from_store_id"/><field name="to_store_id"/><field name="transmitted_by"/>
                             <field name="delivery_name"/><field name="description"/>
+                            <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"/>
                         </group>
                         <group>
                             <field name="dispatched_at"/><field name="received_at"/><field name="cancelled_at"/>

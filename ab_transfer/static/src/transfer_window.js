@@ -10,6 +10,7 @@ import {useDebounced} from "@web/core/utils/timing";
 import {useService} from "@web/core/utils/hooks";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {PendingTransferReceipt} from "./pending_stock";
+import {stockMoveReasonLabel, stockMoveReasons} from "./stock_move_reason";
 
 const TRANSFER = "ab_transfer_header";
 const RECEIPT = "ab_transfer_pending_receipt";
@@ -133,7 +134,7 @@ export class TransferWindow extends Component {
         this.s = useState({
             stores: [], storeId: 0, rights: {}, outgoing: [], receipts: [], next: 0,
             history: [], historyNext: 0, tab: "outgoing", selected: null, draft: null,
-            reservationAvailable: false,
+            reservationAvailable: false, legacyMoveReason: "",
             confirmation: "", receiptReturn: null, storeName: "", operator: "", showCost: false, destinations: [],
             products: [], query: "", searching: false, searchError: "",
             busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
@@ -187,7 +188,7 @@ export class TransferWindow extends Component {
     async loadStore(storeId, openOutgoing = false) {
         Object.assign(this.s, {storeId, rights: {}, selected: null, draft: null, receipts: [], outgoing: [],
             next: 0, history: [], historyNext: 0, available: true, reservationAvailable: false,
-            products: [], destinations: [], query: ""});
+            products: [], destinations: [], query: "", legacyMoveReason: ""});
         const {store, rights, operator, show_cost} = await this.call(RECEIPT, "desk_access", [storeId]);
         this.s.rights = rights;
         this.s.storeName = store.name;
@@ -249,6 +250,7 @@ export class TransferWindow extends Component {
 
     select(row) {
         this.s.selected = row.key;
+        this.s.legacyMoveReason = "";
         this.s.error = "";
         this.s.confirmation = "";
     }
@@ -315,7 +317,12 @@ export class TransferWindow extends Component {
             await this.posted();
             return;
         }
-        const {state} = await this.call(TRANSFER, "confirm_pending_stock", [this.s.storeId, action, row.key]);
+        const options = {};
+        if (action === "dispatch" && row.status === "draft" && !row.retry && !row.stock_move_reason) {
+            if (!this.s.legacyMoveReason) return;
+            options.stock_move_reason = this.s.legacyMoveReason;
+        }
+        const {state} = await this.call(TRANSFER, "confirm_pending_stock", [this.s.storeId, action, row.key], options);
         this.notification.add(this.statusLabel(state), {type: state === "refused" ? "warning" : "success"});
         await this.posted();
     }
@@ -333,7 +340,16 @@ export class TransferWindow extends Component {
 
     initDraft() {
         Object.assign(this.s, {tab: "editor", selected: null, confirmation: ""});
-        this.s.draft ||= {mode: "transfer", to: false, transport: "delivery", delivery: "", description: "", lines: []};
+        this.s.draft ||= {mode: "transfer", to: false, transport: "delivery", delivery: "", description: "",
+            stockMoveReason: "", lines: []};
+    }
+
+    get stockMoveReasonOptions() {
+        return stockMoveReasons();
+    }
+
+    stockMoveReasonLabel(value) {
+        return stockMoveReasonLabel(value);
     }
 
     applyPrefill() {
@@ -629,7 +645,7 @@ export class TransferWindow extends Component {
     saveDraft(submit = false) {
         return this.run(async () => {
             const d = this.s.draft;
-            if (d.mode !== "transfer" || !d.to || d.reservationAttempt) {
+            if (d.mode !== "transfer" || !d.to || !d.stockMoveReason || d.reservationAttempt) {
                 return;
             }
             const lines = d.lines.filter((line) => !(line.receiptLine && Number(line.pieces) === 0))
@@ -640,7 +656,7 @@ export class TransferWindow extends Component {
             }
             const args = [this.s.storeId, d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})),
                 d.description, d.transport];
-            const options = {delivery_name: d.delivery};
+            const options = {delivery_name: d.delivery, stock_move_reason: d.stockMoveReason};
             const saved = d.fromPrefill
                 ? await this.props.savePrefill(args, options)
                 : await this.call(TRANSFER, "create_transfer_draft", args, options);

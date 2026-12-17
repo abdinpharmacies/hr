@@ -232,9 +232,9 @@
                             t-att-disabled="s.busy || draft.reservationAttempt" t-on-click="discardDraft">Discard</button>
                     <t t-if="draft.mode === 'transfer'">
                         <button type="button" class="btn btn-outline-primary btn-sm" t-on-click="() => this.saveDraft()"
-                                t-att-disabled="s.busy || !draft.to || totals.pieces &lt;= 0">Save Draft</button>
+                                t-att-disabled="s.busy || !draft.to || !draft.stockMoveReason || totals.pieces &lt;= 0">Save Draft</button>
                         <button type="button" class="btn ab_transfer_primary btn-sm" t-on-click="() => this.saveDraft(true)"
-                                t-att-disabled="s.busy || !draft.to || totals.pieces &lt;= 0">Submit Transfer</button>
+                                t-att-disabled="s.busy || !draft.to || !draft.stockMoveReason || totals.pieces &lt;= 0">Submit Transfer</button>
                     </t>
                     <button t-else="" type="button" class="btn ab_transfer_primary btn-sm" t-on-click="sendReservation"
                             t-att-disabled="s.busy || !s.reservationAvailable || totals.pieces &lt;= 0">
@@ -293,6 +293,14 @@
                 </div>
             </div>
             <div class="ab_transfer_header_notes">
+                <label t-if="draft.mode === 'transfer'" class="ab_transfer_field">
+                    <span>Stock Move Reason</span>
+                    <select class="form-select" required="required" t-model="draft.stockMoveReason" t-att-disabled="s.busy">
+                        <option t-att-value="''" disabled="disabled">Select a reason</option>
+                        <option t-foreach="stockMoveReasonOptions" t-as="reason" t-key="reason.value"
+                                t-att-value="reason.value" t-esc="reason.label"/>
+                    </select>
+                </label>
                 <label t-if="draft.mode === 'transfer'" class="ab_transfer_field">
                     <span>Transfer Type</span>
                     <select class="form-select" t-model="draft.transport" t-att-disabled="s.busy">
@@ -468,6 +476,9 @@
         </div>
     </t>
     <t t-name="ab_transfer.TransferOutgoingDetail">
+        <p t-if="row.stock_move_reason"><strong>Stock Move Reason</strong>
+            <span class="ms-2" t-esc="stockMoveReasonLabel(row.stock_move_reason)"/>
+        </p>
         <div class="table-responsive">
             <table class="table table-sm">
                 <thead><tr><th>Product</th><th>Batch</th><th>Expiry</th><th>Pieces</th></tr></thead>
@@ -488,8 +499,19 @@
         <t t-if="request">
             <button t-if="row.retry" type="button" class="btn btn-primary" t-att-disabled="s.busy"
                     t-on-click="() => this.act(row, request)">Retry Original Request</button>
-            <button t-elif="request === 'dispatch'" type="button" class="btn btn-primary" t-att-disabled="s.busy"
-                    t-on-click="() => this.act(row, request)" t-esc="actionLabel(request)"/>
+            <t t-elif="request === 'dispatch'">
+                <label t-if="!row.stock_move_reason" class="ab_transfer_field mb-2">
+                    <span>Stock Move Reason</span>
+                    <select class="form-select" required="required" t-model="s.legacyMoveReason" t-att-disabled="s.busy">
+                        <option t-att-value="''" disabled="disabled">Select a reason</option>
+                        <option t-foreach="stockMoveReasonOptions" t-as="reason" t-key="reason.value"
+                                t-att-value="reason.value" t-esc="reason.label"/>
+                    </select>
+                </label>
+                <button type="button" class="btn btn-primary"
+                        t-att-disabled="s.busy || (!row.stock_move_reason &amp;&amp; !s.legacyMoveReason)"
+                        t-on-click="() => this.act(row, request)" t-esc="actionLabel(request)"/>
+            </t>
             <div t-elif="s.confirmation === request" class="alert alert-info">
                 <p t-if="request === 'cancel'">Cancellation creates a return receipt at the sending store.</p>
                 <p t-elif="request === 'cancel_reservation'">Release this reservation back to available stock?</p>
