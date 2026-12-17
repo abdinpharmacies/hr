@@ -15,6 +15,7 @@ class InventoryHeader(models.Model):
     _inherit = 'ab_inventory_header'
 
     to_store_id = fields.Many2one('ab_store', readonly=True, ondelete='restrict', index=True)
+    stock_move_reason = fields.Char(string='Stock Move Reason', readonly=True, copy=False)
 
     @api.model_create_multi
     def create(self, vals_list):

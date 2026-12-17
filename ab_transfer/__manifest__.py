@@ -15,6 +15,7 @@
     ],
     'assets': {
         'web.assets_backend': [
+            'ab_transfer/static/src/stock_move_reason.js',
             'ab_transfer/static/src/reservation_balances.js',
             'ab_transfer/static/src/reservation_balances.xml',
         ],

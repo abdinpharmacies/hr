@@ -1,4 +1,15 @@
 <odoo>
+    <record id="view_inventory_header_stock_move_reason" model="ir.ui.view">
+        <field name="name">ab_inventory_header.stock_move_reason</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_form"/>
+        <field name="arch" type="xml">
+            <field name="header_ref" position="after">
+                <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"
+                       invisible="not stock_move_reason"/>
+            </field>
+        </field>
+    </record>
     <record id="view_inventory_reservation_batches" model="ir.ui.view">
         <field name="name">ab_inventory_header.reservation.batches</field>
         <field name="model">ab_inventory_header</field>
@@ -75,6 +86,7 @@
                         <group>
                             <field name="from_store_id"/><field name="to_store_id"/><field name="db_serial"/><field name="res_id"/>
                             <field name="transmitted_by"/><field name="delivery_name"/><field name="description"/>
+                            <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"/>
                         </group>
                         <group>
                             <field name="dispatched_at"/><field name="received_at"/><field name="cancelled_at"/>

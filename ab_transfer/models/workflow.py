@@ -115,6 +115,7 @@ class Header(models.Model):
             'store': store.code, 'from': doc.from_store_id.code, 'to': doc.to_store_id.code,
             'peer': (doc.to_store_id if store == doc.from_store_id else doc.from_store_id).name,
             'direction': 'outgoing' if store == doc.from_store_id else 'incoming',
+            'stock_move_reason': doc.stock_move_reason,
             'return_receipt': doc.db_serial == 0,
             'lines': [dict(batch=l.batch_reference, pieces=l.qty_sent, product=l.product_name,
                            product_code=l.product_code, expiry=fields.Date.to_string(l.expiry_date),
@@ -523,6 +524,7 @@ class SalesReceiver(models.Model):
             name=_text(event.get('name')), transfer_uuid=key, db_serial=serial, res_id=source_id,
             from_store_id=sender.id, to_store_id=destination.id, company_id=sender.sudo().sales_company_id.id,
             currency_id=currency.id, status='pending', transmitted_by=event['transport'],
+            stock_move_reason=event.get('stock_move_reason') or False,
             description=_text(event['description'], 4000) if event.get('description') else False,
             delivery_name=_text(event['delivery_name'], 256) if event.get('delivery_name') else False,
             dispatched_at=fields.Datetime.now(), product_count=len(products),
@@ -531,6 +533,7 @@ class SalesReceiver(models.Model):
         ref = ('transfer-return/' if receipt_return else 'transfer/') + key
         inv_header = self._transfer_engine('ab_inventory_header').create(dict(
             header_ref=ref, model_ref=doc._name, res_id=doc.id, store_id=sender.id, to_store_id=destination.id,
+            stock_move_reason=doc.stock_move_reason,
         ))
         states = {-1: 'pending_store', 1: 'pending_main'} if receipt_return else {-1: 'saved', 1: 'pending_store'}
         self._transfer_engine('ab_inventory').create([

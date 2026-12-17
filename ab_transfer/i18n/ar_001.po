@@ -726,3 +726,33 @@ msgstr "لا يمكن الوصول إلى مخزون مبيعات الفرع."
 #: code:addons/ab_transfer/models/pending_reservation.py:0
 msgid "Confirm Branch stock in the destination store."
 msgstr "أكّد مخزون الفرع في المخزن المستلم."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory_header__stock_move_reason
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__stock_move_reason
+msgid "Stock Move Reason"
+msgstr "سبب حركة المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
+msgid "Inter-branch transfer"
+msgstr "تحويل ما بين الفروع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
+msgid "Major slow-moving stock cycle"
+msgstr "دورة رواكد كبرى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
+msgid "Minor slow-moving stock cycle"
+msgstr "دورة رواكد صغرى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
+msgid "Near-expiry stock cycle"
+msgstr "دورة قريب منتهي الصلاحية"
