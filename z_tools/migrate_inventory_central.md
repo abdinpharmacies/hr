@@ -18,8 +18,9 @@ there is no pilot, Branch picker, or store picker.
 
 The existing CSV columns are `enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db`.
 Use the SQL Server IP separately from the Odoo SSH alias. Only enable verified
-Branch entries. The running Branch must report the same replica/store identities
-as Central. The script uses noninteractive SSH with host-key verification and
+Branch entries. Central's Allowed Sales Stores determine destinations. The Branch
+must report the same store mapping and the Central standalone receipt workflow
+must be installed. The script uses noninteractive SSH with host-key verification and
 the existing Odoo OS user; no files are installed on Branch.
 
 Keep BConnect settings in the operator-owned mode-0600 file
@@ -41,21 +42,27 @@ This is the existing opening-stock cutover, with no manual destination or run-ID
 selection. The launcher asks the operator to type `PAUSED` after stopping stock
 writers on Central and all enabled Branches. It will not silently assert that
 writers are stopped or overwrite live balances. The automatic resume ID is
-stable for the same enabled server identities. Immutable source files and
+stable for the same enabled server identities. Immutable source files and older
 handoffs remain under `/opt/odoo19/inventory-migration/<run-id>/`.
 
 All store, product, stock, tax, UoM, and synchronization preflights still apply.
-The worker writes the verified stock as `saved` on Central and applies the
-committed batch handoff to Branch. Check the same run after an interrupted
-delivery; do not generate a replacement snapshot to work around a mismatch.
-The low-level coordinator retains its explicit run-ID interface for recovery
-of earlier runs.
+Matching openings imported by the old worker on both sides are left untouched.
+Before staging new openings, the script checks that their BConnect stock still
+matches the saved snapshot. It stages one `bconnect-opening/<E+ store>` document
+per store on Central, moving it from `pending_main` to `pending_store` before
+commit. It does not write stock on Branch. Receive the same document through
+**Pending Stock** on Branch to save stock on both sides. A matching staged or
+received opening is skipped on retry.
+Investigate any conflicting snapshot or incomplete legacy import rather than
+creating a replacement. The low-level coordinator without `--apply` provides a
+preflight without staging stock.
 
 ## Pending transfers (`Store_Trans_h`)
 
 The script reads BConnect's `stnh_flag = 's'` transfers to activated stores
-assigned to the enabled Branches. It joins lines on the transfer ID and both
-store IDs, and rechecks the sent transfer snapshot immediately before staging.
+with transfers enabled and assigned to the enabled Branches. It joins lines
+on the transfer ID and both store IDs, and rechecks the sent transfer snapshot
+immediately before staging.
 Run it at the BConnect cutover so staff do not receive the same goods in both
 systems. BConnect is never changed by this tool.
 

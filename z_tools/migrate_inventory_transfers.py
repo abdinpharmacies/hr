@@ -3,11 +3,10 @@ from collections import defaultdict
 from decimal import Decimal
 from hashlib import sha256
 import json
-import subprocess
 from typing import NamedTuple
 
 from migrate_inventory_central import (
-    DATA_ROOT, HERE, PYTHON, MigrationError, create_once, positive_int, source_cursor,
+    DATA_ROOT, MigrationError, central_shell, configured_routes, create_once, positive_int, source_cursor,
     validate_rows, worker,
 )
 
@@ -137,30 +136,6 @@ def group_transfers(facts, prices, config):
     return {dest: list(docs.values()) for dest, docs in by_store.items()}, len(fallback_rows)
 
 
-def central_shell(action, groups):
-    payload = json.dumps({'action': action, 'groups': groups})
-    script = ('import json, sys\n'
-              f'sys.path.insert(0, {str(HERE)!r})\n'
-              'from migrate_inventory_transfer_shell import run_shell\n'
-              f'run_shell(env, json.loads({payload!r}))\n')
-    command = [
-        'sudo', '-n', '-u', 'odoo19', '--', PYTHON, '-B', '/opt/odoo19/server/odoo-bin', 'shell',
-        '-c', '/opt/odoo19/odoo19.conf', '-d', 'erp19', '--no-http',
-        '--workers=0', '--max-cron-threads=0', '--http-port=5069', '--gevent-port=5072', '--logfile=/dev/null',
-    ]
-    try:
-        result = subprocess.run(command, input=script, text=True, capture_output=True, check=False, timeout=900)
-    except subprocess.TimeoutExpired:
-        raise MigrationError('Central Odoo shell timed out. Check the same transfer references before retrying.') from None
-    try:
-        response = json.loads(result.stdout)
-    except ValueError:
-        raise MigrationError(f'Central Odoo shell returned no valid result (exit {result.returncode}).') from None
-    if result.returncode or 'error' in response:
-        raise MigrationError(f'Central Odoo shell: {response.get("error", "operation failed")}.')
-    return response
-
-
 def migrate_transfers(servers, config):
     trust = config.get('TRUST_BCONNECT_CERTIFICATE', False)
     if trust:
@@ -169,7 +144,7 @@ def migrate_transfers(servers, config):
     requests, snapshots = [], []
     for server in servers:
         alias = server['ssh_alias']
-        identity = worker(server, 'branch', {'action': 'pending_routes'})
+        identity = configured_routes(server, transfers_only=True)
         routes = {route['store_serial']: route for route in identity['stores']}
         if chosen_stores.intersection(routes):
             raise MigrationError('Multiple enabled Branches claim the same destination store.')
@@ -189,7 +164,7 @@ def migrate_transfers(servers, config):
         return
 
     groups = [group for _server, group in requests]
-    preflight = central_shell('check', groups)
+    preflight = central_shell('check', groups, kind='transfer')
     for server, group in requests:
         key = str(group['store_serial'])
         info = preflight['stores'][key]
@@ -211,7 +186,8 @@ def migrate_transfers(servers, config):
                 raise MigrationError(f'{server["ssh_alias"]}: BConnect pending transfers changed during preflight. '
                                      'No transfers were written; retry from a fresh extract.')
 
-    result = central_shell('apply', groups) if any(group.get('ready') for group in groups) else preflight
+    result = (central_shell('apply', groups, kind='transfer')
+              if any(group.get('ready') for group in groups) else preflight)
     audit = json.dumps(result, sort_keys=True, indent=2).encode() + b'\n'
     path = DATA_ROOT / f'pending-transfer-{sha256(audit).hexdigest()[:20]}.json'
     if not path.exists():

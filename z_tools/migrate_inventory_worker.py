@@ -1,10 +1,8 @@
-"""Private SQL worker invoked as the Odoo OS user by the Central coordinator."""
+"""Private read-only SQL worker invoked as the Odoo OS user by the Central coordinator."""
 from configparser import ConfigParser
-import csv
 from contextlib import closing
 from decimal import Decimal
 from hashlib import sha256
-import io
 import json
 import os
 import re
@@ -70,11 +68,11 @@ def resolve_store(cur, req, branch, write):
     cur.execute(f'''SELECT s.id, {mode}
         FROM ab_replica_db r JOIN ab_replica_db_store_rel relation ON relation.replica_db_id = r.id
         JOIN ab_store s ON s.id = relation.store_id
-        WHERE r.db_serial = %s AND r.active AND s.eplus_serial = %s AND s.active AND s.allow_sale
+        WHERE r.db_serial = %s AND r.active AND s.eplus_serial = %s AND s.active
           {central_checks} {lock}''', (req['replica_serial'], req['store_serial']))
     rows = cur.fetchall()
     if len(rows) != 1:
-        raise CheckError('E+ store does not resolve to exactly one allowed active sales store')
+        raise CheckError('E+ store does not resolve to exactly one allowed active store')
     store, epoch = rows[0]
     if 'store_id' in req and req['store_id'] != store:
         raise CheckError('store no longer matches the preflight mapping')
@@ -99,7 +97,7 @@ def check_schema(cur, branch):
         base_move.add('sync_state')
     else:
         base_source |= {'recorded_unit_name', 'basis_box_factor', 'basis_unit_factor', 'basis_physical_per_box',
-                        'basis_medium_per_box', 'no_expiry'}
+                        'basis_medium_per_box'}
         base_move |= {'product_id', 'price', 'db_serial'}
     if (not base_source <= source.keys() or not base_move <= movement.keys() or movement['qty'] != 'numeric'
             or not {'source_id', 'tax_id'} <= db_columns(cur, 'ab_product_source_tax_rel').keys()):
@@ -118,8 +116,8 @@ def blockers(cur, store, epoch, prefix, branch):
         issues.append('store has an active mirrored stock epoch; use the existing stock cutover workflow')
     cur.execute('''SELECT count(*) FROM (SELECT source_id FROM ab_inventory
                    WHERE store_id = %s AND status = 'saved'
-                     AND NOT starts_with(COALESCE(header_ref, ''), %s)
-                   GROUP BY source_id HAVING SUM(qty) <> 0) remaining''', (store, prefix))
+                     AND (%s::text IS NULL OR NOT starts_with(COALESCE(header_ref, ''), %s))
+                   GROUP BY source_id HAVING SUM(qty) <> 0) remaining''', (store, prefix, prefix))
     nonzero = cur.fetchone()[0]
     if nonzero:
         issues.append(f'{nonzero} existing nonzero batch balances')
@@ -246,7 +244,7 @@ def prepare(cur, req, branch):
 
 def committed(cur, req, store, prepared, branch):
     extra = ('s.res_id, s.sales_reference_per_piece, m.sync_state' if branch else
-             'm.product_id, m.price, m.db_serial, s.no_expiry, s.recorded_unit_name, '
+             'm.product_id, m.price, m.db_serial, s.recorded_unit_name, '
              's.basis_box_factor, s.basis_unit_factor, s.basis_physical_per_box, s.basis_medium_per_box')
     cur.execute(f'''SELECT m.header_ref, m.id, m.store_id, m.status, m.model_ref, m.res_id, m.qty,
                           s.id, s.product_id, s.uom_id, s.qty, s.price, s.purchase_price, s.exp_date,
@@ -269,8 +267,8 @@ def committed(cur, req, store, prepared, branch):
             remote = req.get('central_batches', {}).get(key)
             if not remote or details[0] != remote[0] or not same_number(details[1], expected['small']) or details[2] is not None:
                 raise CheckError('Branch batch linkage or sync state differs from the Central handoff')
-        elif (details[:5] != [product, price, None, True, expected['unit']]
-              or not all(same_number(value, basis) for value, basis in zip(details[5:], expected['basis']))):
+        elif (details[:4] != [product, price, None, expected['unit']]
+              or not all(same_number(value, basis) for value, basis in zip(details[4:], expected['basis']))):
             raise CheckError('Central conversion fields or movement identity differ from the snapshot')
         batches[key] = [source, move]
     if batches and len(batches) != len(prepared):
@@ -291,59 +289,6 @@ def bulk_insert(cur, table, columns, rows):
         batch_execute(query, rows, page_size=1000)
     else:
         execute_values(cur, query, rows, page_size=1000)
-
-
-def insert(cur, req, store, prepared, branch):
-    central = req.get('central_batches', {})
-    if branch and set(central) != {str(item['row']) for item in prepared.values()}:
-        raise CheckError('Branch import requires a complete committed Central handoff')
-    cur.execute("SELECT nextval(pg_get_serial_sequence('ab_product_source', 'id')) FROM generate_series(1, %s)",
-                (len(prepared),))
-    ids = [row[0] for row in cur.fetchall()]
-    cur.execute("SELECT statement_timestamp() AT TIME ZONE 'UTC'")
-    now = cur.fetchone()[0]
-    audit = (1, 1, now, now)
-    audit_fields = ('create_uid', 'write_uid', 'create_date', 'write_date')
-    source_extra = (('res_id', 'sales_reference_per_piece') if branch else
-                    ('recorded_unit_name', 'basis_box_factor', 'basis_unit_factor', 'basis_physical_per_box',
-                     'basis_medium_per_box', 'no_expiry'))
-    move_extra = () if branch else ('product_id', 'price')
-    sources, taxes, moves = [], [], []
-    for source_id, item in zip(ids, prepared.values()):
-        fields = ((central[str(item['row'])][0], item['small']) if branch else (item['unit'], *item['basis'], True))
-        sources.append((source_id, item['product_id'], item['uom'], item['quantity'], item['price'], item['cost'],
-                        None, MOVE_MODEL, 0, 0, *fields, *audit))
-        taxes.extend((source_id, tax_id) for tax_id in item['tax_ids'])
-        derived = () if branch else (item['product_id'], item['price'])
-        moves.append((store, source_id, item['qty'], MOVE_MODEL, 0, 'saved', item['ref'], *derived, *audit))
-    bulk_insert(cur, 'ab_product_source', ('id', 'product_id', 'uom_id', 'qty', 'price', 'purchase_price',
-                'exp_date', 'source_model', 'bonus', 'extra_discount_percentage', *source_extra, *audit_fields), sources)
-    bulk_insert(cur, 'ab_product_source_tax_rel', ('source_id', 'tax_id'), taxes)
-    bulk_insert(cur, 'ab_inventory', ('store_id', 'source_id', 'qty', 'model_ref', 'res_id', 'status',
-                'header_ref', *move_extra, *audit_fields), moves)
-
-
-def parse_handoff(req):
-    expected = ('row', 'sto_id', 'itm_id', 'qty_pieces', 'price', 'purchase_price', 'tax_names',
-                'central_source_id', 'central_movement_id')
-    reader = csv.DictReader(io.StringIO(req['handoff_csv'], newline=''))
-    if tuple(reader.fieldnames or ()) != expected:
-        raise CheckError('invalid Central handoff header')
-    rows, batches = [], {}
-    for entry in reader:
-        if None in entry or any(value is None for value in entry.values()) or int(entry['sto_id']) != req['store_serial']:
-            raise CheckError('Central handoff contains an invalid row or another store')
-        row, product = map(int, (entry['row'], entry['itm_id']))
-        qty = positive_pieces(entry['qty_pieces'])
-        batch, move = map(int, (entry['central_source_id'], entry['central_movement_id']))
-        if min(row, product, batch, move) <= 0 or max(product, batch, move) >= 2**31 or str(row) in batches:
-            raise CheckError('invalid or repeated Central handoff row')
-        batches[str(row)] = [batch, move]
-        rows.append({'row': row, 'product': product, 'qty': str(qty), 'price': entry['price'],
-                     'purchase_price': entry['purchase_price'], 'taxes': json.loads(entry['tax_names'])})
-    if len({pair[0] for pair in batches.values()}) != len(batches) or len({pair[1] for pair in batches.values()}) != len(batches):
-        raise CheckError('repeated Central batch or movement ID in the handoff')
-    return req | {'rows': rows, 'central_batches': batches}
 
 
 def fractional_reports(cur):
@@ -378,76 +323,89 @@ def pending_catalog(cur, req, branch):
     return prepared, contract
 
 
-def pending_routes(cur, serial):
-    cur.execute('''SELECT s.eplus_serial, s.id, s.code FROM ab_replica_db r
+def legacy_opening(cur, store, branch):
+    """Match previously imported opening credits without comparing live balances."""
+    batch = 's.res_id' if branch else 's.id'
+    cur.execute(f'''SELECT m.header_ref, m.status, m.qty, m.model_ref, m.res_id, s.product_id, {batch}
+                    FROM ab_inventory m LEFT JOIN ab_product_source s ON s.id = m.source_id
+                    WHERE m.store_id = %s AND starts_with(m.header_ref, 'eplus-seed/')
+                    ORDER BY m.header_ref''', (store,))
+    rows = cur.fetchall()
+    signature = sha256()
+    seen = set()
+    for ref, status, qty, model, res_id, product, central_batch in rows:
+        if (ref in seen or status != 'saved' or model != MOVE_MODEL
+                or res_id != 0 or not product or not central_batch):
+            raise CheckError('invalid legacy opening stock; inspect the original run')
+        seen.add(ref)
+        signature.update(json.dumps([ref, product, central_batch, str(positive_pieces(qty).normalize())]).encode())
+    return [len(rows), signature.hexdigest()] if rows else None
+
+
+def pending_routes(cur, serial, branch, transfers_only):
+    central = '' if branch else 'AND r.receive_branch_sales'
+    transfers = 'AND s.allow_transfer' if transfers_only else ''
+    cur.execute(f'''SELECT s.eplus_serial, s.id, s.code FROM ab_replica_db r
                    JOIN ab_replica_db_store_rel relation ON relation.replica_db_id = r.id
                    JOIN ab_store s ON s.id = relation.store_id
-                   WHERE r.db_serial = %s AND r.active AND s.active AND s.allow_sale
+                   WHERE r.db_serial = %s AND r.active AND s.active {central} {transfers}
                      AND s.eplus_serial > 0 ORDER BY s.eplus_serial''', (serial,))
     rows = cur.fetchall()
-    if not rows or len({row[0] for row in rows}) != len(rows) or any(not row[2] for row in rows):
+    if len({row[0] for row in rows}) != len(rows) or any(not row[2] for row in rows):
         raise CheckError('expected distinct active E+ stores with a configured store code')
     return {'serial': serial, 'stores': [dict(store_serial=legacy, store_id=id_, store_code=code)
                                         for legacy, id_, code in rows]}
+
 
 def run(cur, req, options):
     branch = req['role'] == 'branch'
     action = req['action']
     if (req['role'] not in ('central', 'branch') or action not in (
-            'identify', 'inspect', 'check', 'apply', 'pending_routes', 'pending_catalog',
-    ) or (not branch and action in ('pending_routes', 'pending_catalog'))):
+            'identify', 'inspect', 'check', 'pending_routes', 'pending_catalog',
+    ) or (not branch and action in ('identify', 'pending_catalog'))):
         raise CheckError('invalid worker request')
     cur.execute('SELECT current_database()')
     if cur.fetchone()[0] != req['database']:
         raise CheckError('database identity did not match')
     check_schema(cur, branch)
+    serial = replica_serial(cur, options) if branch else req['replica_serial']
+    if action == 'pending_routes':
+        return pending_routes(cur, serial, branch, req.get('transfers_only', False))
     if branch:
-        serial = replica_serial(cur, options)
         if action == 'identify':
             return {'serial': serial}
-        if action == 'pending_routes':
-            return pending_routes(cur, serial)
         if serial != req['replica_serial']:
             raise CheckError('Branch replica identity changed since preflight')
         if action == 'pending_catalog':
-            store, _epoch = resolve_store(cur, req, True, False)
+            store, epoch = resolve_store(cur, req, True, False)
             cur.execute('SELECT code FROM ab_store WHERE id = %s', (store,))
             if cur.fetchone()[0] != req['store_code']:
                 raise CheckError('Branch destination store code changed since preflight')
+            if req.get('opening'):
+                if legacy_opening(cur, store, True):
+                    raise CheckError('Branch already has a legacy opening balance; no replacement was staged')
+                if problems := blockers(cur, store, epoch, None, True):
+                    raise CheckError('; '.join(problems))
             _prepared, contract = pending_catalog(cur, req, True)
             return {'contract': contract}
     if not re.fullmatch(r'eplus-seed/[A-Za-z0-9][A-Za-z0-9.-]{0,63}/[a-f0-9]{16}/', req['prefix']):
         raise CheckError('invalid inventory reference prefix')
-    store, epoch = resolve_store(cur, req, branch, action == 'apply')
+    store, epoch = resolve_store(cur, req, branch, False)
     problems = blockers(cur, store, epoch, req['prefix'], branch)
     if action == 'inspect':
-        products = active_products(cur, req['product_serials']) if req.get('product_serials') else {}
-        return {'store': store, 'blockers': problems,
+        history = legacy_opening(cur, store, branch)
+        requested = req.get('product_serials')
+        products = active_products(cur, requested) if requested and not history else {}
+        return {'store': store, 'blockers': problems, 'legacy_opening': history,
                 'products': {str(serial): values[0] for serial, values in products.items()},
                 'fractional_reports': fractional_reports(cur)}
     if problems:
         raise CheckError('; '.join(problems))
-    if branch and action == 'apply':
-        req = parse_handoff(req)
     prepared, signature = prepare(cur, req, branch)
     adjustments = {str(item['row']): item['price_adjustment']
                    for item in prepared.values() if 'price_adjustment' in item}
-    if action == 'apply':
-        if branch and adjustments:
-            raise CheckError('Central handoff contains an unadjusted below-cost price')
-        if req.get('signature') != signature:
-            raise CheckError('products, units, taxes or prices changed since preflight')
-        if (any(qty['qty'] != qty['qty'].to_integral_value() for qty in prepared.values())
-                and not fractional_reports(cur)):
-            raise CheckError('inventory reports still use integer quantities')
     batches = committed(cur, req, store, prepared, branch)
     state = 'already committed' if batches else 'ready'
-    if action == 'apply' and not batches:
-        insert(cur, req, store, prepared, branch)
-        batches = committed(cur, req, store, prepared, branch)
-        if len(batches) != len(prepared):
-            raise CheckError('post-insert check did not match the full snapshot')
-        state = 'committed'
     return {'store': store, 'batches': batches, 'signature': signature, 'state': state,
             'price_adjustments': adjustments}
 
@@ -461,7 +419,7 @@ def main():
     with closing(psycopg2.connect(dbname=req['database'], user='odoo19', host='/var/run/postgresql',
                                    port=5432 if port.lower() in ('false', '') else int(port),
                                    connect_timeout=8, options='-c search_path=public -c lock_timeout=5000 -c statement_timeout=90000')) as conn:
-        conn.set_session(readonly=req['action'] != 'apply')
+        conn.set_session(readonly=True)
         with conn, conn.cursor() as cur:
             result = run(cur, req, options)
         print(json.dumps(result))

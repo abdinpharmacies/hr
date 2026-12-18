@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Export E+ stock on Central and coordinate a guarded opening-stock cutover."""
+"""Export E+ stock and stage verified opening stock for Branch receipt."""
 import argparse
 import ast
 from collections import Counter, defaultdict
@@ -332,14 +332,66 @@ def worker(server, role, request):
     return response
 
 
-def main(argv=None, *, configured_stores=False):
+def configured_routes(server, *, transfers_only=False):
+    request = {'action': 'pending_routes', 'transfers_only': transfers_only}
+    branch = worker(server, 'branch', request)
+    central = worker(server, 'central', request | {'replica_serial': branch['serial']})
+    local = {route['store_serial']: route for route in branch['stores']}
+    for route in central['stores']:
+        if local.get(route['store_serial']) != route:
+            raise MigrationError(f'{server["ssh_alias"]}/{route["store_serial"]}: '
+                                 'the Central store assignment does not match Branch.')
+    return central
+
+
+def central_shell(action, groups, *, kind):
+    payload = json.dumps({'action': action, 'groups': groups, 'kind': kind})
+    script = ('import json, sys\n'
+              f'sys.path.insert(0, {str(HERE)!r})\n'
+              'from migrate_inventory_transfer_shell import run_shell\n'
+              f'run_shell(env, json.loads({payload!r}))\n')
+    command = [
+        'sudo', '-n', '-u', 'odoo19', '--', PYTHON, '-B', '/opt/odoo19/server/odoo-bin', 'shell',
+        '-c', '/opt/odoo19/odoo19.conf', '-d', 'erp19', '--no-http',
+        '--workers=0', '--max-cron-threads=0', '--http-port=5069', '--gevent-port=5072', '--logfile=/dev/null',
+    ]
+    try:
+        result = subprocess.run(command, input=script, text=True, capture_output=True, check=False, timeout=900)
+    except subprocess.TimeoutExpired:
+        raise MigrationError('Central Odoo shell timed out. Check the same receipt references before retrying.') from None
+    try:
+        response = json.loads(result.stdout)
+    except ValueError:
+        raise MigrationError(f'Central Odoo shell returned no valid result (exit {result.returncode}).') from None
+    if result.returncode or 'error' in response:
+        raise MigrationError(f'Central Odoo shell: {response.get("error", "operation failed")}.')
+    return response
+
+
+def check_opening_snapshot(server, groups, config, trust):
+    # A retry reuses the saved snapshot, but new receipts must still match BConnect.
+    active, payload = extract(server, config, trust)
+    reader = csv.DictReader(io.StringIO(payload.decode('utf-8'), newline=''))
+    stocks = {serial: Counter() for serial in groups}
+    for row in reader:
+        serial = positive_int(row['sto_id'])
+        if serial in stocks:
+            stocks[serial][tuple(row[field] for field in CSV_HEADER[1:])] += 1
+    for serial, original in groups.items():
+        expected = Counter(tuple(row[field] for field in CSV_HEADER[1:]) for row in original)
+        if serial not in active or stocks[serial] != expected:
+            raise MigrationError(f'{server["ssh_alias"]}/{serial}: BConnect stock no longer matches the saved '
+                                 'snapshot. Review a fresh extract before staging; no stock was written.')
+
+
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--servers', type=Path, default=HERE / 'servers.csv')
     parser.add_argument('--run-id', required=True)
     parser.add_argument('--branch', action='append', default=[], help='Enabled SSH alias; repeat to select a wave.')
     parser.add_argument('--store', type=positive_int, action='append', default=[], help='Limit a single selected Branch to these E+ stores.')
     parser.add_argument('--extract-only', action='store_true', help='Only save or reuse source CSVs.')
-    parser.add_argument('--apply', action='store_true', help='Commit a per-store transaction on each side after all preflights pass.')
+    parser.add_argument('--apply', action='store_true', help='Stage verified pending stock on Central for Branch receipt.')
     parser.add_argument('--stores-closed', action='store_true', help='Confirm stock writers are paused for the selected stores.')
     parser.add_argument('--trust-bconnect-certificate', action='store_true', help='Encrypt SQL Server traffic without authenticating its certificate.')
     args = parser.parse_args(argv)
@@ -366,9 +418,8 @@ def main(argv=None, *, configured_stores=False):
     config = settings()
     if args.trust_bconnect_certificate:
         print('Warning: BConnect traffic is encrypted but server certificates are not verified.', flush=True)
-    selected_stores = set()
+    selected_stores, selected_serials = set(), set()
     plans = []
-    blocked = False
     with (folder / '.lock').open('a') as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for server in servers:
@@ -376,108 +427,98 @@ def main(argv=None, *, configured_stores=False):
             groups = snapshot(server, args.run_id, folder, config, args.trust_bconnect_certificate)
             if set(args.store) - groups.keys():
                 raise MigrationError(f'{alias}: selected E+ store is not in the saved active-store list.')
-            identity = None
-            if not args.extract_only:
-                identity = worker(server, 'branch', {'action': 'pending_routes' if configured_stores else 'identify'})
-                if configured_stores:
-                    allowed = {route['store_serial'] for route in identity['stores']}
-                    groups = {serial: rows for serial, rows in groups.items() if serial in allowed}
-                    if not groups:
-                        raise MigrationError(f'{alias}: no BConnect active stores match the configured Branch stores.')
+            if args.extract_only:
+                for serial, rows in groups.items():
+                    if not args.store or serial in args.store:
+                        print(f'{alias}/{serial}: {len(rows)} source rows.', flush=True)
+                continue
+            identity = configured_routes(server)
+            routes = {route['store_serial']: route for route in identity['stores']}
+            if set(args.store) - routes.keys():
+                raise MigrationError(f'{alias}: selected store is not allowed by Central for this Branch.')
+            if not groups.keys() & routes.keys():
+                raise MigrationError(f'{alias}: no BConnect active stores match the Central store assignments.')
             for serial, rows in groups.items():
-                if args.store and serial not in args.store:
+                if serial not in routes or (args.store and serial not in args.store):
                     continue
                 print(f'{alias}/{serial}: {len(rows)} source rows.', flush=True)
-                if args.extract_only:
+                if not rows:
                     continue
+                route = routes[serial]
+                store_id = route['store_id']
+                if store_id in selected_stores or serial in selected_serials:
+                    raise MigrationError(f'{alias}/{serial}: multiple destinations claim the same store.')
+                selected_stores.add(store_id)
+                selected_serials.add(serial)
                 digest = sha256(f'{alias}/{serial}'.encode()).hexdigest()[:16]
                 prefix = f'eplus-seed/{args.run_id}/{digest}/'
-                req = {'replica_serial': identity['serial'], 'store_serial': serial, 'prefix': prefix}
-                try:
-                    inspect = req | {'action': 'inspect', 'product_serials': sorted({positive_int(row['itm_id']) for row in rows})}
-                    central = worker(server, 'central', inspect)
-                    branch = worker(server, 'branch', inspect)
-                    if (central['store'] != branch['store'] or central['store'] in selected_stores):
-                        raise MigrationError('Store IDs differ between databases or multiple destinations claim the same store.')
-                    selected_stores.add(central['store'])
-                    shared = central['products'].keys() & branch['products'].keys()
-                    mismatched = {key for key in shared if central['products'][key] != branch['products'][key]}
-                    skipped, eligible = [], []
-                    for row in rows:
-                        if row['itm_id'] in shared:
-                            eligible.append(row)
-                        else:
-                            missing = ', '.join(side for side, result in [('Central', central), ('Branch', branch)]
-                                                if row['itm_id'] not in result['products'])
-                            skipped.append((row, f'No active product match on {missing}'))
-                    prepared, issues, fallback = validate_rows(eligible, config)
-                    fallback_rows = [row for row in eligible if row['row'] in fallback]
-                    record_selection(folder, alias, serial, skipped, fallback_rows)
-                    fractional = sum(Decimal(row['qty']) != Decimal(row['qty']).to_integral_value() for row in prepared)
-                    print(f'{alias}/{serial}: {len(prepared)} eligible rows ({fractional} fractional); '
-                          f'{len(skipped)} skipped; {len(fallback_rows)} Exempt fallbacks.', flush=True)
+                inspect = dict(route, action='inspect', replica_serial=identity['serial'], prefix=prefix,
+                               product_serials=sorted({positive_int(row['itm_id']) for row in rows}))
+                central = worker(server, 'central', inspect)
+                branch = worker(server, 'branch', inspect)
+                history = central['legacy_opening']
+                if history != branch['legacy_opening']:
+                    raise MigrationError(f'{alias}/{serial}: legacy opening stock differs; inspect the original run.')
+                if history:
+                    print(f'{alias}/{serial}: {history[0]} matching legacy opening movements; left unchanged.', flush=True)
+                    continue
+                shared = central['products'].keys() & branch['products'].keys()
+                mismatched = {key for key in shared if central['products'][key] != branch['products'][key]}
+                skipped, eligible = [], []
+                for row in rows:
+                    if row['itm_id'] in shared:
+                        eligible.append(row)
+                    else:
+                        missing = ', '.join(side for side, result in [('Central', central), ('Branch', branch)]
+                                            if row['itm_id'] not in result['products'])
+                        skipped.append((row, f'No active product match on {missing}'))
+                prepared, issues, fallback = validate_rows(eligible, config)
+                fallbacks = [row for row in rows if row['row'] in fallback]
+                record_selection(folder, alias, serial, skipped, fallbacks)
+                if issues or mismatched or not prepared:
                     errors = [f'{count} {reason}' for reason, count in issues.items()]
-                    errors += [f'{side}: {problem}' for side, result in [('Central', central), ('Branch', branch)]
-                               for problem in result['blockers']]
                     if mismatched:
                         errors.append(f'{len(mismatched)} active products have different Central and Branch IDs')
                     if not prepared:
                         errors.append('no eligible positive inventory in snapshot')
-                    if fractional and (not central['fractional_reports'] or not branch['fractional_reports']):
-                        message = 'inventory balance/period reports still use integer quantities'
-                        if args.apply:
-                            errors.append(message)
-                        else:
-                            print(f'{alias}/{serial}: apply blocked: {message}.', flush=True)
-                    if errors:
-                        raise MigrationError('; '.join(errors))
-                    req |= {'store_id': central['store'], 'rows': prepared}
-                    center = worker(server, 'central', req | {'action': 'check'})
-                    branch = worker(server, 'branch', req | {'action': 'check', 'central_batches': center['batches']})
-                    if (center['signature'] != branch['signature']
-                            or center['price_adjustments'] != branch['price_adjustments']):
-                        raise MigrationError('Central and Branch product IDs, units, taxes or prices differ.')
-                    record_price_adjustments(folder, alias, serial, prepared, center['price_adjustments'])
-                    plans.append((server, req, center['signature']))
-                    print(f'{alias}/{serial}: preflight passed ({center["state"]}/{branch["state"]}).', flush=True)
-                except MigrationError as exc:
-                    print(f'{alias}/{serial}: blocked: {exc}', flush=True)
-                    blocked = True
-        if blocked:
-            raise MigrationError('Preflight failed. No stock was written by this run.')
-        if args.apply:
-            for server, req, signature in plans:
-                label = f'{server["ssh_alias"]}/{req["store_serial"]}'
-                try:
-                    center = worker(server, 'central', req | {'action': 'apply', 'signature': signature})
-                    print(f'{label}: Central {center["state"]}; {len(center["batches"])} batches.', flush=True)
-                    # Recreate the immutable handoff from committed rows, including after a lost reply.
-                    handoff_path = folder / f'{server["ssh_alias"]}.{req["store_serial"]}.handoff.csv'
-                    stream = io.StringIO(newline='')
-                    writer = csv.writer(stream, lineterminator='\n')
-                    writer.writerow(('row', 'sto_id', 'itm_id', 'qty_pieces', 'price', 'purchase_price',
-                                     'tax_names', 'central_source_id', 'central_movement_id'))
-                    for row in req['rows']:
-                        row_key = str(row['row'])
-                        price = center['price_adjustments'].get(row_key, {}).get('adjusted_price', row['price'])
-                        writer.writerow((row['row'], req['store_serial'], row['product'], row['qty'], price,
-                                         row['purchase_price'], json.dumps(row['taxes']),
-                                         *center['batches'][row_key]))
-                    handoff = stream.getvalue().encode('utf-8')
-                    if handoff_path.exists():
-                        if handoff_path.read_bytes() != handoff:
-                            raise MigrationError('The saved handoff differs from the committed Central rows.')
-                    else:
-                        create_once(handoff_path, handoff)
-                    branch_request = {key: value for key, value in req.items() if key != 'rows'}
-                    branch = worker(server, 'branch', branch_request | {'action': 'apply', 'signature': signature,
-                                                                       'handoff_csv': handoff.decode('utf-8')})
-                    print(f'{label}: Branch {branch["state"]}; {len(branch["batches"])} batches, '
-                          f'{sum(Decimal(row["qty"]) for row in req["rows"])} pieces.', flush=True)
-                except (MigrationError, OSError) as exc:
-                    raise MigrationError(f'{label}: {exc} Check the committed references and reuse run {args.run_id}; do not create a replacement run.') from None
-        elif not args.extract_only:
-            print('Read-only preflight complete. Review any apply blockers above. No stock was written.', flush=True)
+                    raise MigrationError(f'{alias}/{serial}: ' + '; '.join(errors))
+                codes = {positive_int(row['row']): row['product_code'].strip() for row in eligible}
+                for row in prepared:
+                    row['product_code'] = codes[row['row']]
+                print(f'{alias}/{serial}: {len(prepared)} eligible; {len(skipped)} skipped; '
+                      f'{len(fallbacks)} Exempt fallbacks.', flush=True)
+                group = dict(route, replica_serial=identity['serial'], rows=prepared)
+                plans.append((server, group, rows))
+        if not plans:
+            if not args.extract_only:
+                print('No new opening stock to stage.', flush=True)
+            return
+        preflight = central_shell('check', [group for _, group, _ in plans], kind='opening')
+        checked, source_checks = [], {}
+        for server, group, rows in plans:
+            alias, serial = server['ssh_alias'], group['store_serial']
+            info = preflight['stores'][str(serial)]
+            if not info['ready']:
+                print(f'{alias}/{serial}: opening balance already staged or received; left unchanged.', flush=True)
+                continue
+            branch = worker(server, 'branch', group | {'action': 'pending_catalog', 'opening': True})
+            if branch['contract'] != info['contract']:
+                raise MigrationError(f'{alias}/{serial}: Central and Branch receipt batch metadata differ.')
+            record_price_adjustments(folder, alias, serial, group['rows'], info['price_adjustments'])
+            checked.append(group | {'ready': info['ready'], 'contract': info['contract']})
+            source_checks.setdefault(alias, (server, {}))[1][serial] = rows
+            print(f'{alias}/{serial}: preflight passed for Branch receipt.', flush=True)
+        if not args.apply:
+            print('Read-only preflight complete. No stock was written.', flush=True)
+        elif checked:
+            for server, groups in source_checks.values():
+                check_opening_snapshot(server, groups, config, args.trust_bconnect_certificate)
+            result = central_shell('apply', checked, kind='opening')
+            for report in result['stores'].values():
+                for ref, header_id in report.get('created', {}).items():
+                    print(f'{ref}: Central pending_store, header {header_id}.', flush=True)
+            print(f'Central: {result["created"]} opening balances staged. Receive them on the Branch through '
+                  'Pending Stock. Nothing was saved on Branch by this script.', flush=True)
 
 
 if __name__ == '__main__':

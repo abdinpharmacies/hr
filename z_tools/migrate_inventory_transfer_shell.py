@@ -9,7 +9,8 @@ from odoo import fields
 from odoo.exceptions import AccessError, LockError, ValidationError
 
 from migrate_inventory_worker import (
-    CheckError, active_products, bulk_insert, check_schema, db_columns, pending_catalog, resolve_store,
+    CheckError, active_products, blockers, bulk_insert, check_schema, db_columns, legacy_opening,
+    pending_catalog, resolve_store,
 )
 
 
@@ -44,7 +45,10 @@ def existing_headers(cur, store, docs, *, after_insert=False):
         # Odoo decodes PostgreSQL numeric values as floats. Read text to compare
         # the exact stored quantity with the BConnect Decimal.
         pieces = Decimal(qty) if qty is not None else Decimal(0)
-        if (ref not in existing or existing[ref] != id_ or target != store or status not in ('pending_store', 'saved')
+        valid_status = status == 'pending_store' if after_insert else status in ('pending_store', 'saved')
+        if after_insert and not valid_status:
+            raise CheckError(f'{ref}: staged movement is {status!r}, expected pending_store')
+        if (ref not in existing or existing[ref] != id_ or target != store or not valid_status
                 or model != 'ab_inventory' or res_id != 0 or db_serial or not pieces.is_finite() or pieces <= 0
                 or not legacy_product or product != source_product):
             raise CheckError(f'{ref}: mismatched or orphaned movement under the BConnect reference')
@@ -63,7 +67,7 @@ def new_ids(cur, table, count):
     return iter(id_ for id_, in cur.fetchall())
 
 
-def insert_pending(cur, store, docs, prepared):
+def insert_pending(cur, store, docs, prepared, *, status='pending_store'):
     by_row = {item['row']: item for item in prepared.values()}
     header_ids = new_ids(cur, 'ab_inventory_header', len(docs))
     source_ids = new_ids(cur, 'ab_product_source', len(by_row))
@@ -81,18 +85,18 @@ def insert_pending(cur, store, docs, prepared):
             source = next(source_ids)
             sources.append((
                 source, item['product_id'], item['uom'], item['quantity'], item['price'], item['cost'],
-                None, 'ab_inventory', 0, 0, item['unit'], *item['basis'], True, *audit,
+                None, 'ab_inventory', 0, 0, item['unit'], *item['basis'], *audit,
             ))
             taxes.extend((source, tax) for tax in item['tax_ids'])
             moves.append((header, ref, store, source, item['product_id'], item['price'],
-                          item['qty'], 'ab_inventory', 0, 'pending_store', *audit))
+                          item['qty'], 'ab_inventory', 0, status, *audit))
             adjustments += int('price_adjustment' in item)
     bulk_insert(cur, 'ab_inventory_header', ('id', 'header_ref', 'store_id', 'to_store_id', 'res_id',
                                             *audit_fields), headers)
     bulk_insert(cur, 'ab_product_source', ('id', 'product_id', 'uom_id', 'qty', 'price', 'purchase_price',
                 'exp_date', 'source_model', 'bonus', 'extra_discount_percentage', 'recorded_unit_name',
                 'basis_box_factor', 'basis_unit_factor', 'basis_physical_per_box', 'basis_medium_per_box',
-                'no_expiry', *audit_fields), sources)
+                *audit_fields), sources)
     bulk_insert(cur, 'ab_product_source_tax_rel', ('source_id', 'tax_id'), taxes)
     bulk_insert(cur, 'ab_inventory', ('header_id', 'header_ref', 'store_id', 'source_id', 'product_id', 'price',
                                       'qty', 'model_ref', 'res_id', 'status', *audit_fields), moves)
@@ -116,7 +120,9 @@ def receipt_model(env, store, replica_serial):
 def process(env, request):
     cur = env.cr
     action = request['action']
-    if action not in ('check', 'apply') or cur.dbname != 'erp19' or os.geteuid() == 0:
+    kind = request['kind']
+    if (action not in ('check', 'apply') or kind not in ('opening', 'transfer')
+            or cur.dbname != 'erp19' or os.geteuid() == 0):
         raise CheckError('expected the Central erp19 Odoo shell under the Odoo OS user')
     check_schema(cur, False)
     columns = db_columns(cur, 'ab_inventory_header')
@@ -125,24 +131,38 @@ def process(env, request):
     if action == 'apply':
         cur.execute("SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))", ('bconnect-pending-transfer/v1',))
         if not cur.fetchone()[0]:
-            raise CheckError('another pending-transfer import is active')
+            raise CheckError('another BConnect stock staging run is active')
     groups = sorted(request['groups'], key=lambda group: group['store_id'])
     if len({group['store_id'] for group in groups}) != len(groups):
         raise CheckError('duplicate destination database store')
     result = {'created': 0, 'existing': 0, 'stores': {}}
     for group in groups:
-        store_id, _epoch = resolve_store(cur, group, False, action == 'apply')
+        store_id, epoch = resolve_store(cur, group, False, action == 'apply')
         store = env['ab_store'].browse(store_id)
         if store.code != group['store_code']:
             raise CheckError('Central and Branch destination store codes differ')
         receiver = receipt_model(env, store, group['replica_serial'])
-        sender_serials = sorted({header['sender_serial'] for header in group['headers']})
-        senders = env['ab_store'].with_context(active_test=False).search(fields.Domain('eplus_serial', 'in', sender_serials))
-        if len(senders) != len(sender_serials) or len(set(senders.mapped('eplus_serial'))) != len(sender_serials):
-            raise CheckError(f'Store {store.code}: missing or ambiguous BConnect sending store')
-        docs = references(group, {sender.eplus_serial: sender.id for sender in senders})
+        if kind == 'opening':
+            ref = f'bconnect-opening/{group["store_serial"]}'
+            # An opening is a standalone credit, not a transfer from another store.
+            docs = {ref: dict(sender=store_id, legacy_id=0, rows=group['rows'])}
+        else:
+            if not store.allow_transfer:
+                raise CheckError(f'Store {store.code}: transfers are not enabled')
+            sender_serials = sorted({header['sender_serial'] for header in group['headers']})
+            senders = env['ab_store'].with_context(active_test=False).search(
+                fields.Domain('eplus_serial', 'in', sender_serials),
+            )
+            if len(senders) != len(sender_serials) or len(set(senders.mapped('eplus_serial'))) != len(sender_serials):
+                raise CheckError(f'Store {store.code}: missing or ambiguous BConnect sending store')
+            docs = references(group, {sender.eplus_serial: sender.id for sender in senders})
         existing = existing_headers(cur, store_id, docs)
         ready = {ref: doc for ref, doc in docs.items() if ref not in existing}
+        if ready and kind == 'opening':
+            if legacy_opening(cur, store_id, False):
+                raise CheckError(f'Store {store.code}: legacy opening stock already exists; no replacement was staged')
+            if issues := blockers(cur, store_id, epoch, None, False):
+                raise CheckError(f'Store {store.code}: ' + '; '.join(issues))
         ids = [doc['legacy_id'] for doc in ready.values()]
         prepared, contract = ({}, None)
         if ready:
@@ -154,6 +174,9 @@ def process(env, request):
                 raise CheckError(f'Store {store.code}: BConnect and Central active product codes do not match')
             prepared, contract = pending_catalog(cur, {'rows': rows}, False)
         report = dict(existing=existing, ready=ids, contract=contract)
+        if kind == 'opening':
+            report['price_adjustments'] = {str(item['row']): item['price_adjustment']
+                                           for item in prepared.values() if 'price_adjustment' in item}
         result['stores'][str(group['store_serial'])] = report
         result['existing'] += len(existing)
         if action == 'apply':
@@ -161,7 +184,20 @@ def process(env, request):
                 raise CheckError(f'Store {store.code}: Odoo preflight no longer matches; no new stock was committed')
             if not ready:
                 continue
-            report['price_adjustments'] = insert_pending(cur, store_id, ready, prepared)
+            opening = kind == 'opening'
+            adjusted = insert_pending(cur, store_id, ready, prepared,
+                                      status='pending_main' if opening else 'pending_store')
+            if opening:
+                headers = env['ab_inventory_header'].search([
+                    ('header_ref', 'in', list(ready)), ('store_id', '=', store_id), ('to_store_id', '=', store_id),
+                ])
+                if len(headers) != len(ready):
+                    raise CheckError(f'Store {store.code}: could not find the staged opening balance')
+                headers.btn_all_to_store()
+                # The next check reads raw SQL, before the transaction commits.
+                env['ab_inventory'].flush_model(['status', 'write_date'])
+            else:
+                report['price_adjustments'] = adjusted
             inserted = existing_headers(cur, store_id, ready, after_insert=True)
             if set(inserted) != set(ready):
                 raise CheckError(f'Store {store.code}: the inserted rows did not match the transfer set')

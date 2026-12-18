@@ -1,4 +1,4 @@
-"""Launcher for the existing opening-stock seed and standalone transfer staging."""
+"""Launcher for opening stock and standalone transfer staging."""
 import argparse
 import fcntl
 from hashlib import sha256
@@ -30,7 +30,7 @@ def run_stock(path, servers, config):
         args.extend(('--branch', row['ssh_alias']))
     if config.get('TRUST_BCONNECT_CERTIFICATE'):
         args.append('--trust-bconnect-certificate')
-    stock.main(args, configured_stores=True)
+    stock.main(args)
 
 
 def main():
