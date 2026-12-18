@@ -1,4 +1,6 @@
+git pull --all
 
+git checkout branch19 # on prod use: git checkout prod-branch19
 
 systemctl stop odoo19-queue-runner.service odoo19.service;
 
