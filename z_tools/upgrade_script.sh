@@ -32,8 +32,8 @@ PY
 sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin shell -c /opt/odoo19/odoo19.conf -d abdin_replica19 --no-http --workers=0 --max-cron-threads=0 --http-port=5069 --gevent-port=5072 <<'PY'
 from odoo.addons.ab_odoo_connect.json2 import encrypt_secret
 
-stock_key = '304c42a19da89679e00bdc3b3c7e2df222d93b9c'
-replication_key = '304c42a19da89679e00bdc3b3c7e2df222d93b9c'
+stock_key = 'cf8075725ca9a16926d7978a27a733ee128b357b'
+replication_key = 'cf8075725ca9a16926d7978a27a733ee128b357b'
 
 if any(not key or key.startswith('PASTE_') for key in (stock_key, replication_key)):
     raise ValueError('Replace both API key placeholders before running.')
