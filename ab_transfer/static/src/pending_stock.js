@@ -9,6 +9,7 @@ import {useOwnedDialogs, useService} from "@web/core/utils/hooks";
 import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {formatInteger} from "@web/views/fields/formatters";
 import {_t} from "@web/core/l10n/translation";
+import {pendingInventoryPage, writePendingInventoryPrint} from "./pending_stock_presentation";
 
 const model = "ab_transfer_header";
 const inbox = "ab_transfer_pending_receipt";
@@ -144,7 +145,8 @@ class PendingStock extends InventoryPendingStock {
     setup() {
         super.setup();
         this.orm = useService("orm");
-        Object.assign(this.s, {confirmation: null, selected: null, release: null});
+        this.cardCache = new WeakMap();
+        Object.assign(this.s, {confirmation: null, selected: null, release: null, inventoryPages: {}});
     }
 
     loadStores() {
@@ -160,6 +162,7 @@ class PendingStock extends InventoryPendingStock {
     resetSelections() {
         super.resetSelections();
         this.s.confirmation = this.s.selected = this.s.release = null;
+        this.s.inventoryPages = {};
     }
 
     pageKinds() {
@@ -192,6 +195,68 @@ class PendingStock extends InventoryPendingStock {
         return this.call("receive_standalone_pending_stock", [store.id, header.header_id, header.revision]);
     }
 
+    cards(group) {
+        if (!this.cardCache.has(group)) {
+            this.cardCache.set(group, super.cards(group));
+        }
+        return this.cardCache.get(group);
+    }
+
+    inventoryLinePage(group, card) {
+        if (!card.key.startsWith("inventory:")) {
+            return null;
+        }
+        const key = `${group.store.id}:${card.key}`;
+        return {...pendingInventoryPage(card.lines, this.s.inventoryPages[key]), key};
+    }
+
+    changeInventoryLinePage(page, direction) {
+        this.s.inventoryPages[page.key] = Math.max(1, Math.min(page.pages, page.page + direction));
+    }
+
+    inventoryPageLabel(page) {
+        return _t("Lines %(first)s–%(last)s of %(total)s · Page %(page)s of %(pages)s", {
+            first: formatInteger(page.first), last: formatInteger(page.last), total: formatInteger(page.total),
+            page: formatInteger(page.page), pages: formatInteger(page.pages),
+        });
+    }
+
+    async printInventory(group, card) {
+        const popup = window.open("", "_blank", "width=1050,height=760");
+        if (!popup) {
+            this.notification.add(_t("Popup blocked. Allow popups to print."), {type: "warning"});
+            return;
+        }
+        try {
+            popup.opener = null;
+            writePendingInventoryPrint(popup.document, {
+                title: _t("Pending Stock"),
+                caption: [group.store.name, card.reference || card.details[0]?.document,
+                    _t("Total lines: %s", formatInteger(card.lines.length))].filter(Boolean).join(" · "),
+                headings: [_t("Product"), _t("Batch"), _t("Expiry"), _t("Pieces"), _t("Quantity"), _t("Unit"),
+                    _t("Price (Largest UoM)"), _t("Price (Smallest UoM)")],
+                lines: card.lines,
+                cells: (line) => [
+                    [line.product, line.product_code].filter(Boolean).join(" · ") || "—",
+                    line.batch_id || "—", this.date(line.expiry),
+                    [line.pieces, line.rejected ? _t("Discrepancy: %s", line.rejected) : null]
+                        .filter((value) => value != null).join("\n"),
+                    line.quantity ?? "—", line.unit || "—", this.price(line, "large"), this.price(line, "small"),
+                ],
+                lang: document.documentElement.lang,
+                dir: document.documentElement.dir || "ltr",
+            });
+            await popup.document.fonts?.ready;
+            if (!popup.closed) {
+                popup.focus();
+                popup.print();
+            }
+        } catch {
+            popup.close();
+            this.notification.add(_t("Could not print pending stock."), {type: "warning"});
+        }
+    }
+
     workflowReceipts(group) {
         const {purchase, transfer, reservation} = group.pages;
         return [
@@ -221,6 +286,7 @@ class PendingStock extends InventoryPendingStock {
             const page = group.pages[kind];
             const {rows, next} = await this.fetchPage(group.store.id, kind, page.next);
             const keys = new Set(page.rows.map((row) => row.key));
+            this.cardCache.delete(group);
             page.rows.push(...rows.filter((row) => !keys.has(row.key)));
             page.next = next;
         });
