@@ -8,5 +8,5 @@
     'depends': ['ab_stock_integration', 'ab_odoo_replication'],
     'data': ['security/mapping_permissions.xml'],
     'installable': True,
-    'auto_install': True,
+    'auto_install': False,
 }
