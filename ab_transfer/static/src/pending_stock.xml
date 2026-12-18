@@ -36,6 +36,27 @@
         </xpath>
     </t>
     <t t-name="ab_transfer.PendingStock" t-inherit="ab_inventory.PendingStock" t-inherit-mode="primary">
+        <xpath expr="//article[@t-as='card']/div[@class='table-responsive']/table" position="before">
+            <t t-set="linePage" t-value="this.inventoryLinePage(group, card)"/>
+            <div t-if="linePage" class="d-flex flex-wrap align-items-center gap-2 px-3 py-2">
+                <span class="text-muted" aria-live="polite" t-esc="this.inventoryPageLabel(linePage)"/>
+                <div class="d-flex flex-wrap gap-2 ms-auto">
+                    <t t-if="linePage.pages &gt; 1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                t-att-disabled="s.busy || linePage.page === 1"
+                                t-on-click="() => this.changeInventoryLinePage(linePage, -1)">Previous page</button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                t-att-disabled="s.busy || linePage.page === linePage.pages"
+                                t-on-click="() => this.changeInventoryLinePage(linePage, 1)">Next page</button>
+                    </t>
+                    <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="s.busy"
+                            t-on-click="() => this.printInventory(group, card)">Print PDF</button>
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//tr[@t-foreach='card.lines']" position="attributes">
+            <attribute name="t-foreach">linePage ? linePage.lines : card.lines</attribute>
+        </xpath>
         <xpath expr="//t[@t-slot='document_actions']" position="replace">
             <t t-set="row" t-value="operation.row"/>
             <PendingTransferReceipt t-if="operation.kind === 'transfer'" receipt="row" storeId="group.store.id"

@@ -2187,3 +2187,66 @@ msgstr ""
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "Return quantity exceeds the available return limit."
 msgstr "كمية المرتجع تتجاوز الحد المتاح للإرجاع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Could not print pending stock."
+msgstr "تعذّرت طباعة المخزون قيد الاستلام."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#, python-format
+msgid "Discrepancy: %s"
+msgstr "الفرق: %s"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#, python-format
+msgid "Lines %(first)s–%(last)s of %(total)s · Page %(page)s of %(pages)s"
+msgstr "السطور من %(first)s إلى %(last)s من أصل %(total)s · الصفحة %(page)s من %(pages)s"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Next page"
+msgstr "الصفحة التالية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Popup blocked. Allow popups to print."
+msgstr "حُظرت النافذة المنبثقة. اسمح بالنوافذ المنبثقة للطباعة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Previous page"
+msgstr "الصفحة السابقة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Price (Largest UoM)"
+msgstr "السعر (أكبر وحدة قياس)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Price (Smallest UoM)"
+msgstr "السعر (أصغر وحدة قياس)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+msgid "Print PDF"
+msgstr "طباعة PDF"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#, python-format
+msgid "Total lines: %s"
+msgstr "إجمالي السطور: %s"
