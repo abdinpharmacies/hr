@@ -5,8 +5,8 @@
     'summary': """Abdin HR employee and organization data""",
 
     'description': """
-        Long description of module's purpose
-    """,
+                           Long description of module's purpose
+                       """,
     'license': 'LGPL-3',
 
     'author': "My Company",
@@ -45,7 +45,7 @@
     ],
     "application": True,
     "installable": True,
-    "auto_install": True,
+    "auto_install": False,
 
     'assets': {
         'web.assets_backend': [
