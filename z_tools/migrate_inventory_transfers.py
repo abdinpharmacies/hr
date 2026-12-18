@@ -4,6 +4,7 @@ from decimal import Decimal
 from hashlib import sha256
 import json
 import subprocess
+from typing import NamedTuple
 
 from migrate_inventory_central import (
     DATA_ROOT, HERE, PYTHON, MigrationError, create_once, positive_int, source_cursor,
@@ -12,14 +13,34 @@ from migrate_inventory_central import (
 
 
 QUERY = '''
-SELECT h.stnh_id, d.st_itm_id, d.st_itm_quantity, h.stnh_f_Sto_id, h.stnh_t_Sto_id, h.stnh_flag
+SELECT h.stnh_id, d.st_itm_id, d.st_itm_quantity, h.stnh_f_Sto_id, h.stnh_t_Sto_id, h.stnh_flag,
+       d.st_c_id, d.st_itm_unit, ic.itm_code, d.st_itm_pharm_price, d.st_itm_sell, d.st_itm_tax
 FROM Store_Trans_h AS h
 JOIN Store_Trans AS d ON h.stnh_id = d.stnh_id
     AND h.stnh_f_Sto_id = d.st_from_store AND h.stnh_t_Sto_id = d.st_to_store
 JOIN store AS s ON s.sto_id = h.stnh_t_Sto_id
+LEFT JOIN item_catalog AS ic ON ic.itm_id = d.st_itm_id
 WHERE h.stnh_flag = 's' AND s.activated = 1 AND h.stnh_t_Sto_id IN ({stores})
 '''
-TRANSFER_TABLES = ('Store_Trans_h', 'Store_Trans', 'store')
+TRANSFER_TABLES = ('Store_Trans_h', 'Store_Trans', 'store', 'item_catalog')
+
+
+class TransferFact(NamedTuple):
+    destination: int
+    header: int
+    sender: int
+    product: int
+    qty: str
+    batch: int
+    unit: int
+    code: str
+    cost: str
+    price: str
+    tax: str
+
+
+def price_value(value):
+    return '' if value is None else str(value).strip()
 
 
 def placeholders(values):
@@ -32,46 +53,64 @@ def pending_facts(cur, stores):
     for offset in range(0, len(stores), 500):
         chunk = stores[offset:offset + 500]
         cur.execute(QUERY.format(stores=placeholders(chunk)), *chunk)
-        for header, product, qty, sender, destination, flag in cur:
+        for header, product, qty, sender, destination, flag, batch, unit, code, cost, price, tax in cur:
             header, product, sender, destination = map(positive_int, (header, product, sender, destination))
             qty = Decimal(str(qty))
             if (not qty.is_finite() or not 0 < qty < 2**31 or qty != qty.quantize(Decimal('0.000001'))
                     or str(flag).strip().lower() != 's' or sender == destination):
                 raise MigrationError(f'BConnect transfer {header} has an invalid quantity, state or route.')
-            facts.append((destination, header, sender, product, str(qty.normalize())))
+            facts.append(TransferFact(
+                destination, header, sender, product, str(qty.normalize()), positive_int(batch) if batch else 0,
+                unit or 0, price_value(code), price_value(cost), price_value(price), price_value(tax),
+            ))
     facts.sort()
     return facts
 
 
 def price_facts(cur, facts):
-    products = sorted({product for _dest, _header, _sender, product, _qty in facts})
-    stores = sorted({row[index] for row in facts for index in (0, 2)})
+    products = sorted({fact.product for fact in facts})
+    stores = sorted({store for fact in facts for store in (fact.sender, fact.destination)})
     prices = defaultdict(set)
     for start in range(0, len(products), 500):
         product_ids = products[start:start + 500]
         for offset in range(0, len(stores), 500):
             store_ids = stores[offset:offset + 500]
             cur.execute(f'''
-                SELECT ics.sto_id, ics.itm_id, ic.itm_code, ics.pharm_price, ics.sell_price, ics.sell_tax
+                SELECT ics.sto_id, ics.itm_id, ics.c_id, ic.itm_code, ics.pharm_price, ics.sell_price, ics.sell_tax
                 FROM item_class_store AS ics JOIN item_catalog AS ic ON ic.itm_id = ics.itm_id
                 WHERE ics.sto_id IN ({placeholders(store_ids)}) AND ics.itm_id IN ({placeholders(product_ids)})
             ''', *store_ids, *product_ids)
-            for store, product, code, cost, price, tax in cur:
-                prices[store, product].add(tuple('' if value is None else str(value).strip()
-                                                 for value in (code, cost, price, tax)))
+            for store, product, batch, code, cost, price, tax in cur:
+                quote = tuple(map(price_value, (code, cost, price, tax)))
+                prices[store, product].add(quote)
+                if batch:
+                    prices[store, product, batch].add(quote)
     return prices
+
+
+def price_choices(fact, prices):
+    exact_batch = prices.get((fact.sender, fact.product, fact.batch))
+    if exact_batch:
+        return exact_batch
+    # Store_Trans records prices in the selected transfer unit. Only a
+    # unit-1 line can supply the largest-unit price expected by the importer.
+    recorded = (fact.code, fact.cost, fact.price, fact.tax)
+    if fact.unit == 1 and all(recorded):
+        return {recorded}
+    return prices.get((fact.destination, fact.product)) or prices.get((fact.sender, fact.product)) or set()
 
 
 def group_transfers(facts, prices, config):
     by_store, senders = {}, {}
     rows, problems = [], {}
-    for index, (dest, header, sender, product, qty) in enumerate(facts, 1):
+    for index, fact in enumerate(facts, 1):
+        dest, header, sender, product, qty = fact[:5]
         previous = senders.setdefault(header, (sender, dest))
         if previous != (sender, dest):
             raise MigrationError(f'BConnect transfer {header} has conflicting sending or receiving stores.')
-        choices = prices.get((dest, product)) or prices.get((sender, product)) or set()
+        choices = price_choices(fact, prices)
         if len(choices) != 1:
-            problems[index] = f'Transfer {header}: no unique BConnect price for item {product}'
+            problems[index] = f'Transfer {header}: no unique BConnect price for item {product} (sending batch {fact.batch})'
             continue
         code, cost, price, tax = next(iter(choices))
         if not code:
@@ -82,7 +121,8 @@ def group_transfers(facts, prices, config):
     prepared, _issues, fallback_rows = validate_rows(rows, config)
     by_row = {row['row']: row for row in prepared}
     codes = {int(row['row']): row['product_code'] for row in rows}
-    for index, (dest, header, sender, product, qty) in enumerate(facts, 1):
+    for index, fact in enumerate(facts, 1):
+        dest, header, sender, product, qty = fact[:5]
         docs = by_store.setdefault(dest, {})
         doc = docs.setdefault(header, dict(legacy_id=header, sender_serial=sender, rows=[]))
         if index in by_row:
@@ -134,7 +174,7 @@ def migrate_transfers(servers, config):
         if chosen_stores.intersection(routes):
             raise MigrationError('Multiple enabled Branches claim the same destination store.')
         chosen_stores.update(routes)
-        with source_cursor(server, config, trust, (*TRANSFER_TABLES, 'item_class_store', 'item_catalog')) as cur:
+        with source_cursor(server, config, trust, (*TRANSFER_TABLES, 'item_class_store')) as cur:
             facts = pending_facts(cur, sorted(routes))
             prices = price_facts(cur, facts)
         groups, fallback = group_transfers(facts, prices, config)

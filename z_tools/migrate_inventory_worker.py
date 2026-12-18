@@ -286,7 +286,11 @@ def committed(cur, req, store, prepared, branch):
 def bulk_insert(cur, table, columns, rows):
     query = sql.SQL('INSERT INTO {} ({}) VALUES %s').format(
         sql.Identifier(table), sql.SQL(', ').join(map(sql.Identifier, columns)))
-    execute_values(cur, query, rows, page_size=1000)
+    # Odoo's cursor unwraps psycopg2 SQL objects before formatting them.
+    if batch_execute := getattr(cur, 'execute_values', None):
+        batch_execute(query, rows, page_size=1000)
+    else:
+        execute_values(cur, query, rows, page_size=1000)
 
 
 def insert(cur, req, store, prepared, branch):

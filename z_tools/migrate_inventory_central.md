@@ -60,12 +60,15 @@ Run it at the BConnect cutover so staff do not receive the same goods in both
 systems. BConnect is never changed by this tool.
 
 Quantities remain positive physical pieces, including up to six decimal
-places. The script uses the unique destination `item_class_store` price and
-tax facts, or the sending store's if none exist at the destination. It applies
-the existing stock importer’s tax rules and below-cost price check. The source
-query does not carry batch expiry; new sources follow the existing no-expiry
-seed policy. Missing or ambiguous metadata blocks the transfer batch rather
-than silently omitting lines.
+places. The script first uses the sending `item_class_store` batch identified
+by `Store_Trans.st_c_id`, the sending store and the item. If the batch no longer
+exists, a largest-unit (`st_itm_unit = 1`) line can supply its recorded cost,
+selling price and tax amount. Otherwise a unique destination quote, or a unique
+sending-store quote if the destination has none, is required. The existing tax
+mapping and below-cost price check still apply. Review reported Exempt
+fallbacks before applying. The pending-transfer seed still uses no expiry.
+Missing or ambiguous metadata blocks the transfer batch rather than silently
+omitting lines.
 
 The Central Odoo shell uses parameterized PostgreSQL inserts in one transaction.
 It creates one `ab_inventory_header` per destination/legacy transfer ID, and

@@ -25,7 +25,7 @@ def references(group, senders):
     return result
 
 
-def existing_headers(cur, store, docs):
+def existing_headers(cur, store, docs, *, after_insert=False):
     cur.execute('''SELECT id, header_ref, store_id, to_store_id, model_ref, res_id
                    FROM ab_inventory_header WHERE header_ref = ANY(%s)''', (list(docs),))
     existing = {}
@@ -35,20 +35,25 @@ def existing_headers(cur, store, docs):
             raise CheckError(f'{ref}: existing header has a different source or route')
         existing[ref] = id_
     cur.execute('''SELECT m.header_id, m.header_ref, m.store_id, m.status, m.model_ref,
-                          m.res_id, m.qty, m.db_serial, m.product_id, s.product_id, p.eplus_serial
+                          m.res_id, m.qty::text, m.db_serial, m.product_id, s.product_id, p.eplus_serial
                    FROM ab_inventory m LEFT JOIN ab_product_source s ON s.id = m.source_id
                    LEFT JOIN ab_product p ON p.id = s.product_id
                    WHERE m.header_id = ANY(%s) OR m.header_ref = ANY(%s)''', (list(existing.values()), list(docs)))
     by_header = defaultdict(Counter)
     for id_, ref, target, status, model, res_id, qty, db_serial, product, source_product, legacy_product in cur.fetchall():
+        # Odoo decodes PostgreSQL numeric values as floats. Read text to compare
+        # the exact stored quantity with the BConnect Decimal.
+        pieces = Decimal(qty) if qty is not None else Decimal(0)
         if (ref not in existing or existing[ref] != id_ or target != store or status not in ('pending_store', 'saved')
-                or model != 'ab_inventory' or res_id != 0 or db_serial or qty <= 0
+                or model != 'ab_inventory' or res_id != 0 or db_serial or not pieces.is_finite() or pieces <= 0
                 or not legacy_product or product != source_product):
             raise CheckError(f'{ref}: mismatched or orphaned movement under the BConnect reference')
-        by_header[ref][legacy_product, qty] += 1
+        by_header[ref][legacy_product, pieces] += 1
     for ref in existing:
         expected = Counter((row['product'], Decimal(row['qty'])) for row in docs[ref]['rows'])
         if by_header[ref] != expected:
+            if after_insert:
+                raise CheckError(f'{ref}: newly inserted movement quantities differ; rolling back this run')
             raise CheckError(f'{ref}: existing movement quantities differ; not creating a replacement')
     return existing
 
@@ -157,7 +162,7 @@ def process(env, request):
             if not ready:
                 continue
             report['price_adjustments'] = insert_pending(cur, store_id, ready, prepared)
-            inserted = existing_headers(cur, store_id, ready)
+            inserted = existing_headers(cur, store_id, ready, after_insert=True)
             if set(inserted) != set(ready):
                 raise CheckError(f'Store {store.code}: the inserted rows did not match the transfer set')
             # The real receipt engine must recognize every new header before commit.
