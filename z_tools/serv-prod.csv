@@ -18,7 +18,7 @@ enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db
 1,196.202.112.27,abdin-73,abdin_replica19
 1,41.38.193.120,abdin-77,abdin_replica19
 1,196.221.217.240,abdin-78,abdin_replica19
-0,196.202.83.126,abdin-81,abdin_replica19
+1,196.202.83.126,abdin-81,abdin_replica19
 1,196.219.75.4,abdin-83,abdin_replica19
 1,196.202.80.32,abdin-84,abdin_replica19
 1,196.202.80.28,abdin-38,abdin_replica19
@@ -58,7 +58,7 @@ enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db
 1,196.202.46.67,abdin-197,abdin_replica19
 1,196.202.80.250,abdin-198,abdin_replica19
 1,196.202.41.56,abdin-201,abdin_replica19
-0,192.168.3.22,abdin-204,abdin_replica19
-0,196.202.112.152,abdin-205,abdin_replica19
-0,196.202.80.117,abdin-206,abdin_replica19
-0,192.168.2.50,abdin-207,abdin_replica19
+1,192.168.3.22,abdin-204,abdin_replica19
+1,196.202.112.152,abdin-205,abdin_replica19
+1,196.202.80.117,abdin-206,abdin_replica19
+1,192.168.2.50,abdin-207,abdin_replica19
