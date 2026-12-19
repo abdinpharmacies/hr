@@ -10,9 +10,9 @@ bash migrate_inventory.sh servers.csv --migrate-stock
 bash migrate_inventory.sh servers.csv --migrate-transfer
 ```
 
-With no option, choose **Migrate Stock (item_class_store)** or **Migrate Pending
-Transfers (Store_Trans_h)**. Both modes use every enabled row in `servers.csv`;
-there is no pilot, Branch picker, or store picker.
+With no option, choose a mode from the menu. Opening stock, pending transfers,
+and cashier opening visit every enabled row in `servers.csv`. Cashier opening
+uses at most one destination store per Branch.
 
 ## Configuration
 
@@ -114,3 +114,48 @@ invoice. They are not marked Paid and cannot be returned or refunded.
 Repeating the import does not replace an existing invoice or resolve its
 warnings. The import writes no stock movements, payments, refunds, or prior
 returns. See the Historical Sales Return addon README for setup.
+
+## Import Cash & Treasury Opening Balances (BConnect)
+
+Option **4** on Central posts automatically. To preview without posting, run
+this command from `z_tools`:
+
+```sh
+bash migrate_inventory.sh servers.csv --migrate-cashier-opening --dry-run
+```
+
+The tool reads `F_Cash_Store` with the existing read-only BConnect login. It
+expects exactly one active type `1` row (account code `cash`) and one active
+type `2` row (account code `treasury`). Missing or duplicate active rows stop
+the import for that Branch; the script warns and moves on. Balances must
+already be in the Branch journal's unit of account. Sub-cent amounts round
+to the nearest cent, with half-cent ties rounded away from zero. The preview
+and private snapshot retain both the original and rounded amounts when they
+differ. No currency conversion is performed.
+
+For each enabled Branch, the script automatically selects its only active
+Allowed Sales Store if there is just one. If there are several, choose one or
+press Enter to skip that Branch. If a BConnect connection/query or Branch SSH
+connection fails, choose retry, skip (default), or quit. Both Odoo cashier
+accounts must be active and available for that store, with matching codes and
+account types. Verify the two displayed amounts against the BConnect close.
+Option 4 adds those amounts to the existing Branch journal, even if the store
+has posted entries. Review the current, added, and resulting balances: do
+not import amounts already included in the Branch journal.
+
+Freeze BConnect cash activity and pause Branch cashier posting before running
+the live import. Without `--dry-run`, the script posts after store selection
+and validation, without a separate confirmation prompt. It rechecks the
+BConnect snapshot and Branch journal before
+adding one opening header with two lines through the Branch Odoo shell. It
+keeps the current shift and uses normal Branch journal synchronization. It does
+not edit older entries, move cash between accounts, write to BConnect, or post
+a general-ledger opening. The final summary distinguishes posted, existing,
+previewed, skipped, and unprocessed Branches and any that need verification.
+Skipped or unverified work makes the command exit nonzero.
+
+The private `cashier-opening-*.json` file binds a BConnect source to its
+destination store and amounts before posting. If the result is uncertain, select
+the same store with the same snapshot; the tool reports a matching opening
+without posting again. Investigate conflicts before retrying. Do not delete
+the private file or the journal entry to force a different import.

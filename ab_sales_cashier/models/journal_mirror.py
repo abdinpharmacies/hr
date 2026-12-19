@@ -52,7 +52,8 @@ class CashierSync(models.Model):
 
     @api.model
     def _branch_sync_handlers(self):
-        return {**super()._branch_sync_handlers(), 'cashier.journal': self._sync_cashier_journal}
+        return {**super()._branch_sync_handlers(), 'cashier.journal': self._sync_cashier_journal,
+                'cashier.treasury.transfer': self._sync_treasury_transfer}
 
     @api.model
     def _branch_sync_optional_fields(self, model_name):
@@ -60,8 +61,8 @@ class CashierSync(models.Model):
         return allowed | {'notes'} if model_name == 'ab_sales_cashier_header' else allowed
 
     @api.model
-    def _cashier_sync_binding(self, serial, origin, store):
-        replica, stores = self._scope(serial, origin)
+    def _cashier_sync_binding(self, serial, origin, store, *, write=False):
+        replica, stores = self._scope(serial, origin, write=write)
         selected = stores.filtered(lambda candidate: candidate.code == store)
         if len(selected) != 1 or not self.env.user.has_group('ab_sales_cashier.group_handover_transport'):
             raise AccessError('forbidden')
@@ -78,6 +79,66 @@ class CashierSync(models.Model):
                 return self.env['ab_sales_cashier_header'].sudo()._receive_journal_entry(binding, selected, body)
         except (ValueError, KeyError, TypeError, AttributeError):
             raise _invalid() from None
+
+    @api.model
+    def _sync_treasury_transfer(self, serial, origin, store, payload, optional):
+        if optional or set(payload) != {'reference', 'treasury', 'central', 'employee', 'amount'}:
+            raise _invalid()
+        binding, selected = self._cashier_sync_binding(serial, origin, store, write=True)
+        if not binding.replica_id.receive_branch_sales:
+            raise AccessError('forbidden')
+        try:
+            reference = _reference(payload['reference'])
+            treasury = _reference(payload['treasury'])
+            central = _reference(payload['central'])
+            value = amount(payload['amount'])
+            employee_code = payload['employee']
+            if value <= 0 or treasury == central or not isinstance(employee_code, str) or not employee_code:
+                raise ValueError
+            fingerprint = _snapshot(dict(payload, amount=f'{value:.2f}'))[1]
+        except (ValueError, ValidationError):
+            raise _invalid() from None
+
+        selected = selected.sudo()
+        _lock_cashier_journal(selected)
+        Journal = self.env['ab_sales_cashier_header'].sudo()
+        existing = Journal.search(fields.Domain('reference', '=', reference), limit=1)
+        if existing:
+            if (existing.entry_type != 'treasury_to_central' or existing.state != 'posted'
+                    or existing.store_id != selected or existing.origin_uuid != binding.origin
+                    or existing.db_serial != serial or existing.mirror_fingerprint != fingerprint):
+                raise AccessError('conflicting treasury transfer')
+            return dict(state='received', reference=reference, posted_at=fields.Datetime.to_string(existing.posted_at))
+
+        Account = self.env['ab_sales_cashier_account'].sudo().with_context(active_test=True)
+        accounts = Account.search(Account._store_domain(selected)
+                                  & fields.Domain('reference', 'in', [treasury, central]))
+        source = accounts.filtered(lambda account: account.reference == treasury and account.account_type == 'treasury')
+        destination = accounts.filtered(lambda account: account.reference == central and account.account_type == 'central')
+        if not source or not destination:
+            return dict(state='invalid_accounts', reference=reference)
+        employee = self.env['ab_hr_employee'].sudo().search(
+            fields.Domain('accid', '=', employee_code), limit=2,
+        )
+        if len(employee) != 1:
+            raise _invalid()
+        if source._posted_balances(selected)[source] < value:
+            return dict(state='insufficient', reference=reference)
+        now = fields.Datetime.now()
+        entry = Journal.create({
+            'reference': reference, 'entry_type': 'treasury_to_central', 'shift_serial': 0,
+            'store_id': selected.id, 'origin_uuid': binding.origin, 'db_serial': serial,
+            'mirror_fingerprint': fingerprint, 'employee_id': employee.id, 'posted_by': binding.user_id.id,
+            'payment_date': now,
+            'line_ids': [
+                fields.Command.create(dict(account_id=source.id, line_type='transfer',
+                                           amount=-value, pair_reference=reference)),
+                fields.Command.create(dict(account_id=destination.id, line_type='transfer',
+                                           amount=value, pair_reference=reference)),
+            ],
+        })
+        entry.write({'state': 'posted', 'posted_at': now})
+        return dict(state='received', reference=reference, posted_at=fields.Datetime.to_string(now))
 
 
 class CashierAccount(models.Model):
@@ -229,6 +290,8 @@ class CashierEntry(models.Model):
                 raise ValueError
             seen.add(ref)
             if kind in ('payment', 'refund') and account.account_type not in ('cash', 'wallet'):
+                raise ValueError
+            if account.account_type == 'central':
                 raise ValueError
             if (kind == 'payment' and value <= 0) or (kind == 'refund' and value >= 0):
                 raise ValueError

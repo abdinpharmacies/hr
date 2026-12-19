@@ -32,6 +32,7 @@ class Account(models.Model):
             ('cash', 'Cash'),
             ('wallet', 'Wallet'),
             ('treasury', 'Treasury'),
+            ('central', 'Central'),
             ('short_over', 'Short/Over'),
         ],
         required=True,
@@ -115,6 +116,7 @@ class Header(models.Model):
             ('payment', 'Payment'),
             ('refund', 'Refund'),
             ('handover', 'Handover'),
+            ('treasury_to_central', 'Treasury to Central'),
         ],
         required=True,
     )

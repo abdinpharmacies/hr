@@ -1613,3 +1613,13 @@ msgstr "تقرير الإغلاق"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__central
+msgid "Central"
+msgstr "المركز"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__treasury_to_central
+msgid "Treasury to Central"
+msgstr "من الخزينة إلى المركز"

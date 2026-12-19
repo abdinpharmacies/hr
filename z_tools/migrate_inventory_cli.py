@@ -1,4 +1,4 @@
-"""Launcher for opening stock and standalone transfer staging."""
+"""Central launcher for inventory, historical bills and cashier openings."""
 import argparse
 import fcntl
 from hashlib import sha256
@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 
 import migrate_inventory_central as stock
+from migrate_cashier_opening import migrate_cashier_opening
 from migrate_inventory_transfers import migrate_transfers
 from migrate_odoo_sales import date_range, migrate_sales
 
@@ -41,12 +42,15 @@ def main():
     mode.add_argument('--migrate-stock', action='store_true')
     mode.add_argument('--migrate-transfer', action='store_true')
     mode.add_argument('--migrate-odoo-sales', action='store_true')
+    mode.add_argument('--migrate-cashier-opening', action='store_true')
     parser.add_argument('--from', dest='date_from')
     parser.add_argument('--to', dest='date_to')
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
-    if not args.migrate_odoo_sales and (args.date_from is not None or args.date_to is not None or args.dry_run):
-        parser.error('--from, --to and --dry-run apply only to --migrate-odoo-sales.')
+    if not args.migrate_odoo_sales and (args.date_from is not None or args.date_to is not None):
+        parser.error('--from and --to apply only to --migrate-odoo-sales.')
+    if args.dry_run and not (args.migrate_odoo_sales or args.migrate_cashier_opening):
+        parser.error('--dry-run applies only to --migrate-odoo-sales and --migrate-cashier-opening.')
     if socket.gethostname().split('.')[0] != 'demo-erp':
         parser.error('Run this launcher only on the confirmed Central host (demo-erp).')
     servers = stock.load_servers(args.servers)
@@ -67,6 +71,9 @@ def main():
             run_stock(args.servers, servers, stock.settings())
         elif args.migrate_transfer:
             migrate_transfers(servers, stock.settings())
+        elif args.migrate_cashier_opening:
+            if not migrate_cashier_opening(servers, stock.settings(), dry_run=args.dry_run):
+                raise SystemExit(1)
         else:
             start, end = date_range(args.date_from, args.date_to)
             print(f'Odoo paid bills: {start} to {end} inclusive.', flush=True)
