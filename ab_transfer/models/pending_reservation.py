@@ -3,6 +3,7 @@ from hashlib import sha256
 import json
 
 from odoo import api, fields, models, _
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload
 from odoo.exceptions import AccessError, ValidationError
 
 from .inventory import RESERVATION_PREFIX
@@ -424,7 +425,7 @@ class NetPurchaseReceipt(models.Model):
             pieces = row['pieces'] + sum(paired.mapped('qty'))
             if qty < 0 or bonus < 0 or pieces <= 0 or move.source_id._to_physical(round(qty, 8) + bonus) != pieces:
                 raise ValidationError(_('Review the purchase return quantities before receiving this batch.'))
-            row.update(qty=round(qty, 8), bonus=bonus, pieces=pieces)
+            row.update(qty=round(qty, 8), bonus=bonus, pieces=stock_piece_payload(pieces))
             all_paired |= paired
         if not all_paired:
             return item, revision, released
