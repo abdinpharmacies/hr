@@ -1,6 +1,6 @@
 {
     'name': 'Sales Chatter',
-    'version': '19.0.1.14.1',
+    'version': '19.0.3.0.0',
     'license': 'LGPL-3',
     'category': 'Sales',
     'author': 'Abdin Pharmacies',
@@ -8,9 +8,9 @@
     'application': True,
     'depends': [
         'web',
+        'bus',
         'ab_widgets',
         'ab_crm_telegram',
-        'ab_oms_core',
         'ab_sales',
         'ab_hr',
         'ab_employee_access_sales',
@@ -25,12 +25,15 @@
         'security/record_rules.xml',
         'security/ir.model.access.csv',
         'views/views.xml',
+        'views/saved_reply.xml',
         'views/telegram_setup.xml',
         'views/branch_location.xml',
+        'data/read_index_cron.xml',
     ],
     'assets': {
-        'web.assets_backend': ['ab_crm_sales_workspace/static/src/*'],
-        'web.assets_unit_tests': ['ab_crm_sales_workspace/static/tests/*.test.js'],
+        'web.assets_backend': [
+            'ab_crm_sales_workspace/static/src/*',
+        ],
     },
     'installable': True,
 }

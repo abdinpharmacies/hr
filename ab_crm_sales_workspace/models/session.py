@@ -1,9 +1,13 @@
+from .request_cache import cached_scope
 import secrets
 from datetime import timedelta
 from hashlib import sha256
 
+from psycopg2.errors import SerializationFailure
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from odoo.tools import SQL
 
 
 class User(models.Model):
@@ -29,7 +33,7 @@ class Session(models.Model):
     profile_id = fields.Many2one(
         'ab_employee_access', required=True, readonly=True, ondelete='restrict'
     )
-    company_id = fields.Many2one('res.company', required=True, readonly=True)
+
     state = fields.Selection(
         [('active', 'Active'), ('closed', 'Closed')],
         default='active',
@@ -50,6 +54,36 @@ class Session(models.Model):
         self.ensure_one()
         return self.profile_id
 
+    def _try_lock_activity(self):
+        self.ensure_one()
+        self.flush_recordset()
+        try:
+            with self.env.cr.savepoint(flush=False):
+                self.env.cr.execute(
+                    SQL(
+                        'SELECT id FROM %s WHERE id = %s '
+                        'FOR NO KEY UPDATE SKIP LOCKED',
+                        SQL.identifier(self._table),
+                        self.id,
+                    ),
+                    log_exceptions=False,
+                )
+                return self if self.env.cr.fetchone() else self.browse()
+        except SerializationFailure:
+            session_fields = [
+                'token_hash', 'user_id', 'employee_id', 'profile_id',
+                'state', 'login_at', 'expires_at', 'device_uid',
+            ]
+            previous = self.read(session_fields, load=None)
+            with self.env.registry.cursor() as cursor:
+                current_env = api.Environment(
+                    cursor, self.env.uid, self.env.context, su=self.env.su
+                )
+                current = current_env[self._name].browse(self.id).exists()
+                if current.read(session_fields, load=None) != previous:
+                    raise
+            return self.browse()
+
     def unlink(self):
         raise UserError(_('Close chatter sessions instead of deleting them.'))
 
@@ -66,8 +100,8 @@ class ChatterAPI(models.AbstractModel):
             or user.has_group('ab_crm_messaging.group_service')
         ):
             raise AccessError(_('A staff Odoo login is required for Sales Chatter.'))
-        if not user.has_group('ab_crm_sales_workspace.group_agent'):
-            raise AccessError(_('Sales Operations access is required.'))
+        if not user.has_group('ab_crm_core.group_user'):
+            raise AccessError(_('CRM / OMS access is required.'))
         if user.has_group('ab_crm_core.group_service') and not user.has_group(
             'base.group_system'
         ):
@@ -81,12 +115,16 @@ class ChatterAPI(models.AbstractModel):
             and employee
             and employee.active
             and user.active
-            and user.has_group('ab_sales.group_call_center')
-            and self.env.company in user.company_ids
-            and profile.pos_allow_login
-            and profile._effective_pos_permissions().get('allow_pos_screen')
+            and not user.share
+            and user.has_group('ab_crm_core.group_user')
+            and not user.has_group('ab_crm_messaging.group_service')
+            and (
+                not user.has_group('ab_crm_core.group_service')
+                or user.has_group('base.group_system')
+            )
         )
 
+    @cached_scope
     def _session(self, token):
         self._require_staff()
         if not isinstance(token, str) or not 20 <= len(token) <= 256:
@@ -95,13 +133,7 @@ class ChatterAPI(models.AbstractModel):
             self.env['ab_crm_chatter_session']
             .sudo()
             .search(
-                [
-                    ('token_hash', '=', sha256(token.encode()).hexdigest()),
-                    ('user_id', '=', self.env.uid),
-                    ('company_id', '=', self.env.company.id),
-                    ('state', '=', 'active'),
-                    ('expires_at', '>', fields.Datetime.now()),
-                ],
+                [('token_hash', '=', sha256(token.encode()).hexdigest()), ('user_id', '=', self.env.uid), ('state', '=', 'active'), ('expires_at', '>', fields.Datetime.now())],
                 limit=1,
             )
         )
@@ -109,7 +141,7 @@ class ChatterAPI(models.AbstractModel):
             raise AccessError(_('Your chatter session expired. Sign in again.'))
         activity_cutoff = fields.Datetime.now() - timedelta(minutes=1)
         if session.last_activity_at < activity_cutoff:
-            locked_session = session.try_lock_for_update(allow_referencing=True)
+            locked_session = session._try_lock_activity()
             if locked_session:
                 locked_session.invalidate_recordset(['last_activity_at'])
                 if locked_session.last_activity_at < activity_cutoff:
@@ -130,7 +162,7 @@ class ChatterAPI(models.AbstractModel):
             self.env['ab_employee_access']
             .sudo()
             .search(
-                [('pos_allow_login', '=', True), ('employee_id.user_id', '!=', False)]
+                [('employee_id.user_id', '!=', False)]
             )
         )
         employees = [
@@ -182,30 +214,17 @@ class ChatterAPI(models.AbstractModel):
             )
             return {
                 'error': _(
-                    'Select an authorized Call Center employee and enter the correct PIN.'
+                    'Select an authorized CRM employee and enter the correct PIN.'
                 )
             }
         user.write({'chatter_failed_attempts': 0, 'chatter_blocked_until': False})
         sessions = self.env['ab_crm_chatter_session'].sudo()
         sessions.search(
-            [
-                ('user_id', '=', self.env.uid),
-                ('company_id', '=', self.env.company.id),
-                ('device_uid', '=', device_uid),
-                ('state', '=', 'active'),
-            ]
+            [('user_id', '=', self.env.uid), ('device_uid', '=', device_uid), ('state', '=', 'active')]
         ).write({'state': 'closed'})
         token = secrets.token_urlsafe(32)
         session = sessions.create(
-            {
-                'user_id': self.env.uid,
-                'employee_id': profile.employee_id.id,
-                'profile_id': profile.id,
-                'company_id': self.env.company.id,
-                'device_uid': device_uid,
-                'token_hash': sha256(token.encode()).hexdigest(),
-                'expires_at': fields.Datetime.now() + timedelta(hours=8),
-            }
+            {'user_id': self.env.uid, 'employee_id': profile.employee_id.id, 'profile_id': profile.id, 'device_uid': device_uid, 'token_hash': sha256(token.encode()).hexdigest(), 'expires_at': fields.Datetime.now() + timedelta(hours=8)}
         )
         return dict(self._payload(session), token=token)
 

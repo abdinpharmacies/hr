@@ -1,17 +1,37 @@
+from .timing import message_correlation
+from .request_cache import cached_scope, request_cache
 from contextvars import ContextVar
 
 import phonenumbers
+from psycopg2.errors import UniqueViolation
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError, ValidationError
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
 from .media import validate_workspace_attachment
+
+DELIVERY_STATUS = {
+    'draft': 'waiting',
+    'queued': 'waiting',
+    'approved': 'sending',
+    'leased': 'sending',
+    'received': 'sending',
+    'accepted': 'sent',
+    'sent': 'sent',
+    'delivered': 'delivered',
+    'read': 'read',
+    'failed': 'failed',
+    'cancelled': 'failed',
+    'review': 'uncertain',
+    'resolved': 'uncertain',
+    'unknown': 'uncertain',
+}
 
 _WORKSPACE = ContextVar('ab_crm_workspace', default=False)
 
 
 def normalized_phone(value, country):
-    if not country:
+    if not country and not str(value or '').startswith('+'):
         return False
     try:
         number = phonenumbers.parse(value or '', country)
@@ -22,6 +42,17 @@ def normalized_phone(value, country):
     except phonenumbers.NumberParseException:
         pass
     return False
+
+
+def display_phone(value, country):
+    canonical = normalized_phone(value, country)
+    if not canonical:
+        return value or ''
+    number = phonenumbers.parse(canonical, None)
+    if number.country_code == 20:
+        return ''.join(filter(str.isdigit, phonenumbers.format_number(
+            number, phonenumbers.PhoneNumberFormat.NATIONAL)))
+    return phonenumbers.format_number(number, phonenumbers.PhoneNumberFormat.INTERNATIONAL)
 
 
 class Scoped(models.AbstractModel):
@@ -35,41 +66,48 @@ class Scoped(models.AbstractModel):
         return super()._staff_action()
 
 
-class Branch(models.Model):
-    _inherit = 'ab_crm_branch'
+class ChatterSalesAccess(models.AbstractModel):
+    _inherit = 'ab_crm_chatter_api'
 
-    replica_id = fields.Many2one(
-        'ab_replica_db', ondelete='restrict', string='Intake Replica'
-    )
-    intake_store_id = fields.Many2one(
-        related='replica_id.default_sales_store_id', string='Intake Store'
-    )
+    def _permitted_sales_stores(self, profile=None):
+        stores = self.env['ab_store']
+        users = self.env.user
+        if profile:
+            users |= profile.employee_id.user_id
+        permitted = None
+        for user in users:
+            if (not user.active or user.share or self.env.company not in user.company_ids
+                    or user.has_group('ab_crm_core.group_service')):
+                return stores
+            if not self.env['ab_sales_header'].with_user(user).has_access('read'):
+                return stores
+            if not (user.has_group('base.group_system')
+                    or user.has_group('ab_sales.group_ab_sales_manager')
+                    or user.has_group('ab_sales.group_call_center')):
+                allowed = (user.sudo().ab_department_ids.store_id
+                           | user.sudo().ab_employee_ids.department_id.store_id).ids
+                if not allowed:
+                    return stores
+                permitted = set(allowed) if permitted is None else permitted & set(allowed)
+        if not stores.has_access('read'):
+            return stores
+        domain = [('active', '=', True), ('allow_sale', '=', True)]
+        if permitted is not None:
+            domain.append(('id', 'in', list(permitted)))
+        stores = stores.search(domain)
+        if profile and profile.pos_allowed_store_ids:
+            stores &= profile.pos_allowed_store_ids
+        return stores
 
 
 class Account(models.Model):
     _inherit = 'ab_crm_messaging_account'
 
-    @api.constrains('enabled', 'branch_id')
+    @api.constrains('enabled', 'channel_id')
     def _check_workspace_mapping(self):
         for record in self:
-            if record.enabled and record.provider == 'telegram':
-                branch = record.branch_id.sudo()
-                replica = branch.replica_id
-                if (
-                    not replica.active
-                    or not replica.default_sales_store_id
-                    or not replica.default_sales_store_id.active
-                    or not replica.default_sales_store_id.allow_sale
-                    or not replica.allowed_sales_store_ids
-                    or replica.default_sales_store_id
-                    not in replica.allowed_sales_store_ids
-                    or not branch.company_id.country_id
-                ):
-                    raise ValidationError(
-                        _(
-                            'Configure the intake replica, default store and company country before activation.'
-                        )
-                    )
+            if record.enabled and not record.channel_id.sudo().country_id:
+                raise ValidationError(_('Configure a phone country on the source channel.'))
 
 
 class Identity(models.Model):
@@ -104,14 +142,14 @@ class MessagingAPI(models.AbstractModel):
             message.conversation_id._resolve_ingested_contact(account, message)
         return result
 
-    def _account(self, account_code, provider_account):
-        account = super()._account(account_code, provider_account)
+    def _account(self, account_code, provider_account, *, exclusive=True):
+        account = super()._account(account_code, provider_account, exclusive=exclusive)
         account._check_workspace_mapping()
         return account
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     catalog_customer_id = fields.Many2one(
         'ab_customer', ondelete='restrict', readonly=True
@@ -134,6 +172,10 @@ class Customer(models.Model):
 class Message(models.Model):
     _inherit = 'ab_crm_message'
 
+    _workspace_incoming_idx = models.Index(
+        "(conversation_id, id) WHERE direction = 'in' AND NOT historical")
+    _workspace_preview_idx = models.Index('(conversation_id, timeline_at DESC, id DESC)')
+
     chatter_event_ids = fields.One2many(
         'ab_crm_messaging_event', 'message_id', string='Messaging Events', readonly=True
     )
@@ -142,22 +184,7 @@ class Message(models.Model):
         self.ensure_one()
         operation = self.messaging_operation_ids[:1].sudo()
         state = operation.state or self.delivery_state
-        status = {
-            'draft': 'waiting',
-            'queued': 'waiting',
-            'approved': 'sending',
-            'leased': 'sending',
-            'received': 'sending',
-            'accepted': 'sent',
-            'sent': 'sent',
-            'delivered': 'delivered',
-            'read': 'read',
-            'failed': 'failed',
-            'cancelled': 'failed',
-            'review': 'uncertain',
-            'resolved': 'uncertain',
-            'unknown': 'uncertain',
-        }.get(state, 'uncertain')
+        status = DELIVERY_STATUS.get(state, 'uncertain')
         if self.direction != 'out':
             status = 'received'
         elif operation.attempt > 1:
@@ -378,100 +405,76 @@ class Conversation(models.Model):
             self.env.context.get('ab_chatter_session_token')
         )
 
+    @cached_scope(ignore_context=('ab_website_target', 'ab_website_channel_targets', 'ab_chatter_v2_serialization'), native_sales=True)
     def _workspace_scope(self):
         self.ensure_one()
         self._authorize('read')
+        return self.browse()._workspace_employee_scope()
+
+    @api.model
+    @cached_scope(ignore_context=('ab_website_target', 'ab_website_channel_targets', 'ab_chatter_v2_serialization'), native_sales=True)
+    def _workspace_employee_scope(self):
         session = self._workspace_actor()
-        branch = self.branch_id
-        if branch.company_id != session.company_id:
-            raise AccessError(_('The selected company or branch is not allowed.'))
-        replica = branch.replica_id
-        if (
-            not replica.active
-            or not replica.default_sales_store_id
-            or not replica.default_sales_store_id.active
-            or not replica.default_sales_store_id.allow_sale
-            or not replica.allowed_sales_store_ids
-            or replica.default_sales_store_id not in replica.allowed_sales_store_ids
-            or not branch.company_id.country_id
-        ):
-            raise UserError(
-                _(
-                    'Configure the intake replica, default store and company country before activation.'
-                )
-            )
-        stores = replica.allowed_sales_store_ids.filtered(
-            lambda r: r.active and r.allow_sale
-        )
-        self.env['ab_crm_chatter_api']._branch_scope(session, branch)
-        profile = session._get_pos_profile()
-        if profile.pos_allowed_store_ids:
-            stores &= profile.pos_allowed_store_ids
-        user = self.env.user
-        if not user.has_group('base.group_system') and not user.has_group(
-            'ab_sales.group_ab_sales_manager'
-        ):
-            departments = user.sudo().ab_department_ids
-            user_stores = (
-                departments.store_id
-                | user.sudo().ab_employee_ids.department_id.store_id
-            )
-            if user_stores:
-                stores &= user_stores
-            elif not user.has_group('ab_sales.group_call_center'):
-                stores = stores.browse()
-        stores.check_access('read')
-        if not stores:
-            raise AccessError(_('The selected company or branch is not allowed.'))
+        stores = self.env['ab_crm_chatter_api']._require_employee(session)
         return session, stores
 
     def _owned(self):
         self.ensure_one()
         self._authorize()
         session, stores = self._workspace_scope()
-        self.messaging_account_id.lock_for_update()
-        self.lock_for_update()
+        try:
+            self.messaging_account_id._lock_eligibility()
+            self.lock_for_update()
+        except LockError:
+            raise ConcurrencyError(_('The conversation is busy. Please try again.')) from None
         return session, stores
 
     def action_claim(self):
         self._owned()
         return True
 
+    def _provider_display_name(self):
+        return self.telegram_profile_name or self.telegram_username
+
     def _customer_display_name(self):
         self.ensure_one()
-        customer_name = self.customer_id.name
-        if customer_name in (
-            self.external_key,
-            self.customer_id.phone,
-            self.confirmed_phone,
-        ):
-            customer_name = False
-        return (
-            self.customer_id.chatter_name
-            or self.customer_id.catalog_customer_id.name
-            or customer_name
-            or self.telegram_profile_name
-            or self.telegram_username
-            or self.confirmed_phone
-            or self.customer_id.phone
-            or _('Unidentified sender')
-        )
+        customer = self.customer_id
+        names = [customer.chatter_name, customer.name, customer.catalog_customer_id.name,
+                 self._provider_display_name()]
+        for name in names:
+            if name and name != self.external_key and not name.replace('+', '').replace(' ', '').isdigit():
+                return name
+        for phone in (customer.chatter_phone, self.confirmed_phone, customer.phone,
+                      '+' + self.external_key if self.channel_id.provider == 'whatsapp' else ''):
+            value = normalized_phone(phone, self.channel_id.country_id.code)
+            if value:
+                return display_phone(value, self.channel_id.country_id.code)
+        return _('Unidentified sender')
+
+    def _workspace_visible_domain(self):
+        return [('reaction', '=', False),
+                ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')])]
+
+    def _workspace_reactions(self, references):
+        groups = self.env['ab_crm_message']._read_group([
+            ('conversation_id', '=', self.id), ('reply_reference', 'in', references),
+            '|', ('reaction', '!=', False), ('chatter_event_ids.event_key', '=like', 'reaction:%'),
+        ], ['reply_reference', 'direction'], ['id:max'])
+        return self.env['ab_crm_message'].browse([row[2] for row in groups])
 
     def _resolve_ingested_contact(self, account, message):
         self.ensure_one()
         if (
             not _INTERNAL.get()
             or account.service_user_id.id != self.env.uid
-            or account.company_id not in self.env.companies
-            or self.branch_id != account.branch_id
-            or self.company_id != account.company_id
+            or self.channel_id != account.channel_id
             or self.channel_id != account.channel_id
             or message.conversation_id != self
             or not message.telegram_contact_owned
         ):
             raise AccessError(_('The messaging account is not authorized.'))
         phone = normalized_phone(
-            message.telegram_phone, self.company_id.country_id.code
+            message.telegram_phone, self.channel_id.country_id.code
         )
         token = _WORKSPACE.set(True)
         try:
@@ -479,16 +482,7 @@ class Conversation(models.Model):
             if not phone:
                 self.write({'catalog_match_state': 'invalid'})
                 return
-            stores = account.branch_id.replica_id.allowed_sales_store_ids.filtered(
-                lambda store: store.active and store.allow_sale
-            )
-            try:
-                candidates = self._catalog_phone_candidates(phone, stores)
-            except UserError:
-                self._link_contact(phone, self.env['ab_customer'], verified=True)
-                self.write({'catalog_match_state': 'ambiguous'})
-                return
-            self._link_contact(phone, candidates, verified=True)
+            self.write({'catalog_match_state': 'pending'})
         finally:
             _WORKSPACE.reset(token)
 
@@ -555,23 +549,11 @@ class Conversation(models.Model):
                 token = _INTERNAL.set(True)
                 try:
                     message = self.env['ab_crm_message'].create(
-                        {
-                            'conversation_id': self.id,
-                            'branch_id': self.branch_id.id,
-                            'company_id': self.company_id.id,
-                            'direction': 'out',
-                            'body': reaction or body or _('Attachment'),
-                            'reply_reference': reply.provider_reference or '',
-                            'reaction': reaction or '',
-                        }
+                        {'conversation_id': self.id, 'direction': 'out', 'body': reaction or body or _('Attachment'), 'reply_reference': reply.provider_reference or '', 'reaction': reaction or ''}
                     )
                     if attachment:
                         self.env['ab_crm_message_media'].sudo().create(
-                            {
-                                'message_id': message.id,
-                                'branch_id': self.branch_id.id,
-                                'company_id': self.company_id.id,
-                                **{
+                            {'message_id': message.id, **{
                                     key: attachment[key]
                                     for key in (
                                         'kind',
@@ -580,16 +562,19 @@ class Conversation(models.Model):
                                         'size',
                                         'data',
                                     )
-                                },
-                                'duration': attachment.get('duration', 0),
-                                'state': 'ready',
-                            }
+                                }, 'duration': attachment.get('duration', 0), 'state': 'ready'}
                         )
                 finally:
                     _INTERNAL.reset(token)
                 message.action_approve()
                 ids.append(message.id)
         return ids[0] if len(ids) == 1 else ids
+
+    @request_cache
+    def workspace_send_reply(self, body, attachments=None, reply_id=False):
+        queued = self.action_reply(body, attachments=attachments, reply_id=reply_id)
+        message_ids = queued if isinstance(queued, list) else [queued]
+        return {'message_ids': message_ids, 'detail': self.workspace_detail(message_ids=message_ids)}
 
     def action_request_contact(self):
         self._owned()
@@ -600,6 +585,8 @@ class Conversation(models.Model):
         return self._catalog_phone_candidates(phone, stores)
 
     def _catalog_phone_candidates(self, phone, stores):
+        if not stores or not self.env['ab_customer'].has_access('read'):
+            return self.env['ab_customer']
         digits = ''.join(c for c in phone if c.isdigit())[-7:]
         pattern = '%' + '%'.join(digits) + '%'
         candidates = self.env['ab_customer'].search(
@@ -617,7 +604,7 @@ class Conversation(models.Model):
             raise UserError(
                 _('Too many phone candidates. Review the customer catalog first.')
             )
-        country = self.company_id.country_id.code
+        country = self.channel_id.country_id.code
         return candidates.filtered(
             lambda r: phone
             in [
@@ -635,7 +622,7 @@ class Conversation(models.Model):
             and (not phone or phone == contact.telegram_phone)
         )
         phone = normalized_phone(
-            phone or contact.telegram_phone, self.company_id.country_id.code
+            phone or contact.telegram_phone, self.channel_id.country_id.code
         )
         if not phone:
             raise UserError(_('Enter a valid customer phone number.'))
@@ -644,12 +631,12 @@ class Conversation(models.Model):
                 _('Confirm typed or third-party phone numbers before linking.')
             )
         candidates = self._phone_candidates(phone)
-        if len(candidates) > 1 and not customer_id:
+        if candidates and not customer_id:
             return {'candidates': [{'id': r.id, 'name': r.name} for r in candidates]}
         selected = (
             candidates.filtered(lambda r: r.id == customer_id)
             if customer_id
-            else candidates[:1]
+            else candidates.browse()
         )
         if customer_id and not selected:
             raise AccessError(_('Select an authorized matching customer.'))
@@ -676,25 +663,13 @@ class Conversation(models.Model):
             selected = candidates if len(candidates) == 1 else candidates.browse()
             customer = identity.customer_id or self.customer_id
             if not customer or customer.phone != phone:
-                customer = self.env['ab_crm_customer'].search(
-                    [
-                        ('branch_id', '=', self.branch_id.id),
-                        ('company_id', '=', self.company_id.id),
-                        ('phone', '=', phone),
-                        ('catalog_customer_id', '=', selected.id),
-                    ],
+                customer = self.env['ab_crm_contacts'].search(
+                    [('phone', '=', phone), ('catalog_customer_id', '=', selected.id)],
                     limit=1,
                 )
             if not customer:
-                customer = self.env['ab_crm_customer'].create(
-                    {
-                        'name': selected.name or phone,
-                        'phone': phone,
-                        'address': selected.address or False,
-                        'catalog_customer_id': selected.id,
-                        'branch_id': self.branch_id.id,
-                        'company_id': self.company_id.id,
-                    }
+                customer = self.env['ab_crm_contacts'].create(
+                    {'name': selected.name or phone, 'phone': phone, 'address': selected.address or False, 'catalog_customer_id': selected.id}
                 )
             elif selected and not customer.catalog_customer_id:
                 customer.write(
@@ -721,13 +696,7 @@ class Conversation(models.Model):
             self.write(values)
             if verified and not identity:
                 self.env['ab_crm_identity'].create(
-                    {
-                        'customer_id': customer.id,
-                        'channel_id': self.channel_id.id,
-                        'external_key': self.external_key,
-                        'branch_id': self.branch_id.id,
-                        'company_id': self.company_id.id,
-                    }
+                    {'customer_id': customer.id, 'channel_id': self.channel_id.id, 'external_key': self.external_key}
                 )
         finally:
             _WORKSPACE.reset(token)
@@ -744,9 +713,7 @@ class Conversation(models.Model):
     def _compute_catalog_candidates(self):
         for record in self:
             record._authorize('read')
-            stores = record.branch_id.replica_id.allowed_sales_store_ids.filtered(
-                lambda store: store.active and store.allow_sale
-            )
+            stores = self.env['ab_crm_chatter_api']._permitted_sales_stores()
             record.catalog_candidate_ids = (
                 record._catalog_phone_candidates(record.confirmed_phone, stores)
                 if record.confirmed_phone
@@ -764,9 +731,7 @@ class Conversation(models.Model):
         phone = self.confirmed_phone
         if not phone:
             raise UserError(_('A self-shared contact is required for catalog review.'))
-        stores = self.branch_id.replica_id.allowed_sales_store_ids.filtered(
-            lambda store: store.active and store.allow_sale
-        )
+        stores = self.env['ab_crm_chatter_api']._permitted_sales_stores()
         candidates = self._catalog_phone_candidates(phone, stores)
         selected = candidates.filtered(
             lambda record: record == self.review_catalog_customer_id
@@ -786,43 +751,21 @@ class Conversation(models.Model):
     def _log_workspace_action(self, action, message_id=False):
         session, stores = self._workspace_scope()
         self.env['ab_crm_workspace_audit'].sudo().create(
-            {
-                'conversation_id': self.id,
-                'message_id': message_id,
-                'branch_id': self.branch_id.id,
-                'company_id': session.company_id.id,
-                'user_id': self.env.uid,
-                'employee_id': session.employee_id.id,
-                'action': action,
-            }
+            {'conversation_id': self.id, 'message_id': message_id, 'user_id': self.env.uid, 'employee_id': session.employee_id.id, 'action': action}
         )
 
     def _workspace_streams(self):
         self.ensure_one()
         self._workspace_scope()
-        candidates = self.search([
-            ('customer_id', '=', self.customer_id.id),
-            ('company_id', '=', self.company_id.id),
-            ('branch_id', '=', self.branch_id.id),
-            ('channel_id.active', '=', True),
-        ], limit=100) if self.customer_id else self
-        result = self.browse()
-        for conversation in candidates:
-            if conversation.channel_id.provider not in ('whatsapp', 'telegram', 'website', 'application'):
-                continue
-            if not conversation.messaging_account_id:
-                continue
-            try:
-                conversation._workspace_scope()
-            except (AccessError, UserError):
-                continue
-            result |= conversation
-        return result
+        return self
 
     def workspace_channel(self, conversation_id):
         self.ensure_one()
-        destination = self._workspace_streams().filtered(lambda r: r.id == conversation_id)
-        if not destination:
+        self._workspace_scope()
+        if type(conversation_id) is not int:
+            raise AccessError(_('Select an authorized customer conversation.'))
+        destination = self.filtered(lambda record: record.id == conversation_id)
+        if not destination or not destination.messaging_account_id:
             raise AccessError(_('Select an authorized customer conversation.'))
         return destination.workspace_detail()
 
@@ -831,7 +774,7 @@ class Conversation(models.Model):
             'id': media.id, 'name': media.name, 'kind': media.kind,
             'state': media.state, 'mimetype': media.mimetype, 'size': media.size,
             'can_preview': media.state == 'ready' and (
-                media.mimetype in ('image/jpeg', 'image/png', 'image/webp', 'application/pdf')
+                media.mimetype in ('image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf')
                 or media.mimetype.startswith(('audio/', 'video/'))
             ),
         }
@@ -869,7 +812,7 @@ class Conversation(models.Model):
         ], limit=1)
         if not message:
             return {'available': False}
-        detail = self.workspace_detail(before_id=message.id + 1)
+        detail = self.workspace_detail(through_id=message.id)
         return {'available': True, 'focus_message_id': message.id,
                 'messages': detail['messages'], 'has_older': detail['has_older']}
 
@@ -883,20 +826,31 @@ class Conversation(models.Model):
         ], limit=1)
         if not message:
             raise AccessError(_('Invalid read position.'))
-        self.lock_for_update()
-        self.write({})
+        self._authorize()
         positions = self.env['ab_crm_workspace_read'].sudo()
         position = positions.search([
             ('conversation_id', '=', self.id), ('user_id', '=', self.env.uid),
             ('employee_id', '=', session.employee_id.id),
         ], limit=1)
         if not position:
-            positions.create({
-                'conversation_id': self.id, 'user_id': self.env.uid,
-                'employee_id': session.employee_id.id, 'last_message_id': message.id,
-            })
+            try:
+                with self.env.cr.savepoint():
+                    position = positions.create({
+                        'conversation_id': self.id, 'user_id': self.env.uid,
+                        'employee_id': session.employee_id.id, 'last_message_id': message.id,
+                    })
+                    position.flush_recordset()
+            except UniqueViolation as error:
+                if error.diag.constraint_name != 'ab_crm_workspace_read_reader_unique':
+                    raise
+                raise ConcurrencyError('Concurrent read position creation') from None
         elif message.id > position.last_message_id.id:
-            position.write({'last_message_id': message.id})
+            if not position.try_lock_for_update(allow_referencing=True):
+                raise ConcurrencyError('Concurrent read acknowledgement')
+            position.invalidate_recordset(['last_message_id'])
+            if message.id > position.last_message_id.id:
+                position.write({'last_message_id': message.id})
+        self._queue_read_receipt(message, session.employee_id)
         return True
 
     def workspace_focus(self, message_id):
@@ -906,7 +860,7 @@ class Conversation(models.Model):
         message.check_access('read')
         if not message or message.conversation_id != self or message.direction != 'in':
             raise AccessError(_('Select a message from this conversation.'))
-        result = self.workspace_detail(before_id=message.id + 1)
+        result = self.workspace_detail(through_id=message.id)
         result['focus_message_id'] = message.id
         return result
 
@@ -917,7 +871,7 @@ class Conversation(models.Model):
         message.check_access('read')
         if (len(message) != 1 or message.conversation_id != self
                 or message.direction != 'in' or not message._location_data()
-                or message.company_id != self.company_id or message.branch_id != self.branch_id):
+):
             raise AccessError(_('Select an incoming location from this conversation.'))
         return [
             {'id': order.id, 'name': order.display_name}
@@ -926,22 +880,17 @@ class Conversation(models.Model):
         ]
 
     def action_new_order(self):
-        self._owned()
-        order = self.env['ab_crm_channel_order'].create({'conversation_id': self.id})
-        return order.id
+        raise AccessError(_('Legacy chatter orders are read-only. Use Sales to create orders.'))
 
-    @api.model
-    def workspace_inbox(self, query='', before_id=False):
+    def _workspace_inbox_domain(self, query):
         session = self._workspace_actor()
-        branches = self.env['ab_crm_chatter_api']._directory_branches(session)
-        domain = [
-            ('company_id', '=', session.company_id.id),
-            ('branch_id', 'in', branches.ids),
-        ]
+        domain = []
         if query:
             if not isinstance(query, str) or len(query) > 200:
                 raise ValidationError(_('Invalid conversation search.'))
+            contacts = self.env['ab_crm_contacts'].search([]).filtered(lambda contact: contact._matches_directory_query(query))
             domain += [
+                '|', ('customer_id', 'in', contacts.ids),
                 '|',
                 '|',
                 '|',
@@ -954,102 +903,139 @@ class Conversation(models.Model):
                 ('customer_id.name', 'ilike', query),
                 ('customer_id.chatter_name', 'ilike', query),
                 ('customer_id.chatter_phone', 'ilike', query),
+                '|',
                 ('customer_id.phone', 'ilike', query),
+                ('customer_id.phone_ids', 'any', [('active', '=', True), ('number', 'ilike', normalized_phone(query, self.env['ab_crm_channel']._default_phone_country()) or query)]),
             ]
+        return domain
+
+    @api.model
+    def workspace_inbox(self, query='', before_id=False):
+        session = self._workspace_actor()
+        domain = self._workspace_inbox_domain(query)
         if before_id:
             domain.append(('id', '<', int(before_id)))
         conversations = self.search(domain, limit=50, order='id desc')
-        positions = (
-            self.env['ab_crm_workspace_read']
-            .sudo()
-            .search(
-                [
-                    ('conversation_id', 'in', conversations.ids),
-                    ('user_id', '=', self.env.uid),
-                    ('employee_id', '=', session.employee_id.id),
-                ]
-            )
-        )
-        seen = {r.conversation_id.id: r.last_message_id.id for r in positions}
+        return conversations._workspace_inbox_rows(session)
+
+    def _workspace_unread_domain(self, session):
+        positions = self.env['ab_crm_workspace_read'].sudo().search([('conversation_id', 'in', self.ids), ('user_id', '=', self.env.uid), ('employee_id', '=', session.employee_id.id)])
+        seen = {row.conversation_id.id: row.last_message_id.id or 0 for row in positions}
+        buckets = {}
+        for cid, message_id in seen.items():
+            buckets.setdefault(message_id, []).append(cid)
+        unread = fields.Domain('conversation_id', 'in', (self - positions.conversation_id).ids)
+        unread |= fields.Domain.OR([
+            fields.Domain('conversation_id', 'in', ids) & fields.Domain('id', '>', message_id)
+            for message_id, ids in buckets.items()
+        ])
+        return (unread & fields.Domain('direction', '=', 'in')
+                & fields.Domain('historical', '=', False)
+                & fields.Domain(self._workspace_visible_domain()))
+
+    def _workspace_unread_metadata(self, session):
+        domain = self._workspace_unread_domain(session)
+        messages = self.env['ab_crm_message']
+        return messages.search(domain, order='id', limit=1).id or False, messages.search_count(domain)
+
+    def _workspace_unread_messages(self, session):
+        return self.env['ab_crm_message'].search(self._workspace_unread_domain(session), order='id')
+
+    def _display_destination(self):
+        self.ensure_one()
+        destination = self.external_key or ''
+        if self.channel_id.provider == 'whatsapp' and destination.lstrip('+').isdigit():
+            return display_phone('+' + destination.lstrip('+'), self.channel_id.country_id.code)
+        return destination
+
+    def _workspace_inbox_rows(self, session):
+        conversations = self
+        groups = self.env['ab_crm_message']._read_group(
+            self._workspace_unread_domain(session), ['conversation_id'], ['__count'])
+        unread_counts = {conversation.id: count for conversation, count in groups}
+        incoming_groups = self.env['ab_crm_message']._read_group(
+            fields.Domain('conversation_id', 'in', self.ids)
+            & fields.Domain('direction', '=', 'in') & fields.Domain('historical', '=', False)
+            & fields.Domain(self._workspace_visible_domain()), ['conversation_id'], ['__count'])
+        incoming_ids = {conversation.id for conversation, count in incoming_groups}
+        timelines = {}
+        if len(conversations) > 1 and all(record.channel_id.provider != 'website' for record in conversations):
+            message_model = self.env['ab_crm_message']
+            domain = (fields.Domain('conversation_id', 'in', conversations.ids)
+                      & fields.Domain(self._workspace_visible_domain()))
+            timestamps = message_model._read_group(domain, ['conversation_id'], ['timeline_at:max'])
+            latest = fields.Domain.OR([fields.Domain('conversation_id', '=', record.id)
+                & fields.Domain('timeline_at', '=', timestamp) for record, timestamp in timestamps])
+            latest_ids = message_model._read_group(domain & latest, ['conversation_id'], ['id:max'])
+            messages = message_model.browse([message_id for record, message_id in latest_ids])
+            timelines = {message.conversation_id.id: message for message in messages}
         result = []
         for record in conversations:
-            timeline = record.message_ids.filtered_domain([
-                ('reaction', '=', False),
-                ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')]),
-            ])
-            messages = timeline.filtered(lambda m: m.direction == 'in')
-            channels = {record.channel_id.provider} if messages else set()
-            if record.customer_id:
-                contacted = self.search(
-                    [
-                        ('customer_id', '=', record.customer_id.id),
-                        ('message_ids.direction', '=', 'in'),
-                    ]
-                )
-                channels.update(contacted.channel_id.mapped('provider'))
+            if timelines:
+                timeline = timelines.get(record.id, self.env['ab_crm_message'])
+            else:
+                domain = fields.Domain('conversation_id', '=', record.id) & fields.Domain(record._workspace_visible_domain())
+                timeline = self.env['ab_crm_message'].search(domain, order='timeline_at desc, id desc', limit=1)
+            channels = {record.channel_id.provider} if record.id in incoming_ids else set()
             result.append(
                 {
                     'id': record.id,
                     'customer_id': record.customer_id.id,
+                    'destination': record.external_key,
+                    'display_destination': record._display_destination(),
                     'name': record._customer_display_name(),
                     'provider': record.channel_id.provider,
                     'channels': sorted(channels),
-                    'preview': timeline.sorted('id')[-1:].body or '',
-                    'unread': len(
-                        messages.filtered(lambda m: m.id > seen.get(record.id, 0))
-                    ),
+                    'preview': timeline.body or '',
+                    'unread': unread_counts.get(record.id, 0),
                 }
             )
         return result
 
-    def workspace_detail(
-        self, before_id=False, after_id=False, query='', mark_read=False, message_ids=None
-    ):
+    def _workspace_stream_unread(self, session):
+        counts = self.env['ab_crm_message']._read_group(
+            self._workspace_unread_domain(session), ['conversation_id'], ['__count'])
+        return {conversation.id: count for conversation, count in counts}
+
+    def _workspace_updates_scope(self, target):
+        self._workspace_scope()
+        return self
+
+    def _workspace_updates_domain(self):
+        return fields.Domain('conversation_id', '=', self.id) & fields.Domain(self._workspace_visible_domain())
+
+    @request_cache
+    def workspace_updates(self, after_id=0, visible_ids=None, target=None, combine=False):
         self.ensure_one()
-        session, stores = self._workspace_scope()
-        send_code, send_reason = self._reply_eligibility()
-        visible_domain = [
-            ('conversation_id', '=', self.id), ('reaction', '=', False),
-            ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')]),
-        ]
-        domain = list(visible_domain)
-        if query:
-            domain.append(('body', 'ilike', str(query)[:200]))
-        search_domain = list(domain)
-        if message_ids is not None:
-            if not isinstance(message_ids, list) or len(message_ids) > 50 or any(type(value) is not int or value <= 0 for value in message_ids):
-                raise ValidationError(_('Invalid conversation search.'))
-            domain.append(('id', 'in', message_ids))
-        if before_id:
-            domain.append(('id', '<', int(before_id)))
-        if after_id:
-            domain.append(('id', '>', int(after_id)))
-        messages = (
-            self.env['ab_crm_message']
-            .search(domain, limit=50, order='id asc' if after_id else 'id desc')
-            .sorted('id')
-        )
+        if (type(after_id) is not int or after_id < 0 or not isinstance(visible_ids, list)
+                or len(visible_ids) > 50 or type(combine) is not bool
+                or any(type(value) is not int or value <= 0 for value in visible_ids)):
+            raise ValidationError(_('Invalid conversation search.'))
+        scoped = self._workspace_updates_scope(target)
+        options = {'target': scoped.env.context.get('ab_website_target'), 'combine': False} if scoped.channel_id.provider == 'website' else {}
+        new = self.env['ab_crm_message'].search(
+            scoped._workspace_updates_domain() & fields.Domain('id', '>', after_id), order='id', limit=50)
+        requested = list(set(new.ids + visible_ids))
+        closure = scoped.channel_id.provider == 'website' and any(new.mapped('website_closure_notice'))
+        if len(requested) <= 50 and not closure:
+            result = scoped.workspace_detail(message_ids=requested, **options)
+            serialized = result['messages']
+            result['messages'] = [item for item in serialized if item['id'] in new.ids]
+            result['changed_messages'] = [item for item in serialized if item['id'] in visible_ids]
+        else:
+            result = scoped.workspace_detail(after_id=after_id, **options)
+            changed = scoped.workspace_detail(message_ids=visible_ids, **options) if visible_ids else None
+            result['changed_messages'] = changed['messages'] if changed else []
+        result['message_cursor'] = max(new.ids, default=after_id)
+        result['has_more_updates'] = len(new) == 50
+        return result
+
+    def _workspace_serialize_messages(self, messages, send_code, send_reason):
+        self.ensure_one()
         events = self.env['ab_crm_messaging_event'].search(
             [('message_id', 'in', messages.ids), ('edit_payload', '=', False)]
         )
         timestamps = {event.message_id.id: event.provider_timestamp for event in events}
-        has_older = bool(
-            messages
-            and self.env['ab_crm_message'].search_count(
-                search_domain + [('id', '<', messages[0].id)],
-                limit=1,
-            )
-        )
-        position = self.env['ab_crm_workspace_read'].sudo().search([
-            ('conversation_id', '=', self.id), ('user_id', '=', self.env.uid),
-            ('employee_id', '=', session.employee_id.id),
-        ], limit=1)
-        unread_domain = visible_domain + [
-            ('direction', '=', 'in'), ('id', '>', position.last_message_id.id or 0),
-        ]
-        first_unread = self.env['ab_crm_message'].search(unread_domain, order='id', limit=1)
-        unread_count = self.env['ab_crm_message'].search_count(unread_domain)
-        streams = self._workspace_streams()
         references = list(set(messages.mapped('reply_reference')) - {False, ''})
         originals = self.env['ab_crm_message'].search([
             ('conversation_id', '=', self.id),
@@ -1057,67 +1043,19 @@ class Conversation(models.Model):
             ('chatter_event_ids', 'not any', [('event_key', '=like', 'reaction:%')]),
         ], limit=50) if references else self.env['ab_crm_message']
         quotes = {m.provider_reference: self._workspace_quote(m) for m in originals}
-        reaction_groups = self.env['ab_crm_message']._read_group([
-            ('conversation_id', '=', self.id),
-            ('reply_reference', 'in', list(set(messages.mapped('provider_reference')) - {False, ''})),
-            '|', ('reaction', '!=', False),
-            ('chatter_event_ids.event_key', '=like', 'reaction:%'),
-        ], ['reply_reference', 'direction'], ['id:max'])
-        reactions = self.env['ab_crm_message'].browse([row[2] for row in reaction_groups])
-        updated = self.env['ab_crm_message'].search([
-            ('conversation_id', '=', self.id),
-        ], order='write_date desc, id desc', limit=1)
-        incoming = self.env['ab_crm_message'].search([
-            ('conversation_id', '=', self.id), ('direction', '=', 'in'),
-        ], order='id desc', limit=1)
-        outgoing = self.env['ab_crm_message'].search([
-            ('conversation_id', '=', self.id), ('direction', '=', 'out'),
-        ], order='id desc', limit=1)
-        return {
-            'id': self.id,
-            'candidates': [],
-            'can_send': not send_code,
-            'send_reason_code': send_code or '',
-            'send_reason': send_reason or '',
-            'gateway_status': 'unknown',
-            'sending_enabled': self.messaging_account_id.outgoing_enabled,
-            'capabilities': {
-                'media': self.channel_id.provider == 'telegram',
-                'reactions': self.channel_id.provider == 'telegram',
-                'customer_read': self.channel_id.provider == 'whatsapp'
-                and self.messaging_account_id._status_allowed('read'),
-                'customer_delivered': self.channel_id.provider == 'whatsapp'
-                and self.messaging_account_id._status_allowed('delivered'),
-            },
-            'last_update_at': fields.Datetime.to_string(updated.write_date),
-            'last_incoming_at': fields.Datetime.to_string(self.messaging_last_inbound or incoming.create_date),
-            'latest_outgoing_status': outgoing._display_status()['status'] if outgoing else '',
-            'has_older': has_older,
-            'first_unread_message_id': first_unread.id or False,
-            'unread_count': unread_count,
-            'streams': [
-                {'id': r.id, 'provider': r.channel_id.provider,
-                 'label': ' · '.join(filter(None, [r.channel_id.name, r.messaging_account_id.name]))}
-                for r in streams
-            ],
-            'name': self._customer_display_name(),
-            'phone': self.customer_id.chatter_phone
-            or self.confirmed_phone
-            or self.customer_id.phone
-            or '',
-            'owned': True,
-            'provider': self.channel_id.provider,
-            'stores': [{'id': r.id, 'name': r.name, 'code': r.code} for r in stores],
-            'messages': [
+        reactions = self._workspace_reactions(list(set(messages.mapped('provider_reference')) - {False, ''}))
+        return [
                 {
                     'id': m.id,
+                    'correlation_id': message_correlation(m),
+                    'historical': m.historical,
                     'body': '' if m._current_media() and m.body in ('Attachment', _('Attachment')) else m.body,
                     'edited_at': (m.provider_edit_content or {}).get('date', False),
                     'direction': m.direction,
                     'location': m._location_data(),
                     **m._display_status(),
                     'timestamp': fields.Datetime.to_string(
-                        timestamps.get(m.id) or m.create_date
+                        m.original_timestamp or timestamps.get(m.id) or m.create_date
                     ),
                     'phone': m.telegram_phone or '',
                     'owned': m.telegram_contact_owned,
@@ -1135,18 +1073,96 @@ class Conversation(models.Model):
                     ],
                 }
                 for m in messages
-            ],
-            'orders': [
+            ]
+
+    @request_cache
+    def workspace_detail(
+        self, before_id=False, after_id=False, query='', mark_read=False, message_ids=None, through_id=False
+    ):
+        self.ensure_one()
+        session, stores = self._workspace_scope()
+        send_code, send_reason = self._reply_eligibility()
+        visible_domain = [('conversation_id', '=', self.id)] + self._workspace_visible_domain()
+        domain = list(visible_domain)
+        if query:
+            domain.append(('body', 'ilike', str(query)[:200]))
+        search_domain = list(domain)
+        if message_ids is not None:
+            if not isinstance(message_ids, list) or len(message_ids) > 50 or any(type(value) is not int or value <= 0 for value in message_ids):
+                raise ValidationError(_('Invalid conversation search.'))
+            domain.append(('id', 'in', message_ids))
+        if before_id or through_id:
+            anchor = self.env['ab_crm_message'].search([
+                ('id', '=', int(through_id or before_id)), ('conversation_id', '=', self.id),
+            ], limit=1)
+            if anchor:
+                domain += ['|', ('timeline_at', '<', anchor.timeline_at), '&',
+                           ('timeline_at', '=', anchor.timeline_at), ('id', '<=' if through_id else '<', anchor.id)]
+            else:
+                domain.append(('id', '<', int(before_id)))
+        if after_id is not False:
+            domain.append(('id', '>', int(after_id)))
+        messages = (
+            self.env['ab_crm_message']
+            .search(domain, limit=50, order='id asc' if after_id is not False else 'timeline_at desc, id desc')
+            .sorted(lambda m: (m.timeline_at, m.id))
+        )
+        has_older = bool(
+            messages
+            and self.env['ab_crm_message'].search_count(
+                search_domain + ['|', ('timeline_at', '<', messages[0].timeline_at), '&',
+                                 ('timeline_at', '=', messages[0].timeline_at), ('id', '<', messages[0].id)],
+                limit=1,
+            )
+        )
+        result = self._workspace_header(session, stores, send_code, send_reason)
+        result.update(messages=self._workspace_serialize_messages(messages, send_code, send_reason),
+                      has_older=has_older,
+                      message_cursor=max(messages.ids, default=after_id) if after_id is not False else self.env['ab_crm_message'].search([
+                          ('conversation_id', '=', self.id)], order='id desc', limit=1).id)
+        return result
+
+    def _workspace_header(self, session, stores, send_code, send_reason):
+        first_unread_id, unread_count = self._workspace_unread_metadata(session)
+        streams = self._workspace_streams()
+        stream_unread = streams._workspace_stream_unread(session)
+        updated = self.env['ab_crm_message'].search([
+            ('conversation_id', '=', self.id),
+        ], order='write_date desc, id desc', limit=1)
+        incoming = self.env['ab_crm_message'].search([
+            ('conversation_id', '=', self.id), ('direction', '=', 'in'), ('historical', '=', False),
+        ], order='id desc', limit=1)
+        outgoing = self.env['ab_crm_message'].search([
+            ('conversation_id', '=', self.id), ('direction', '=', 'out'),
+        ], order='id desc', limit=1)
+        return {'id': self.id, 'candidates': [], 'can_send': not send_code, 'send_reason_code': send_code or '', 'send_reason': send_reason or '', 'gateway_status': 'unknown', 'sending_enabled': self.messaging_account_id.outgoing_enabled, 'capabilities': {
+                'media': self.channel_id.provider == 'telegram',
+                'reactions': self.channel_id.provider == 'telegram',
+                'customer_read': self.channel_id.provider == 'whatsapp'
+                and self.messaging_account_id._status_allowed('read'),
+                'customer_delivered': self.channel_id.provider == 'whatsapp'
+                and self.messaging_account_id._status_allowed('delivered'),
+            }, 'last_update_at': fields.Datetime.to_string(updated.write_date), 'last_incoming_at': fields.Datetime.to_string(self.messaging_last_inbound or incoming.create_date), 'latest_outgoing_status': outgoing._display_status()['status'] if outgoing else '', 'first_unread_message_id': first_unread_id, 'unread_count': unread_count, 'streams': [
+                {'id': r.id, 'provider': r.channel_id.provider, 'unread': stream_unread.get(r.id, 0),
+                 'destination': r.external_key, 'display_destination': r._display_destination(),
+                 'label': ' · '.join(filter(None, [r.channel_id.name, r.messaging_account_id.name]))}
+                for r in streams
+            ], 'name': self._customer_display_name(), 'contact': dict(self.customer_id._directory_data(), name=self._customer_display_name()) if self.customer_id else False, 'destination': self.external_key, 'display_destination': self._display_destination(), 'conversation_label': self.messaging_account_id.name, 'link_review': not bool(self.customer_id and self.customer_id.active), 'phone': self.customer_id.primary_phone_id.number
+            or self.customer_id.chatter_phone
+            or self.confirmed_phone
+            or self.customer_id.phone
+            or '', 'owned': True, 'provider': self.channel_id.provider, 'stores': [{'id': r.id, 'name': r.name, 'code': r.code} for r in stores], 'orders': [
                 {
                     'id': o.id,
                     'name': o.display_name,
                     'state': o.state,
                     'revision': o.revision,
+                    'conversation_id': o.conversation_id.id,
+                    'provider': o.conversation_id.channel_id.provider,
                     'store_id': o.store_id.id,
                 }
-                for o in self.order_ids
-            ],
-        }
+                for o in (self.env['ab_crm_channel_order'] if self.env.context.get('ab_chatter_inbox_only') else self._workspace_orders(streams, stores))
+            ]}
 
 
 class ReadPosition(models.Model):
@@ -1159,11 +1175,12 @@ class ReadPosition(models.Model):
     user_id = fields.Many2one(
         'res.users', required=True, default=lambda self: self.env.user
     )
-    branch_id = fields.Many2one(related='conversation_id.branch_id', store=True)
-    company_id = fields.Many2one(related='conversation_id.company_id', store=True)
+
+
     last_message_id = fields.Many2one('ab_crm_message', ondelete='restrict')
     employee_id = fields.Many2one('ab_hr_employee', ondelete='restrict')
     read_at = fields.Datetime(default=fields.Datetime.now, readonly=True)
+    _actor_scope_idx = models.Index('(user_id, employee_id, conversation_id)')
     _reader_unique = models.Constraint(
         'UNIQUE(conversation_id, user_id, employee_id)',
         'Only one read position per user is allowed.',

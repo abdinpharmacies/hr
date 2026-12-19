@@ -1,19 +1,97 @@
+from contextvars import ContextVar
+from .request_cache import cached_scope
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, ValidationError
+from odoo.exceptions import AccessError, ConcurrencyError, UserError, ValidationError
 
-from .workspace import normalized_phone, _WORKSPACE
+from .workspace import normalized_phone, display_phone, _WORKSPACE
+
+
+_DIRECTORY_GROUPS = 'ab_crm_core.group_user,ab_crm_core.group_manager,base.group_system'
+_DIRECTORY_NORMALIZATION = ContextVar('ab_directory_normalization', default=False)
+_DIRECTORY_KEYS = {'directory_name_key', 'directory_chatter_name_key',
+                   'directory_phone_key', 'directory_legacy_phone'}
 
 
 class Customer(models.Model):
-    _inherit = 'ab_crm_customer'
+    _inherit = 'ab_crm_contacts'
 
     chatter_name = fields.Char(copy=False)
     chatter_phone = fields.Char(copy=False, index=True)
     chatter_address = fields.Text(copy=False)
     chatter_override = fields.Boolean(copy=False)
 
+    directory_name_key = fields.Char(string='Name', compute='_compute_directory_keys', store=True, index='trigram', groups=_DIRECTORY_GROUPS)
+    directory_chatter_name_key = fields.Char(string='Name', compute='_compute_directory_keys', store=True, index='trigram', groups=_DIRECTORY_GROUPS)
+    directory_phone_key = fields.Text(string='Phone', compute='_compute_directory_keys', store=True, index='trigram', groups=_DIRECTORY_GROUPS)
+    directory_legacy_phone = fields.Char(string='Phone', compute='_compute_directory_keys', store=True, index=True, groups=_DIRECTORY_GROUPS)
+
+    @api.depends('name', 'chatter_name', 'phone', 'chatter_phone', 'chatter_override',
+                 'phone_ids.number', 'phone_ids.active')
+    def _compute_directory_keys(self):
+        token = _DIRECTORY_NORMALIZATION.set(True)
+        try:
+            for customer in self:
+                customer.directory_name_key = (customer.name or '').casefold()
+                customer.directory_chatter_name_key = (customer.chatter_name or '').casefold()
+                numbers = customer._active_phone_numbers()
+                tokens = set(numbers)
+                tokens.update(''.join(filter(str.isdigit, number)) for number in numbers)
+                tokens.update(''.join(filter(str.isdigit, display_phone(number, self.env['ab_crm_channel']._default_phone_country())))
+                              for number in numbers)
+                customer.directory_phone_key = '\n'.join(sorted(tokens))
+                customer.directory_legacy_phone = numbers[0] if numbers and not customer.with_context(active_test=False).phone_ids else False
+        finally:
+            _DIRECTORY_NORMALIZATION.reset(token)
+
+    @api.model
+    def _backfill_directory_search(self, batch_size=1000):
+        if not self.env.su or type(batch_size) is not int or not 1 <= batch_size <= 1000:
+            raise AccessError(_('Invalid contact search.'))
+        cursor = 0
+        count = 0
+        while True:
+            batch = self.with_context(active_test=False).search([('id', '>', cursor)], order='id', limit=batch_size)
+            if not batch:
+                break
+            names = sorted(_DIRECTORY_KEYS)
+            for name in names:
+                self.env.add_to_compute(self._fields[name], batch)
+            batch._recompute_recordset(names)
+            batch.flush_recordset(names)
+            cursor = batch[-1].id
+            count += len(batch)
+            self.env.invalidate_all()
+        self.env['ir.config_parameter'].sudo().set_param('ab_crm_sales_workspace.directory_search_ready', '1')
+        return count
+
+    @api.model
+    def _directory_query_domain(self, query='', phone=False):
+        domain = fields.Domain.TRUE
+        if query:
+            needle = query.casefold().strip()
+            escaped = needle.replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_')
+            pattern = '%' + escaped + '%'
+            match = (fields.Domain('directory_name_key', '=like', pattern)
+                     | fields.Domain('directory_chatter_name_key', '=like', pattern))
+            digits = ''.join(filter(str.isdigit, query))
+            if digits:
+                match |= fields.Domain('directory_phone_key', '=like', '%' + digits + '%')
+            canonical = normalized_phone(query, self.env['ab_crm_channel']._default_phone_country())
+            if canonical:
+                match |= fields.Domain('phone_ids', 'any', [('active', '=', True), ('number', '=', canonical)])
+                match |= fields.Domain('directory_legacy_phone', '=', canonical)
+            domain &= match
+        if phone:
+            domain &= (fields.Domain('phone_ids', 'any', [('active', '=', True), ('number', '=', phone)])
+                       | fields.Domain('directory_legacy_phone', '=', phone))
+        return domain
+
     @api.model_create_multi
     def create(self, values_list):
+        if not _DIRECTORY_NORMALIZATION.get() and (
+                any(_DIRECTORY_KEYS.intersection(values) for values in values_list)
+                or any('default_' + key in self.env.context for key in _DIRECTORY_KEYS)):
+            raise AccessError(self.env._('Use Contacts in Sales Chatter to edit this contact.'))
         if not _WORKSPACE.get() and any(
             any(key.startswith('chatter_') for key in values) for values in values_list
         ):
@@ -21,21 +99,28 @@ class Customer(models.Model):
         return super().create(values_list)
 
     def write(self, values):
+        if _DIRECTORY_KEYS.intersection(values) and not _DIRECTORY_NORMALIZATION.get():
+            raise AccessError(self.env._('Use Contacts in Sales Chatter to edit this contact.'))
         if not _WORKSPACE.get() and any(key.startswith('chatter_') for key in values):
             raise AccessError(_('Use Contacts in Sales Chatter to edit this contact.'))
         return super().write(values)
 
     def _directory_data(self):
         self.ensure_one()
-        return {
-            'id': self.id,
-            'name': self.chatter_name if self.chatter_override else self.name,
-            'phone': (self.chatter_phone if self.chatter_override else self.phone)
-            or '',
-            'address': (self.chatter_address if self.chatter_override else self.address)
-            or '',
-            'branch_id': self.branch_id.id,
-        }
+        names = [self.chatter_name, self.name, self.catalog_customer_id.name]
+        name = next((value for value in names if value and not value.replace('+', '').replace(' ', '').isdigit()), '')
+        return {'id': self.id, 'name': name or display_phone(normalized_phone(self.chatter_phone or self.phone, self.env['ab_crm_channel']._default_phone_country()), self.env['ab_crm_channel']._default_phone_country()) or _('Unidentified sender'), 'phone': (self.chatter_phone if self.chatter_override else self.phone)
+            or '', 'address': (self.chatter_address if self.chatter_override else self.address)
+            or ''}
+
+    def _matches_directory_query(self, query):
+        self.ensure_one()
+        needle = query.casefold().strip()
+        digits = ''.join(filter(str.isdigit, query))
+        canonical = normalized_phone(query, self.env['ab_crm_channel']._default_phone_country())
+        return any(needle in (value or '').casefold() for value in (self.name, self.chatter_name)) or any(
+            canonical == number or (digits and (digits in number or digits in ''.join(filter(str.isdigit,
+                display_phone(number, self.env['ab_crm_channel']._default_phone_country()))))) for number in self._active_phone_numbers())
 
 
 class WorkspaceAudit(models.Model):
@@ -45,9 +130,9 @@ class WorkspaceAudit(models.Model):
 
     conversation_id = fields.Many2one('ab_crm_conversation', ondelete='restrict')
     message_id = fields.Many2one('ab_crm_message', ondelete='restrict')
-    customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict')
-    branch_id = fields.Many2one('ab_crm_branch', required=True, ondelete='restrict')
-    company_id = fields.Many2one('res.company', required=True, ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', ondelete='restrict')
+
+
     user_id = fields.Many2one('res.users', required=True, ondelete='restrict')
     employee_id = fields.Many2one('ab_hr_employee', required=True, ondelete='restrict')
     action = fields.Char(required=True)
@@ -70,40 +155,21 @@ class WorkspaceAudit(models.Model):
 class ChatterAPI(models.AbstractModel):
     _inherit = 'ab_crm_chatter_api'
 
-    def _branch_scope(self, session, branch):
-        branch.ensure_one()
-        branch.check_access('read')
-        if not branch.active or branch.company_id != session.company_id:
-            raise AccessError(_('The selected company or branch is not allowed.'))
-        for user in self.env.user | session.employee_id.user_id:
-            if (
-                not (
-                    user.has_group('base.group_system')
-                    or user.has_group('ab_crm_core.group_manager')
-                )
-                and user not in branch.user_ids
-            ):
-                raise AccessError(_('The selected company or branch is not allowed.'))
-        stores = branch.replica_id.allowed_sales_store_ids.filtered(
-            lambda store: store.active and store.allow_sale
-        )
-        allowed = session.profile_id.pos_allowed_store_ids
-        if not stores or (allowed and not stores & allowed):
-            raise AccessError(_('The selected company or branch is not allowed.'))
-        return branch
+    @cached_scope(native_sales=True)
+    def _require_employee(self, session, require_sales=False):
+        self._require_staff()
+        if session.user_id != self.env.user or not self._eligible(session.profile_id):
+            raise AccessError(_('Your chatter session expired. Sign in again.'))
+        stores = self._permitted_sales_stores(session.profile_id)
+        if require_sales and not stores:
+            raise AccessError(_('The fulfillment branch is not permitted.'))
+        return stores
 
-    def _directory_branches(self, session):
-        branches = self.env['ab_crm_branch'].search(
-            [('company_id', '=', session.company_id.id)]
-        )
-        result = branches.browse()
-        for branch in branches:
-            try:
-                self._branch_scope(session, branch)
-            except AccessError:
-                continue
-            result |= branch
-        return result
+    def _lock_shared_contacts(self):
+        self.env.cr.execute("SELECT pg_try_advisory_xact_lock(hashtext('ab_crm_shared_contacts'))")
+        if not self.env.cr.fetchone()[0]:
+            raise ConcurrencyError(_('The conversation is busy. Please try again.'))
+
 
     @api.model
     def contact_search(self, token, query='', offset=0, phone=False, branch_id=False):
@@ -115,53 +181,29 @@ class ChatterAPI(models.AbstractModel):
             or offset < 0
         ):
             raise ValidationError(_('Invalid contact search.'))
-        branches = self._directory_branches(session)
-        if branch_id:
-            branches = self._branch_scope(
-                session, self.env['ab_crm_branch'].browse(branch_id)
-            )
-        domain = [
-            ('branch_id', 'in', branches.ids),
-            ('company_id', '=', session.company_id.id),
-        ]
-        if query:
-            domain += [
-                '|',
-                '|',
-                '|',
-                ('name', 'ilike', query),
-                ('phone', 'ilike', query),
-                ('chatter_name', 'ilike', query),
-                ('chatter_phone', 'ilike', query),
-            ]
+        domain = []
+        customer_model = self.env['ab_crm_contacts']
+        ready = self.env['ir.config_parameter'].sudo().get_param('ab_crm_sales_workspace.directory_search_ready') == '1'
         if phone:
-            phone = normalized_phone(phone, session.company_id.country_id.code)
+            phone = normalized_phone(phone, self.env['ab_crm_channel']._default_phone_country())
             if not phone:
                 raise ValidationError(_('Enter a valid customer phone number.'))
-            pattern = '%' + '%'.join(c for c in phone[-7:] if c.isdigit()) + '%'
-            domain += [
-                '|',
-                ('phone', 'ilike', pattern),
-                ('chatter_phone', 'ilike', pattern),
-            ]
-            contacts = self.env['ab_crm_customer'].search(domain, order='id desc')
-            contacts = contacts.filtered(
-                lambda contact: phone
-                in (
-                    normalized_phone(contact.phone, session.company_id.country_id.code),
-                    normalized_phone(
-                        contact.chatter_phone, session.company_id.country_id.code
-                    ),
-                )
-            )[offset : offset + 31]
+        if ready:
+            contacts = customer_model.search(
+                fields.Domain(domain) & customer_model._directory_query_domain(query, phone),
+                order='id desc', offset=offset, limit=31)
+        elif not query and not phone:
+            contacts = customer_model.search(domain, order='id desc', offset=offset, limit=31)
         else:
-            contacts = self.env['ab_crm_customer'].search(
-                domain, limit=31, offset=offset, order='id desc'
-            )
+            contacts = customer_model.search(domain, order='id desc')
+            if query:
+                contacts = contacts.filtered(lambda contact: contact._matches_directory_query(query))
+            if phone:
+                contacts = contacts.filtered(lambda contact: phone in contact._active_phone_numbers())
+            contacts = contacts[offset:offset + 31]
         return {
             'contacts': [contact._directory_data() for contact in contacts[:30]],
             'has_more': len(contacts) > 30,
-            'branches': [{'id': branch.id, 'name': branch.name} for branch in branches],
         }
 
     @api.model
@@ -174,27 +216,34 @@ class ChatterAPI(models.AbstractModel):
         ):
             raise ValidationError(_('Enter a name, phone and address.'))
         name = values['name'].strip()
-        phone = normalized_phone(values['phone'], session.company_id.country_id.code)
+        phone = normalized_phone(values['phone'], self.env['ab_crm_channel']._default_phone_country())
         if not name or len(name) > 200 or len(values['address']) > 2000:
             raise ValidationError(_('Enter a name, phone and address.'))
         if not phone:
             raise ValidationError(_('Enter a valid customer phone number.'))
         contact = (
-            self.env['ab_crm_customer'].browse(contact_id).exists()
+            self.env['ab_crm_contacts'].browse(contact_id).exists()
             if contact_id
-            else self.env['ab_crm_customer']
+            else self.env['ab_crm_contacts']
         )
         if contact_id and not contact:
             raise AccessError(_('Select a saved contact.'))
         if contact:
             contact._authorize()
-            self._branch_scope(session, contact.branch_id)
+            self._require_employee(session)
+            self._lock_shared_contacts()
             contact.lock_for_update()
         else:
-            branch = self._branch_scope(
-                session, self.env['ab_crm_branch'].browse(branch_id).exists()
-            )
+            self._require_employee(session)
+            self._lock_shared_contacts()
         previous = contact._directory_data() if contact else {}
+        if contact and ((contact.primary_phone_id and phone != contact.primary_phone_id.number)
+                or (not contact.primary_phone_id and contact._active_phone_numbers() and phone not in contact._active_phone_numbers())):
+            raise UserError(_('Use Add number or select another primary number.'))
+        if not contact:
+            existing = self.env['ab_crm_contacts'].search([])
+            if existing.filtered(lambda c: phone in c._active_phone_numbers()) and not existing._manager():
+                raise AccessError(_('Only CRM managers can resolve shared numbers.'))
         guard = _WORKSPACE.set(True)
         try:
             if contact:
@@ -207,17 +256,13 @@ class ChatterAPI(models.AbstractModel):
                     }
                 )
             else:
-                contact = self.env['ab_crm_customer'].create(
-                    {
-                        'name': name,
-                        'phone': phone,
-                        'address': values['address'].strip(),
-                        'branch_id': branch.id,
-                        'company_id': session.company_id.id,
-                    }
+                contact = self.env['ab_crm_contacts'].create(
+                    {'name': name, 'phone': phone, 'address': values['address'].strip()}
                 )
         finally:
             _WORKSPACE.reset(guard)
+        if not contact.primary_phone_id:
+            contact._save_phone(phone, '', 'Saved contact phone', self.env.user)
         self._contact_audit(
             session,
             contact,
@@ -228,25 +273,18 @@ class ChatterAPI(models.AbstractModel):
 
     def _contact_audit(self, session, contact, action, previous):
         self.env['ab_crm_workspace_audit'].sudo().create(
-            {
-                'customer_id': contact.id,
-                'branch_id': contact.branch_id.id,
-                'company_id': session.company_id.id,
-                'user_id': self.env.uid,
-                'employee_id': session.employee_id.id,
-                'action': action,
-                'values': {'old': previous, 'new': contact._directory_data()},
-            }
+            {'customer_id': contact.id, 'user_id': self.env.uid, 'employee_id': session.employee_id.id, 'action': action, 'values': {'old': previous, 'new': contact._directory_data()}}
         )
 
     @api.model
     def contact_archive(self, token, contact_id):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         if not contact:
             raise AccessError(_('Select a saved contact.'))
         contact._authorize()
-        self._branch_scope(session, contact.branch_id)
+        self._require_employee(session)
+        self._lock_shared_contacts()
         contact.lock_for_update()
         previous = contact._directory_data()
         contact.write({'active': False})
@@ -254,17 +292,32 @@ class ChatterAPI(models.AbstractModel):
         return True
 
     @api.model
+    def contact_accounts(self, token, contact_id):
+        session = self._session(token)
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
+        if not contact:
+            raise AccessError(_('Select a saved contact.'))
+        contact._authorize('read')
+        self._require_employee(session)
+        streams = self.env['ab_crm_conversation'].search([('customer_id', '=', contact.id)])
+        accounts = []
+        for stream in streams:
+            try:
+                stream.with_context(ab_chatter_session_token=token)._workspace_scope()
+            except (AccessError, UserError):
+                continue
+            accounts.append({'id': stream.id, 'provider': stream.channel_id.provider,
+                'display_destination': stream._display_destination(), 'label': stream.messaging_account_id.name})
+        return {'accounts': accounts}
+
+    @api.model
     def contact_open(self, token, contact_id):
         session = self._session(token)
-        contact = self.env['ab_crm_customer'].browse(contact_id).exists()
+        contact = self.env['ab_crm_contacts'].browse(contact_id).exists()
         contact._authorize('read')
-        self._branch_scope(session, contact.branch_id)
+        self._require_employee(session)
         conversation = self.env['ab_crm_conversation'].search(
-            [
-                ('customer_id', '=', contact.id),
-                ('branch_id', '=', contact.branch_id.id),
-                ('company_id', '=', session.company_id.id),
-            ],
+            [('customer_id', '=', contact.id)],
             limit=1,
             order='id desc',
         )

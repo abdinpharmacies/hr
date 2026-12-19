@@ -1,0 +1,39 @@
+<templates xml:space="preserve">
+    <t t-name="ab_crm_sales_workspace.AbdinCustomerDialog">
+        <Dialog title="title" size="'lg'">
+            <div t-att-dir="direction">
+            <form class="input-group mb-3" t-on-submit.prevent="() => this.search()">
+                <input class="form-control" t-model="state.query" maxlength="200" placeholder="Name, mobile, customer code or Eplus serial" aria-label="Search Abdin customers" t-att-disabled="state.busy"/>
+                <button class="btn btn-primary" t-att-disabled="state.busy">Search</button>
+            </form>
+            <p t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <p t-if="!state.searched">Enter a search term to find an Abdin customer.</p>
+            <p t-elif="!state.items.length">No matching customers.</p>
+            <div class="table-responsive" t-if="state.items.length">
+                <table class="table"><thead><tr><th>Name</th><th>Mobile</th><th>Customer code</th><th>Eplus reference</th><th>Status</th><th>Select</th></tr></thead>
+                    <tbody><tr t-foreach="state.items" t-as="item" t-key="item.id" t-att-class="{'table-active': state.preview?.customer.id === item.id}">
+                        <td t-esc="item.name"/><td dir="ltr" t-esc="item.mobile"/><td t-esc="item.code"/><td t-esc="item.external_reference || ''"/>
+                        <td><span t-if="item.archived">Archived</span><span t-else="">Active</span></td>
+                        <td><button class="btn btn-outline-primary" t-on-click="() => this.select(item)" t-att-disabled="state.busy" t-att-aria-pressed="state.preview?.customer.id === item.id ? 'true' : 'false'">Select</button></td>
+                    </tr></tbody>
+                </table>
+                <button class="btn btn-light" t-on-click="() => this.search(state.offset - 20)" t-att-disabled="state.busy || !state.offset">Previous</button>
+                <button class="btn btn-light" t-on-click="() => this.search(state.offset + 20)" t-att-disabled="state.busy || !state.more">Next</button>
+            </div>
+            <p t-if="state.preview"><span>Selected customer:</span> <strong t-esc="state.preview.customer.name"/></p>
+            <label t-if="state.preview?.requires_confirmation" class="d-block"><input type="checkbox" t-model="state.replace" t-att-disabled="state.busy"/> Confirm replacement of the selected Abdin customer.</label>
+            </div>
+            <t t-set-slot="footer">
+                <div class="d-flex gap-2" t-att-dir="direction">
+                <button class="btn btn-primary" t-on-click="save" t-att-disabled="state.busy || !state.preview || (state.preview.requires_confirmation &amp;&amp; !state.replace)">Save</button>
+                <button class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Cancel</button>
+                </div>
+            </t>
+        </Dialog>
+    </t>
+    <t t-inherit="ab_crm_sales_workspace.Workspace" t-inherit-mode="extension">
+        <xpath expr="//div[hasclass('ab_inbox_menu')]/button[@data-panel-action='refresh']" position="before">
+            <button class="dropdown-item" role="menuitem" t-on-click="() => this.runPanelAction(() => this.selectAbdinCustomer())" t-att-disabled="!this.canSelectAbdinCustomer">Select Abdin customer</button>
+        </xpath>
+    </t>
+</templates>

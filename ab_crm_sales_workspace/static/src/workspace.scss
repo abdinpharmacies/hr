@@ -1,20 +1,48 @@
 .ab_crm_sales_workspace {
-    height: 100%; min-height: 0; display: flex; flex-direction: column; padding: 1rem; background: #f8fbff; color: #102a43; overflow: hidden;
-    > header { display: flex; align-items: center; gap: 1rem; flex: 0 0 auto; margin-block-end: .65rem; }
-    > header h2 { font-size: 1.3rem; margin: 0; }
-    > header > div { margin-inline-start: auto; display: flex; align-items: center; gap: .7rem; }
-    .ab_workspace_navigation { display: flex; gap: .3rem; }
-    .ab_workspace_navigation .active { background: #e5f3ef; color: #006d5f; }
+    height: 100%; min-height: 0; display: flex; flex-direction: column; padding: .5rem; background: #f8fbff; color: #102a43; overflow: hidden;
     .ab_workspace_columns { flex: 1; min-height: 0; display: grid; grid-template-columns: 340px minmax(0, 1fr); border: 1px solid #d9e2ec; border-radius: 16px; overflow: hidden; background: white; box-shadow: 0 14px 32px rgba(12,35,70,.12); }
-    aside { background: #f8fbff; border-inline-end: 1px solid #d9e2ec; padding: 14px; min-height: 0; overflow-y: auto; }
-    .ab_contacts_header { display: flex; align-items: center; justify-content: space-between; margin-block-end: .5rem; }
+    aside { background: #f8fbff; border-inline-end: 1px solid #d9e2ec; padding: 14px; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+    .ab_inbox_fixed { flex: 0 0 auto; }
+    .ab_inbox_heading { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: center; gap: .5rem; margin-block-end: .5rem; }
+    .ab_inbox_employee { min-width: 0; margin: 0; font-size: 1rem; font-weight: 700; line-height: 1.35; text-align: start; overflow-wrap: anywhere; }
+    .ab_inbox_menu_toggle, .ab_inbox_search_button { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; color: #258bbd; background: transparent; font-size: 18px; }
+    .ab_inbox_menu_toggle:hover, .ab_inbox_menu_toggle[aria-expanded="true"], .ab_inbox_search_button { background: #e6f3fa; }
+    .ab_inbox_menu_toggle:focus-visible, .ab_inbox_search_button:focus-visible { outline: 2px solid #258bbd; outline-offset: 2px; }
+    .ab_panel_mobile_icon { display: none; }
+    .ab_inbox_menu { position: absolute; z-index: 50; top: calc(100% + 4px); inset-inline-end: 0; width: max-content; max-width: 100%; max-height: calc(100vh - 120px); overflow-y: auto; padding: 6px; border: 1px solid #d9e2ec; border-radius: 12px; background: white; box-shadow: 0 6px 24px #23364d26; }
+    .ab_inbox_menu .dropdown-item { display: block; width: 100%; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 6px; text-align: start; white-space: normal; overflow-wrap: anywhere; }
+    .ab_inbox_menu .dropdown-item:hover, .ab_inbox_menu .dropdown-item:focus-visible { background: #edf2f7; }
+    .ab_inbox_menu .ab_panel_signout:not(:disabled):hover, .ab_inbox_menu .ab_panel_signout:not(:disabled):focus-visible { background: #b42318; color: white; }
+    .ab_panel_signout { margin-block-start: 4px; border-block-start: 1px solid #d9e2ec !important; }
+    .ab_inbox_search { display: grid; grid-template-columns: minmax(0, 1fr) 38px; align-items: center; gap: 6px; margin-block-end: 4px; }
+    .ab_inbox_search input { min-width: 0; height: 36px; border: 1px solid #258bbd; border-radius: 20px; background: white; }
+    .ab_inbox_search input:focus { border-color: #258bbd; box-shadow: 0 0 0 3px #258bbd20; }
+    @media (max-width: 1023px) {
+        .ab_panel_desktop_icon { display: none; }
+        .ab_panel_mobile_icon { display: inline-block; }
+        .ab_inbox_heading { grid-template-columns: minmax(0, 1fr) 44px; }
+        .ab_inbox_menu_toggle, .ab_inbox_search_button { width: 44px; height: 44px; }
+        .ab_inbox_menu .dropdown-item { min-height: 44px; }
+        .ab_inbox_search { grid-template-columns: minmax(0, 1fr) 44px; }
+    }
+    .ab_inbox_list { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
     h3 { font-size: 1.05rem; margin: 0; }
-    .ab_contacts_header h3 { font-weight: 700; }
-    .ab_contacts_header .btn { border: 1px solid #d9e2ec; border-radius: 8px; background: white; }
     .ab_conversation { width: 100%; text-align: start; color: inherit; background: white; border: 1px solid #d9e2ec; padding: 10px; border-radius: 11px; margin-block-start: 8px; display: block; }
     .ab_conversation.selected { background: #eef6ff; border-color: #69a9ff; }
     .ab_conversation small { display: block; color: #60748a; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; margin-block-start: 4px; }
-    .ab_channels { display: inline-flex; gap: .5rem; margin-inline: .5rem; color: #707070; }
+    .ab_conversation_header { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: .5rem; }
+    .ab_conversation_identity { min-width: 0; }
+    .ab_conversation_name { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .ab_conversation_indicators { display: grid; align-content: start; }
+    .ab_conversation_badges { width: 0; min-width: 100%; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; margin-block-start: .3rem; }
+    .ab_conversation_badges .ab_inbox_unread { margin-inline-start: 0; }
+    .ab_channels { display: inline-flex; flex-wrap: nowrap; gap: .5rem; margin-inline: 0; color: #707070; justify-self: end; font-size: 24px; line-height: 1; }
+    .ab_channels > * { flex-shrink: 0; }
+    .ab_inbox_unread { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; height: 1.35rem; padding: 0 .35rem; margin-inline-start: .3rem; border: 1px solid currentColor; border-radius: 999px; color: #3b4960; background: #eef1f5; font-size: .72rem; font-weight: 700; line-height: 1; vertical-align: middle; }
+    .ab_inbox_unread[data-channel="whatsapp"] { color: #128c7e; background: #e5f5ec; }
+    .ab_inbox_unread[data-channel="telegram"] { color: #1f7fae; background: #e6f3fa; }
+    .ab_inbox_unread[data-channel="website"] { color: #b85c0c; background: #fdf0e4; }
+    .ab_inbox_unread[data-channel="application"] { color: #3b4960; background: #eef1f5; }
     .source-whatsapp { color: #2bbc37; }
     .source-telegram { color: #32a0dc; }
     .source-website { color: #f38121; }
@@ -48,12 +76,8 @@
     @media (max-width: 800px) { .ab_workspace_columns { grid-template-columns: 240px minmax(0, 1fr); } }
     @media (max-width: 600px) {
         padding: .5rem;
-        > header { flex-wrap: wrap; gap: .4rem; }
-        > header h2 { font-size: 1.1rem; }
-        > header > div { font-size: .8rem; }
-        .ab_workspace_columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: 150px minmax(0, 1fr); }
+        .ab_workspace_columns { grid-template-columns: minmax(0, 1fr); grid-template-rows: clamp(200px, 32vh, 260px) minmax(0, 1fr); }
         aside { padding: 8px; border-inline-end: 0; border-block-end: 1px solid #d9e2ec; }
-        .ab_contacts_header { display: none; }
         .ab_chat_header { min-height: 56px; padding: 8px; }
         .ab_composer { padding: 8px; }
         .ab_composer_input { height: 64px; }
@@ -80,20 +104,12 @@
 
 
 .ab_crm_sales_workspace {
-    .ab_contacts_header { flex-wrap: wrap; gap: 2px; h3 { flex: 1; } }
     .ab_message_footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .8rem; color: #596572; }
     .ab_message_focus { outline: 3px solid #1689d4; outline-offset: 3px; }
     .ab_message_explanation { font-size: .85rem; margin-top: 4px; }
 }
 
-.ab_chatter_alert_stack {
-    position: fixed; inset-block-end: 12px; inset-inline-end: 12px;
-    z-index: 1050; width: 360px; max-width: calc(100vw - 24px); max-height: 35vh;
-    overflow-y: auto; pointer-events: none;
-    .ab_chatter_customer_alert { pointer-events: auto; background: var(--o-view-background-color, white); color: var(--body-color, #263238); border: 1px solid #bad5e9; border-radius: 8px; box-shadow: 0 3px 12px #0002; padding: 12px; margin-top: 8px; }
-    .ab_alert_title { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
-    p { overflow-wrap: anywhere; margin: 6px 0; }
-}
+.ab_chatter_notification .o_notification_content { white-space: pre-line; }
 
 .ab_chatter_contacts .form-label { display: block; text-align: start; }
 
@@ -158,7 +174,7 @@
     .ab_channel_button {
         position: relative; width: 38px; height: 38px; padding: 0; border-radius: 50%;
         border: 1px solid transparent; background: transparent; color: #268dbd; font-size: 23px;
-        i { opacity: .4; transition: opacity .16s ease; }
+        i { font-size: 28px; opacity: .4; transition: opacity .16s ease; }
         &[data-channel='whatsapp'] { color: #239b68; }
         &:hover, &:focus-visible { background: #f0f4f7; i { opacity: .85; } }
         &:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
@@ -250,7 +266,7 @@
     .ab_search_toggle { justify-self: end; width: 38px; height: 38px; padding: 0; border-radius: 50%; color: var(--ab-channel); background: transparent; font-size: 18px; }
     .ab_search_toggle:hover, .ab_search_toggle[aria-expanded='true'] { background: var(--ab-channel-soft); }
     .ab_search_toggle:focus-visible { outline: 2px solid var(--ab-channel); outline-offset: 2px; }
-    .ab_chat_timeline { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; isolation: isolate; }
+    .ab_chat_timeline { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; }
     .ab_jump_latest_container { position: absolute; inset-inline: 0; bottom: 16px; display: flex; justify-content: center; background: transparent; pointer-events: none; z-index: 2; }
     .ab_unread_divider { text-align: center; color: var(--ab-channel); border-block-end: 1px solid var(--ab-channel); font-weight: 600; }
     .ab_jump_latest { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 1px solid #0000000d; border-radius: 50%; color: var(--ab-channel); background: white; box-shadow: 0 3px 12px #0003; font-size: 21px; pointer-events: auto; }
@@ -360,4 +376,58 @@
 @container ab-chatter-header (max-width: 760px) {
     .ab_chat_header.ab_search_open .ab_contact_heading,
     .ab_chat_header.ab_search_open .ab_channel_navigation { visibility: hidden; }
+}
+
+.ab_crm_sales_workspace {
+    .ab_send { border-radius: 50%; width: 44px; height: 44px; padding: 8px; }
+    .ab_send:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+    .ab_send:disabled { opacity: .45; }
+    .ab_shared_contact { padding: .7rem; border: 1px solid currentColor; border-radius: .7rem; }
+    .ab_conversation.selected[data-channel="whatsapp"] { border-inline-start: 4px solid #128c7e; }
+    .ab_conversation.selected[data-channel="telegram"] { border-inline-start: 4px solid #229ed9; }
+}
+.ab_chatter_contact_dialog.channel-whatsapp .btn-primary { background: #128c7e; border-color: #128c7e; }
+.ab_chatter_contact_dialog.channel-telegram .btn-primary { background: #229ed9; border-color: #229ed9; }
+
+.ab_crm_sales_workspace .ab_channel_chooser { position: absolute; inset-inline-end: 0; top: 100%; z-index: 20; min-width: 240px; max-width: 85vw; padding: 6px; background: white; border: 1px solid #ddd; border-radius: 8px; box-shadow: 0 4px 12px #0002; }
+.ab_chatter_contacts .ab_contact_phones input.form-control { max-width: 100%; }
+
+.ab_crm_sales_workspace {
+    .ab_mobile_back { display: none; }
+    @media (max-width: 767px) {
+        padding: 0;
+        max-height: var(--ab-mobile-height, 100%);
+        .ab_workspace_columns { display: flex; border: 0; border-radius: 0; box-shadow: none; }
+        .ab_workspace_columns > aside, .ab_workspace_columns > .ab_chat { flex: 1; width: 100%; }
+        .ab_workspace_columns > aside { padding: 12px; border: 0; }
+        .ab_workspace_columns > .ab_chat { display: none; }
+        &.ab_mobile_chat .ab_workspace_columns > aside { display: none; }
+        &.ab_mobile_chat .ab_workspace_columns > .ab_chat { display: flex; }
+        .ab_inbox_fixed .form-control, .ab_composer_input { font-size: 16px; }
+        .ab_inbox_heading { gap: .65rem; }
+        .ab_inbox_employee { font-size: .95rem; }
+        .ab_conversation { min-height: 60px; padding: 12px; }
+        .ab_chat .ab_chat_header { grid-template-columns: 44px fit-content(92px) minmax(0, 1fr) 44px; gap: 4px; padding: 6px 8px; }
+        .ab_mobile_back { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; color: var(--ab-channel, #258bbd); font-size: 20px; }
+        .ab_chat_header .ab_mobile_back { grid-column: 1; grid-row: 1; }
+        .ab_chat_header .ab_contact_heading { grid-column: 3; grid-row: 1; }
+        .ab_chat_header .ab_contact_title { display: block; }
+        .ab_chat_header .ab_contact_title h3 { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ab_chat_header .ab_contact_heading small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ab_chat_header .ab_search_toggle { grid-column: 4; grid-row: 1; width: 44px; height: 44px; }
+        .ab_chat_header .ab_channel_navigation { grid-column: 2; grid-row: 1; justify-self: center; min-width: 0; max-width: 92px; }
+        .ab_channel_button { width: 44px; height: 44px; }
+        .ab_chat .ab_search_field { inset-inline: 60px; top: 10px; width: auto; max-width: none; transform: none; }
+        .ab_chat .ab_message_search { inset-inline: 12px; width: auto; max-width: none; }
+        .ab_messages { padding: 12px; }
+        .ab_message { max-width: 92%; }
+        .ab_message img, .ab_message video { max-width: 100%; }
+        .ab_chat .ab_composer { padding: 8px; padding-bottom: unquote("max(8px, env(safe-area-inset-bottom))"); }
+        .ab_chat .ab_composer_box { gap: 0; padding: 4px; }
+        .ab_chat .ab_composer_tools .btn, .ab_chat .ab_attach_toggle { width: 40px; min-width: 40px; height: 44px; }
+        .ab_chat .ab_composer_input { min-width: 0; font-size: 16px; }
+        .ab_attachment_drafts { max-height: 160px; }
+        .ab_empty > .ab_mobile_back { flex-shrink: 0; }
+        &[dir="rtl"] .ab_mobile_back .fa { transform: rotate(180deg); }
+    }
 }
