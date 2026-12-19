@@ -1,0 +1,7 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+head_transfer_read,Head cashier transfer review,ab_sales_cashier.model_ab_sales_cashier_header,group_accounting_head_cashier,1,0,0,0
+head_line_read,Head cashier transfer line review,ab_sales_cashier.model_ab_sales_cashier_line,group_accounting_head_cashier,1,0,0,0
+head_account_read,Head cashier transfer account review,ab_sales_cashier.model_ab_sales_cashier_account,group_accounting_head_cashier,1,0,0,0
+pos_transfer_read,POS accountant transfer review,ab_sales_cashier.model_ab_sales_cashier_header,group_pos_accountant,1,0,0,0
+pos_line_read,POS accountant transfer line review,ab_sales_cashier.model_ab_sales_cashier_line,group_pos_accountant,1,0,0,0
+pos_account_read,POS accountant transfer account review,ab_sales_cashier.model_ab_sales_cashier_account,group_pos_accountant,1,0,0,0

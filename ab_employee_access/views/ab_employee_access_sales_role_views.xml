@@ -38,6 +38,7 @@
                                 <group>
                                     <field name="allow_pos_screen"/>
                                     <field name="allow_cashier_screen"/>
+                                    <field name="allow_treasury_to_central" groups="base.group_system"/>
                                     <field name="allow_return_screen"/>
                                 </group>
                             </page>

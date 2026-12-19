@@ -1,6 +1,6 @@
 {
     "name": "Abdin Cashier Treasury",
-    "version": "19.0.4.1.0",
+    "version": "19.0.5.0.0",
     "license": "LGPL-3",
     "category": "AbdinSupplyChain",
     "author": "Abdin Pharmacies",
