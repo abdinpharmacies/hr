@@ -1,4 +1,4 @@
-Current changes before commit:
+b5a2dccc | demo-erp19 | 2026-12-17 | ab_inventory: Own the pending stock view and inventory destination
 
 - Define the existing inventory header destination in Inventory without changing stored values.
 - Share the Pending Stock view and group current ledger balances by inventory header and batch.
@@ -13,6 +13,18 @@ Files changed:
 - ab_inventory/models/ab_inventory_header.py
 - ab_inventory/static/src/pending_stock.js
 - ab_inventory/static/src/pending_stock.xml
+
+Current changes before commit:
+
+- Retain synchronized source metadata and import warnings on inventory headers without changing stock posting rules.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/ab_inventory_header.py
 
 3239bda1 | demo-erp19 | 2026-12-16 | ab_inventory/ FIX qty to decimal
 

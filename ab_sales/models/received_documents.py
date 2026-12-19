@@ -110,6 +110,8 @@ class ReturnHeader(models.Model):
                               readonly=True, ondelete='restrict', index=True)
     status = fields.Selection([('pending', 'Pending'), ('saved', 'Refunded')],
                               required=True, default='pending', readonly=True)
+    json_metadata = fields.Json(string='JSON Metadata', readonly=True, copy=False, groups='base.group_system')
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     line_ids = fields.One2many('ab_sales_return_line', 'header_id', string='Lines', readonly=True)
 
 

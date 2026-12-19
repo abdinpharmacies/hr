@@ -151,3 +151,13 @@ msgstr "طلب التحويل موجود بالفعل."
 #: code:addons/ab_transfer_requests/models/request.py:0
 msgid "This transfer request is unavailable."
 msgstr "طلب التحويل هذا غير متاح."
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__json_metadata
+msgid "JSON Metadata"
+msgstr "بيانات JSON الوصفية"
+
+#. module: ab_transfer_requests
+#: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__json_message
+msgid "Import Warnings"
+msgstr "تحذيرات الاستيراد"

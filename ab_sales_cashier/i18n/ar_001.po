@@ -1608,3 +1608,8 @@ msgstr "حالة الإغلاق"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__close_report
 msgid "Close Report"
 msgstr "تقرير الإغلاق"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__json_message
+msgid "Import Warnings"
+msgstr "تحذيرات الاستيراد"

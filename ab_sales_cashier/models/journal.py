@@ -101,6 +101,7 @@ class Header(models.Model):
     _rec_name = 'reference'
     _order = 'id desc'
 
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     reference = fields.Char(required=True, readonly=True, copy=False, default=lambda self: str(uuid4()))
     origin_uuid = fields.Char(required=True)
     store_id = fields.Many2one('ab_store', required=True, ondelete='restrict', index=True)

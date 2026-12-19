@@ -1,5 +1,3 @@
-from types import SimpleNamespace
-
 from psycopg2.errors import DeadlockDetected, SerializationFailure, UniqueViolation
 
 from odoo import http
@@ -31,16 +29,8 @@ class HandoverController(http.Controller):
                 raise ValueError
             env = request.env
             with env.cr.savepoint():
-                replica, stores = env['ab_sales_sync_request']._scope(
-                    int(req.headers.get('X-Branch-Replica', '0')), body.get('origin'),
-                )
-                if not env.user.has_group('ab_sales_cashier.group_handover_transport'):
-                    raise AccessError('forbidden')
-                store = stores.filtered(lambda s: s.code == body.get('store'))
-                if len(store) != 1:
-                    raise AccessError('forbidden')
-                binding = SimpleNamespace(
-                    replica_id=replica, origin=replica._sales_journal_origin(), user_id=env.user,
+                binding, store = env['ab_sales_sync_request']._cashier_sync_binding(
+                    int(req.headers.get('X-Branch-Replica', '0')), body.get('origin'), body.get('store'),
                 )
                 journal = env['ab_sales_cashier_header'].sudo()
                 if action == 'journal':
