@@ -1,0 +1,125 @@
+# Odoo translations for Historical Sales Return.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid ""
+"A prior return could not be matched to this bill. Review the history first."
+msgstr "تعذّر ربط مرتجع سابق بهذه الفاتورة. راجع السجل أولاً."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid ""
+"An administrator must verify the Branch return history before enabling "
+"historical returns."
+msgstr "يجب على مسؤول النظام التحقق من سجل مرتجعات الفرع قبل تفعيل المرتجعات التاريخية."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Central could not verify this historical bill. Try again later."
+msgstr "تعذّر على المركز التحقق من هذه الفاتورة التاريخية. أعد المحاولة لاحقاً."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Central is not configured to receive refunds from this Branch."
+msgstr "لم يُهيّأ المركز لاستقبال مبالغ الاسترداد من هذا الفرع."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/cashier.py:0
+msgid "Central must confirm this historical return before the refund."
+msgstr "يجب أن يؤكد المركز هذا المرتجع التاريخي قبل رد المبلغ."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_sales_historical_return
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+#: code:addons/ab_sales_historical_return/static/src/historical_return.xml:0
+msgid "Historical Return"
+msgstr "مرتجع تاريخي"
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Historical return quantities or amounts could not be verified."
+msgstr "تعذّر التحقق من كميات أو مبالغ المرتجع التاريخي."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid ""
+"Import this paid historical bill and its original lines on Central first."
+msgstr "استورد هذه الفاتورة التاريخية المدفوعة وبنودها الأصلية إلى المركز أولاً."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Invalid return draft."
+msgstr "مسودة المرتجع غير صالحة."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Return quantity exceeds max returnable quantity."
+msgstr "كمية المرتجع تتجاوز الحد الأقصى القابل للإرجاع."
+
+#. module: ab_sales_historical_return
+#. odoo-javascript
+#: code:addons/ab_sales_historical_return/static/src/historical_return.xml:0
+msgid "Sales Return"
+msgstr "مرتجع مبيعات"
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "Select a verified, unexpired batch for each item being returned."
+msgstr "اختر تشغيلة موثقة وغير منتهية الصلاحية لكل صنف مرتجع."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "The bill is not eligible for a historical return."
+msgstr "هذه الفاتورة غير مؤهلة لمرتجع تاريخي."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "The historical bill does not match the verified Central copy."
+msgstr "الفاتورة التاريخية لا تطابق النسخة الموثقة في المركز."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "The historical refund exceeds the remaining paid amount or is zero."
+msgstr "مبلغ استرداد المرتجع التاريخي يتجاوز المبلغ المدفوع المتبقي أو يساوي صفراً."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "This bill has conflicting stock history and needs review."
+msgstr "سجل المخزون لهذه الفاتورة متعارض ويحتاج إلى مراجعة."
+
+#. module: ab_sales_historical_return
+#. odoo-javascript
+#: code:addons/ab_sales_historical_return/static/src/historical_return.xml:0
+msgid ""
+"Verify the physical batch before submitting. Historical returns require "
+"Central confirmation before restocking and refunding."
+msgstr "تحقق من التشغيلة الفعلية قبل الإرسال. تتطلب المرتجعات التاريخية تأكيد المركز قبل إعادة التخزين ورد المبلغ."

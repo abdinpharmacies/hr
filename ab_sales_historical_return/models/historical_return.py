@@ -1,0 +1,368 @@
+from collections import defaultdict
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from math import isfinite
+from uuid import UUID, uuid5
+
+import requests
+
+from odoo import api, fields, models, _
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
+from odoo.addons.ab_sales.models.record_sync import _record_retryable
+
+
+MONEY = Decimal('0.0001')
+HISTORICAL_NAMESPACE = UUID('255052e4-a44e-44f0-9692-20bdb24c8769')
+
+
+def numeric(value):
+    try:
+        number = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValidationError(_('Historical return quantities or amounts could not be verified.')) from None
+    if not number.is_finite() or not 0 <= number <= 10**12:
+        raise ValidationError(_('Historical return quantities or amounts could not be verified.'))
+    return number
+
+
+def rounded(value):
+    return value.quantize(MONEY, rounding=ROUND_HALF_UP)
+
+
+class BillWizard(models.TransientModel):
+    _inherit = 'ab_sales_ui_api'
+
+    @api.model
+    def _bill_wizard_header_payload(self, header, record_type='sale'):
+        result = super()._bill_wizard_header_payload(header, record_type=record_type)
+        result['historical_return'] = record_type == 'sale' and header._historical_return_source()
+        return result
+
+    @api.model
+    def bill_wizard_open_return_action(self, header_id):
+        kind, sale = self._bill_wizard_get_record_from_ref(header_id)
+        if kind != 'sale' or not sale._historical_return_source():
+            return super().bill_wizard_open_return_action(header_id)
+        return self.env['ab_sales_return_ui_api']._open_historical_return(sale)
+
+
+class HistoricalSale(models.Model):
+    _inherit = 'ab_sales_header'
+
+    def _historical_return_source(self):
+        self.ensure_one()
+        return self.status == 'saved' and not self.sales_stock_sale and not self.posted_at
+
+    def _check_historical_history(self):
+        self.ensure_one()
+        self.check_access('read')
+        if not self._historical_return_source():
+            raise ValidationError(_('The bill is not eligible for a historical return.'))
+        if self.env['ir.config_parameter'].sudo().get_param('ab_sales_historical_return.history_verified') != '1':
+            raise UserError(_('An administrator must verify the Branch return history before enabling historical returns.'))
+        if self.line_ids.sudo().filtered('stock_evidence_json') or self.env['ab_inventory'].sudo().search_count(
+                fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('status', '=', 'saved')
+                & fields.Domain('model_ref', '=', 'ab_sales_line') & fields.Domain('res_id', 'in', self.line_ids.ids),
+                limit=1):
+            raise ValidationError(_('This bill has conflicting stock history and needs review.'))
+
+
+class HistoricalReturnUi(models.TransientModel):
+    _inherit = 'ab_sales_return_ui_api'
+
+    @api.model
+    def _open_historical_return(self, sale):
+        sale.check_access('read')
+        self.env['ab_sales_inventory']._sales_stock_scope(sale.store_id)
+        sale._check_historical_history()
+        action = self._action_payload(sale=sale)
+        action['name'] = self.env._('Historical Return')
+        return action
+
+    @api.model
+    def _serialize_header(self, header):
+        result = super()._serialize_header(header)
+        if header._is_historical_stock_return():
+            result.update(historical=True, external_serial=header.origin_eplus_serial or header.origin_header_id)
+        return result
+
+    @api.model
+    def _historical_paid_bill(self, sale):
+        try:
+            result = self.env['ab_sales_inventory']._sales_stock_rpc(
+                'historical_return_reference', store=sale.store_id.code, sale_id=sale.id,
+            )
+        except requests.RequestException:
+            raise UserError(self.env._('Central could not verify this historical bill. Try again later.')) from None
+        if result.get('state') == 'missing':
+            raise UserError(self.env._('Import this paid historical bill and its original lines on Central first.'))
+        if result.get('state') == 'cashier_unavailable':
+            raise UserError(self.env._('Central is not configured to receive refunds from this Branch.'))
+        if (result.get('state') != 'paid' or result.get('sale_id') != sale.id or result.get('store') != sale.store_id.code
+                or result.get('occurred_at') != fields.Datetime.to_string(sale.create_date)
+                or not isinstance(result.get('lines'), list)):
+            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
+        facts = {line['id']: line for line in result['lines']}
+        lines = sale.with_context(active_test=False).line_ids.sudo()
+        if len(facts) != len(lines) or len(facts) != len(result['lines']):
+            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
+        for line in lines:
+            found = facts.get(line.id)
+            if (not line.active or not found or line.product_id.code != found.get('product')
+                    or not line.uom_id or line.uom_id.with_context(lang='en_US').name != found.get('unit')
+                    or numeric(line.qty) != numeric(found['qty'])
+                    or numeric(line.uom_id.factor) != numeric(found['factor'])
+                    or numeric(line.sell_price) != numeric(found['price'])):
+                raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
+        amount = numeric(result['amount'])
+        if sum(numeric(line['net']) for line in facts.values()) != amount:
+            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
+        return facts, amount
+
+    @api.model
+    def _historical_returned(self, sale, facts):
+        relevant = fields.Domain('origin_header_id', '=', sale.id)
+        if sale.eplus_serial:
+            relevant |= fields.Domain('origin_eplus_serial', '=', sale.eplus_serial)
+            if sale.eplus_serial != sale.id:
+                # Some pre-cutover records used the external number as origin.
+                relevant |= (fields.Domain('origin_header_id', '=', sale.eplus_serial)
+                             & fields.Domain('origin_eplus_serial', '=', False))
+        records = self.env['ab_sales_return_header'].sudo().search(
+            fields.Domain('store_id', '=', sale.store_id.id)
+            & fields.Domain('status', 'in', ['pending', 'saved', 'unknown', 'prepending']) & relevant,
+        )
+        quantities = defaultdict(Decimal)
+        refunded = Decimal(0)
+        product_by_line = {line.id: line.product_id for line in sale.line_ids.sudo()}
+        if records.filtered(lambda item: item.origin_header_id != sale.id) and sale.eplus_serial:
+            count = self.env['ab_sales_header'].sudo().with_context(active_test=False).search_count(
+                fields.Domain('store_id', '=', sale.store_id.id) & fields.Domain('eplus_serial', '=', sale.eplus_serial),
+                limit=2,
+            )
+            if count != 1:
+                raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+        for record in records:
+            if record.status not in ('pending', 'saved') or not record.line_ids:
+                raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+            refunded += numeric(record.posted_refund_amount if record.posted_at else record.total_return_value)
+            for line in record.line_ids:
+                if line.sale_line_id not in facts or line.product_id != product_by_line[line.sale_line_id]:
+                    raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+                factor = line.posted_unit_factor if record.posted_at else line.uom_id.factor
+                if not factor or line.uom_id.category_id != line.product_id.uom_category_id or not line.qty:
+                    raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+                quantities[line.sale_line_id] += numeric(line.qty) * numeric(factor)
+        if any(qty > numeric(facts[key]['qty']) * numeric(facts[key]['factor']) for key, qty in quantities.items()):
+            raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+        return quantities, refunded
+
+    @api.model
+    def _historical_batches(self, store, products):
+        today = fields.Date.context_today(self)
+        domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
+                  & fields.Domain('qty', '>', 0) & fields.Domain('source_id.product_id', 'in', products.ids)
+                  & fields.Domain('source_id.res_id', '>', 0))
+        groups = self.env['ab_inventory'].sudo()._read_group(domain, ['source_id'])
+        return {source.id: source for source, in groups if source.sales_reference_per_piece > 0
+                and source.uom_id.factor > 0 and (not source.exp_date or source.exp_date >= today)}
+
+    @api.model
+    @api.readonly
+    def draft_preview(self, sale_header_id, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        if not sale._historical_return_source():
+            return super().draft_preview(sale_header_id, session_token=session_token)
+        employee, can_submit = self._authorize_browser_return(sale, session_token)
+        sale._check_historical_history()
+        facts, paid = self._historical_paid_bill(sale)
+        prior, refunded = self._historical_returned(sale, facts)
+        sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
+        by_product = defaultdict(list)
+        for batch in sources.values():
+            by_product[batch.product_id.id].append(batch)
+        result = []
+        for line in sale.line_ids.sudo():
+            facts_line = facts[line.id]
+            ratio = numeric(facts_line['factor'])
+            qty = numeric(facts_line['qty'])
+            if not (ratio and qty):
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+            result.append(dict(
+                id=line.id, product_name=line.product_id.display_name, item_id=line.product_id.code,
+                source_factor=float(ratio), source_price=float(numeric(facts_line['net']) / qty),
+                source_qty_sold=float(qty), source_max_qty=float(qty - prior[line.id] / ratio),
+                uom_id=line.uom_id.id, uom_options=[dict(id=line.uom_id.id, name=line.uom_id.display_name, factor=float(ratio))],
+                return_batches=[dict(id=batch.id, reference=batch.res_id, expiry=fields.Date.to_string(batch.exp_date),
+                                     stock_price=float(batch.price / batch.uom_id.factor * float(ratio)))
+                                for batch in by_product[line.product_id.id]],
+                unfulfilled=False, sold_without_balance=False,
+            ))
+        return dict(origin_header_id=sale.id, store_id=sale.store_id.id, store_name=sale.store_id.display_name,
+                    draft_scope=f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}:historical',
+                    status='draft', status_label=self.env._('Draft'), status_class='text-bg-info', historical=True,
+                    external_serial=sale.eplus_serial or sale.id, can_set_pending=can_submit, lines=result,
+                    total_sales_net=float(paid), total_sales_gross=float(paid),
+                    remaining_refund=float(max(Decimal(0), paid - refunded)))
+
+    @api.model
+    def _historical_token(self, token):
+        return str(uuid5(HISTORICAL_NAMESPACE, self._return_token(token)))
+
+    @api.model
+    def check_return(self, sale_header_id, token, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        if sale._historical_return_source():
+            token = self._historical_token(token)
+        return super().check_return(sale_header_id, token, session_token=session_token)
+
+    @api.model
+    def submit_return(self, sale_header_id, token, lines, notes='', session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        if not sale._historical_return_source():
+            return super().submit_return(sale_header_id, token, lines, notes=notes, session_token=session_token)
+        self._authorize_browser_return(sale, session_token, submit=True)
+        token = self._historical_token(token)
+        if not self._try_return_token_lock(token):
+            return {'state': 'in_progress'}
+        recorded = self._return_for_token(sale, token)
+        if recorded:
+            return {'state': 'found', 'return': self._serialize_header(recorded)}
+        if not isinstance(notes, str) or len(notes) > 4000 or not isinstance(lines, list) or not 0 < len(lines) <= 250:
+            raise ValidationError(self.env._('Invalid return draft.'))
+        sale.sudo()._lock_for_push()
+        sale.invalidate_recordset()
+        sale._check_historical_history()
+        store = sale.store_id
+        store._sales_ledger_lock()
+        store._pin_record_sync_destination()
+        facts, paid = self._historical_paid_bill(sale)
+        prior, refunded = self._historical_returned(sale, facts)
+        values, refund = self._historical_return_lines(sale, lines, facts, prior)
+        if refund <= 0 or refund > paid - refunded:
+            raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
+        auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
+        Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
+        header = Return.create(dict(origin_header_id=sale.id, store_id=store.id, status='pending',
+                                    return_client_token=token, notes=notes.strip(), line_ids=values,
+                                    total_sales_net=float(paid), posted_at=fields.Datetime.now(),
+                                    posted_refund_amount=float(refund), sync_state='queued'))
+        header._schedule_record_delivery()
+        return {'state': 'found', 'return': self._serialize_header(header)}
+
+    @api.model
+    def _historical_return_lines(self, sale, rows, facts, prior):
+        sold = {line.id: line for line in sale.line_ids.sudo()}
+        sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
+        result, seen, refund = [], set(), Decimal(0)
+        for row in rows:
+            if (not isinstance(row, dict) or set(row) != {'line_id', 'uom_id', 'qty', 'batch_id'}
+                    or any(type(row[key]) is not int for key in ('line_id', 'uom_id', 'batch_id'))
+                    or type(row['qty']) not in (int, float) or not isfinite(row['qty'])):
+                raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
+            original, source = sold.get(row['line_id']), sources.get(row['batch_id'])
+            if (not original or original.id in seen or original.uom_id.id != row['uom_id']
+                    or not source or source.product_id != original.product_id):
+                raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
+            fact = facts[original.id]
+            qty = rounded(numeric(row['qty']))
+            factor, originally_sold = numeric(fact['factor']), numeric(fact['qty'])
+            if not (qty and factor and originally_sold) or (qty * factor + prior[original.id] > originally_sold * factor):
+                raise ValidationError(self.env._('Return quantity exceeds max returnable quantity.'))
+            price = numeric(fact['net']) / originally_sold
+            self.env['ab_sales_return_header']._historical_pieces(qty, factor, source)
+            result.append(fields.Command.create(dict(
+                sale_line_id=original.id, product_id=original.product_id.id, uom_id=original.uom_id.id,
+                source_uom_factor=float(factor), qty_str=format(qty, 'f'), qty_sold=float(originally_sold),
+                qty_sold_source=float(originally_sold), max_returnable_qty=float(originally_sold - prior[original.id] / factor),
+                max_returnable_source=float(originally_sold - prior[original.id] / factor), sell_price=float(price),
+                sales_return_source_id=source.id, posted_unit=fact['unit'], posted_unit_factor=float(factor),
+                posted_product_code=fact['product'],
+            )))
+            seen.add(original.id)
+            refund += rounded(qty * price)
+        return result, refund
+
+
+class HistoricalStockReturn(models.Model):
+    _inherit = 'ab_sales_return_header'
+
+    def _is_historical_stock_return(self):
+        self.ensure_one()
+        if not self.posted_at or not self.return_client_token:
+            return False
+        try:
+            if UUID(self.return_client_token).version != 5:
+                return False
+        except ValueError:
+            return False
+        source = self.sudo()._origin_sale()
+        return bool(source and source._historical_return_source())
+
+    def _historical_refund_verified(self):
+        self.ensure_one()
+        return self._is_historical_stock_return() and self.sync_state == 'received' and bool(
+            self.env['ab_inventory_header'].sudo().search_count(
+                fields.Domain('store_id', '=', self.store_id.id)
+                & fields.Domain('header_ref', '=', f'branch-stock/{self.return_client_token}'),
+                limit=1,
+            )
+        )
+
+    def _can_settle_return_stock(self):
+        ready = super()._can_settle_return_stock()
+        return ready and (not self._is_historical_stock_return() or self._historical_refund_verified())
+
+    @api.model
+    def _historical_pieces(self, qty, factor, source):
+        rate = numeric(source.sales_reference_per_piece)
+        if not rate:
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+        exact = qty * factor / rate
+        pieces = exact.quantize(Decimal('0.000001'), rounding=ROUND_HALF_UP)
+        try:
+            pieces = stock_piece_quantity(pieces)
+        except ValueError:
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.')) from None
+        if (not pieces or abs(pieces * rate - qty * factor) > Decimal('0.000001')
+                or (pieces != pieces.to_integral_value()
+                    and not self.env['ab_inventory']._fractional_quantity_reports_ready())):
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+        return pieces
+
+    def _deliver_record_document(self):
+        self.ensure_one()
+        if not self._is_historical_stock_return():
+            return super()._deliver_record_document()
+        self.lock_for_update(allow_referencing=True)
+        self.invalidate_recordset()
+        if self.sync_state != 'queued':
+            return 'done'
+        try:
+            with self.env.cr.savepoint():
+                state = super()._deliver_record_document()
+                if state != 'done' or self.sync_state != 'received':
+                    return state
+                store = self.store_id
+                store._sales_ledger_lock()
+                rows, postings = [], []
+                for line in self.line_ids.sudo():
+                    batch = line.sales_return_source_id
+                    if not batch or batch.product_id != line.product_id or not batch.res_id:
+                        raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
+                    qty = self._historical_pieces(numeric(line.qty), numeric(line.posted_unit_factor), batch)
+                    rows.append(dict(line=line.id, source=batch.res_id, qty=stock_piece_payload(qty)))
+                    postings.append((line._name, line.id, batch.id, qty))
+                ack = self.env['ab_sales_inventory']._sales_stock_rpc(
+                    'historical_return_stock_ack', store=store.code, return_id=self.id, rows=rows,
+                )
+                if ack != dict(state='confirmed', store=store.code, return_id=self.id):
+                    raise ValidationError(self.env._('Central could not verify this historical bill. Try again later.'))
+                self.env['ab_inventory_process']._post_sales_movements(store, self.return_client_token, postings)
+                store._schedule_record_inventory_delivery()
+            return 'done'
+        except (requests.RequestException, UserError) as exc:
+            if _record_retryable(exc):
+                return 'retry'
+            self._offline_write({'sync_state': 'attention'})
+            return 'attention'
