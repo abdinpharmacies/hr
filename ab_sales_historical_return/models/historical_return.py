@@ -1,5 +1,5 @@
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 from math import isfinite
 from uuid import UUID, uuid5
 
@@ -12,6 +12,7 @@ from odoo.addons.ab_sales.models.record_sync import _record_retryable
 
 
 MONEY = Decimal('0.0001')
+PRICE_STEP = Decimal('0.00000001')
 HISTORICAL_NAMESPACE = UUID('255052e4-a44e-44f0-9692-20bdb24c8769')
 
 
@@ -27,6 +28,17 @@ def numeric(value):
 
 def rounded(value):
     return value.quantize(MONEY, rounding=ROUND_HALF_UP)
+
+
+def matching_historical_price(qty, saved_price, central_price):
+    saved, central = numeric(saved_price), numeric(central_price)
+    if saved == central:
+        return True
+    if saved.quantize(PRICE_STEP, rounding=ROUND_HALF_UP) != central:
+        return False
+    with localcontext() as context:
+        context.prec = 50
+        return rounded(qty * saved) == rounded(qty * central)
 
 
 class BillWizard(models.TransientModel):
@@ -112,7 +124,7 @@ class HistoricalReturnUi(models.TransientModel):
                     or not line.uom_id or line.uom_id.with_context(lang='en_US').name != found.get('unit')
                     or numeric(line.qty) != numeric(found['qty'])
                     or numeric(line.uom_id.factor) != numeric(found['factor'])
-                    or numeric(line.sell_price) != numeric(found['price'])):
+                    or not matching_historical_price(numeric(line.qty), line.sell_price, found['price'])):
                 raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
         amount = numeric(result['amount'])
         if sum(numeric(line['net']) for line in facts.values()) != amount:
