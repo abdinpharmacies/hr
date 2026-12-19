@@ -13,6 +13,7 @@ from odoo.addons.ab_sales.models.receiver import _sales_origin
 
 
 SCHEMA = 'branch-historical-sale-1'
+REVIEW_SCHEMA = 'branch-historical-sale-review-1'
 MONEY = Decimal('0.0001')
 
 
@@ -40,8 +41,8 @@ def text(value, limit):
     return value
 
 
-def valid_lines(lines):
-    if not isinstance(lines, list) or not 0 < len(lines) <= 250:
+def valid_lines(lines, *, review=False):
+    if not isinstance(lines, list) or len(lines) > 250 or (not lines and not review):
         raise ValueError('Expected 1–250 original bill lines')
     result = {}
     scale = Decimal('0.00000001')
@@ -55,9 +56,27 @@ def valid_lines(lines):
             text(row['product'], 64), text(row['unit'], 128),
             decimal_number(row['qty'], positive=True, step=scale),
             decimal_number(row['factor'], positive=True, step=scale),
-            decimal_number(row['price'], step=scale), decimal_number(row['net'], step=MONEY),
+            decimal_number(row['price'], step=scale),
+            None if review and row['net'] is False else decimal_number(row['net'], step=MONEY),
         )
     return result
+
+
+def review_evidence(review):
+    if (not isinstance(review, dict) or set(review) != {'issues', 'source_totals', 'source_line_count', 'source_lines'}
+            or not isinstance(review['issues'], list) or not 0 < len(review['issues']) <= 252
+            or not isinstance(review['source_totals'], dict)
+            or type(review['source_line_count']) is not int
+            or not isinstance(review['source_lines'], list)
+            or len(review['source_lines']) != min(review['source_line_count'], 250)):
+        raise ValueError('Invalid historical review evidence')
+    for issue in review['issues']:
+        if not isinstance(issue, dict) or issue.keys() not in ({'message'}, {'message', 'line_id'}):
+            raise ValueError('Invalid historical review issue')
+        text(issue['message'], 256)
+        if 'line_id' in issue:
+            record_id(issue['line_id'])
+    return dict(review, state='needs_review')
 
 
 class HistoricalSalesImport(models.Model):
@@ -98,8 +117,8 @@ class HistoricalSalesImport(models.Model):
 
     @api.model
     def _historical_import_bill(self, replica, stores, bill, *, apply):
-        if (not isinstance(bill, dict)
-                or set(bill) != {'id', 'store', 'external_serial', 'occurred_at', 'amount', 'delivery', 'lines'}):
+        fields_required = {'id', 'store', 'external_serial', 'occurred_at', 'amount', 'delivery', 'lines'}
+        if not isinstance(bill, dict) or bill.keys() not in (fields_required, fields_required | {'review'}):
             raise ValueError('Invalid historical bill')
         source_id = record_id(bill['id'])
         if bill['external_serial'] is not False:
@@ -117,45 +136,60 @@ class HistoricalSalesImport(models.Model):
         self._check_exclusive_stock_replica(store, replica)
         if apply:
             store.lock_for_update()
-        lines = valid_lines(bill['lines'])
-        amount = decimal_number(bill['amount'], step=MONEY)
-        if sum(line[5] for line in lines.values()) != amount:
-            raise ValueError('Verified line amounts do not add up to the paid bill total')
-        codes = sorted({line[0] for line in lines.values()})
-        for start in range(0, len(codes), 200):
-            self._validate_codes(codes[start:start + 200])
         Sales = self.env['ab_sales_header'].with_context(_sales_receiver=_RECEIVING)
         sale = Sales.search(fields.Domain('db_serial', '=', replica.db_serial)
                             & fields.Domain('res_id', '=', source_id), limit=1)
+        review = review_evidence(bill['review']) if 'review' in bill else False
+        if sale and (review or sale.receipt_id.snapshot.get('schema') == REVIEW_SCHEMA):
+            if sale.store_id != store:
+                raise ValueError('Existing bill is assigned to another store')
+            return 'skipped', []
+        lines = valid_lines(bill['lines'], review=bool(review))
+        if review:
+            if bill['amount'] is not False or any(line[5] is not None for line in lines.values()):
+                raise ValueError('A bill needing review cannot specify a verified paid amount')
+            amount = Decimal(0)  # Required storage placeholder; not a paid total.
+        else:
+            amount = decimal_number(bill['amount'], step=MONEY)
+            if sum(line[5] for line in lines.values()) != amount:
+                raise ValueError('Verified line amounts do not add up to the paid bill total')
+        codes = sorted({line[0] for line in lines.values()})
+        for start in range(0, len(codes), 200):
+            self._validate_codes(codes[start:start + 200])
         if sale:
             self._historical_import_compare(sale, store, bill, occurred, amount, lines)
-            return 'skipped'
+            return 'skipped', []
         key = f'{store.code}:sale:{source_id}'
         journal = self.with_context(_sales_receiver=_RECEIVING)
         if journal.search_count(fields.Domain('replica_id', '=', replica.id)
                                 & fields.Domain('source_reference', '=', key), limit=1):
             raise ValueError('Existing receipt identity has no matching bill; reconcile it before importing')
+        issues = review['issues'] if review else []
         if not apply:
-            return 'ready'
-        snapshot = dict(bill, schema=SCHEMA)
+            return ('review_ready' if review else 'ready'), issues
+        snapshot = dict(bill, schema=REVIEW_SCHEMA if review else SCHEMA)
+        if review:
+            # Explicitly not a native payment, sale, or stock operation.
+            snapshot['kind'] = 'historical_review'
         fingerprint = sha256(json.dumps(snapshot, sort_keys=True, allow_nan=False).encode()).hexdigest()
         receipt = journal.create({
             'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint, 'snapshot': snapshot,
             'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
-            'result': {'state': 'historical_import', 'res_id': source_id},
+            'result': {'state': 'needs_review' if review else 'historical_import', 'res_id': source_id},
         })
         Sales.create({
             'receipt_id': receipt.id, 'replica_id': replica.id, 'store_id': store.id,
-            'occurred_at': occurred, 'res_id': source_id, 'amount': float(amount), 'status': 'saved',
+            'occurred_at': occurred, 'res_id': source_id, 'amount': float(amount),
+            'status': 'pending' if review else 'saved', 'json_message': review,
             'json_metadata': {'historical': True, 'external_serial': bill['external_serial'],
                               'is_delivery': bill['delivery']},
             'line_ids': [fields.Command.create({
                 'res_id': identity, 'product_code': product, 'unit': unit,
                 'qty': float(qty), 'factor': float(factor), 'sell_price': float(price),
-                'json_metadata': {'net_amount': float(net)},
+                'json_metadata': {'net_amount': float(net)} if net is not None else False,
             }) for identity, (product, unit, qty, factor, price, net) in lines.items()],
         })
-        return 'imported'
+        return ('review_imported' if review else 'imported'), issues
 
     @api.model
     def _import_historical_bills(self, serial, origin, bills, *, apply=False):
@@ -170,16 +204,20 @@ class HistoricalSalesImport(models.Model):
         stores = {store.code: store for store in candidates if store.code}
         if len(stores) != len(candidates):
             raise ValueError('Central store codes are missing or ambiguous')
-        result = {'imported': 0, 'skipped': 0, 'ready': 0, 'errors': []}
+        result = {'imported': 0, 'skipped': 0, 'ready': 0, 'review_ready': 0, 'review_imported': 0,
+                  'reviews': [], 'errors': []}
         for bill in sorted(bills, key=lambda row: (str(row.get('store')), str(row.get('id')))):
             try:
                 with self.env.cr.savepoint(flush=apply):
-                    state = self._historical_import_bill(replica, stores, bill, apply=apply)
-                    result[state] += 1
+                    state, issues = self._historical_import_bill(replica, stores, bill, apply=apply)
             except (ValueError, AccessError, ValidationError) as exc:
                 result['errors'].append([bill.get('id'), str(exc)])
             except IntegrityError:
                 result['errors'].append([bill.get('id'), 'Conflicting original bill or line identity; nothing overwritten'])
+            else:
+                result[state] += 1
+                if issues:
+                    result['reviews'].append([bill['id'], issues])
         return result
 
     @api.model
@@ -202,7 +240,7 @@ class HistoricalSalesImport(models.Model):
             raise AccessError(self.env._('Branch sales stock access is unavailable.'))
         self._check_exclusive_stock_replica(selected, replica)
         sale = self._record_sync_document(replica, selected, 'sale', record_id(sale_id))
-        if not sale or sale.status != 'saved':
+        if not sale or sale.status != 'saved' or sale.json_message:
             return {'state': 'missing'}
         if not self._historical_cashier_ready(selected):
             return {'state': 'cashier_unavailable'}
@@ -228,7 +266,7 @@ class HistoricalSalesImport(models.Model):
         if not self._historical_cashier_ready(selected):
             raise AccessError(self.env._('Branch sales stock access is unavailable.'))
         header = self._record_sync_document(replica, selected, 'return', return_id)
-        if (not header or header.sale_id.status != 'saved'
+        if (not header or header.sale_id.status != 'saved' or header.sale_id.json_message
                 or header.receipt_id.snapshot.get('schema') != 'branch-record-1'
                 or not isinstance(rows, list) or not 0 < len(rows) <= 250):
             raise ValidationError(self.env._('Invalid sales stock request.'))
@@ -307,7 +345,7 @@ class HistoricalSalesImport(models.Model):
                     proof = acknowledgments.get(self._historical_stock_reference(selected, key))
                     if proof:
                         authorized.update({value['line']: value for value in proof.snapshot['rows']})
-                    elif header.sale_id.receipt_id.snapshot.get('schema') == SCHEMA:
+                    elif header.sale_id.receipt_id.snapshot.get('schema') in (SCHEMA, REVIEW_SCHEMA):
                         raise ValidationError(self.env._('Invalid sales stock request.'))
                 for row in return_rows:
                     approved = authorized.get(row['line'])

@@ -17,10 +17,18 @@ continuing between enabled servers. The script reads through a read-only
 Branch Odoo shell and checks the existing replica hardware and store binding
 on Central. It does not need a BConnect login or extra Branch files.
 
-Paid invoices keep their original Branch header and line IDs. Exact matches
-are skipped; differing totals, dates, units, missing lines, and records that
-are not Paid are reported without overwriting them. Ambiguous discounts and
-missing original product/unit data on Branch are reported for review.
+Verified invoices keep their original Branch header and line IDs and are
+imported as Paid. Unverifiable totals, prices, products, or units are saved
+as pending review, not as Paid. Open the invoice in **Sales → Branch Invoices**
+and read **Import Warnings** (`json_message`) for the source line IDs, known
+source values, and reasons. Only usable line data is copied into the invoice
+lines; the source evidence retains the other data. No paid amount or line net
+is inferred for a review invoice. It cannot be returned or refunded through
+the historical workflow.
+
+Existing invoices are never overwritten, and repeating the import does not
+approve a review invoice. Invalid Branch identity, unauthorized stores, and
+other invalid import references are still rejected.
 
 The import creates standard Central sales records and a historical receipt
 reference. Uninstalling this addon does not remove those records. The
