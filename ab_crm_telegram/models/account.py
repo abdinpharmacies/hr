@@ -126,16 +126,9 @@ class Conversation(models.Model):
         token = _CONTACT.set(True)
         try:
             message = self.env['ab_crm_message'].create(
-                {
-                    'conversation_id': self.id,
-                    'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id,
-                    'direction': 'out',
-                    'body': _(
+                {'conversation_id': self.id, 'direction': 'out', 'body': _(
                         'Please share your phone using the Share contact button.'
-                    ),
-                    'telegram_request_contact': True,
-                }
+                    ), 'telegram_request_contact': True}
             )
             message.action_approve()
             return message.id
@@ -212,31 +205,11 @@ class MessagingAPI(models.AbstractModel):
                 self.env['ab_crm_message']
                 .sudo()
                 .create(
-                    {
-                        'conversation_id': conversation.id,
-                        'branch_id': account.branch_id.id,
-                        'company_id': account.company_id.id,
-                        'direction': 'out',
-                        'body': body,
-                        'telegram_request_contact': True,
-                        'delivery_state': 'approved',
-                        'approved_by': self.env.uid,
-                        'approved_at': fields.Datetime.now(),
-                    }
+                    {'conversation_id': conversation.id, 'direction': 'out', 'body': body, 'telegram_request_contact': True, 'delivery_state': 'approved', 'approved_by': self.env.uid, 'approved_at': fields.Datetime.now()}
                 )
             )
             self.env['ab_crm_messaging_operation'].sudo().create(
-                {
-                    'account_id': account.id,
-                    'message_id': message.id,
-                    'body': body,
-                    'destination': conversation.external_key,
-                    'branch_id': account.branch_id.id,
-                    'company_id': account.company_id.id,
-                    'approved_by': self.env.uid,
-                    'approved_at': message.approved_at,
-                    'content': {'contact_button': _('Share contact')},
-                }
+                {'account_id': account.id, 'message_id': message.id, 'body': body, 'destination': conversation.external_key, 'approved_by': self.env.uid, 'approved_at': message.approved_at, 'content': {'contact_button': _('Share contact')}}
             )
         finally:
             _INTERNAL.reset(internal)
@@ -245,12 +218,12 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if account.provider == 'telegram' and not account.outgoing_enabled:
             return False
         result = super().lease_outgoing(account_code, provider_account)
         if result and result['provider'] == 'telegram':
-            account = self._account(account_code, provider_account)
+            account = self._account(account_code, provider_account, exclusive=False)
             operation = self._operation(account, result['token'], result['attempt'])
             if operation.message_id.telegram_request_contact and not result.get('contact_button'):
                 result['contact_button'] = _('Share contact')
@@ -258,7 +231,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def authorize_send(self, account_code, provider_account, token, attempt, receipt):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         return bool(
             (account.provider != 'telegram' or account.outgoing_enabled)
             and super().authorize_send(
