@@ -5,7 +5,7 @@
             <table class="table table-sm table-hover align-middle mb-0">
                 <thead><tr><th>From</th><th>Through</th><th>Saved submissions</th><th>Status</th></tr></thead>
                 <tbody>
-                    <tr t-foreach="props.record.data[props.name] || []" t-as="hour" t-key="hour.start">
+                    <tr t-foreach="props.record.data[props.name] || []" t-as="hour" t-key="hour.key || hour.start">
                         <td><bdi dir="ltr" t-esc="hour.start"/></td><td><bdi dir="ltr" t-esc="hour.end"/></td>
                         <td t-esc="hour.count"/>
                         <td>

@@ -1,4 +1,5 @@
 import json
+from collections import defaultdict
 from datetime import datetime, timezone
 
 from odoo import api, fields, models, _
@@ -7,13 +8,18 @@ from odoo.exceptions import ValidationError
 
 def update_eta_document(record, values):
     """Invalidate normalized details only when the upstream summary changed."""
-    if (record.raw_json == values['raw_json'] and record.report_date == values['report_date'] and
+    if (record.raw_json == values['raw_json'] and
             ('detail_json' not in values or record.detail_json == values['detail_json'])):
-        if record.total == float(values['total']):
+        # Date regrouping and precision recovery do not change the downloaded
+        # document, including documents issued before their submission day.
+        unchanged_source_values = {}
+        if record.report_date != values['report_date']:
+            unchanged_source_values['report_date'] = values['report_date']
+        if record.total != float(values['total']):
+            unchanged_source_values['total'] = values['total']
+        if not unchanged_source_values:
             return
-        # Recover precision on a normal re-read of a pre-upgrade summary.
-        # Its source and UUID details still describe the same document.
-        values = {'total': values['total']}
+        values = unchanged_source_values
     old_day = record.report_date
     values = dict(values)
     if 'raw_json' in values and 'detail_json' not in values:
@@ -23,6 +29,25 @@ def update_eta_document(record, values):
     kind = 'invoice' if record._name.endswith('invoice') else 'receipt'
     for day in {old_day, record.report_date}:
         exports._queue_generation(record.config_id, day, kind, record.direction)
+
+
+def align_eta_issue_dates(records, config):
+    """Correct the date grouping while preserving the source and UUID details."""
+    moved = defaultdict(list)
+    affected = set()
+    for record in records:
+        if not record.issued_at:
+            continue
+        day = config._local_date(record.issued_at)
+        if record.report_date != day:
+            moved[day].append(record.id)
+            affected.update(((record.direction, record.report_date), (record.direction, day)))
+    for day, ids in moved.items():
+        records.browse(ids).write({'report_date': day})
+    exports = records.env['ab_tax_eta_archive_export']
+    kind = 'invoice' if records._name.endswith('invoice') else 'receipt'
+    for direction, day in affected:
+        exports._queue_generation(config, day, kind, direction)
 
 
 def eta_datetime(value):
@@ -39,8 +64,8 @@ def eta_datetime(value):
         raise ValidationError(_('ETA returned an invalid document timestamp.')) from exc
 
 
-def eta_report_date(value):
-    return eta_datetime(value).date()
+def eta_report_date(value, config):
+    return config._local_date(eta_datetime(value))
 
 
 def eta_vat_amount(detail_json):
@@ -149,7 +174,7 @@ class EtaInvoice(models.Model):
             'receiver_id': item.get('receiverId'), 'receiver_name': item.get('receiverName'),
             'issued_at': eta_datetime(item.get('dateTimeIssued')),
             'received_at': eta_datetime(item['dateTimeReceived']),
-            'report_date': eta_report_date(item['dateTimeIssued']),
+            'report_date': eta_report_date(item['dateTimeIssued'], config),
             'total': item.get('total') or 0.0,
             'currency': 'EGP',
             'raw_json': json.dumps(item, ensure_ascii=False, sort_keys=True),
@@ -228,7 +253,7 @@ class EtaReceipt(models.Model):
             'receiver_id': item.get('receiverId'), 'receiver_name': item.get('receiverName'),
             'issued_at': eta_datetime(item.get('dateTimeIssued')),
             'received_at': eta_datetime(item['dateTimeReceived']),
-            'report_date': eta_report_date(item['dateTimeIssued']),
+            'report_date': eta_report_date(item['dateTimeIssued'], config),
             'total': item.get('totalAmount') or 0.0,
             'currency': item.get('currency') or 'EGP',
             'raw_json': json.dumps(item, ensure_ascii=False, sort_keys=True),

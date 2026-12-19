@@ -11,8 +11,8 @@ from odoo import fields, models, _
 from odoo.exceptions import ValidationError
 from .eta_export import _detail_values, _financial_number
 from .eta_sync import EtaHttpError, EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult
-from .eta_policy import TICK, api_inclusive_end, day_bounds, hourly_intervals, split_interval
-from .eta_document import update_eta_document
+from .eta_policy import TICK, api_inclusive_end, hourly_intervals, split_interval
+from .eta_document import align_eta_issue_dates, update_eta_document
 
 _logger = logging.getLogger(__name__)
 
@@ -145,7 +145,7 @@ class EtaPackageSync(models.Model):
 
     def _retrieve_historical_receipts(self):
         self.ensure_one()
-        start, next_midnight = day_bounds(self.report_date)
+        start, next_midnight = self.config_id._day_bounds(self.report_date)
         packages = self.env['ab_tax_eta_archive_package']
         latest = packages.search([('sync_id', '=', self.id)], order='retrieval_round desc', limit=1)
         round_no = latest.retrieval_round or 1
@@ -179,7 +179,7 @@ class EtaPackageSync(models.Model):
                 values = model._eta_values(summary, self.direction, self.config_id)
                 values['total'] = _financial_number(summary.get('totalAmount'))
                 if not part.start_at <= values['received_at'] < part.end_at + TICK:
-                    raise ValidationError(_('ETA returned a document outside the requested UTC interval.'))
+                    raise ValidationError(_('ETA returned a document outside the requested interval.'))
                 if part.full_details:
                     try:
                         detail = _detail_values(item, 'receipt', expected_uuid=values['uuid'])
@@ -200,6 +200,8 @@ class EtaPackageSync(models.Model):
                     creates.append(values)
                 elif not (self.checkpoint or {}).get('manual_rescan'):
                     update_eta_document(by_uuid[uuid], values)
+                elif by_uuid[uuid].report_date != values['report_date']:
+                    align_eta_issue_dates(by_uuid[uuid], self.config_id)
             if creates:
                 model.create(creates)
             offset = part.import_offset + len(page)

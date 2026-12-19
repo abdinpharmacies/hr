@@ -182,24 +182,31 @@ class EtaSync(models.Model):
             run.issue_day_uuid_pending = run.issue_day_rows - run.issue_day_uuid_ready
 
     def _ensure_run_days(self, config, today, kind=None):
+        kinds = [kind] if kind else ['invoice', 'receipt']
+        start_dates = {stream: config._fetch_start_date(stream) for stream in kinds}
+        first_day = min(start_dates.values())
         existing = self.search_fetch([
             ('config_id', '=', config.id),
-            ('kind', 'in', [kind] if kind else ['invoice', 'receipt']),
-            ('report_date', '>=', config.start_date),
+            ('kind', 'in', kinds),
+            ('report_date', '>=', first_day),
             ('report_date', '<=', today),
         ], ['report_date', 'kind', 'direction'])
         known = {(run.report_date, run.kind, run.direction) for run in existing}
         missing = []
-        day = config.start_date
-        while day <= today:
-            for stream_kind in ([kind] if kind else ('invoice', 'receipt')):
+        day = today
+        while day >= first_day:
+            for stream_kind in kinds:
+                if day < start_dates[stream_kind]:
+                    continue
                 for direction in ('sent', 'received'):
                     if (day, stream_kind, direction) not in known:
                         missing.append({
                             'config_id': config.id, 'report_date': day,
-                            'kind': stream_kind, 'direction': direction, 'utc_day': True,
+                            'kind': stream_kind, 'direction': direction,
+                            'utc_day': config.archive_timezone == 'UTC',
+                            'coverage_timezone': config.archive_timezone,
                         })
-            day += timedelta(days=1)
+            day -= timedelta(days=1)
         for offset in range(0, len(missing), 200):
             self.create(missing[offset:offset + 200])
             if (self.env.context.get('cron_id') and

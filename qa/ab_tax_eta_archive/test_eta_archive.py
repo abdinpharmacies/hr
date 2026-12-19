@@ -43,6 +43,7 @@ class EtaArchiveTests(unittest.TestCase):
         self.savepoint.__enter__()
         self.config = self.configs.create({'name': 'ETA isolated test',
             'start_date': self.today - timedelta(days=90), 'safety_delay_hours': 0,
+            'archive_timezone': 'UTC',
             'invoice_client_id': 'qa-erp-' + uuid4().hex, 'invoice_client_secret': 'synthetic'})
         self.auth = patch.object(type(self.config), '_eta_auth_headers',
                                  return_value=('https://eta.invalid', {'Authorization': 'test'}))
@@ -637,7 +638,7 @@ class EtaArchiveTests(unittest.TestCase):
             run._attempt()
             run._attempt()
         hours = run.with_context(tz='Asia/Riyadh').hourly_submissions
-        self.assertEqual(hours[0]['start'], start.strftime('%Y-%m-%d %H:%M:%S'))
+        self.assertEqual(hours[0]['start'], start.strftime('%Y-%m-%d %H:%M:%S %z'))
         self.assertEqual(len(hours), len(set(row['start'] for row in hours)))
         self.assertEqual(sum(row['count'] for row in hours), 2)
         self.assertEqual(hours[0]['count'], 2)
@@ -717,6 +718,135 @@ class EtaArchiveTests(unittest.TestCase):
         (a,b),(c,d)=split_interval(start,start+timedelta(milliseconds=2))
         self.assertEqual(b+TICK,c)
         self.assertEqual(d,start+timedelta(milliseconds=2))
+
+    def test_archive_timezone_defaults_from_odoo_and_handles_local_midnight(self):
+        config = self.configs.with_context(tz='Asia/Riyadh').create({'name': 'Odoo timezone default'})
+        self.assertEqual(config.archive_timezone, 'Asia/Riyadh')
+        day = date(2026, 12, 18)
+        start, end = config.with_context(tz='Africa/Cairo')._day_bounds(day)
+        self.assertEqual(start, datetime(2026, 12, 17, 21, tzinfo=UTC))
+        self.assertEqual(end, datetime(2026, 12, 18, 21, tzinfo=UTC))
+        self.assertEqual(config._local_date(start), day)
+        before, after = day_bounds(date(2026, 4, 24), 'Africa/Cairo')
+        self.assertEqual(after - before, timedelta(hours=23))
+        before, after = day_bounds(date(2026, 10, 29), 'Africa/Cairo')
+        self.assertEqual(after - before, timedelta(hours=25))
+        now = datetime(2026, 12, 18, 1, tzinfo=UTC)
+        self.assertEqual(retrieval_cutoff(0, now, zone='Asia/Riyadh'), start)
+        self.assertEqual(retrieval_cutoff(12, now, zone='Asia/Riyadh'), now - timedelta(hours=12))
+
+    def test_local_archive_day_is_used_for_both_search_apis_and_hourly_view(self):
+        self.config.archive_timezone = 'Asia/Riyadh'
+        for kind in ('invoice', 'receipt'):
+            run = self.run_day(kind)
+            start, _end = self.config._day_bounds(run.report_date)
+            stamp = start + timedelta(minutes=10)
+            item = self.item(run, 'local-' + kind, api_stamp(stamp))
+            page = self.invoice_page([item]) if kind == 'invoice' else self.receipt_page([item], 1)
+            with patch.object(type(run), '_request', return_value=page) as request:
+                self.assertTrue(run.with_context(tz='Africa/Cairo')._attempt())
+            params = request.call_args.kwargs['params']
+            self.assertEqual(params.get('submissionDateFrom') or params.get('DateTimeReceivedFrom'), api_stamp(start))
+            self.assertEqual(run.coverage_timezone, 'Asia/Riyadh')
+            row = self.env['ab_tax_eta_archive_' + kind].search([('config_id', '=', self.config.id)])
+            self.assertEqual(row.issued_at, stamp.replace(tzinfo=None))
+            self.assertEqual(row.report_date, run.report_date)
+            self.assertEqual(run.hourly_submissions[0]['start'], f'{run.report_date} 00:00:00 +0300')
+            self.assertEqual(run.hourly_submissions[0]['count'], 1)
+
+    def test_scheduled_fetch_and_completion_follow_local_midnight(self):
+        self.config.archive_timezone = 'Asia/Riyadh'
+        day = self.today - timedelta(days=3)
+        self.config.invoice_start_date = day
+        _start, end = self.config._day_bounds(day)
+        now = end + timedelta(minutes=30)
+        with patch.object(fields.Datetime, 'now', return_value=now.replace(tzinfo=None)), \
+             patch.object(type(self.config), '_retrieval_cutoff', return_value=end), \
+             patch.object(type(self.sync), '_request', return_value=self.invoice_page([])):
+            self.sync._cron_sync('invoice')
+            runs = self.sync.search([('config_id', '=', self.config.id), ('kind', '=', 'invoice')])
+            self.assertEqual(len(runs), 2)
+            self.assertEqual(set(runs.mapped('report_date')), {day})
+            self.assertEqual(set(runs.mapped('state')), {'done'})
+            self.assertTrue(self.exports._day_complete(self.config, day, 'invoice', 'sent'))
+
+    def test_timezone_change_rechecks_old_coverage_and_preserves_archived_details(self):
+        run = self.run_day('invoice', age=4)
+        old_start, old_end = day_bounds(run.report_date)
+        item = self.item(run, 'previous-day', api_stamp(old_start - timedelta(hours=2)))
+        model = self.env['ab_tax_eta_archive_invoice']
+        detail = '{"taxes":{}, "rates":{}, "total":10}'
+        row = model.create(dict(model._eta_values(item, 'sent', self.config), detail_json=detail))
+        self.assertEqual(row.report_date, run.report_date - timedelta(days=1))
+        old_checkpoint = {'hourly': True, 'windows': [{
+            'start': api_stamp(old_start), 'end': api_stamp(old_end - TICK), 'token': 'old-token', 'page': 2}]}
+        run.write({'state': 'done', 'checkpoint': old_checkpoint})
+        self.config.archive_timezone = 'Asia/Riyadh'
+        self.assertFalse(run._has_current_coverage())
+        self.assertFalse(run.coverage_current)
+        dashboard = self.sync.get_dashboard_data(str(run.report_date), str(run.report_date), self.config.id)
+        self.assertEqual((dashboard['retrievals']['done'], dashboard['retrievals']['pending']), (0, 1))
+        self.assertFalse(self.exports._day_complete(self.config, run.report_date, 'invoice', 'sent'))
+        local_start, _end = self.config._day_bounds(run.report_date)
+        with patch.object(type(run), '_request', return_value=self.invoice_page([])) as request:
+            self.assertTrue(run._attempt())
+        self.assertEqual(request.call_args.kwargs['params']['submissionDateFrom'], api_stamp(local_start))
+        self.assertNotIn('continuationToken', request.call_args.kwargs['params'])
+        self.assertEqual(row.report_date, run.report_date)
+        self.assertEqual(row.detail_json, detail)
+        self.assertEqual(run.state, 'partial')
+        self.assertTrue(run._has_current_coverage())
+        self.assertTrue(run.coverage_current)
+        self.assertIn('old-token', json.dumps(run.checkpoint['previous']))
+
+    def test_historical_packages_use_archive_timezone_and_keep_old_round(self):
+        run = self.run_day('receipt', age=45)
+        self.assertTrue(run._attempt())
+        old_parts = run.package_ids
+        self.config.archive_timezone = 'Asia/Riyadh'
+        self.assertTrue(run._attempt())
+        fresh = (run.package_ids - old_parts).sorted('start_at')
+        start, end = self.config._day_bounds(run.report_date)
+        self.assertEqual((fresh[0].start_at, fresh[-1].end_at + TICK),
+                         (start.replace(tzinfo=None), end.replace(tzinfo=None)))
+        self.assertEqual(len(fresh), 24)
+        self.assertEqual(fresh[0].retrieval_round, 2)
+        self.assertTrue(old_parts.exists())
+
+    def test_timezone_reclassifies_late_issued_document_without_refetching_details(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_document import update_eta_document
+        run = self.run_day('invoice', age=3)
+        item = self.item(run, 'late-timezone')
+        issue_day = run.report_date - timedelta(days=10)
+        item['dateTimeIssued'] = f'{issue_day}T22:00:00Z'
+        model = self.env['ab_tax_eta_archive_invoice']
+        detail = '{"taxes":{}, "rates":{}, "total":10}'
+        row = model.create(dict(model._eta_values(item, 'sent', self.config), detail_json=detail))
+        self.config.archive_timezone = 'Asia/Riyadh'
+        update_eta_document(row, model._eta_values(item, 'sent', self.config))
+        self.assertEqual(row.report_date, issue_day + timedelta(days=1))
+        self.assertEqual(row.detail_json, detail)
+
+    def test_excel_dates_follow_archive_timezone(self):
+        from openpyxl import load_workbook
+        self.config.archive_timezone = 'Asia/Riyadh'
+        day = self.today - timedelta(days=3)
+        start, _end = self.config._day_bounds(day)
+        for kind in ('invoice', 'receipt'):
+            run = self.run_day(kind)
+            model = self.env['ab_tax_eta_archive_' + kind]
+            item = self.item(run, 'local-excel', api_stamp(start + timedelta(hours=1)))
+            values = model._eta_values(item, 'sent', self.config)
+            model.create(dict(values, detail_json='{"taxes":{}, "rates":{}, "total":10}'))
+            report = self.exports._prepare(self.config, day, 'sent_' + kind, kind, 'sent')
+            book = load_workbook(io.BytesIO(base64.b64decode(report.file_data)), read_only=True)
+            try:
+                cells = list(book.active.rows)[1]
+                column = 4 if kind == 'receipt' else 5
+                self.assertEqual(cells[column].value, datetime.combine(day, datetime.min.time()) + timedelta(hours=1))
+                self.assertEqual(cells[column].number_format, 'yyyy-mm-dd hh:mm:ss')
+            finally:
+                book.close()
 
     def test_repeated_invoice_uuid_on_next_page_replays_only_affected_slot(self):
         run = self.run_day()
@@ -818,8 +948,8 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(parts[0].retrieval_round, 2)
         self.assertEqual(parts[0].start_at, datetime(2026, 3, 15))
         self.assertEqual(parts[-1].end_at + TICK, datetime(2026, 3, 16))
-        self.assertEqual(run.hourly_submissions[0]['start'], '2026-03-15 00:00:00')
-        self.assertEqual(run.hourly_submissions[-1]['end'], '23:59:59')
+        self.assertEqual(run.hourly_submissions[0]['start'], '2026-03-15 00:00:00 +0000')
+        self.assertEqual(run.hourly_submissions[-1]['end'], '23:59:59 +0000')
         with patch.object(type(run), '_request', return_value={'packageId': 'fresh'}) as request:
             self.assertTrue(run._attempt())
         query = request.call_args.kwargs['json']['queryParameters']
@@ -847,7 +977,7 @@ class EtaArchiveTests(unittest.TestCase):
             run = self.run_day(kind, age=1)
             run.write({'state': 'done', 'utc_day': False, 'last_run_at': fields.Datetime.now()})
             self.assertFalse(self.exports._day_complete(self.config, run.report_date, kind, 'sent'))
-            self.assertIn('UTC', self.exports._retrieval_reason(self.config, run.report_date, kind, 'sent'))
+            self.assertIn('archive timezone', self.exports._retrieval_reason(self.config, run.report_date, kind, 'sent'))
             start, end = day_bounds(run.report_date)
             run.write({'state': 'partial', 'checkpoint': {'hourly': True, 'windows': [
                 {'start': api_stamp(start - timedelta(hours=2)), 'end': api_stamp(start - TICK),
@@ -895,7 +1025,7 @@ class EtaArchiveTests(unittest.TestCase):
             column = 4 if kind == 'receipt' else 5
             self.assertEqual(cells[column].value, datetime.combine(day, datetime.min.time()) + timedelta(hours=23, minutes=45))
             self.assertEqual(cells[column + 1].value, datetime.combine(following, datetime.min.time()) + timedelta(minutes=5))
-            self.assertIn('UTC', cells[column].number_format)
+            self.assertEqual(cells[column].number_format, 'yyyy-mm-dd hh:mm:ss')
             book.close()
 
     def test_operation_lock_overlap_and_exception_recovery(self):
@@ -922,6 +1052,79 @@ class EtaArchiveTests(unittest.TestCase):
         historical._attempt()
         self.assertEqual(historical.state,'partial')
         self.assertEqual(len(historical.package_ids),24)
+
+    def test_independent_start_dates_create_only_configured_stream_days(self):
+        legacy_start = self.config.start_date
+        self.assertEqual(self.config.invoice_start_date, legacy_start)
+        self.assertEqual(self.config.receipt_start_date, legacy_start)
+        invoice_start = self.today - timedelta(days=5)
+        receipt_start = self.today - timedelta(days=2)
+        self.config.invoice_start_date = invoice_start
+        self.config.receipt_start_date = receipt_start
+        self.assertEqual(self.config._fetch_start_date('invoice'), invoice_start)
+        self.assertEqual(self.config._fetch_start_date('receipt'), receipt_start)
+        duplicate = self.config.copy({'name': 'Independent range copy'})
+        self.assertEqual(duplicate.invoice_start_date, invoice_start)
+        self.assertEqual(duplicate.receipt_start_date, receipt_start)
+        created = self.configs.create({'name': 'New independent ranges', 'invoice_start_date': invoice_start,
+                                       'receipt_start_date': receipt_start})
+        self.assertEqual(created.invoice_start_date, invoice_start)
+        self.assertEqual(created.receipt_start_date, receipt_start)
+        from odoo.exceptions import ValidationError
+        with self.assertRaises(ValidationError), self.env.cr.savepoint():
+            self.config.receipt_start_date = self.today + timedelta(days=1)
+
+        self.assertTrue(self.sync._ensure_run_days(self.config, self.today - timedelta(days=1)))
+        runs = self.sync.search([('config_id', '=', self.config.id)], order='id')
+        self.assertEqual(len(runs.filtered(lambda run: run.kind == 'invoice')), 10)
+        self.assertEqual(len(runs.filtered(lambda run: run.kind == 'receipt')), 4)
+        self.assertEqual(runs.mapped('report_date'), sorted(runs.mapped('report_date'), reverse=True))
+
+        excluded = self.run_day('receipt', age=4)
+        with patch.object(type(excluded), '_retrieve') as retrieve:
+            self.assertFalse(excluded._attempt())
+            retrieve.assert_not_called()
+        with self.assertRaises(UserError):
+            excluded.action_retry()
+        runs.filtered(lambda run: run.kind == 'invoice').write({'state': 'done', 'utc_day': True})
+        self.exports._ensure_files(self.config, invoice_start)
+        self.assertEqual(set(self.exports._latest_day_files(self.config, invoice_start)),
+                         {'sent_invoice', 'received_invoice'})
+        self.assertTrue(self.exports._generation_complete(self.config, invoice_start))
+        self.assertFalse(self.exports._day_complete(self.config, invoice_start, 'receipt', 'sent'))
+        self.detail_row(invoice_start, 'eligible-invoice', kind='invoice')
+        self.detail_row(invoice_start, 'excluded-receipt')
+        with patch.object(type(self.exports), '_enrich_details', return_value=0) as enrich:
+            self.exports._fetch_details_batch('receipt')
+            enrich.assert_not_called()
+            self.exports._fetch_details_batch('invoice')
+            self.assertEqual(enrich.call_args.args[1:3], ('invoice', invoice_start))
+
+    def test_dashboard_counts_missing_runs_using_each_fetch_start_date(self):
+        invoice_start = self.today - timedelta(days=5)
+        receipt_start = self.today - timedelta(days=2)
+        self.config.write({'invoice_start_date': invoice_start, 'receipt_start_date': receipt_start})
+        self.run_day('invoice', age=5)
+        self.run_day('receipt', age=4)  # Existing row outside the revised receipt range.
+        dashboard = self.sync.get_dashboard_data(str(invoice_start), str(self.today - timedelta(days=1)),
+                                                 self.config.id)
+        self.assertEqual(dashboard['retrievals']['not_started'], 13)
+        self.assertEqual(dashboard['retrievals']['pending'], 1)
+
+    def test_receipt_search_uses_descending_pages_and_preserves_legacy_page_order(self):
+        run = self.run_day('receipt')
+        with patch.object(type(run), '_request', return_value=self.receipt_page([], 0)) as request:
+            run._attempt()
+        self.assertEqual(request.call_args.kwargs['params']['SortDir'], 'Desc')
+        self.assertEqual(request.call_args.kwargs['params']['SortBy'], 'DateTimeReceived')
+
+        start, _end = day_bounds(run.report_date)
+        run.checkpoint = {'hourly': True, 'basis': 'received', 'windows': [{
+            'start': api_stamp(start), 'end': api_stamp(start + timedelta(hours=1) - TICK),
+            'page': 2, 'count': 100, 'total': 101, 'size': 100}]}
+        with patch.object(type(run), '_request', return_value=self.receipt_page([self.item(run, 'legacy')], 101)) as request:
+            run._attempt()
+        self.assertEqual(request.call_args.kwargs['params']['SortDir'], 'Asc')
 
     def test_package_not_done_until_import_complete(self):
         run=self.run_day('receipt', age=45)
@@ -1242,8 +1445,8 @@ class EtaArchiveTests(unittest.TestCase):
         action=self.env.ref('ab_tax_eta_archive.action_eta_sync')
         self.assertNotEqual(action.with_context(lang='ar_001').name,action.with_context(lang='en_US').name)
         view = self.env.ref('ab_tax_eta_archive.view_eta_sync_form')
-        self.assertIn('Hourly submissions (UTC)', view.with_context(lang='en_US').arch_db)
-        self.assertIn('التقديمات بالساعة (UTC)', view.with_context(lang='ar_001').arch_db)
+        self.assertIn('Hourly submissions', view.with_context(lang='en_US').arch_db)
+        self.assertIn('التقديمات بالساعة', view.with_context(lang='ar_001').arch_db)
         for label in ('البحث', 'الحزمة'):
             self.assertIn(f'string="{label}"', view.with_context(lang='ar_001').arch_db)
         descriptions=self.config.with_context(lang='ar_001').fields_get(['safety_delay_hours'])
@@ -1251,6 +1454,10 @@ class EtaArchiveTests(unittest.TestCase):
         profile_labels = self.config.with_context(lang='ar_001').fields_get(['receipt_auth_mode'])
         self.assertEqual(dict(profile_labels['receipt_auth_mode']['selection'])['separate_taxpayer'],
                          'نظام ERP مستقل للإيصالات')
+        date_labels = self.config.with_context(lang='ar_001').fields_get(['invoice_start_date', 'receipt_start_date', 'archive_timezone'])
+        self.assertEqual(date_labels['invoice_start_date']['string'], 'تاريخ بدء جلب الفواتير')
+        self.assertEqual(date_labels['receipt_start_date']['string'], 'تاريخ بدء جلب الإيصالات')
+        self.assertEqual(date_labels['archive_timezone']['string'], 'المنطقة الزمنية للأرشيف')
         config_view = self.env.ref('ab_tax_eta_archive.view_eta_config_form')
         self.assertIn('Test Receipt Authentication', config_view.with_context(lang='en_US').arch_db)
         self.assertIn('اختبار مصادقة الإيصالات', config_view.with_context(lang='ar_001').arch_db)
@@ -1458,14 +1665,15 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(enrich.call_count,1)
         self.assertEqual(enrich.call_args.args[1:3],('receipt',older))
 
-    def test_detail_dates_rotate_without_waiting_for_newest_day_to_finish(self):
+    def test_detail_dates_fetch_newest_eligible_day_first(self):
         older=self.today-timedelta(days=3); newer=self.today-timedelta(days=1)
-        self.detail_row(older,'receipt-old'); self.detail_row(newer,'receipt-new')
+        self.detail_row(older,'receipt-old'); newest = self.detail_row(newer,'receipt-new')
         with patch.object(type(self.exports),'_enrich_details',return_value=0) as enrich:
             self.exports._fetch_details_batch('receipt')
             self.exports._fetch_details_batch('receipt')
+            newest.detail_json = '{"taxes":{},"total":10}'
             self.exports._fetch_details_batch('receipt')
-        self.assertEqual([call.args[2] for call in enrich.call_args_list],[newer,older,newer])
+        self.assertEqual([call.args[2] for call in enrich.call_args_list],[newer,newer,older])
 
     def test_receipt_workers_are_exclusive_and_invoice_queue_is_independent(self):
         with eta_task_lock(self.env,self.exports._detail_task('receipt')) as acquired:
@@ -1783,7 +1991,7 @@ class EtaArchiveTests(unittest.TestCase):
             self.assertNotIn('web_progress', path.read_text(encoding='utf-8'))
             self.assertNotIn('with_progress', path.read_text(encoding='utf-8'))
 
-    def test_retrieval_rotates_across_dates_connections_and_directions(self):
+    def test_retrieval_prioritizes_newest_dates_across_connections_and_directions(self):
         other = self.config.copy({'name': 'Second backlog connection'})
         runs = self.sync.create([
             {'config_id': config.id, 'report_date': self.today - timedelta(days=age),
@@ -1794,11 +2002,10 @@ class EtaArchiveTests(unittest.TestCase):
 
         def retrieve(run):
             attempted.append(run.id)
-            run.checkpoint = {'page': len(attempted)}
-            return None
+            run.utc_day = True
+            return 0, set()
 
-        # Two useful steps per callback, simulating a sustained multi-page
-        # backlog. None of these tasks completes during this test.
+        # Two useful steps per callback. Every newer run must precede older runs.
         with patch.object(type(self.sync), '_ensure_run_days', return_value=True), \
              patch.object(type(self.sync), '_retrieve', retrieve):
             for turn in range(4):
@@ -1808,6 +2015,26 @@ class EtaArchiveTests(unittest.TestCase):
                     self.sync._cron_sync('invoice')
         self.assertEqual(set(attempted), set(runs.ids))
         self.assertEqual(len(attempted), 8)
+        dates = self.sync.browse(attempted).mapped('report_date')
+        self.assertEqual(dates, sorted(dates, reverse=True))
+
+    def test_retrieval_continues_newest_date_before_older_eligible_day(self):
+        newer = self.run_day('invoice', age=2)
+        older = self.run_day('invoice', age=10)
+        attempted = []
+
+        def retrieve(run):
+            attempted.append(run.id)
+            if run == newer and attempted.count(newer.id) == 1:
+                run.checkpoint = {'windows': [{'page': 2}]}
+                return None
+            run.checkpoint = False
+            return 0, set()
+
+        with patch.object(type(self.sync), '_ensure_run_days', return_value=True), \
+             patch.object(type(self.sync), '_retrieve', retrieve):
+            self.sync._cron_sync('invoice')
+        self.assertEqual(attempted, [newer.id, newer.id, older.id])
 
     def test_detail_batch_does_not_repeatedly_choose_same_head(self):
         day = self.ready_day()

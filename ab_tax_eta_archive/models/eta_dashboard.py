@@ -1,5 +1,4 @@
-from datetime import datetime, timedelta
-import pytz
+from datetime import timedelta
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -14,7 +13,7 @@ class EtaDashboard(models.Model):
         if not self.env.user.has_group('ab_tax_eta_archive.group_eta_user'):
             raise AccessError(_('You are not allowed to view the ETA dashboard.'))
 
-        today = datetime.now(pytz.utc).date()
+        today = fields.Date.context_today(self)
         try:
             start = fields.Date.to_date(date_from) if date_from else today - timedelta(days=29)
             end = fields.Date.to_date(date_to) if date_to else today - timedelta(days=1)
@@ -92,24 +91,37 @@ class EtaDashboard(models.Model):
                                             ('report_date', '<=', end)]
         retrievals = {'pending': 0, 'partial': 0, 'done': 0, 'error': 0}
         issue = fields.Domain('state', '=', 'error') | fields.Domain('error_message', '!=', False)
-        scope = fields.Domain(retrieval_domain)
-        for state, utc_day, count in self._read_group(scope & ~issue, ['state', 'utc_day'], ['__count']):
-            retrievals['pending' if state == 'done' and not utc_day else state] += count
+        configs = self.env['ab_tax_eta_archive_config'].with_context(active_test=False).search([], order='name')
+        fetch_scope = fields.Domain.OR([
+            fields.Domain('config_id', '=', config.id) & fields.Domain('kind', '=', kind) &
+            fields.Domain('report_date', '>=', config._fetch_start_date(kind))
+            for config in configs for kind in ('invoice', 'receipt')
+        ])
+        scope = fields.Domain(retrieval_domain) & fetch_scope
+        coverage_scope = fields.Domain.OR([
+            fields.Domain('config_id', '=', config.id) & self._coverage_domain(config) for config in configs
+        ])
+        for state, count in self._read_group(scope & ~issue, ['state'], ['__count']):
+            retrievals[state] += count
+        stale_done = self.search_count(scope & ~issue & fields.Domain('state', '=', 'done') & ~coverage_scope)
+        retrievals['done'] -= stale_done
+        retrievals['pending'] += stale_done
 
-        connections = self.env['ab_tax_eta_archive_config'].search([], order='name')
-        scheduled_until = min(end, latest_submission_day(today))
+        connections = configs.filtered('active')
         not_started = 0
-        for config in connections.filtered(lambda item: item.active and (not config_id or item.id == selected_id)):
-            scheduled_from = max(start, config.start_date)
-            if scheduled_from > scheduled_until:
-                continue
-            expected = ((scheduled_until - scheduled_from).days + 1) * 4
-            attempted_count = self.search_count([
-                ('config_id', '=', config.id),
-                ('report_date', '>=', scheduled_from),
-                ('report_date', '<=', scheduled_until),
-            ])
-            not_started += max(0, expected - attempted_count)
+        for config in connections.filtered(lambda item: not config_id or item.id == selected_id):
+            scheduled_until = min(end, latest_submission_day(config._local_date()))
+            for kind in ('invoice', 'receipt'):
+                scheduled_from = max(start, config._fetch_start_date(kind))
+                if scheduled_from > scheduled_until:
+                    continue
+                expected = ((scheduled_until - scheduled_from).days + 1) * 2
+                attempted_count = self.search_count([
+                    ('config_id', '=', config.id), ('kind', '=', kind),
+                    ('report_date', '>=', scheduled_from),
+                    ('report_date', '<=', scheduled_until),
+                ])
+                not_started += max(0, expected - attempted_count)
         retrievals['not_started'] = not_started
 
         export_model = self.env['ab_tax_eta_archive_export']
@@ -127,8 +139,7 @@ class EtaDashboard(models.Model):
         error_domain = scope & issue
         recent_errors = self.search(error_domain, order='last_run_at desc, id desc', limit=5)
         retrievals['error'] = self.search_count(error_domain)
-        latest_done = self.search(scope & ~issue & fields.Domain('state', '=', 'done') &
-                                  fields.Domain('utc_day', '=', True),
+        latest_done = self.search(scope & ~issue & fields.Domain('state', '=', 'done') & coverage_scope,
                                   order='last_run_at desc, id desc', limit=1)
         return {
             'config_id': selected_id if config_id else False,

@@ -1,6 +1,8 @@
 """UTC intervals are half-open internally; checkpoints split on milliseconds."""
 from datetime import datetime, time, timedelta, timezone
 
+import pytz
+
 
 TICK = timedelta(milliseconds=1)
 UTC = timezone.utc
@@ -11,14 +13,32 @@ def latest_submission_day(today):
     return today - timedelta(days=1)
 
 
-def day_bounds(day):
-    start = datetime.combine(day, time.min, tzinfo=UTC)
-    return start, start + timedelta(days=1)
+def local_datetime(value, zone):
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=UTC)
+    return value.astimezone(pytz.timezone(zone))
 
 
-def retrieval_cutoff(delay_hours=12, now=None):
+def day_bounds(day, zone='UTC'):
+    tz = pytz.timezone(zone)
+
+    def midnight(value):
+        wall_time = datetime.combine(value, time.min)
+        try:
+            return tz.localize(wall_time, is_dst=None).astimezone(UTC)
+        except pytz.AmbiguousTimeError:
+            # Include both occurrences of a repeated midnight.
+            return min(tz.localize(wall_time, is_dst=dst).astimezone(UTC) for dst in (True, False))
+        except pytz.NonExistentTimeError:
+            # A skipped midnight starts the day at the first valid instant.
+            return max(tz.localize(wall_time, is_dst=dst).astimezone(UTC) for dst in (True, False))
+
+    return midnight(day), midnight(day + timedelta(days=1))
+
+
+def retrieval_cutoff(delay_hours=12, now=None, zone='UTC'):
     now = (now or datetime.now(UTC)).astimezone(UTC)
-    midnight, _end = day_bounds(now.date())
+    midnight, _end = day_bounds(local_datetime(now, zone).date(), zone)
     cutoff = min(midnight, now - timedelta(hours=delay_hours))
     return cutoff.replace(microsecond=cutoff.microsecond // 1000 * 1000)
 

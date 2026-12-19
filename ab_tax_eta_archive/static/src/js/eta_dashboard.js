@@ -4,6 +4,7 @@ import { Component, onWillStart, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
+import { deserializeDateTime, formatDateTime } from "@web/core/l10n/dates";
 
 class EtaDashboard extends Component {
     static template = "ab_tax_eta_archive.Dashboard";
@@ -122,7 +123,7 @@ class EtaDashboard extends Component {
     }
 
     formatServerDateTime(value) {
-        return value ? `${value} UTC` : this.labels.noneYet;
+        return value ? formatDateTime(deserializeDateTime(value)) : this.labels.noneYet;
     }
 
     streamLabel(error) {

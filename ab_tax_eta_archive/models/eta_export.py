@@ -35,7 +35,7 @@ CATEGORIES = (
     ('sent_receipt', 'Receipts sent', 'receipt', 'sent'),
     ('received_receipt', 'Receipts received', 'receipt', 'received'),
 )
-EXPORT_FORMAT_VERSION = 4
+EXPORT_FORMAT_VERSION = 5
 ETA_DETAIL_BATCH_SIZE = 80
 ETA_DETAIL_ORDER = 'report_date desc, issued_at desc NULLS LAST, id desc'
 ETA_DETAIL_ROW_ORDER = 'detail_attempt_at asc NULLS FIRST, id'
@@ -371,7 +371,9 @@ class EtaExport(models.Model):
 
     def action_fetch_details(self):
         self.check_access('write')
-        if any(not row.config_id.active or row.report_date < row.config_id.start_date for row in self):
+        if any(not row.config_id.active or
+               row.report_date < row.config_id._fetch_start_date(row.category.rsplit('_', 1)[1])
+               for row in self):
             raise UserError(_('Choose an active ETA connection and a date on or after its start date.'))
         deadline = time.monotonic() + 25
         with requests.Session() as session:
@@ -408,6 +410,8 @@ class EtaExport(models.Model):
 
     @api.model
     def _queue_generation(self, config, report_date, kind, direction):
+        if report_date < config._fetch_start_date(kind):
+            return
         category = next(row[0] for row in CATEGORIES if row[2:] == (kind, direction))
         export = self.search(fields.Domain([
             ('config_id', '=', config.id), ('report_date', '=', report_date),
@@ -436,8 +440,12 @@ class EtaExport(models.Model):
         return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def _generation_complete(self, config, day):
+        if day < config._fetch_start_date():
+            return False
         latest = self._latest_day_files(config, day)
         for category, _label, kind, direction in CATEGORIES:
+            if day < config._fetch_start_date(kind):
+                continue
             export = latest.get(category)
             if not export or not self._day_complete(config, day, kind=kind, direction=direction):
                 return False
@@ -467,30 +475,30 @@ class EtaExport(models.Model):
 
     @api.model
     def _next_detail_scope(self, configs, kind, domain):
-        """Rotate dates and connections; newer invoices cannot block receipts."""
+        """Choose the newest eligible issue day; rotate connections on equal dates."""
         model = self.env['ab_tax_eta_archive_' + kind]
         choices = []
         for config in configs:
             progress = (config.detail_queue_progress or {}).get(kind, {})
-            scoped = (domain & fields.Domain('config_id', '=', config.id) &
-                      fields.Domain('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None)))
-            previous = fields.Date.to_date(progress.get('date'))
-            head = model.search(scoped & fields.Domain('report_date', '<', previous),
-                                order=ETA_DETAIL_ORDER, limit=1) if previous else model.browse()
-            if not head:
-                head = model.search(scoped, order=ETA_DETAIL_ORDER, limit=1)
+            scoped = domain & fields.Domain('config_id', '=', config.id)
+            head = model.search(scoped, order=ETA_DETAIL_ORDER, limit=1)
             if head:
-                choices.append((progress.get('last_run') or 0, config.id, head.report_date))
+                choices.append((-head.report_date.toordinal(), progress.get('last_run') or 0,
+                                config.id, head.report_date))
         if not choices:
             return None
-        _last_run, config_id, day = min(choices)
+        _date_priority, _last_run, config_id, day = min(choices)
         return config_id, day
 
     @api.model
-    def _detail_queue_domain(self, config_ids, today):
+    def _detail_queue_domain(self, configs, kind):
         retry_before = fields.Datetime.now() - timedelta(minutes=5)
-        return (fields.Domain('config_id', 'in', config_ids) &
-                fields.Domain('report_date', '<', today) &
+        scopes = [fields.Domain('config_id', '=', config.id) &
+                  fields.Domain('report_date', '<', config._local_date()) &
+                  fields.Domain('received_at', '>=', config._day_bounds(config._fetch_start_date(kind))[0].replace(tzinfo=None)) &
+                  fields.Domain('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None))
+                  for config in configs]
+        return (fields.Domain.OR(scopes) &
                 (fields.Domain('detail_json', '=', False) |
                  fields.Domain('detail_json', '=', '')) &
                 (fields.Domain('detail_attempt_at', '=', False) |
@@ -534,8 +542,6 @@ class EtaExport(models.Model):
 
     @api.model
     def _fetch_details_batch(self, kind):
-        now = datetime.now(pytz.utc)
-        today = now.date()
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
         # Do not rotate past a date or clear remaining work when this callback
@@ -545,7 +551,7 @@ class EtaExport(models.Model):
                 self.env['ir.cron']._commit_progress(remaining=1)
             return
         configs = self.env['ab_tax_eta_archive_config'].search([('active', '=', True)])
-        domain = self._detail_queue_domain(configs.ids, today)
+        domain = self._detail_queue_domain(configs, kind)
         next_work = self._next_detail_scope(configs, kind, domain)
         if not next_work:
             if self.env.context.get('cron_id'):
@@ -567,8 +573,7 @@ class EtaExport(models.Model):
             return
         model = self.env['ab_tax_eta_archive_' + kind]
         selected_batch = model.search(
-            domain & fields.Domain('report_date', '=', work_day) & fields.Domain('config_id', '=', config_id)
-            & fields.Domain('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None)),
+            domain & fields.Domain('report_date', '=', work_day) & fields.Domain('config_id', '=', config_id),
             order=ETA_DETAIL_ROW_ORDER, limit=ETA_DETAIL_BATCH_SIZE)
         progress_offset = 0
         if selected_batch:
@@ -598,7 +603,7 @@ class EtaExport(models.Model):
                 finally:
                     _logger.info('ETA detail slice ended kind=%s attempted=%s selected=%s',
                                  kind, progress_offset, len(selected_batch))
-        next_work = self._next_detail_scope(configs, kind, self._detail_queue_domain(configs.ids, today))
+        next_work = self._next_detail_scope(configs, kind, self._detail_queue_domain(configs, kind))
         if self.env.context.get('cron_id'):
             self.env['ir.cron']._commit_progress(
                 remaining=int(bool(progress_offset) and bool(next_work)))
@@ -612,20 +617,31 @@ class EtaExport(models.Model):
         self._wake_cron('cron_eta_delivery')
 
     @api.model
+    def _category_fetch_domain(self, configs):
+        return fields.Domain.OR([
+            fields.Domain('config_id', '=', config.id) &
+            fields.Domain('category', 'in', [f'sent_{kind}', f'received_{kind}']) &
+            fields.Domain('report_date', '>=', config._fetch_start_date(kind))
+            for config in configs for kind in ('invoice', 'receipt')
+        ])
+
+    @api.model
     def _prepare_files_batch(self):
         self = self.with_context(eta_generation_scheduled=True)
-        today = datetime.now(pytz.utc).date()
-        cutoff = today - timedelta(days=1)
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
+        configs = self.env['ab_tax_eta_archive_config'].search([('active', '=', True)], order='write_date, id')
+        local_days = {config.id: config._local_date() for config in configs}
+        eligible_days = fields.Domain.OR([fields.Domain('config_id', '=', config.id) &
+                                           fields.Domain('report_date', '<', local_days[config.id])
+                                           for config in configs])
         # New details and completed retrievals nominate their own issue dates.
         # A scan cursor on an older date must not delay an already-ready file.
         candidates = (fields.Domain('generation_requested', '=', True) |
                       fields.Domain('generation_state', 'in', ['waiting', 'details', 'error']) |
                       (fields.Domain('generation_state', '=', 'ready') &
                        fields.Domain('file_content_digest', '=', False)))
-        requested = self.search(candidates & fields.Domain('config_id.active', '=', True) &
-            fields.Domain('report_date', '<', today) &
+        requested = self.search(candidates & self._category_fetch_domain(configs) & eligible_days &
             (fields.Domain('generation_retry_at', '=', False) |
              fields.Domain('generation_retry_at', '<=', fields.Datetime.now())),
             order='write_date, report_date, config_id, category', limit=200)
@@ -639,12 +655,12 @@ class EtaExport(models.Model):
                 continue
             self._ensure_files(export.config_id, export.report_date, deadline=deadline)
             handled.add(key)
-        for config in self.env['ab_tax_eta_archive_config'].search([
-            ('active', '=', True), ('start_date', '<', today),
-        ], order='write_date, id'):
+        for config in configs:
+            cutoff = local_days[config.id] - timedelta(days=1)
+            start_date = config._fetch_start_date()
             scan_date = config.file_scan_date
-            day = scan_date if scan_date and config.start_date <= scan_date <= cutoff else cutoff
-            if day >= config.start_date:
+            day = scan_date if scan_date and start_date <= scan_date <= cutoff else cutoff
+            if day >= start_date:
                 if time.monotonic() >= deadline:
                     return
                 config.file_scan_date = day
@@ -653,9 +669,9 @@ class EtaExport(models.Model):
                     return
                 # Advance even when a stream is blocked or has no activity. The next
                 # sweep retries it, while older gaps retain a chance to be processed.
-                config.file_scan_date = day - timedelta(days=1) if day > config.start_date else cutoff
+                config.file_scan_date = day - timedelta(days=1) if day > start_date else cutoff
                 if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(
-                        1, remaining=(day - config.start_date).days):
+                        1, remaining=(day - start_date).days):
                     return
 
     @api.model
@@ -666,13 +682,14 @@ class EtaExport(models.Model):
 
     @api.model
     def _deliver_files_batch(self):
-        today = datetime.now(pytz.utc).date()
-        cutoff = today - timedelta(days=4)
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
         domains = []
-        for config in self.env['ab_tax_eta_archive_config'].search([('active', '=', True)]):
-            delivery_start = max(config.start_date, config.telegram_start_date or config.start_date)
+        configs = self.env['ab_tax_eta_archive_config'].search([('active', '=', True)])
+        for config in configs:
+            today = config._local_date()
+            cutoff = today - timedelta(days=4)
+            delivery_start = config.telegram_start_date or config._fetch_start_date()
             domain = (fields.Domain('config_id', '=', config.id) &
                       fields.Domain('report_date', '<', today) &
                       ((fields.Domain('report_date', '>=', delivery_start) &
@@ -681,7 +698,8 @@ class EtaExport(models.Model):
             domains.append(domain)
         if not domains:
             return
-        domain = (fields.Domain.OR(domains) & fields.Domain('telegram_sent_at', '=', False) &
+        domain = (fields.Domain.OR(domains) & self._category_fetch_domain(configs) &
+                  fields.Domain('telegram_sent_at', '=', False) &
                   fields.Domain('generation_state', '=', 'ready') &
                   fields.Domain('generation_requested', '=', False) &
                   fields.Domain('file_data', '!=', False) &
@@ -745,6 +763,8 @@ class EtaExport(models.Model):
         targets = []
         prepared = set()
         for category, _label, kind, direction in CATEGORIES:
+            if report_date < config._fetch_start_date(kind):
+                continue
             export = latest.get(category)
             if not export:
                 export = self.create({'config_id': config.id, 'report_date': report_date,
@@ -836,8 +856,8 @@ class EtaExport(models.Model):
             run = by_day.get(day)
             if not run:
                 return _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day)
-            if not run.utc_day and run.state == 'done':
-                return _('Waiting for UTC submission coverage on %(date)s.', date=day)
+            if not run._has_current_coverage() and run.state == 'done':
+                return _('Waiting for submission coverage in the archive timezone on %(date)s.', date=day)
             if run.state != 'done':
                 if not run.error_message and not run.next_attempt_at:
                     return _('Retrieval %(date)s: %(state)s. Saved submissions: %(count)s.',
@@ -845,7 +865,7 @@ class EtaExport(models.Model):
                 retry = run.next_attempt_at or (run.last_run_at and run.last_run_at + timedelta(minutes=5))
                 return _('Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s',
                          date=day, state=labels[run.state],
-                         retry=f'{retry} UTC' if retry else _('Pending'),
+                         retry=config._format_archive_datetime(retry) if retry else _('Pending'),
                          error=run.error_message or '')
             day += timedelta(days=1)
         return _('The ETA retrieval for this file must finish before sending.')
@@ -854,7 +874,7 @@ class EtaExport(models.Model):
     def _coverage_end(self, config, report_date, kind=None, direction=None):
         # Coverage at delivery includes the four-day holding period. This is a
         # bounded snapshot, never a guarantee against future late submissions.
-        latest = config._retrieval_cutoff().date() - timedelta(days=1)
+        latest = config._local_date(config._retrieval_cutoff()) - timedelta(days=1)
         end = min(report_date + timedelta(days=3), latest)
         if kind:
             [(received,)] = self.env['ab_tax_eta_archive_' + kind]._read_group(
@@ -863,16 +883,17 @@ class EtaExport(models.Model):
             if received:
                 # A late row from a partially imported submission day must not
                 # turn an otherwise complete old file into a partial correction.
-                end = max(end, received.date())
+                end = max(end, config._local_date(received))
         return end
 
     @api.model
     def _day_complete(self, config, report_date, kind=None, direction=None):
-        today = datetime.now(pytz.utc).date()
-        if report_date < config.start_date or report_date >= today:
+        today = config._local_date()
+        kinds = [stream for stream in ([kind] if kind else ['invoice', 'receipt'])
+                 if report_date >= config._fetch_start_date(stream)]
+        if not kinds or report_date >= today:
             return False
-        from .eta_policy import day_bounds
-        if day_bounds(report_date)[1] > config._retrieval_cutoff():
+        if config._day_bounds(report_date)[1] > config._retrieval_cutoff():
             return False
         checked_through = self._coverage_end(config, report_date, kind, direction)
         domain = [
@@ -880,14 +901,13 @@ class EtaExport(models.Model):
             ('report_date', '>=', report_date),
             ('report_date', '<=', checked_through),
             ('state', '=', 'done'),
-            ('utc_day', '=', True),
         ]
-        if kind:
-            domain.append(('kind', '=', kind))
+        domain.append(('kind', 'in', kinds))
         if direction:
             domain.append(('direction', '=', direction))
-        return self.env['ab_tax_eta_archive_sync'].search_count(domain) == (
-            (1 if kind else 2) * (1 if direction else 2) *
+        sync = self.env['ab_tax_eta_archive_sync']
+        return sync.search_count(fields.Domain(domain) & sync._coverage_domain(config)) == (
+            len(kinds) * (1 if direction else 2) *
             ((checked_through - report_date).days + 1))
 
     def action_send_telegram(self):
@@ -946,7 +966,8 @@ class EtaExport(models.Model):
         if self.env.context.get('eta_force_detail_retry'):
             missing_domain = list(base_domain)
         missing_domain += [
-            ('report_date', '<', datetime.now(pytz.utc).date()),
+            ('report_date', '<', config._local_date()),
+            ('received_at', '>=', config._day_bounds(config._fetch_start_date(kind))[0].replace(tzinfo=None)),
             ('received_at', '<', config._retrieval_cutoff().replace(tzinfo=None)),
         ]
         if record_ids is not None:
@@ -1055,6 +1076,8 @@ class EtaExport(models.Model):
 
     @api.model
     def _record_detail_batch(self, config, day, kind, direction, ready, elapsed):
+        if day < config._fetch_start_date(kind):
+            return
         category = next(row[0] for row in CATEGORIES if row[2:] == (kind, direction))
         export = self.search(fields.Domain([
             ('config_id', '=', config.id), ('report_date', '=', day),
@@ -1101,6 +1124,8 @@ class EtaExport(models.Model):
             summary = json.loads(record.raw_json or '{}')
             if not isinstance(summary, dict):
                 raise ValueError(_('ETA returned an invalid JSON response.'))
+            issued_at = config._local_datetime(record.issued_at).replace(tzinfo=None) if record.issued_at else None
+            received_at = config._local_datetime(record.received_at).replace(tzinfo=None) if record.received_at else None
             long_id = detail.get('long_id')
             link = (f'https://invoicing.eta.gov.eg/documents/{quote(record.uuid, safe="")}/share/{quote(str(long_id), safe="")}'
                     if long_id and kind == 'invoice' else '')
@@ -1109,7 +1134,7 @@ class EtaExport(models.Model):
                     (detail.get('type_code') or '').lower(),
                     detail.get('type') or record.document_type)
                 return [serial, 'عرض', receipt_type,
-                        record.status, record.issued_at or None, record.received_at or None,
+                        record.status, issued_at, received_at,
                         detail.get('currency') or record.currency, detail.get('exchange_rate'),
                         detail.get('sales'), detail.get('commercial_discount'),
                         detail.get('net'), detail['taxes'].get('T1'),
@@ -1127,7 +1152,7 @@ class EtaExport(models.Model):
                                                     summary.get('documentTypeNamePrimaryLanguage') or
                                                     record.document_type)
             common = [serial, 'عرض', document_type, detail.get('version'), record.status,
-                      record.issued_at or None, record.received_at or None,
+                      issued_at, received_at,
                       record.currency,
                       detail.get('sales'), detail.get('net'), detail['taxes'].get('T1'),
                       detail['rates'].get('T1')]
@@ -1220,7 +1245,7 @@ class EtaExport(models.Model):
                 cell.border = border
                 cell.alignment = centered
                 if index + 1 in date_columns:
-                    cell.number_format = 'yyyy-mm-dd hh:mm:ss "UTC"'
+                    cell.number_format = 'yyyy-mm-dd hh:mm:ss'
                 if index == 1:
                     cell.font = detail_font
                     if kind == 'invoice' and cells[-1 if direction == 'sent' else -2]:

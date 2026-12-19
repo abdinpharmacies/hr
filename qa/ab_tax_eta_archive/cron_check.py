@@ -7,7 +7,7 @@ from odoo.addons.ab_tax_eta_archive.models.eta_policy import UTC, api_stamp
 assert env.cr.dbname == 'eta_review_20261125'
 config = env['ab_tax_eta_archive_config'].create({
     'name': 'Real cron transaction fixture', 'start_date': datetime.now(UTC).date()-timedelta(days=2),
-    'safety_delay_hours': 0})
+    'safety_delay_hours': 0, 'archive_timezone': 'UTC'})
 env.cr.commit()
 sync = env['ab_tax_eta_archive_sync']
 

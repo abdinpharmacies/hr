@@ -1,15 +1,14 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 import math
 import secrets
 import time
 import hashlib
 import json
-import pytz
 import requests
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
-from .eta_policy import retrieval_cutoff
+from .eta_policy import day_bounds, local_datetime, retrieval_cutoff
 
 
 class EtaConfig(models.Model):
@@ -18,6 +17,11 @@ class EtaConfig(models.Model):
 
     name = fields.Char(required=True, default='ETA Archive')
     active = fields.Boolean(default=True)
+    archive_timezone = fields.Selection(
+        selection=lambda self: self.env['res.partner']._fields['tz']._description_selection(self.env),
+        string='Archive Timezone', required=True,
+        default=lambda self: self.env.context.get('tz') or self.env.user.tz or self.env.company.partner_id.tz or 'UTC',
+        help='Timezone used for invoice and receipt fetch days, archive issue dates and Excel reports.')
     safety_delay_hours = fields.Float(default=12, required=True)
     detail_queue_progress = fields.Json(readonly=True, copy=False,
                                         groups='ab_tax_eta_archive.group_eta_manager')
@@ -30,7 +34,23 @@ class EtaConfig(models.Model):
 
     def _retrieval_cutoff(self):
         self.ensure_one()
-        return retrieval_cutoff(self.safety_delay_hours)
+        return retrieval_cutoff(self.safety_delay_hours, zone=self.archive_timezone)
+
+    def _day_bounds(self, day):
+        self.ensure_one()
+        return day_bounds(day, self.archive_timezone)
+
+    def _local_datetime(self, value):
+        self.ensure_one()
+        return local_datetime(value, self.archive_timezone)
+
+    def _local_date(self, value=None):
+        self.ensure_one()
+        return self._local_datetime(value or fields.Datetime.now()).date()
+
+    def _format_archive_datetime(self, value):
+        self.ensure_one()
+        return self._local_datetime(value).isoformat(sep=' ', timespec='milliseconds')
     taxpayer_rin = fields.Char(string='Taxpayer RIN', groups='ab_tax_eta_archive.group_eta_manager')
     callback_key = fields.Char(string='Callback Pre-shared Key', copy=False,
                                default=lambda self: secrets.token_urlsafe(32),
@@ -176,11 +196,19 @@ class EtaConfig(models.Model):
     environment = fields.Selection([('production', 'Production'), ('preproduction', 'Preproduction')],
                                    required=True, default='production')
     start_date = fields.Date(required=True, default='2026-10-01')
+    invoice_start_date = fields.Date(
+        string='Invoice Start Date', compute='_compute_invoice_start_date',
+        store=True, readonly=False, precompute=True, required=True, copy=True,
+        help='First submission date to retrieve invoices in the archive timezone.')
+    receipt_start_date = fields.Date(
+        string='Receipt Start Date', compute='_compute_receipt_start_date',
+        store=True, readonly=False, precompute=True, required=True, copy=True,
+        help='First submission date to retrieve receipts in the archive timezone.')
     telegram_start_date = fields.Date(
         string='Telegram Delivery Start Date',
         help='Automatically send unsent files with issue dates on or after this date. '
              'Leave empty to use the archive start date. Automatic delivery waits four days.',
-        default=lambda self: datetime.now(pytz.utc).date() - timedelta(days=4))
+        default=lambda self: fields.Date.context_today(self) - timedelta(days=4))
     telegram_scan_date = fields.Date(string='Next Telegram Scan Date', copy=False, readonly=True,
                                     groups='ab_tax_eta_archive.group_eta_manager')
     file_scan_date = fields.Date(string='Next File Generation Date', copy=False, readonly=True,
@@ -204,10 +232,32 @@ class EtaConfig(models.Model):
         help='Enter a negative numeric group chat ID or a public @username. Invite links and bot IDs cannot receive group files.')
     telegram_bot_token = fields.Char(groups='ab_tax_eta_archive.group_eta_manager')
 
-    @api.constrains('start_date')
+    @api.depends('start_date')
+    def _compute_invoice_start_date(self):
+        for config in self:
+            config.invoice_start_date = config.start_date
+
+    @api.depends('start_date')
+    def _compute_receipt_start_date(self):
+        for config in self:
+            config.receipt_start_date = config.start_date
+
+    def _fetch_start_date(self, kind=None):
+        self.ensure_one()
+        invoice = self.invoice_start_date or self.start_date
+        receipt = self.receipt_start_date or self.start_date
+        if kind == 'invoice':
+            return invoice
+        if kind == 'receipt':
+            return receipt
+        return min(invoice, receipt)
+
+    @api.constrains('start_date', 'invoice_start_date', 'receipt_start_date')
     def _check_start_date(self):
         for config in self:
-            if config.start_date and config.start_date > datetime.now(pytz.utc).date():
+            today = config._local_date()
+            if any(day and day > today for day in (config.start_date, config.invoice_start_date,
+                                                    config.receipt_start_date)):
                 raise ValidationError(_('The ETA start date cannot be in the future.'))
 
     def _base_urls(self):

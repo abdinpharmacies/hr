@@ -1918,3 +1918,77 @@ msgstr "اختبار مصادقة الفواتير"
 #: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
 msgid "Test Receipt Authentication"
 msgstr "اختبار مصادقة الإيصالات"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__invoice_start_date
+msgid "First UTC submission date to retrieve invoices."
+msgstr "أول تاريخ تقديم بتوقيت UTC لجلب الفواتير."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_start_date
+msgid "First UTC submission date to retrieve receipts."
+msgstr "أول تاريخ تقديم بتوقيت UTC لجلب الإيصالات."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__invoice_start_date
+msgid "Invoice Start Date"
+msgstr "تاريخ بدء جلب الفواتير"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_start_date
+msgid "Receipt Start Date"
+msgstr "تاريخ بدء جلب الإيصالات"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__archive_timezone
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__archive_timezone
+msgid "Archive Timezone"
+msgstr "المنطقة الزمنية للأرشيف"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__coverage_current
+msgid "Current Day Coverage"
+msgstr "تغطية اليوم الحالية"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_package.py:0
+#: code:addons/ab_tax_eta_archive/models/eta_retrieval.py:0
+msgid "ETA returned a document outside the requested interval."
+msgstr "أرجعت مصلحة الضرائب مستندًا خارج الفترة المطلوبة."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__invoice_start_date
+msgid "First submission date to retrieve invoices in the archive timezone."
+msgstr "أول تاريخ تقديم لجلب الفواتير بتوقيت الأرشيف."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_start_date
+msgid "First submission date to retrieve receipts in the archive timezone."
+msgstr "أول تاريخ تقديم لجلب الإيصالات بتوقيت الأرشيف."
+
+#. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_sync_form
+msgid "Hourly submissions"
+msgstr "التقديمات بالساعة"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__coverage_timezone
+msgid "Submission Coverage Timezone"
+msgstr "المنطقة الزمنية لتغطية التقديمات"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__archive_timezone
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__archive_timezone
+msgid ""
+"Timezone used for invoice and receipt fetch days, archive issue dates and "
+"Excel reports."
+msgstr ""
+"المنطقة الزمنية المستخدمة لأيام جلب الفواتير والإيصالات وتواريخ الإصدار في "
+"الأرشيف وتقارير Excel."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Waiting for submission coverage in the archive timezone on %(date)s."
+msgstr "بانتظار تغطية التقديمات بتوقيت الأرشيف في %(date)s."

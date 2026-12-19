@@ -5,7 +5,7 @@ import { registry } from "@web/core/registry";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 
 function formatWindowDateTime(value) {
-    return formatDateTime(value, { tz: "UTC", format: "yyyy-MM-dd HH:mm:ss 'UTC'" });
+    return formatDateTime(value, { format: "yyyy-MM-dd HH:mm:ss" });
 }
 
 class EtaWindowDateTime extends Component {

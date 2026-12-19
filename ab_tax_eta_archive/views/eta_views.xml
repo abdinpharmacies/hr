@@ -8,7 +8,9 @@
                 <field name="name"/>
                 <field name="environment"/>
                 <field name="receipt_auth_mode"/>
-                <field name="start_date"/>
+                <field name="archive_timezone"/>
+                <field name="invoice_start_date"/>
+                <field name="receipt_start_date"/>
                 <field name="active"/>
             </list>
         </field>
@@ -27,7 +29,10 @@
                     <group>
                         <field name="name"/>
                         <field name="environment"/>
-                        <field name="start_date"/>
+                        <field name="archive_timezone"/>
+                        <field name="start_date" invisible="True"/>
+                        <field name="invoice_start_date"/>
+                        <field name="receipt_start_date"/>
                         <field name="safety_delay_hours"/>
                         <field name="active"/>
                     </group>
@@ -272,7 +277,8 @@
                 <field name="issue_day_rows"/>
                 <field name="issue_day_uuid_ready"/>
                 <field name="issue_day_uuid_pending"/>
-                <field name="utc_day" optional="show"/>
+                <field name="coverage_current" optional="show"/>
+                <field name="archive_timezone" optional="hide"/>
                 <field name="next_receipt_window_at" widget="ab_eta_window_datetime" optional="show"/>
                 <field name="last_run_at" widget="ab_eta_window_datetime"/>
                 <field name="next_attempt_at" widget="ab_eta_window_datetime" optional="show"/>
@@ -304,7 +310,8 @@
                             <field name="issue_day_uuid_pending"/>
                         </group>
                         <group>
-                            <field name="utc_day"/>
+                            <field name="archive_timezone"/>
+                            <field name="coverage_current"/>
                             <field name="next_receipt_window_at" widget="ab_eta_window_datetime" invisible="kind != 'receipt'"/>
                             <field name="last_run_at" widget="ab_eta_window_datetime"/>
                             <field name="completed_at" widget="ab_eta_window_datetime"/>
@@ -316,7 +323,7 @@
                         <field name="last_error" invisible="not last_error or last_error == error_message"/>
                     </group>
                     <notebook>
-                        <page name="hours" string="Hourly submissions (UTC)">
+                        <page name="hours" string="Hourly submissions">
                             <field name="hourly_submissions" widget="ab_eta_hourly_submissions" readonly="1"/>
                         </page>
                         <page name="segments" string="Search" invisible="kind != 'receipt'">

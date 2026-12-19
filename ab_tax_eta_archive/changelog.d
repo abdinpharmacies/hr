@@ -1,5 +1,19 @@
 Current changes before commit:
 
+- Configure independent invoice and receipt fetch start dates per taxpayer connection. Initialize both from the existing archive start date during upgrade.
+- Prioritize newest eligible submission days for invoice searches, receipt searches and historical receipt packages. Continue runnable newer-day searches ahead of older days while preserving package turns and retry checkpoints.
+- Fetch UUID details for the newest eligible issue day first. Request descending receipt results for new pages and preserve the sorting of saved in-progress pagination.
+- Respect each stream's date range in detail retrieval, file preparation, Telegram delivery eligibility and dashboard retrieval counts. Retain already archived documents and files.
+- Translate both new date fields and their help text into Arabic.
+- Initialize the archive timezone from Odoo and use it consistently for submission-day searches, historical packages, issue-date grouping, safety cutoffs and file delivery. Convert the resulting boundaries to ETA's required UTC instants.
+- Recheck retrievals from an older timezone without losing package history, saved UUID details or previous file revisions. Correct affected issue-date groupings as the archive resumes.
+- Display Odoo-local datetimes in retrieval and dashboard views, show hourly coverage in the archive timezone and write local datetimes into Excel reports.
+
+Files changed: __manifest__.py, models/eta_config.py, models/eta_dashboard.py, models/eta_document.py, models/eta_export.py, models/eta_package.py, models/eta_policy.py, models/eta_retrieval.py, models/eta_sync.py, static/src/js/eta_dashboard.js, static/src/js/eta_window_datetime.js, static/src/xml/eta_dashboard.xml, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d.
+
+a1162651 - yahyazakaria22 - 2026-12-19
+Improve ETA authentication with independent invoice and receipt profiles
+
 - Configure independent invoice and receipt taxpayer ERP credentials under one archive connection, retain shared ERP and POS authentication options, and test each profile from the connection form.
 - Cache valid access tokens and reserve API request slots in independent credential-scoped transactions. Share limits across connections using the same identity and preserve ETA authentication cooldowns across failed retrieval steps.
 - Refresh rejected tokens once, reuse a token already renewed by another worker, validate token lifetimes, prevent repeated failed logins, and send historical receipt package requests through the dedicated receipt ERP profile when configured.

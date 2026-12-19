@@ -7,6 +7,19 @@ from babel.messages.pofile import read_po
 root = Path(__file__).resolve().parents[2] / 'ab_tax_eta_archive/i18n'
 pot = polib.pofile(str(Path(__file__).with_name('ab_tax_eta_archive.pot')))
 translations = {
+    'Archive Timezone': 'المنطقة الزمنية للأرشيف',
+    'Current Day Coverage': 'تغطية اليوم الحالية',
+    'Submission Coverage Timezone': 'المنطقة الزمنية لتغطية التقديمات',
+    'Timezone used for invoice and receipt fetch days, archive issue dates and Excel reports.': 'المنطقة الزمنية المستخدمة لأيام جلب الفواتير والإيصالات وتواريخ الإصدار في الأرشيف وتقارير Excel.',
+    'First submission date to retrieve invoices in the archive timezone.': 'أول تاريخ تقديم لجلب الفواتير بتوقيت الأرشيف.',
+    'First submission date to retrieve receipts in the archive timezone.': 'أول تاريخ تقديم لجلب الإيصالات بتوقيت الأرشيف.',
+    'Hourly submissions': 'التقديمات بالساعة',
+    'Waiting for submission coverage in the archive timezone on %(date)s.': 'بانتظار تغطية التقديمات بتوقيت الأرشيف في %(date)s.',
+    'ETA returned a document outside the requested interval.': 'أرجعت مصلحة الضرائب مستندًا خارج الفترة المطلوبة.',
+    'Invoice Start Date': 'تاريخ بدء جلب الفواتير',
+    'Receipt Start Date': 'تاريخ بدء جلب الإيصالات',
+    'First UTC submission date to retrieve invoices.': 'أول تاريخ تقديم بتوقيت UTC لجلب الفواتير.',
+    'First UTC submission date to retrieve receipts.': 'أول تاريخ تقديم بتوقيت UTC لجلب الإيصالات.',
     'Dedicated Receipt ERP': 'نظام ERP مستقل للإيصالات',
     'Taxpayer ERP': 'نظام المكلف الضريبي',
     'POS Device': 'جهاز نقطة البيع',

@@ -12,7 +12,7 @@ today = datetime.now(UTC).date()
 day = today - timedelta(days=3)
 config = env['ab_tax_eta_archive_config'].create({
     'name': 'Receipt detail cron fairness fixture', 'start_date': day, 'safety_delay_hours': 0,
-    'invoice_client_id': 'qa-detail-stream-' + uuid4().hex})
+    'invoice_client_id': 'qa-detail-stream-' + uuid4().hex, 'archive_timezone': 'UTC'})
 exports = env['ab_tax_eta_archive_export']
 try:
     env['ab_tax_eta_archive_sync'].create([
