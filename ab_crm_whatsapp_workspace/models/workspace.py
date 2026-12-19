@@ -1,37 +1,56 @@
 from datetime import timedelta
 
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
-from .common import _DASHBOARD, bridge_mutation
+
+from .common import _BRIDGE, bridge_mutation
 from .media import validate_whatsapp_attachment
 
 
 class Conversation(models.Model):
     _inherit = 'ab_crm_conversation'
 
-    def _owned(self):
-        if _DASHBOARD.get() and self.channel_id.provider == 'whatsapp':
-            self._authorize()
-            self.messaging_account_id._authorize('read')
-            self.messaging_account_id.lock_for_update()
-            self.lock_for_update()
-            return None, self.env['ab_store']
-        return super()._owned()
+    whatsapp_profile_name = fields.Char(readonly=True)
 
-    def _log_workspace_action(self, action, message_id=False):
-        if _DASHBOARD.get() and self.channel_id.provider == 'whatsapp':
-            self._authorize()
-            return
-        return super()._log_workspace_action(action, message_id=message_id)
+    @api.model_create_multi
+    def create(self, values_list):
+        if not _BRIDGE.get() and (any('whatsapp_profile_name' in values for values in values_list)
+                                  or 'default_whatsapp_profile_name' in self.env.context):
+            raise AccessError(_('Integrated WhatsApp history is immutable.'))
+        return super().create(values_list)
+
+    def write(self, values):
+        if 'whatsapp_profile_name' in values and not _BRIDGE.get():
+            raise AccessError(_('Integrated WhatsApp history is immutable.'))
+        return super().write(values)
+
+    def _provider_display_name(self):
+        if self.channel_id.provider == 'whatsapp':
+            return self.whatsapp_profile_name
+        return super()._provider_display_name()
+
+    def _workspace_visible_domain(self):
+        return super()._workspace_visible_domain() + [('whatsapp_reaction_event', '=', False)]
+
+    def _workspace_reactions(self, references):
+        if self.channel_id.provider != 'whatsapp':
+            return super()._workspace_reactions(references)
+        reactions = self.env['ab_crm_message'].search([
+            ('conversation_id', '=', self.id), ('reply_reference', 'in', references),
+            '|', ('whatsapp_reaction_event', '=', True), ('reaction', '!=', False),
+        ], order='timeline_at desc, provider_reference desc, id desc')
+        newest = {}
+        for reaction in reactions:
+            newest.setdefault((reaction.reply_reference, reaction.direction), reaction.id)
+        return reactions.browse(list(newest.values()))
 
     def _reply_eligibility(self):
         if self.channel_id.provider != 'whatsapp':
             return super()._reply_eligibility()
         try:
             self._authorize()
-            if not _DASHBOARD.get():
-                self._workspace_scope()
+            self._workspace_scope()
             account = self.messaging_account_id
             if not account:
                 raise UserError(
@@ -103,31 +122,50 @@ class Conversation(models.Model):
         result = super()._workspace_actions(message, send_reason)
         if self.channel_id.provider == 'whatsapp':
             try:
-                self._whatsapp_reference(message.provider_reference, reaction=True)
-                allowed = not send_reason
+                history = message.whatsapp_history_ids
+                allowed = bool(
+                    not send_reason and self.messaging_account_id.whatsapp_extended_enabled
+                    and message.conversation_id == self and message.provider_reference
+                    and len(history) == 1 and not history.is_deleted
+                    and history.message_type != 'reaction' and history.crm_timestamp
+                    and history.crm_timestamp >= fields.Datetime.now() - timedelta(days=30)
+                )
             except (AccessError, UserError):
                 allowed = False
             result['react']['enabled'] = allowed
             result['reactions'] = ['👍', '❤', '👎'] if allowed else []
         return result
 
-    def workspace_detail(self, **kwargs):
-        result = super().workspace_detail(**kwargs)
+    def _read_index_visible_permissions(self, summary, visible_ids, dynamic):
+        if self.channel_id.provider != 'whatsapp':
+            return super()._read_index_visible_permissions(summary, visible_ids, dynamic)
+        messages = self.env['ab_crm_message'].search(
+            fields.Domain(summary.message_domain) & fields.Domain('id', 'in', visible_ids))
+        return [{'id': message.id, 'actions': self._workspace_actions(message, dynamic['send_reason']),
+                 'can_reply': bool(message.provider_reference) and dynamic['can_send']} for message in messages]
+
+    def _workspace_header(self, session, stores, send_code, send_reason):
+        result = super()._workspace_header(session, stores, send_code, send_reason)
         if self.channel_id.provider == 'whatsapp':
             account = self.messaging_account_id
             enabled = bool(account.whatsapp_migrated)
             result['capabilities'].update(
-                media=enabled,
-                reactions=enabled,
+                media=enabled and account.whatsapp_extended_enabled,
+                reactions=enabled and account.whatsapp_extended_enabled,
                 customer_read=account.whatsapp_webhook_enabled,
                 customer_delivered=account.whatsapp_webhook_enabled,
             )
             result['whatsapp_templates'] = bool(enabled and account.outgoing_enabled)
-            history = self.env['ab.whatsapp.message'].search(
-                [('crm_message_id', 'in', [row['id'] for row in result['messages']])]
-            )
-            timestamps = {r.crm_message_id.id: r.crm_timestamp for r in history}
-            for row in result['messages']:
+        return result
+
+    def _workspace_serialize_messages(self, messages, send_code, send_reason):
+        result = super()._workspace_serialize_messages(messages, send_code, send_reason)
+        if self.channel_id.provider == 'whatsapp':
+            history = self.env['ab_crm_whatsapp_history'].search([('crm_message_id', 'in', messages.ids)])
+            timestamps = {record.crm_message_id.id: record.crm_timestamp for record in history}
+            projected = {message.id: message for message in messages}
+            for row in result:
+                row['contact_cards'] = (projected[row['id']].whatsapp_payload or {}).get('cards', [])
                 if timestamps.get(row['id']):
                     row['timestamp'] = fields.Datetime.to_string(timestamps[row['id']])
         return result
@@ -141,7 +179,7 @@ class Conversation(models.Model):
             raise UserError(
                 reason or _('WhatsApp queue sending is disabled for this account.')
             )
-        service = self.env['ab.whatsapp.service']
+        service = self.env['ab_crm_whatsapp_service']
         return [
             {
                 'id': t.id,
@@ -149,31 +187,30 @@ class Conversation(models.Model):
                 'language': t.language,
                 'body': t.body_preview or '',
                 'parameters': service._template_required_placeholder_indexes(t),
+                'unsupported_reason': t._layout_error(),
             }
-            for t in account.whatsapp_template_ids
-            if (t.status or '').upper() == 'APPROVED'
+            for t in account._available_whatsapp_templates()
         ]
 
     def action_whatsapp_template(self, template_id, parameters=None):
         self.ensure_one()
         self._owned()
         account = self.messaging_account_id
-        template = account.whatsapp_template_ids.filtered(lambda t: t.id == template_id)
+        template = account._available_whatsapp_templates().filtered(lambda t: t.id == template_id)
         if self.channel_id.provider != 'whatsapp' or not template:
             raise AccessError(
                 _('Select an approved template authorized for this WhatsApp account.')
             )
         with bridge_mutation():
             message = self.env['ab_crm_message'].create(
-                {
-                    'conversation_id': self.id,
-                    'branch_id': self.branch_id.id,
-                    'company_id': self.company_id.id,
-                    'direction': 'out',
-                    'body': '[template] ' + template.name,
-                    'whatsapp_template_id': template.id,
-                    'whatsapp_template_params': parameters or [],
-                }
+                {'conversation_id': self.id, 'direction': 'out', 'body': '[template] ' + template.name, 'whatsapp_template_id': template.id, 'whatsapp_template_params': parameters or []}
             )
         message.action_approve()
         return message.id
+
+
+class ChatterAPI(models.AbstractModel):
+    _inherit = 'ab_crm_chatter_api'
+
+    def _notification_message_domain(self):
+        return super()._notification_message_domain() + [('whatsapp_reaction_event', '=', False)]

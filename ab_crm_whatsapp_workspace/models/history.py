@@ -7,7 +7,7 @@ from .common import _BRIDGE, bridge_mutation
 
 
 class WhatsAppMessage(models.Model):
-    _inherit = 'ab.whatsapp.message'
+    _inherit = 'ab_crm_whatsapp_history'
 
     crm_account_id = fields.Many2one(
         'ab_crm_messaging_account', readonly=True, ondelete='restrict', index=True
@@ -45,7 +45,9 @@ class WhatsAppMessage(models.Model):
                 raise AccessError(
                     _('Use the durable gateway for this WhatsApp account.')
                 )
-        return super().create(values_list)
+        records = super().create(values_list)
+        records.crm_message_id._queue_message_read_index()
+        return records
 
     def write(self, values):
         if not _BRIDGE.get() and (
@@ -53,7 +55,12 @@ class WhatsAppMessage(models.Model):
             or set(values) & {'crm_account_id', 'crm_message_id', 'crm_timestamp', 'crm_location_snapshot'}
         ):
             raise AccessError(_('Integrated WhatsApp history is immutable.'))
-        return super().write(values)
+        status_only = bool(values) and set(values) <= {'status'}
+        self.crm_message_id._queue_message_read_index(status_only=status_only)
+        result = super().write(values)
+        self.crm_message_id._queue_message_read_index(status_only=status_only)
+        self.crm_message_id.conversation_id._invalidate_workspace('status')
+        return result
 
     def unlink(self):
         if any(self.mapped('crm_account_id')):
@@ -68,8 +75,6 @@ class WhatsAppMessage(models.Model):
                 not message
                 or account.provider_account != record.phone_number_id
                 or account.channel_id != message.conversation_id.channel_id
-                or account.branch_id != message.branch_id
-                or account.company_id != message.company_id
                 or record.wa_id != message.conversation_id.external_key
             ):
                 raise ValidationError(
@@ -95,25 +100,11 @@ class WhatsAppMessage(models.Model):
             pass
         with bridge_mutation():
             message = conversation.env['ab_crm_message'].create(
-                {
-                    'conversation_id': conversation.id,
-                    'branch_id': account.branch_id.id,
-                    'company_id': account.company_id.id,
-                    'direction': 'in' if self.direction == 'incoming' else 'out',
-                    'body': self.text_content or self.media_filename or _('Attachment'),
-                    'delivery_state': (
-                        'sent'
+                {'conversation_id': conversation.id, 'historical': True, 'original_timestamp': timestamp or self.create_date, 'direction': 'in' if self.direction == 'incoming' else 'out', 'body': self.text_content or self.media_filename or _('Attachment'), 'delivery_state': 'sent'
                         if self.direction == 'incoming'
                         or self.status in ('sent', 'accepted', 'delivered', 'read')
-                        else 'unknown'
-                    ),
-                    'provider_reference': self.meta_message_id,
-                    'reply_reference': self.reply_to_meta_message_id
-                    or self.reaction_target_meta_message_id,
-                    'reaction': (
-                        self.text_content if self.message_type == 'reaction' else False
-                    ),
-                }
+                        else 'unknown', 'provider_reference': self.meta_message_id, 'reply_reference': self.reply_to_meta_message_id
+                    or self.reaction_target_meta_message_id, 'reaction': self.text_content if self.message_type == 'reaction' else False}
             )
             self.write(
                 {
@@ -122,23 +113,14 @@ class WhatsAppMessage(models.Model):
                     'crm_timestamp': timestamp or self.create_date,
                 }
             )
-            if (
-                self.direction == 'incoming'
-                and timestamp
-                and (
-                    not conversation.messaging_last_inbound
-                    or timestamp > conversation.messaging_last_inbound
-                )
-            ):
-                conversation.write({'messaging_last_inbound': timestamp})
         return message
 
 
 class WhatsAppContact(models.Model):
-    _inherit = 'ab.whatsapp.contact'
+    _inherit = 'ab_crm_whatsapp_profile'
 
     def write(self, values):
-        if 'wa_id' in values and self.env['ab.whatsapp.message'].sudo().search_count(
+        if 'wa_id' in values and self.env['ab_crm_whatsapp_history'].sudo().search_count(
             [
                 ('contact_id', 'in', self.ids),
                 ('crm_account_id', '!=', False),
@@ -149,7 +131,7 @@ class WhatsAppContact(models.Model):
 
     def unlink(self):
         if (
-            self.env['ab.whatsapp.message']
+            self.env['ab_crm_whatsapp_history']
             .sudo()
             .search_count(
                 [
@@ -165,11 +147,14 @@ class WhatsAppContact(models.Model):
 class Message(models.Model):
     _inherit = 'ab_crm_message'
 
+    whatsapp_payload = fields.Json(readonly=True)
+    whatsapp_reaction_event = fields.Boolean(readonly=True)
+
     whatsapp_history_ids = fields.One2many(
-        'ab.whatsapp.message', 'crm_message_id', readonly=True
+        'ab_crm_whatsapp_history', 'crm_message_id', readonly=True
     )
     whatsapp_template_id = fields.Many2one(
-        'ab.whatsapp.template', readonly=True, ondelete='restrict'
+        'ab_crm_whatsapp_template', readonly=True, ondelete='restrict'
     )
     whatsapp_template_params = fields.Json(readonly=True)
     whatsapp_session_id = fields.Many2one(
@@ -184,6 +169,8 @@ class Message(models.Model):
         if not _BRIDGE.get() and any(
             set(v)
             & {
+                'whatsapp_payload',
+                'whatsapp_reaction_event',
                 'whatsapp_history_ids',
                 'whatsapp_template_id',
                 'whatsapp_template_params',
@@ -196,6 +183,8 @@ class Message(models.Model):
 
     def write(self, values):
         if not _BRIDGE.get() and set(values) & {
+            'whatsapp_payload',
+            'whatsapp_reaction_event',
             'whatsapp_history_ids',
             'whatsapp_template_id',
             'whatsapp_template_params',
@@ -209,14 +198,16 @@ class Message(models.Model):
         template = self.whatsapp_template_id
         account = self.conversation_id.messaging_account_id
         if (
-            template not in account.whatsapp_template_ids
+            template not in account._available_whatsapp_templates()
             or (template.status or '').upper() != 'APPROVED'
         ):
             raise UserError(
                 _('Select an approved template authorized for this WhatsApp account.')
             )
+        if template._layout_error():
+            raise UserError(template._layout_error())
         indexes = self.env[
-            'ab.whatsapp.service'
+            'ab_crm_whatsapp_service'
         ]._template_required_placeholder_indexes(template)
         params = self.whatsapp_template_params or []
         if (
@@ -275,11 +266,11 @@ class Message(models.Model):
                 )
             )
             with bridge_mutation():
-                canonical = self.env['ab.whatsapp.service']._create_message(
+                canonical = self.env['ab_crm_whatsapp_service']._create_message(
                     direction='outgoing',
                     wa_id=message.conversation_id.external_key,
                     phone_number_id=account.provider_account,
-                    message_type=kind,
+                    message_type='location' if message.location_snapshot else kind,
                     text_content=message.body,
                     status='queued',
                     reply_to_meta_message_id=(

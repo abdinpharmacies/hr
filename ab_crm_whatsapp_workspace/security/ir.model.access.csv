@@ -1,3 +1,6 @@
 id,name,model_id/id,group_id/id,perm_read,perm_write,perm_create,perm_unlink
-access_history_staff,WhatsApp CRM history,ab_whatsapp_api.model_ab_whatsapp_message,ab_crm_core.group_user,1,0,0,0
-access_templates_staff,WhatsApp approved templates,ab_whatsapp_api.model_ab_whatsapp_template,ab_crm_core.group_user,1,0,0,0
+access_history_staff,WhatsApp CRM history,model_ab_crm_whatsapp_history,ab_crm_core.group_user,1,0,0,0
+access_templates_staff,WhatsApp approved templates,model_ab_crm_whatsapp_template,ab_crm_core.group_user,1,0,0,0
+access_history_system,CRM WhatsApp history administration,model_ab_crm_whatsapp_history,base.group_system,1,1,1,1
+access_profile_system,CRM WhatsApp profile administration,model_ab_crm_whatsapp_profile,base.group_system,1,1,1,1
+access_template_system,CRM WhatsApp template administration,model_ab_crm_whatsapp_template,base.group_system,1,1,1,1
