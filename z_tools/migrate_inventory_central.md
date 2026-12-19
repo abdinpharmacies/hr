@@ -107,7 +107,10 @@ The range is inclusive in `Africa/Cairo`. Remove `--dry-run` to import after
 reviewing the results. The script reads enabled Branches in CSV order without
 a BConnect login and asks before continuing to the next server.
 
-Imported bills are historical sale references only. Exact matches are
-skipped; conflicts and unverifiable discounts are reported. The import
-writes no stock movements, payments, refunds, or prior returns. See the
-Historical Sales Return addon README for the verification and setup steps.
+Imported bills are historical sale references only. Verified bills are
+reported separately from bills imported for review. Review invoices retain
+the available source data and warnings in **Import Warnings** on the Central
+invoice. They are not marked Paid and cannot be returned or refunded.
+Repeating the import does not replace an existing invoice or resolve its
+warnings. The import writes no stock movements, payments, refunds, or prior
+returns. See the Historical Sales Return addon README for setup.

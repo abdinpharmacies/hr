@@ -99,8 +99,12 @@ def migrate_sales(servers, start, end, *, apply):
 
             def flush():
                 result = import_batch(identity, batch, apply)
-                for key in ('imported', 'skipped', 'ready'):
+                for key in ('imported', 'skipped', 'ready', 'review_ready', 'review_imported'):
                     totals[key] += result[key]
+                for bill_id, issues in result['reviews']:
+                    for issue in issues:
+                        line = f' line {issue["line_id"]}' if 'line_id' in issue else ''
+                        print(f'{alias}: bill {bill_id}{line}: needs review: {issue["message"]}', flush=True)
                 for bill_id, message in result['errors']:
                     totals['failed'] += 1
                     print(f'{alias}: bill {bill_id}: {message}', flush=True)
@@ -115,11 +119,13 @@ def migrate_sales(servers, start, end, *, apply):
                     batch.append(record['bill'])
                     if len(batch) == 500:
                         flush()
-            if batch or not (totals['ready'] or totals['skipped'] or totals['imported']):
+            if batch or not any(totals[key] for key in ('ready', 'skipped', 'imported', 'review_ready', 'review_imported')):
                 flush()
-        print(f'{alias}: {totals["imported"]} imported, {totals["skipped"]} skipped, '
-              f'{totals["failed"]} failed' + (f', {totals["ready"]} ready (dry run).' if not apply else '.'),
-              flush=True)
+        if apply:
+            outcome = f'{totals["imported"]} imported as Paid, {totals["review_imported"]} imported for review'
+        else:
+            outcome = f'{totals["ready"]} ready as Paid, {totals["review_ready"]} ready for review (dry run)'
+        print(f'{alias}: {outcome}, {totals["skipped"]} skipped, {totals["failed"]} failed.', flush=True)
         if index + 1 < len(servers):
             try:
                 answer = input('Continue to the next server? [y/N] ').strip().lower()

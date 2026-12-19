@@ -19,3 +19,6 @@ msgstr "الوصول إلى مخزون مبيعات الفرع غير متاح."
 #: code:addons/ab_sales_historical_return/models/historical_sales.py:0
 msgid "Invalid sales stock request."
 msgstr "طلب مخزون المبيعات غير صالح."
+
+#~ msgid "Import Warnings"
+#~ msgstr "تحذيرات الاستيراد"

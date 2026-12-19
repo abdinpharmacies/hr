@@ -10,6 +10,10 @@ from odoo.tools import float_repr
 
 MONEY = Decimal('0.0001')
 LINE_PRECISION = Decimal('0.00000001')
+MAX_LINES = 250
+PAID_TOTAL_FIELDS = ('amount_total_after_promo', 'total_after_discount')
+SOURCE_TOTAL_FIELDS = (*PAID_TOTAL_FIELDS, 'amount_total', 'promo_discount_amount', 'discount',
+                       'total_invoice_discount')
 
 
 def number(value, *, positive=False, step=None):
@@ -44,30 +48,31 @@ def price_and_gross(value, qty):
     return price, gross
 
 
-def serialize(sale):
-    lines = sale.with_context(active_test=False).line_ids
-    if not 0 < len(lines) <= 250:
-        raise ValueError('Expected 1–250 original bill lines')
-    rows = []
-    gross = []
-    for line in lines:
-        product, unit = line.product_id, line.uom_id
-        if (not line.active or not product or not product.code or not unit or not unit.name
-                or unit.category_id != product.uom_category_id):
-            raise ValueError('Original product or unit is missing or ambiguous')
-        qty = number(line.qty, positive=True, step=LINE_PRECISION)
-        factor = number(unit.factor, positive=True, step=LINE_PRECISION)
-        # Base POS prices are in the sold unit. Do not recompute the bill
-        # using currently configured promotions, taxes, or contract terms.
-        price, gross_amount = price_and_gross(line.sell_price, qty)
-        gross.append(gross_amount)
-        rows.append(dict(id=line.id, product=product.code, unit=unit.name, qty=str(qty),
-                         factor=str(factor), price=str(price)))
-    totals = [money(sale[name]) for name in ('amount_total_after_promo', 'total_after_discount')
-              if name in sale._fields and sale[name] != 0]
+def valid_text(value, limit):
+    return isinstance(value, str) and 0 < len(value) <= limit and value == value.strip() and '\x00' not in value
+
+
+def line_values(line, product, unit):
+    if (not line.active or not product or not valid_text(product.code, 64)
+            or not unit or not valid_text(unit.name, 128) or unit.category_id != product.uom_category_id):
+        raise ValueError('Original product or unit is missing or ambiguous')
+    qty = number(line.qty, positive=True, step=LINE_PRECISION)
+    factor = number(unit.factor, positive=True, step=LINE_PRECISION)
+    # Do not recompute the bill using current promotions, taxes, or contract terms.
+    price, gross = price_and_gross(line.sell_price, qty)
+    return dict(id=line.id, product=product.code, unit=unit.name, qty=str(qty),
+                factor=str(factor), price=str(price), net=False), gross
+
+
+def paid_total(sale):
+    totals = [money(sale[name]) for name in PAID_TOTAL_FIELDS if name in sale._fields and sale[name] != 0]
     if len(set(totals)) > 1:
         raise ValueError('Stored paid invoice totals disagree')
-    total = totals[0] if totals else sum(gross)
+    return totals[0] if totals else None
+
+
+def paid_allocation(sale, lines, gross, stored_total):
+    total = stored_total if stored_total is not None else sum(gross)
     frozen = []
     if 'ab_contract_net_amount' in lines._fields:
         frozen = [money(line.ab_contract_net_amount) for line in lines]
@@ -76,16 +81,62 @@ def serialize(sale):
     elif total == sum(gross):
         discount = any(sale[name] for name in ('promo_discount_amount', 'discount', 'total_invoice_discount')
                        if name in sale._fields)
-        if not totals and discount:
+        if stored_total is None and discount:
             raise ValueError('No verified paid total for the historical discount')
         net = gross
     else:
         raise ValueError('No verifiable original allocation for the discounted invoice')
-    for row, amount in zip(rows, net):
-        row['net'] = str(amount)
-    return dict(id=sale.id, store=sale.store_id.code, external_serial=sale.eplus_serial or False,
-                occurred_at=fields.Datetime.to_string(sale.create_date), amount=str(total),
+    return total, net
+
+
+def source_line(line, product, unit):
+    values = dict(id=line.id, active=line.active, product_id=line.product_id.id, product=product.code or False,
+                  unit_id=line.uom_id.id, unit=unit.name or False, qty=str(line.qty),
+                  factor=str(unit.factor) if unit else False, price=str(line.sell_price))
+    if 'ab_contract_net_amount' in line._fields:
+        values['contract_net'] = str(line.ab_contract_net_amount)
+    return values
+
+
+def serialize(sale):
+    lines = sale.with_context(active_test=False).line_ids
+    selected = lines[:MAX_LINES]
+    products = selected.product_id.exists()
+    units = selected.uom_id.exists()
+    rows, gross, issues = [], [], []
+    if not 0 < len(lines) <= MAX_LINES:
+        issues.append(dict(message='Expected 1–250 original bill lines; only the first 250 can be retained'))
+    for line in selected:
+        product = line.product_id & products
+        unit = line.uom_id & units
+        try:
+            row, amount = line_values(line, product, unit)
+        except ValueError as exc:
+            issues.append(dict(line_id=line.id, message=str(exc)))
+        else:
+            rows.append(row)
+            gross.append(amount)
+
+    bill = dict(id=sale.id, store=sale.store_id.code, external_serial=sale.eplus_serial or False,
+                occurred_at=fields.Datetime.to_string(sale.create_date), amount=False,
                 delivery=bool(sale.is_delivery), lines=rows)
+    try:
+        stored_total = paid_total(sale)
+        if not issues:
+            amount, net = paid_allocation(sale, lines, gross, stored_total)
+            bill['amount'] = str(amount)
+            for row, value in zip(rows, net):
+                row['net'] = str(value)
+    except ValueError as exc:
+        issues.append(dict(message=str(exc)))
+    if issues:
+        bill['review'] = {
+            'issues': issues,
+            'source_totals': {name: str(sale[name]) for name in SOURCE_TOTAL_FIELDS if name in sale._fields},
+            'source_line_count': len(lines),
+            'source_lines': [source_line(line, line.product_id & products, line.uom_id & units) for line in selected],
+        }
+    return bill
 
 
 def export(env, date_from, date_to, database):

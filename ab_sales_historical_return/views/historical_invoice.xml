@@ -1,0 +1,15 @@
+<odoo>
+    <record id="historical_invoice_review_form" model="ir.ui.view">
+        <field name="name">Received branch invoice import review</field>
+        <field name="model">ab_sales_header</field>
+        <field name="inherit_id" ref="ab_sales.ab_sales_header_view_form"/>
+        <field name="arch" type="xml">
+            <field name="amount" position="attributes">
+                <attribute name="invisible">json_message</attribute>
+            </field>
+            <field name="json_metadata" position="after">
+                <field name="json_message" invisible="not json_message"/>
+            </field>
+        </field>
+    </record>
+</odoo>
