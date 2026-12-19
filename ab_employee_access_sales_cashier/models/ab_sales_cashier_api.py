@@ -106,6 +106,7 @@ class SalesCashierApi(models.TransientModel):
         # Callers supply a profile only after validating a cashier PIN session.
         payload.update({
             "allow_cashier_handover": bool(session and profile),
+            "allow_treasury_to_central": bool(session and profile and profile.pos_allow_treasury_to_central),
             "require_pin_login": True,
             "session_token": session.session_token if session else False,
             "session_id": session.id if session else False,

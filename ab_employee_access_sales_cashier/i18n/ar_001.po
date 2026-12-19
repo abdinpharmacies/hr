@@ -92,3 +92,128 @@ msgstr "الموظف المحدد ليس لديه ملف نقطة بيع."
 #: code:addons/ab_employee_access_sales_cashier/models/ab_sales_cashier_api.py:0
 msgid "Store is required."
 msgstr "الفرع مطلوب."
+
+#. module: ab_employee_access_sales_cashier
+#: model:ir.model.fields,field_description:ab_employee_access_sales_cashier.field_ab_employee_access__pos_allow_treasury_to_central
+msgid "Allow Treasury Transfer to Central"
+msgstr "السماح بالتحويل من الخزينة إلى المركز"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Amount"
+msgstr "المبلغ"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Central Account"
+msgstr "حساب المركز"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_employee_access_sales_cashier/models/treasury_transfer.py:0
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+msgid "Central could not confirm the transfer. Retry the same transfer."
+msgstr "لم يتمكن المركز من تأكيد التحويل. أعد محاولة التحويل نفسه."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+msgid ""
+"Central has insufficient posted treasury balance. Check the synced handovers"
+" before retrying."
+msgstr ""
+"رصيد الخزينة المرحّل في المركز غير كافٍ. تحقّق من مزامنة تسليمات الكاشير قبل"
+" إعادة المحاولة."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+msgid ""
+"Choose the accounts and enter a positive amount with up to two decimal "
+"places."
+msgstr "اختر الحسابين وأدخل مبلغًا موجبًا لا يتجاوز منزلتين عشريتين."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/cashier_patch.js:0
+msgid "Could not open the treasury transfer."
+msgstr "تعذّر فتح تحويل الخزينة."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-python
+#: code:addons/ab_employee_access_sales_cashier/models/treasury_transfer.py:0
+msgid "Invalid treasury transfer."
+msgstr "تحويل الخزينة غير صالح."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Retry Transfer"
+msgstr "إعادة محاولة التحويل"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Retry uses the same transfer reference:"
+msgstr "تستخدم إعادة المحاولة مرجع التحويل نفسه:"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Select an account"
+msgstr "اختر حسابًا"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-python
+#: code:addons/ab_employee_access_sales_cashier/models/treasury_transfer.py:0
+msgid ""
+"The cashier accounts have changed. Refresh their configuration before "
+"retrying the same transfer."
+msgstr "تغيّرت حسابات الكاشير. حدّث إعداداتها قبل إعادة محاولة التحويل نفسه."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+msgid "The selected accounts are not available for this transfer."
+msgstr "الحسابات المحددة غير متاحة لهذا التحويل."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+msgid "The transfer reference cannot be read on this device."
+msgstr "تعذّرت قراءة مرجع التحويل على هذا الجهاز."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/cashier_templates.xml:0
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js:0
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Transfer to Central"
+msgstr "تحويل إلى المركز"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Treasury"
+msgstr "الخزينة"
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/cashier_patch.js:0
+msgid "Treasury transfer posted."
+msgstr "تم تسجيل تحويل الخزينة."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-python
+#: code:addons/ab_employee_access_sales_cashier/models/treasury_transfer.py:0
+msgid "You are not allowed to transfer treasury funds to Central."
+msgstr "ليس لديك صلاحية تحويل مبالغ الخزينة إلى المركز."

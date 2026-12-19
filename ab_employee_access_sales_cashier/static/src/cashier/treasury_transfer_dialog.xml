@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_employee_access_sales_cashier.TreasuryTransferDialog">
+        <Dialog title="title">
+            <div t-if="state.pending" class="alert alert-info">
+                Retry uses the same transfer reference: <span t-esc="state.pending.reference"/>.
+            </div>
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <label for="ab_treasury_transfer_source" class="form-label">Treasury</label>
+            <select id="ab_treasury_transfer_source" class="form-select mb-3" t-model="state.treasury"
+                    t-att-disabled="state.busy || state.pending">
+                <option value="">Select an account</option>
+                <option t-foreach="treasuries" t-as="account" t-key="account.reference"
+                        t-att-value="account.reference" t-esc="account.name"/>
+            </select>
+            <label for="ab_treasury_transfer_destination" class="form-label">Central Account</label>
+            <select id="ab_treasury_transfer_destination" class="form-select mb-3" t-model="state.central"
+                    t-att-disabled="state.busy || state.pending">
+                <option value="">Select an account</option>
+                <option t-foreach="destinations" t-as="account" t-key="account.reference"
+                        t-att-value="account.reference" t-esc="account.name"/>
+            </select>
+            <label for="ab_treasury_transfer_amount" class="form-label">Amount</label>
+            <input id="ab_treasury_transfer_amount" class="form-control" type="text" inputmode="decimal"
+                   t-model="state.value" t-att-disabled="state.busy || state.pending"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="submit" t-att-disabled="state.busy">
+                    <t t-if="state.pending">Retry Transfer</t>
+                    <t t-else="">Transfer to Central</t>
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close" t-att-disabled="state.busy">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

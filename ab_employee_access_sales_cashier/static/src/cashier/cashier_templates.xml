@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
     <t t-name="ab_employee_access_sales.CashierActionPatch" t-inherit="ab_sales.CashierAction" t-inherit-mode="extension">
+        <xpath expr="//button[@t-on-click='openCloseCashierDialog']" position="before">
+            <button t-if="state.isAuthenticated &amp;&amp; state.allowTreasuryToCentral"
+                    type="button" class="btn btn-outline-light btn-sm me-2"
+                    t-on-click="openTreasuryTransfer">Transfer to Central</button>
+        </xpath>
         <xpath expr="//div[contains(@class, 'ab_cashier_window_body')]" position="inside">
             <div class="ab_cashier_login_overlay" t-if="state.requirePinLogin &amp;&amp; !state.isAuthenticated">
                 <AbEmployeeAccessLoginPanel
