@@ -1,0 +1,316 @@
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from hashlib import sha256
+import json
+from uuid import NAMESPACE_URL, uuid5
+
+from psycopg2 import IntegrityError
+
+from odoo import api, fields, models
+from odoo.exceptions import AccessError, ValidationError
+from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
+from odoo.addons.ab_sales.models.received_documents import _RECEIVING
+from odoo.addons.ab_sales.models.receiver import _sales_origin
+
+
+SCHEMA = 'branch-historical-sale-1'
+MONEY = Decimal('0.0001')
+
+
+def record_id(value):
+    if type(value) is not int or not 0 < value < 2**31:
+        raise ValueError('Invalid Branch record ID')
+    return value
+
+
+def decimal_number(value, *, positive=False, step=None):
+    try:
+        result = Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        raise ValueError('Invalid quantity or amount') from None
+    if not result.is_finite() or not 0 <= result <= 10**12 or (positive and not result):
+        raise ValueError('Invalid quantity or amount')
+    if step is not None and result != result.quantize(step, rounding=ROUND_HALF_UP):
+        raise ValueError('Quantity or amount exceeds supported precision')
+    return result
+
+
+def text(value, limit):
+    if not isinstance(value, str) or not value or value != value.strip() or len(value) > limit:
+        raise ValueError('Missing or invalid store, product, or unit')
+    return value
+
+
+def valid_lines(lines):
+    if not isinstance(lines, list) or not 0 < len(lines) <= 250:
+        raise ValueError('Expected 1–250 original bill lines')
+    result = {}
+    scale = Decimal('0.00000001')
+    for row in lines:
+        if not isinstance(row, dict) or set(row) != {'id', 'product', 'unit', 'qty', 'factor', 'price', 'net'}:
+            raise ValueError('Invalid original bill line')
+        source_id = record_id(row['id'])
+        if source_id in result:
+            raise ValueError('Duplicate original bill line')
+        result[source_id] = (
+            text(row['product'], 64), text(row['unit'], 128),
+            decimal_number(row['qty'], positive=True, step=scale),
+            decimal_number(row['factor'], positive=True, step=scale),
+            decimal_number(row['price'], step=scale), decimal_number(row['net'], step=MONEY),
+        )
+    return result
+
+
+class HistoricalSalesImport(models.Model):
+    _inherit = 'ab_sales_sync_request'
+
+    @api.model
+    def _historical_import_replica(self, serial, origin):
+        if not self.env.su:
+            raise ValueError('Historical import must run in the administrative Odoo shell')
+        replica = self.env['ab_replica_db'].search(
+            fields.Domain('db_serial', '=', record_id(serial))
+            & fields.Domain('active', '=', True) & fields.Domain('receive_branch_sales', '=', True), limit=2,
+        )
+        if (len(replica) != 1 or not replica.sales_api_user_id
+                or not replica.sales_origin or _sales_origin(origin) != replica.sales_origin):
+            raise ValueError('The Branch identity does not match the Central stock binding')
+        return replica
+
+    @api.model
+    def _historical_import_compare(self, sale, store, bill, occurred, amount, lines):
+        if sale.store_id != store or sale.status != 'saved':
+            raise ValueError('Existing bill is assigned to another store or is not Paid')
+        if (sale.occurred_at != occurred or decimal_number(sale.amount, step=MONEY) != amount
+                or len(sale.line_ids) != len(lines)):
+            raise ValueError('Existing Paid bill does not match the source date, total, or line count')
+        original_serial = (sale.json_metadata or {}).get('external_serial')
+        if original_serial is not None and original_serial != bill['external_serial']:
+            raise ValueError('Existing bill has a different external receipt number')
+        for line in sale.line_ids:
+            metadata = line.json_metadata or {}
+            received = (
+                line.product_code, line.unit,
+                decimal_number(line.qty, positive=True), decimal_number(line.factor, positive=True),
+                decimal_number(line.sell_price), decimal_number(metadata.get('net_amount')),
+            )
+            if received != lines.get(line.res_id):
+                raise ValueError('Existing bill has missing or mismatched original lines')
+
+    @api.model
+    def _historical_import_bill(self, replica, stores, bill, *, apply):
+        if (not isinstance(bill, dict)
+                or set(bill) != {'id', 'store', 'external_serial', 'occurred_at', 'amount', 'delivery', 'lines'}):
+            raise ValueError('Invalid historical bill')
+        source_id = record_id(bill['id'])
+        if bill['external_serial'] is not False:
+            record_id(bill['external_serial'])
+        if type(bill['delivery']) is not bool:
+            raise ValueError('Invalid delivery flag')
+        if not isinstance(bill['occurred_at'], str):
+            raise ValueError('Invalid source bill date')
+        occurred = fields.Datetime.to_datetime(bill['occurred_at'])
+        if not occurred or occurred > fields.Datetime.now():
+            raise ValueError('Invalid source bill date')
+        store = stores.get(text(bill['store'], 64))
+        if not store:
+            raise ValueError('Store is not allowed for this Branch')
+        self._check_exclusive_stock_replica(store, replica)
+        if apply:
+            store.lock_for_update()
+        lines = valid_lines(bill['lines'])
+        amount = decimal_number(bill['amount'], step=MONEY)
+        if sum(line[5] for line in lines.values()) != amount:
+            raise ValueError('Verified line amounts do not add up to the paid bill total')
+        codes = sorted({line[0] for line in lines.values()})
+        for start in range(0, len(codes), 200):
+            self._validate_codes(codes[start:start + 200])
+        Sales = self.env['ab_sales_header'].with_context(_sales_receiver=_RECEIVING)
+        sale = Sales.search(fields.Domain('db_serial', '=', replica.db_serial)
+                            & fields.Domain('res_id', '=', source_id), limit=1)
+        if sale:
+            self._historical_import_compare(sale, store, bill, occurred, amount, lines)
+            return 'skipped'
+        key = f'{store.code}:sale:{source_id}'
+        journal = self.with_context(_sales_receiver=_RECEIVING)
+        if journal.search_count(fields.Domain('replica_id', '=', replica.id)
+                                & fields.Domain('source_reference', '=', key), limit=1):
+            raise ValueError('Existing receipt identity has no matching bill; reconcile it before importing')
+        if not apply:
+            return 'ready'
+        snapshot = dict(bill, schema=SCHEMA)
+        fingerprint = sha256(json.dumps(snapshot, sort_keys=True, allow_nan=False).encode()).hexdigest()
+        receipt = journal.create({
+            'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint, 'snapshot': snapshot,
+            'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
+            'result': {'state': 'historical_import', 'res_id': source_id},
+        })
+        Sales.create({
+            'receipt_id': receipt.id, 'replica_id': replica.id, 'store_id': store.id,
+            'occurred_at': occurred, 'res_id': source_id, 'amount': float(amount), 'status': 'saved',
+            'json_metadata': {'historical': True, 'external_serial': bill['external_serial'],
+                              'is_delivery': bill['delivery']},
+            'line_ids': [fields.Command.create({
+                'res_id': identity, 'product_code': product, 'unit': unit,
+                'qty': float(qty), 'factor': float(factor), 'sell_price': float(price),
+                'json_metadata': {'net_amount': float(net)},
+            }) for identity, (product, unit, qty, factor, price, net) in lines.items()],
+        })
+        return 'imported'
+
+    @api.model
+    def _import_historical_bills(self, serial, origin, bills, *, apply=False):
+        replica = self._historical_import_replica(serial, origin)
+        if (type(apply) is not bool or not isinstance(bills, list) or len(bills) > 500
+                or any(not isinstance(bill, dict) for bill in bills)):
+            raise ValueError('Invalid import batch')
+        companies = replica.sales_api_user_id.company_ids
+        candidates = replica.allowed_sales_store_ids.filtered(
+            lambda store: store.active and store.allow_sale and store.sales_company_id in companies,
+        )
+        stores = {store.code: store for store in candidates if store.code}
+        if len(stores) != len(candidates):
+            raise ValueError('Central store codes are missing or ambiguous')
+        result = {'imported': 0, 'skipped': 0, 'ready': 0, 'errors': []}
+        for bill in sorted(bills, key=lambda row: (str(row.get('store')), str(row.get('id')))):
+            try:
+                with self.env.cr.savepoint(flush=apply):
+                    state = self._historical_import_bill(replica, stores, bill, apply=apply)
+                    result[state] += 1
+            except (ValueError, AccessError, ValidationError) as exc:
+                result['errors'].append([bill.get('id'), str(exc)])
+            except IntegrityError:
+                result['errors'].append([bill.get('id'), 'Conflicting original bill or line identity; nothing overwritten'])
+        return result
+
+    @api.model
+    def _historical_cashier_ready(self, store):
+        if ('ab_sales_cashier_header' not in self.env
+                or not self.env.user.has_group('ab_sales_cashier.group_handover_transport')):
+            return False
+        account = self.env['ab_sales_cashier_account'].sudo()
+        return bool(account.search_count(
+            account._store_domain(store) & fields.Domain('account_type', 'in', ['cash', 'wallet']),
+            limit=1,
+        ))
+
+    @api.model
+    @api.readonly
+    def historical_return_reference(self, serial, origin, store, sale_id):
+        replica, stores = self._scope(serial, origin, write=True)
+        selected = stores.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+        self._check_exclusive_stock_replica(selected, replica)
+        sale = self._record_sync_document(replica, selected, 'sale', record_id(sale_id))
+        if not sale or sale.status != 'saved':
+            return {'state': 'missing'}
+        if not self._historical_cashier_ready(selected):
+            return {'state': 'cashier_unavailable'}
+        lines = []
+        for line in sale.line_ids:
+            net = (line.json_metadata or {}).get('net_amount')
+            if net is None:
+                return {'state': 'missing'}
+            lines.append(dict(id=line.res_id, product=line.product_code, unit=line.unit, qty=line.qty,
+                              factor=line.factor, price=line.sell_price, net=net))
+        return dict(state='paid', sale_id=sale_id, store=store,
+                    occurred_at=fields.Datetime.to_string(sale.occurred_at), amount=sale.amount, lines=lines)
+
+    @api.model
+    def _historical_stock_reference(self, store, return_id):
+        return f'{store.code}:historical-return-stock:{return_id}'
+
+    @api.model
+    def historical_return_stock_ack(self, serial, origin, store, return_id, rows):
+        """Authorize the exact restock lines before Branch makes its stock sellable."""
+        replica, selected = self._record_sync_scope(serial, origin, store)
+        return_id = record_id(return_id)
+        if not self._historical_cashier_ready(selected):
+            raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+        header = self._record_sync_document(replica, selected, 'return', return_id)
+        if (not header or header.sale_id.status != 'saved'
+                or header.receipt_id.snapshot.get('schema') != 'branch-record-1'
+                or not isinstance(rows, list) or not 0 < len(rows) <= 250):
+            raise ValidationError(self.env._('Invalid sales stock request.'))
+        expected = {line.res_id: line for line in header.line_ids}
+        accepted = {}
+        for row in rows:
+            if not isinstance(row, dict) or set(row) != {'line', 'source', 'qty'}:
+                raise ValidationError(self.env._('Invalid sales stock request.'))
+            line_id, batch_id = record_id(row['line']), record_id(row['source'])
+            qty = stock_piece_quantity(row['qty'])
+            if line_id not in expected or line_id in accepted or qty <= 0:
+                raise ValidationError(self.env._('Invalid sales stock request.'))
+            accepted[line_id] = dict(line=line_id, source=batch_id, qty=stock_piece_payload(qty))
+        if set(expected) != set(accepted):
+            raise ValidationError(self.env._('Invalid sales stock request.'))
+        rows = [accepted[key] for key in sorted(accepted)]
+        key = self._historical_stock_reference(selected, return_id)
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        payload = dict(return_id=return_id, rows=rows)
+        fingerprint = sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+        reference = dict(state='confirmed', store=store, return_id=return_id)
+        prior = journal.search(fields.Domain('replica_id', '=', replica.id)
+                               & fields.Domain('source_reference', '=', key), limit=1)
+        if prior:
+            if prior.payload_hash != fingerprint or prior.result != reference:
+                raise ValidationError(self.env._('Invalid sales stock request.'))
+            return prior.result
+        source_ids = {row['source'] for row in rows}
+        released = {source.id: source for source, in self.env['ab_inventory'].sudo()._read_group(
+            fields.Domain('store_id', '=', selected.id) & fields.Domain('source_id', 'in', list(source_ids))
+            & fields.Domain('status', '=', 'saved') & fields.Domain('qty', '>', 0), ['source_id'])}
+        today = fields.Date.context_today(self)
+        for row in rows:
+            line = expected[row['line']]
+            source = released.get(row['source'])
+            if not source or source.product_id.code != line.product_code or (source.exp_date and source.exp_date < today):
+                raise ValidationError(self.env._('Invalid sales stock request.'))
+            rate = (decimal_number(source.basis_box_factor, positive=True)
+                    / decimal_number(source.basis_physical_per_box, positive=True))
+            if abs(decimal_number(row['qty'], positive=True) * rate
+                   - decimal_number(line.qty, positive=True) * decimal_number(line.factor, positive=True)) > Decimal('0.000001'):
+                raise ValidationError(self.env._('Invalid sales stock request.'))
+        journal.create({
+            'replica_id': replica.id, 'source_reference': key,
+            'request_id': str(uuid5(NAMESPACE_URL, f'ab-historical-return/{replica.db_serial}/{key}')),
+            'payload_hash': fingerprint, 'snapshot': payload, 'result': reference,
+        })
+        return reference
+
+    @api.model
+    def sync_branch_inventory(self, serial, origin, db_serial, store, rows):
+        # Existing native deliveries keep their protocol. Historical stock
+        # must match the standalone authorization exactly before that protocol posts it.
+        if isinstance(rows, list) and len(rows) <= 100:
+            return_rows = [row for row in rows if isinstance(row, dict)
+                           and row.get('model_ref') == 'ab_sales_return_line']
+            if return_rows:
+                replica, stores = self._scope(serial, origin, write=True)
+                selected = stores.filtered(lambda candidate: candidate.code == store)
+                if len(selected) != 1:
+                    raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+                lines = self.env['ab_sales_return_line'].sudo().search(
+                    fields.Domain('db_serial', '=', replica.db_serial)
+                    & fields.Domain('header_id.replica_id', '=', replica.id)
+                    & fields.Domain('header_id.store_id', '=', selected.id)
+                    & fields.Domain('res_id', 'in', [record_id(row.get('line')) for row in return_rows]),
+                )
+                headers = {line.header_id.res_id: line.header_id for line in lines}
+                acknowledgments = {record.source_reference: record for record in self.sudo().search(
+                    fields.Domain('replica_id', '=', replica.id)
+                    & fields.Domain('source_reference', 'in', [self._historical_stock_reference(selected, key)
+                                                                for key in headers]),
+                )}
+                authorized = {}
+                for key, header in headers.items():
+                    proof = acknowledgments.get(self._historical_stock_reference(selected, key))
+                    if proof:
+                        authorized.update({value['line']: value for value in proof.snapshot['rows']})
+                    elif header.sale_id.receipt_id.snapshot.get('schema') == SCHEMA:
+                        raise ValidationError(self.env._('Invalid sales stock request.'))
+                for row in return_rows:
+                    approved = authorized.get(row['line'])
+                    if approved and approved != {key: row.get(key) for key in ('line', 'source', 'qty')}:
+                        raise ValidationError(self.env._('Invalid sales stock request.'))
+        return super().sync_branch_inventory(serial, origin, db_serial, store, rows)

@@ -1,0 +1,21 @@
+# Odoo translations for Historical Sales Return.
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5);\n"
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_sales.py:0
+msgid "Branch sales stock access is unavailable."
+msgstr "الوصول إلى مخزون مبيعات الفرع غير متاح."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_sales.py:0
+msgid "Invalid sales stock request."
+msgstr "طلب مخزون المبيعات غير صالح."

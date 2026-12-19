@@ -10,6 +10,7 @@ from pathlib import Path
 
 import migrate_inventory_central as stock
 from migrate_inventory_transfers import migrate_transfers
+from migrate_odoo_sales import date_range, migrate_sales
 
 
 def run_id(servers):
@@ -39,7 +40,13 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument('--migrate-stock', action='store_true')
     mode.add_argument('--migrate-transfer', action='store_true')
+    mode.add_argument('--migrate-odoo-sales', action='store_true')
+    parser.add_argument('--from', dest='date_from')
+    parser.add_argument('--to', dest='date_to')
+    parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
+    if not args.migrate_odoo_sales and (args.date_from is not None or args.date_to is not None or args.dry_run):
+        parser.error('--from, --to and --dry-run apply only to --migrate-odoo-sales.')
     if socket.gethostname().split('.')[0] != 'demo-erp':
         parser.error('Run this launcher only on the confirmed Central host (demo-erp).')
     servers = stock.load_servers(args.servers)
@@ -49,7 +56,6 @@ def main():
     root = stock.DATA_ROOT
     if not root.is_dir() or root.is_symlink() or root.stat().st_uid != os.geteuid() or root.stat().st_mode & 0o077:
         raise stock.MigrationError('The migration directory must be private and owned by the operator.')
-    config = stock.settings()
     lock_path = root / '.launcher.lock'
     lock_fd = os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     with os.fdopen(lock_fd, 'r+') as lock:
@@ -58,9 +64,13 @@ def main():
         except BlockingIOError:
             raise stock.MigrationError('An inventory migration is already running.') from None
         if args.migrate_stock:
-            run_stock(args.servers, servers, config)
+            run_stock(args.servers, servers, stock.settings())
+        elif args.migrate_transfer:
+            migrate_transfers(servers, stock.settings())
         else:
-            migrate_transfers(servers, config)
+            start, end = date_range(args.date_from, args.date_to)
+            print(f'Odoo paid bills: {start} to {end} inclusive.', flush=True)
+            migrate_sales(servers, start, end, apply=not args.dry_run)
 
 
 if __name__ == '__main__':
