@@ -1,0 +1,17 @@
+<odoo>
+    <record id="ab_sales_cashier.treasury_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_pos_accountant'))]"/>
+    </record>
+    <record id="ab_sales_cashier.treasury_wallet_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_pos_accountant'))]"/>
+    </record>
+    <record id="ab_sales_cashier.ab_sales_cashier_header_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_pos_accountant'))]"/>
+    </record>
+    <record id="ab_sales_cashier.ab_sales_cashier_line_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_pos_accountant'))]"/>
+    </record>
+    <record id="ab_sales_cashier.cashier_close_report_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_pos_accountant'))]"/>
+    </record>
+</odoo>
