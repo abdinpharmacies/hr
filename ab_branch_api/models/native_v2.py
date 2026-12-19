@@ -3,6 +3,7 @@ import json
 import logging
 import math
 from datetime import datetime, time, timedelta
+from decimal import Decimal
 from zoneinfo import ZoneInfo
 
 from odoo import api, fields, models, _
@@ -496,7 +497,9 @@ class BranchNativeApi(models.AbstractModel):
                 raise ValidationError(_('The original sale has no verified stock history.'))
             batches = [
                 {'branch_batch_source_id': source.id,
-                 'remaining_qty': issued[(line.id, source.id)] * source.sales_reference_per_piece / factor,
+                 'remaining_qty': float(
+                     issued[(line.id, source.id)] * Decimal(str(source.sales_reference_per_piece))
+                     / Decimal(str(factor))),
                  'expires_on': fields.Date.to_string(source.exp_date) if source.exp_date else False}
                 for source in batches_by_line.get(line.id, ())
             ]
