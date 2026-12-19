@@ -9,11 +9,8 @@ _INTERNAL = ContextVar('ab_crm_internal', default=False)
 
 class Scoped(models.AbstractModel):
     _name = 'ab_crm_scoped'
-    _description = 'CRM Branch Scope'
-    _check_company_auto = True
+    _description = 'Shared CRM Access'
 
-    branch_id = fields.Many2one('ab_crm_branch', required=True, ondelete='restrict', index=True, check_company=True)
-    company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company, index=True)
 
     def _staff_action(self):
         if self.env.user.has_group('ab_crm_core.group_service'):
@@ -24,12 +21,6 @@ class Scoped(models.AbstractModel):
 
     def _authorize(self, operation='write'):
         self.check_access(operation)
-        for record in self:
-            record.branch_id.check_access('read')
-            if record.company_id not in self.env.companies or record.branch_id.company_id != record.company_id:
-                raise AccessError(_('The selected company or branch is not allowed.'))
-            if not self._manager() and self.env.user not in record.branch_id.user_ids:
-                raise AccessError(_('The selected company or branch is not allowed.'))
 
     def _internal_write(self, values):
         token = _INTERNAL.set(True)
@@ -46,8 +37,6 @@ class Scoped(models.AbstractModel):
 
     def write(self, values):
         self._authorize()
-        if any(values.get(key, record[key].id) != record[key].id for record in self for key in ('branch_id', 'company_id')):
-            raise AccessError(_('Branch and company cannot be changed after creation.'))
         result = super().write(values)
         self._authorize()
         return result
@@ -59,13 +48,11 @@ class Scoped(models.AbstractModel):
 class Branch(models.Model):
     _name = 'ab_crm_branch'
     _description = 'CRM Branch'
-    _check_company_auto = True
 
     name = fields.Char(required=True)
     code = fields.Char(required=True, index=True)
     active = fields.Boolean(default=True)
-    company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
-    user_ids = fields.Many2many('res.users', string='Authorized Staff', check_company=True)
+    company_id = fields.Many2one('res.company', readonly=True)
     _code_unique = models.Constraint('UNIQUE(company_id, code)', 'Branch code must be unique per company.')
 
     def unlink(self):
@@ -77,6 +64,18 @@ class Channel(models.Model):
     _inherit = 'ab_crm_scoped'
     _description = 'CRM Channel'
 
+    country_id = fields.Many2one('res.country', string='Phone Country', required=True,
+                                default=lambda self: self._default_phone_country_id())
+
+    @api.model
+    def _default_phone_country_id(self):
+        value = self.env['ir.config_parameter'].sudo().get_param('ab_crm_core.default_phone_country_id')
+        return int(value) if value and value.isdecimal() else False
+
+    @api.model
+    def _default_phone_country(self):
+        return self.env['res.country'].browse(self._default_phone_country_id()).code
+
     name = fields.Char(required=True)
     code = fields.Char(required=True, index=True)
     provider = fields.Selection([('phone', 'Phone'), ('whatsapp', 'WhatsApp'), ('telegram', 'Telegram'), ('website', 'Website')], required=True)
@@ -84,21 +83,27 @@ class Channel(models.Model):
     _code_unique = models.Constraint('UNIQUE(code)', 'Channel code must be unique.')
 
 
-class Customer(models.Model):
-    _name = 'ab_crm_customer'
+class Contact(models.Model):
+    _name = 'ab_crm_contacts'
     _inherit = 'ab_crm_scoped'
-    _description = 'CRM Customer'
+    _description = 'CRM Contact'
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
     phone = fields.Char(index=True)
     address = fields.Text()
-    identity_ids = fields.One2many('ab_crm_identity', 'customer_id')
+    identity_ids = fields.One2many('ab_crm_identity', 'customer_id', string='Channel Identities')
+
+    def _auto_init(self):
+        self.env.cr.execute("SELECT to_regclass('ab_crm_customer')")
+        if self.env.cr.fetchone()[0]:
+            raise UserError(_('Run the CRM contact migration before upgrading this database.'))
+        return super()._auto_init()
 
     def action_phone_candidates(self):
         self.ensure_one()
         self._authorize('read')
-        return {'type': 'ir.actions.act_window', 'name': _('Customer Candidates'), 'res_model': self._name,
+        return {'type': 'ir.actions.act_window', 'name': _('Contact Candidates'), 'res_model': self._name,
                 'view_mode': 'list,form', 'domain': [('phone', '=', self.phone), ('id', '!=', self.id)]}
 
 
@@ -108,19 +113,17 @@ class Identity(models.Model):
     _description = 'CRM Identity Link'
     _rec_name = 'external_key'
 
-    customer_id = fields.Many2one('ab_crm_customer', required=True, ondelete='restrict', check_company=True)
-    channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict', check_company=True)
+    customer_id = fields.Many2one('ab_crm_contacts', string='Contact', required=True, ondelete='restrict')
+    channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict')
     external_key = fields.Char(required=True, index=True)
     active = fields.Boolean(default=True)
     _identity_unique = models.Constraint('UNIQUE(channel_id, external_key)', 'This identity is already linked.')
 
-    @api.constrains('customer_id', 'channel_id', 'branch_id')
+    @api.constrains('customer_id', 'channel_id')
     def _check_scope(self):
         for record in self:
             for target in (record.customer_id, record.channel_id):
                 target.check_access('read')
-                if target.branch_id != record.branch_id:
-                    raise ValidationError(_('Related records must belong to the same branch.'))
 
 
 class Conversation(models.Model):
@@ -131,22 +134,20 @@ class Conversation(models.Model):
 
     name = fields.Char(required=True)
     active = fields.Boolean(default=True)
-    channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict', check_company=True)
-    customer_id = fields.Many2one('ab_crm_customer', ondelete='restrict', check_company=True)
+    channel_id = fields.Many2one('ab_crm_channel', required=True, ondelete='restrict')
+    customer_id = fields.Many2one('ab_crm_contacts', string='Contact', ondelete='restrict')
     external_key = fields.Char(index=True)
     assigned_id = fields.Many2one('res.users', string='Assigned Staff', readonly=True, copy=False)
     state = fields.Selection([('new', 'New'), ('progress', 'In Progress'), ('waiting', 'Waiting'), ('closed', 'Closed')], default='new', required=True)
     message_ids = fields.One2many('ab_crm_message', 'conversation_id')
     _thread_unique = models.Constraint('UNIQUE(channel_id, external_key)', 'This conversation already exists.')
 
-    @api.constrains('channel_id', 'customer_id', 'branch_id')
+    @api.constrains('channel_id', 'customer_id')
     def _check_scope(self):
         for record in self:
             for target in (record.channel_id, record.customer_id):
                 if target:
                     target.check_access('read')
-                    if target.branch_id != record.branch_id:
-                        raise ValidationError(_('Related records must belong to the same branch.'))
 
     @api.model_create_multi
     def create(self, values_list):
@@ -178,7 +179,7 @@ class Message(models.Model):
     _order = 'id'
     _rec_name = 'body'
 
-    conversation_id = fields.Many2one('ab_crm_conversation', required=True, ondelete='restrict', check_company=True)
+    conversation_id = fields.Many2one('ab_crm_conversation', required=True, ondelete='restrict')
     body = fields.Text(required=True)
     direction = fields.Selection([('note', 'Staff Note'), ('in', 'Incoming'), ('out', 'Outgoing')], default='note', required=True)
     delivery_state = fields.Selection([('draft', 'Draft'), ('approved', 'Approved'), ('unknown', 'Unknown'), ('sent', 'Sent'), ('failed', 'Failed')], default='draft', readonly=True, required=True)
@@ -190,12 +191,10 @@ class Message(models.Model):
     _event_unique = models.Constraint('UNIQUE(provider_event)', 'This message was already received.')
     _token_unique = models.Constraint('UNIQUE(token)', 'Message token must be unique.')
 
-    @api.constrains('conversation_id', 'branch_id')
+    @api.constrains('conversation_id')
     def _check_scope(self):
         for record in self:
             record.conversation_id.check_access('read')
-            if record.conversation_id.branch_id != record.branch_id:
-                raise ValidationError(_('Related records must belong to the same branch.'))
 
     @api.model_create_multi
     def create(self, values_list):
@@ -223,3 +222,12 @@ class Message(models.Model):
             raise UserError(_('Only a draft reply with a destination can be approved.'))
         self._internal_write({'delivery_state': 'approved', 'approved_by': self.env.uid, 'approved_at': fields.Datetime.now()})
         return True
+
+
+class Settings(models.TransientModel):
+    _inherit = 'res.config.settings'
+
+    crm_default_phone_country_id = fields.Many2one(
+        'res.country', string='CRM Default Phone Country',
+        config_parameter='ab_crm_core.default_phone_country_id',
+    )
