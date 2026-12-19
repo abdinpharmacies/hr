@@ -17,6 +17,11 @@ REVIEW_SCHEMA = 'branch-historical-sale-review-1'
 MONEY = Decimal('0.0001')
 
 
+def needs_historical_review(sale):
+    return (sale.receipt_id.snapshot.get('schema') == REVIEW_SCHEMA
+            or (sale.json_message or {}).get('state') == 'needs_review')
+
+
 def record_id(value):
     if type(value) is not int or not 0 < value < 2**31:
         raise ValueError('Invalid Branch record ID')
@@ -240,7 +245,7 @@ class HistoricalSalesImport(models.Model):
             raise AccessError(self.env._('Branch sales stock access is unavailable.'))
         self._check_exclusive_stock_replica(selected, replica)
         sale = self._record_sync_document(replica, selected, 'sale', record_id(sale_id))
-        if not sale or sale.status != 'saved' or sale.json_message:
+        if not sale or sale.status != 'saved' or needs_historical_review(sale):
             return {'state': 'missing'}
         if not self._historical_cashier_ready(selected):
             return {'state': 'cashier_unavailable'}
@@ -266,7 +271,7 @@ class HistoricalSalesImport(models.Model):
         if not self._historical_cashier_ready(selected):
             raise AccessError(self.env._('Branch sales stock access is unavailable.'))
         header = self._record_sync_document(replica, selected, 'return', return_id)
-        if (not header or header.sale_id.status != 'saved' or header.sale_id.json_message
+        if (not header or header.sale_id.status != 'saved' or needs_historical_review(header.sale_id)
                 or header.receipt_id.snapshot.get('schema') != 'branch-record-1'
                 or not isinstance(rows, list) or not 0 < len(rows) <= 250):
             raise ValidationError(self.env._('Invalid sales stock request.'))
@@ -317,7 +322,7 @@ class HistoricalSalesImport(models.Model):
         return reference
 
     @api.model
-    def sync_branch_inventory(self, serial, origin, db_serial, store, rows):
+    def sync_branch_inventory(self, serial, origin, db_serial, store, rows, json_metadata=None):
         # Existing native deliveries keep their protocol. Historical stock
         # must match the standalone authorization exactly before that protocol posts it.
         if isinstance(rows, list) and len(rows) <= 100:
@@ -351,4 +356,4 @@ class HistoricalSalesImport(models.Model):
                     approved = authorized.get(row['line'])
                     if approved and approved != {key: row.get(key) for key in ('line', 'source', 'qty')}:
                         raise ValidationError(self.env._('Invalid sales stock request.'))
-        return super().sync_branch_inventory(serial, origin, db_serial, store, rows)
+        return super().sync_branch_inventory(serial, origin, db_serial, store, rows, json_metadata=json_metadata)

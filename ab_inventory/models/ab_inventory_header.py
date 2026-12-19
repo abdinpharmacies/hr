@@ -14,6 +14,8 @@ class AbInventoryHeader(models.Model):
     header_ref = fields.Char(index=True, readonly=True)
     store_id = fields.Many2one('ab_store', readonly=True, index=True)
     to_store_id = fields.Many2one('ab_store', readonly=True, ondelete='restrict', index=True)
+    json_metadata = fields.Json(string='JSON Metadata', readonly=True, copy=False, groups='base.group_system')
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
 
     pending_main_count = fields.Integer(compute='_compute_pending')
     pending_store_count = fields.Integer(compute='_compute_pending')

@@ -2,13 +2,15 @@ from collections import defaultdict
 from decimal import Decimal
 from hashlib import sha256
 import json
+from types import SimpleNamespace
 from uuid import UUID
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
 from odoo.addons.ab_sales.models.received_documents import _RECEIVING
-from odoo.addons.ab_sales.models.sales_metadata import sales_metadata
+from odoo.addons.ab_sales.models.receiver import _invalid
+from odoo.addons.ab_sales.models.sales_metadata import sales_metadata, sync_header_values, with_sync_metadata
 
 from .journal import amount
 
@@ -43,6 +45,39 @@ def _lock_cashier_journal(store):
     # read, a competing writer must retry instead of reconciling a stale snapshot.
     store.lock_for_update()
     store.sales_stock_revision += 1
+
+
+class CashierSync(models.Model):
+    _inherit = 'ab_sales_sync_request'
+
+    @api.model
+    def _branch_sync_handlers(self):
+        return {**super()._branch_sync_handlers(), 'cashier.journal': self._sync_cashier_journal}
+
+    @api.model
+    def _branch_sync_optional_fields(self, model_name):
+        allowed = super()._branch_sync_optional_fields(model_name)
+        return allowed | {'notes'} if model_name == 'ab_sales_cashier_header' else allowed
+
+    @api.model
+    def _cashier_sync_binding(self, serial, origin, store):
+        replica, stores = self._scope(serial, origin)
+        selected = stores.filtered(lambda candidate: candidate.code == store)
+        if len(selected) != 1 or not self.env.user.has_group('ab_sales_cashier.group_handover_transport'):
+            raise AccessError('forbidden')
+        return SimpleNamespace(replica_id=replica, origin=replica._sales_journal_origin(), user_id=self.env.user), selected
+
+    @api.model
+    def _sync_cashier_journal(self, serial, origin, store, payload, optional):
+        if payload.get('origin', origin) != origin or payload.get('store', store) != store:
+            raise _invalid()
+        binding, selected = self._cashier_sync_binding(serial, origin, store)
+        body = with_sync_metadata(dict(payload, origin=origin, store=store), optional)
+        try:
+            with self.env.cr.savepoint():
+                return self.env['ab_sales_cashier_header'].sudo()._receive_journal_entry(binding, selected, body)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            raise _invalid() from None
 
 
 class CashierAccount(models.Model):
@@ -144,14 +179,23 @@ class CashierEntry(models.Model):
             sale, refund = (doc.sale_id.id, doc.id) if kind == 'refund' else (doc.id, False)
         elif body['settlement']:
             raise ValueError
-        mirror = dict(mirror_replica_id=binding.replica_id.id, mirror_fingerprint=digest,
+        optional = sales_metadata(body, _JOURNAL_FIELDS) or {}
+        notes = body.get('notes') or False
+        if notes and not isinstance(notes, str):
+            optional = dict(optional, notes=notes)
+            notes = False
+        model = self.with_user(binding.user_id)
+        allowed = self.env['ab_sales_sync_request']._branch_sync_optional_fields(self._name)
+        metadata = sync_header_values(model, store, optional, allowed=allowed)
+        mirror = dict(metadata, mirror_replica_id=binding.replica_id.id, mirror_fingerprint=digest,
                       mirror_operator=body['operator'] or False, res_id=source_id,
-                      db_serial=binding.replica_id.db_serial, json_metadata=sales_metadata(body, _JOURNAL_FIELDS))
+                      db_serial=binding.replica_id.db_serial)
+        mirror['notes'] = notes or mirror.get('notes', False)
         current = self.create(dict(
             mirror, reference=ref, origin_uuid=binding.origin, store_id=store.id, entry_serial=serial,
             shift_serial=shift, entry_type=kind, employee_id=employee.id, posted_by=binding.user_id.id,
             payment_date=date, sale_id=sale, return_id=refund, previous_handover_ref=previous,
-            cutoff_entry_serial=cutoff, notes=body['notes'] or False, posted_at=posted,
+            cutoff_entry_serial=cutoff, posted_at=posted,
             close_report={'staged_lines': [dict(row, amount=str(row['amount'])) for row in lines]} if staged else False,
             line_ids=[] if staged else [fields.Command.create(row) for row in lines],
         ))

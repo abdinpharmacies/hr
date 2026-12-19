@@ -13,9 +13,11 @@ from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_quantity
 
 from .received_documents import _RECEIVING
 from .receiver import _invalid, _number
+from .sales_metadata import merge_sync_evidence, sync_header_values, sync_metadata_input, with_sync_metadata
 
 
 _PROTOCOL = 'branch-record-1'
+_SYNC_PROTOCOL = 'branch-sync-2'
 _DOCUMENTS = {'sale': 'ab_sales_header', 'return': 'ab_sales_return_header'}
 _LINES = {'sale': 'ab_sales_line', 'return': 'ab_sales_return_line'}
 
@@ -53,10 +55,68 @@ class RecordSync(models.Model):
 
     @api.model
     def sync_branch_document(self, serial, origin, document):
-        if (not isinstance(document, dict) or set(document) != {
-                'schema', 'db_serial', 'kind', 'res_id', 'store', 'posted_at', 'amount', 'original', 'is_delivery', 'lines',
-        } or document['schema'] != _PROTOCOL or not isinstance(document['kind'], str)
-                or document['kind'] not in _DOCUMENTS):
+        if not isinstance(document, dict):
+            raise _invalid()
+        if document.get('schema') != _SYNC_PROTOCOL:
+            return self._sync_branch_sales_record(serial, origin, document)
+        required = {'schema', 'operation', 'store', 'payload'}
+        if (set(document) not in (required, required | {'optional'})
+                or not isinstance(document['operation'], str) or not isinstance(document['store'], str)
+                or not isinstance(document['payload'], dict)):
+            raise _invalid()
+        handler = self._branch_sync_handlers().get(document['operation'])
+        if not handler:
+            raise _invalid()
+        optional = sync_metadata_input(document.get('optional', {}))
+        # Workflow-specific authorization and operation identity stay with the handler.
+        return handler(serial, origin, document['store'], document['payload'], optional)
+
+    @api.model
+    def _branch_sync_handlers(self):
+        return {
+            'sale.submit': self._sync_sale_document,
+            'return.submit': self._sync_return_document,
+            'inventory.post': self._sync_inventory_movements,
+        }
+
+    @api.model
+    def _branch_sync_optional_fields(self, model_name):
+        """Add only fields that the owning workflow can safely leave unset."""
+        return frozenset()
+
+    @api.model
+    def _sync_sale_document(self, serial, origin, store, payload, optional):
+        return self._sync_document_kind(serial, origin, store, payload, optional, 'sale')
+
+    @api.model
+    def _sync_return_document(self, serial, origin, store, payload, optional):
+        return self._sync_document_kind(serial, origin, store, payload, optional, 'return')
+
+    @api.model
+    def _sync_document_kind(self, serial, origin, store, payload, optional, kind):
+        if (payload.get('store', store) != store or payload.get('kind', kind) != kind
+                or payload.get('schema', _PROTOCOL) != _PROTOCOL):
+            raise _invalid()
+        document = dict(payload, store=store, kind=kind, schema=_PROTOCOL)
+        return self._sync_branch_sales_record(serial, origin, with_sync_metadata(document, optional))
+
+    @api.model
+    def _sync_inventory_movements(self, serial, origin, store, payload, optional):
+        if set(payload) != {'db_serial', 'rows'}:
+            raise _invalid()
+        return self.sync_branch_inventory(serial, origin, payload['db_serial'], store, payload['rows'],
+                                          json_metadata=optional)
+
+    @api.model
+    def _sync_branch_sales_record(self, serial, origin, document):
+        required = {
+            'schema', 'db_serial', 'kind', 'res_id', 'store', 'posted_at', 'amount', 'original', 'is_delivery', 'lines',
+        }
+        if (set(document) not in (required, required | {'json_metadata'}) or document['schema'] != _PROTOCOL
+                or not isinstance(document['kind'], str) or document['kind'] not in _DOCUMENTS):
+            raise _invalid()
+        optional = sync_metadata_input(document.get('json_metadata', {}))
+        if 'is_delivery' in optional:
             raise _invalid()
         number = _id(document['res_id'])
         if _id(document['db_serial']) != serial or type(document['is_delivery']) is not bool:
@@ -128,21 +188,25 @@ class RecordSync(models.Model):
             'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint, 'snapshot': document,
             'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
         })
-        vals = dict(receipt_id=request.id, replica_id=replica.id, store_id=store.id,
+        model_name = _DOCUMENTS[kind]
+        metadata = sync_header_values(self.env[model_name], store, optional,
+                                      allowed=self._branch_sync_optional_fields(model_name))
+        vals = dict(metadata, receipt_id=request.id, replica_id=replica.id, store_id=store.id,
                     amount=amount, occurred_at=posted, line_ids=commands)
         if kind == 'return':
             vals.update(source_document=number, sale_id=original.id)
         else:
-            vals.update(res_id=number, json_metadata={'is_delivery': document['is_delivery']})
-        self.env[_DOCUMENTS[kind]].sudo().with_context(_sales_receiver=_RECEIVING).create(vals)
+            vals.update(res_id=number, json_metadata={**optional, 'is_delivery': document['is_delivery']})
+        self.env[model_name].sudo().with_context(_sales_receiver=_RECEIVING).create(vals)
         request.write({'result': result})
         return result
 
     @api.model
-    def sync_branch_inventory(self, serial, origin, db_serial, store, rows):
+    def sync_branch_inventory(self, serial, origin, db_serial, store, rows, json_metadata=None):
         if _id(db_serial) != serial or not isinstance(rows, list) or not 0 < len(rows) <= 100:
             raise _invalid()
         replica, selected = self._record_sync_scope(serial, origin, store)
+        optional = sync_metadata_input(json_metadata if json_metadata is not None else {})
         incoming = {}
         wanted = defaultdict(set)
         for row in rows:
@@ -202,6 +266,7 @@ class RecordSync(models.Model):
         ], ['header_id', 'source_id'], ['qty:sum']):
             quantities[header] += abs(Decimal(str(qty))) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
         vals = []
+        touched = header_model.browse()
         for row in incoming.values():
             model = row['model_ref']
             line = lines[(model, row['line'])]
@@ -219,10 +284,15 @@ class RecordSync(models.Model):
             if existing and existing.header_id != header.id:
                 raise _invalid()
             if not existing:
+                touched |= header
                 quantities[header.id] += abs(row['qty']) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
                 if quantities[header.id] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
                     raise _invalid()
             vals.append(dict(res_id=row['res_id'], model_ref=model, source_id=source.id,
                              store_id=selected.id, qty=row['qty'], header_id=header.id, header_ref=header.header_ref))
         inventory._mirror_branch_movements(serial, vals)
+        if optional:
+            evidence = sync_header_values(self.env['ab_inventory_header'], selected, optional)
+            for header in touched:
+                merge_sync_evidence(header, evidence)
         return dict(state='received', db_serial=serial, res_ids=sorted(incoming))

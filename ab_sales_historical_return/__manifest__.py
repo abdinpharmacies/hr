@@ -1,6 +1,6 @@
 {
     'name': 'Historical Sales Return',
-    'version': '19.0.1.1.1',
+    'version': '19.0.1.1.2',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',

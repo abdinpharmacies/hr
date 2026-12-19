@@ -5962,6 +5962,7 @@ msgstr "معرّف سجل الفرع"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__json_metadata
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__json_metadata
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_metadata__json_metadata
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__json_metadata
 msgid "JSON Metadata"
 msgstr "بيانات JSON الإضافية"
 
@@ -6112,5 +6113,6 @@ msgstr "بيانات تسجيل العميل غير صالحة."
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__json_message
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"

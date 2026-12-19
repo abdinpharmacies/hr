@@ -1,9 +1,13 @@
+from functools import partial
 from hashlib import sha256
 import json
 from math import isfinite
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from odoo import SUPERUSER_ID, api, fields, models, _
+from odoo.addons.ab_sales.models.sales_metadata import (
+    merge_sync_evidence, sync_header_values, sync_metadata_input, with_sync_metadata,
+)
 from odoo.exceptions import AccessError, ValidationError
 
 from .inventory import TRANSFER_ENGINE
@@ -163,6 +167,26 @@ class TransferEvent(models.Model):
 
 class SalesReceiver(models.Model):
     _inherit = 'ab_sales_sync_request'
+
+    @api.model
+    def _branch_sync_handlers(self):
+        return {
+            **super()._branch_sync_handlers(),
+            **{f'transfer.{action}': partial(self._sync_transfer_event, action)
+               for action in ('dispatch', 'receive', 'reject', 'cancel')},
+        }
+
+    @api.model
+    def _branch_sync_optional_fields(self, model_name):
+        allowed = super()._branch_sync_optional_fields(model_name)
+        return allowed | {'description', 'delivery_name'} if model_name == 'ab_transfer_header' else allowed
+
+    @api.model
+    def _sync_transfer_event(self, action, serial, origin, store, payload, optional):
+        if payload.get('action', action) != action:
+            raise _invalid()
+        event = with_sync_metadata(dict(payload, action=action), optional)
+        return self.post_transfer_event(serial, origin, store, event)
 
     @api.model
     def _balances(self, stores, products=None):
@@ -385,6 +409,9 @@ class SalesReceiver(models.Model):
         token, key = _uuid(event.get('token')), _uuid(event.get('key'))
         action = event['action']
         allowed = {'action', 'key', 'token'}
+        optional = sync_metadata_input(event.get('json_metadata', {}))
+        if 'json_metadata' in event:
+            allowed.add('json_metadata')
         if action == 'discrepancy':
             allowed.add('discrepancy')
         if action == 'reject':
@@ -449,6 +476,9 @@ class SalesReceiver(models.Model):
                 result = self._transfer_discrepancy(header, event['discrepancy'])
             else:
                 result = self._transfer_receive(header)
+            if optional:
+                values = sync_header_values(self.env['ab_transfer_header'], selected, optional)
+                merge_sync_evidence(header, values)
         result = dict(result, key=key, token=token, store=store)
         journal.create(dict(replica_id=replica.id, token=token, payload_hash=digest, result=result, event=event))
         return result
@@ -524,13 +554,19 @@ class SalesReceiver(models.Model):
                 expiry_date=row.get('expiry') or False, qty_sent=qty,
                 unit_price=price, unit_cost=cost, line_price=extended_price, line_cost=extended_cost,
             )))
+        optional = dict(event.get('json_metadata', {}))
+        for name in ('description', 'delivery_name'):
+            if event.get(name):
+                optional[name] = event[name]
+        metadata = sync_header_values(self.env['ab_transfer_header'], sender, optional,
+                                      allowed=self._branch_sync_optional_fields('ab_transfer_header'),
+                                      max_lengths={'description': 4000, 'delivery_name': 256})
         doc = headers.create(dict(
+            metadata,
             name=_text(event.get('name')), transfer_uuid=key, db_serial=serial, res_id=source_id,
             from_store_id=sender.id, to_store_id=destination.id, company_id=sender.sudo().sales_company_id.id,
             currency_id=currency.id, status='pending', transmitted_by=event['transport'],
             stock_move_reason=event.get('stock_move_reason') or False,
-            description=_text(event['description'], 4000) if event.get('description') else False,
-            delivery_name=_text(event['delivery_name'], 256) if event.get('delivery_name') else False,
             dispatched_at=fields.Datetime.now(), product_count=len(products),
             total_price=totals[0], total_cost=totals[1], line_ids=commands,
         ))

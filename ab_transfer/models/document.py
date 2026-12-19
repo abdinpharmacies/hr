@@ -13,6 +13,8 @@ class TransferHeader(models.Model):
     company_id = fields.Many2one('res.company', required=True, ondelete='restrict', index=True)
     currency_id = fields.Many2one('res.currency', required=True, ondelete='restrict')
     description = fields.Text()
+    json_metadata = fields.Json(string='JSON Metadata', readonly=True, copy=False, groups='base.group_system')
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     stock_move_reason = fields.Char(string='Stock Move Reason', readonly=True, copy=False)
     status = fields.Selection([
         ('draft', 'Draft'), ('pending', 'In Transit'), ('saved', 'Received'),

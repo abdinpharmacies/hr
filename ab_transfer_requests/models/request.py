@@ -3,6 +3,7 @@ from collections import defaultdict
 from psycopg2.errors import SerializationFailure, UniqueViolation
 
 from odoo import api, fields, models, _
+from odoo.addons.ab_sales.models.sales_metadata import sync_header_values, sync_metadata_input, with_sync_metadata
 from odoo.addons.ab_transfer.models.workflow import _invalid, _int, _uuid
 from odoo.exceptions import AccessError, ValidationError
 
@@ -17,6 +18,8 @@ class TransferRequestHeader(models.Model):
     requester_store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict', index=True)
     supplier_store_id = fields.Many2one('ab_store', required=True, readonly=True, ondelete='restrict', index=True)
     requested_by = fields.Char(required=True, readonly=True)
+    json_metadata = fields.Json(string='JSON Metadata', readonly=True, copy=False, groups='base.group_system')
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     line_ids = fields.One2many('ab_transfer_request_line', 'request_id', readonly=True)
     shipment_id = fields.Many2one('ab_transfer_header', readonly=True, ondelete='restrict', copy=False, index=True)
 
@@ -49,6 +52,19 @@ class TransferRequestReceiver(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
+    def _branch_sync_handlers(self):
+        return {**super()._branch_sync_handlers(), 'transfer_request.submit': self._sync_transfer_request}
+
+    @api.model
+    def _sync_transfer_request(self, serial, origin, store, payload, optional):
+        if (set(payload) != {'employee', 'requests'} or not isinstance(payload['requests'], list)
+                or not 0 < len(payload['requests']) <= 100
+                or any(not isinstance(row, dict) for row in payload['requests'])):
+            raise _invalid()
+        requests = [with_sync_metadata(row, optional) for row in payload['requests']]
+        return self.submit_transfer_requests(serial, origin, store, payload['employee'], requests)
+
+    @api.model
     def _request_suppliers(self, requester):
         replicas = self.env['ab_replica_db'].sudo().search([
             ('active', '=', True), ('receive_branch_sales', '=', True), ('transfer_enabled', '=', True),
@@ -75,10 +91,11 @@ class TransferRequestReceiver(models.Model):
                 or not isinstance(requests, list) or not 0 < len(requests) <= 100):
             raise _invalid()
 
-        submitted = {}
+        submitted, metadata = {}, {}
         supplier_codes = set()
         for row in requests:
-            if not isinstance(row, dict) or set(row) != {'key', 'supplier', 'lines'}:
+            required = {'key', 'supplier', 'lines'}
+            if not isinstance(row, dict) or set(row) not in (required, required | {'json_metadata'}):
                 raise _invalid()
             key, supplier, lines = _uuid(row['key']), row['supplier'], row['lines']
             if (key in submitted or not isinstance(supplier, str) or not supplier or len(supplier) > 128
@@ -93,6 +110,8 @@ class TransferRequestReceiver(models.Model):
                     raise _invalid()
                 pieces[code] = _int(line['pieces'])
             submitted[key] = (supplier, pieces)
+            if 'json_metadata' in row:
+                metadata[key] = sync_metadata_input(row['json_metadata'])
             supplier_codes.add(supplier)
 
         headers = self.env['ab_transfer_request_header'].sudo()
@@ -103,7 +122,9 @@ class TransferRequestReceiver(models.Model):
             for request in existing:
                 supplier, pieces = submitted[request.request_uuid]
                 if (request.requester_store_id.id != requester.id or request.supplier_store_id.code != supplier
-                        or {line.product_id.code: line.pieces for line in request.line_ids} != pieces):
+                        or {line.product_id.code: line.pieces for line in request.line_ids} != pieces
+                        or (request.request_uuid in metadata
+                            and (request.json_metadata or {}) != metadata[request.request_uuid])):
                     raise _invalid()
             return {'keys': list(submitted)}
 
@@ -115,7 +136,10 @@ class TransferRequestReceiver(models.Model):
         by_code = {product.code: product.id for product in products}
         if by_code.keys() != codes or len(products) != len(codes):
             raise ValidationError(_('A requested product is unavailable.'))
-        vals = [dict(request_uuid=key, requester_store_id=requester.id, supplier_store_id=suppliers[supplier].id,
+        model = self.env['ab_transfer_request_header']
+        allowed = self._branch_sync_optional_fields(model._name)
+        vals = [dict(sync_header_values(model, requester, metadata.get(key, {}), allowed=allowed),
+                     request_uuid=key, requester_store_id=requester.id, supplier_store_id=suppliers[supplier].id,
                      requested_by=employee.strip(), line_ids=[
                          fields.Command.create(dict(product_id=by_code[code], pieces=qty))
                          for code, qty in pieces.items()])

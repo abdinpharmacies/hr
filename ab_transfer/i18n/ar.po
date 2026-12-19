@@ -756,3 +756,13 @@ msgstr "دورة رواكد صغرى"
 #: code:addons/ab_transfer/static/src/stock_move_reason.js:0
 msgid "Near-expiry stock cycle"
 msgstr "دورة قريب منتهي الصلاحية"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__json_metadata
+msgid "JSON Metadata"
+msgstr "بيانات JSON الوصفية"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__json_message
+msgid "Import Warnings"
+msgstr "تحذيرات الاستيراد"
