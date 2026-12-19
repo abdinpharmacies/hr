@@ -21,6 +21,7 @@ sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin -c 
 sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin -c /opt/odoo19/odoo19.conf -d abdin_replica19 -i ab_sales_queue --stop-after-init;
 sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin -c /opt/odoo19/odoo19.conf -d abdin_replica19 -i ab_transfer --stop-after-init;
 sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin -c /opt/odoo19/odoo19.conf -d abdin_replica19 -i ab_transfer_requests --stop-after-init;
+sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin -c /opt/odoo19/odoo19.conf -d abdin_replica19 -i ab_sales_historical_return --stop-after-init;
 
 sudo -u odoo19 -- /opt/odoo19/venv19/bin/python3 /opt/odoo19/server/odoo-bin shell  -c /opt/odoo19/odoo19.conf -d abdin_replica19 <<'PY'
 for e in env['ab_hr_employee'].search([]):
