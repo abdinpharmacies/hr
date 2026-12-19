@@ -2,9 +2,11 @@
 
 Development guide for Odoo 19 custom addons in this repository. Addon paths are relative to the repository root.
 
-## Worktree confirmation and restricted changes
+## Plan locations, modules, and restricted changes
 
-- Before executing any task or plan, verify and report the absolute worktree/directory path and current Git branch. Wait for the user to confirm the location before starting work. Read-only checks needed to identify the location are permitted.
+- In every plan, verify the target host, absolute worktree path, and current Git branch. List the modules and standalone repository files that will change at each location. Use `local` for the current machine.
+- Make the locations prominent: `***Modules to update (host:/absolute/path:branch): module_a, module_b.***` and `***Repository files to update (host:/absolute/path:branch): AGENTS.md.***` Say when no modules will change.
+- The location notice is informational; no separate worktree confirmation is required. If the user says to use a different host, resolve the path and branch there and update the affected location in the plan. Report any scope changes before making them. The restricted-change approvals below still apply.
 - Before making any of the following changes, explain the specific proposed changes, ask for approval, and wait until the user explicitly says `carrot` to authorize them:
   1. Changing database table structures, including adding tables or fields and changing field types.
   2. Adding or removing module dependencies.
