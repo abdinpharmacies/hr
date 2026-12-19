@@ -31,12 +31,10 @@ class Gateway(models.AbstractModel):
             return {'received': True, 'id': existing.id}
         conversation = self.env['ab_crm_conversation'].search(fields.Domain('channel_id', '=', channel.id) & fields.Domain('external_key', '=', external_key), limit=1)
         if not conversation:
-            conversation = self.env['ab_crm_conversation'].create({'name': external_key, 'external_key': external_key,
-                'channel_id': channel.id, 'branch_id': channel.branch_id.id, 'company_id': channel.company_id.id})
+            conversation = self.env['ab_crm_conversation'].create({'name': external_key, 'external_key': external_key, 'channel_id': channel.id})
         token = _INTERNAL.set(True)
         try:
-            message = self.env['ab_crm_message'].create({'conversation_id': conversation.id, 'body': body, 'direction': 'in',
-                'delivery_state': 'sent', 'provider_event': key, 'branch_id': channel.branch_id.id, 'company_id': channel.company_id.id})
+            message = self.env['ab_crm_message'].create({'conversation_id': conversation.id, 'body': body, 'direction': 'in', 'delivery_state': 'sent', 'provider_event': key})
         finally:
             _INTERNAL.reset(token)
         return {'received': True, 'id': message.id}
