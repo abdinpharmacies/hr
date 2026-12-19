@@ -2,19 +2,49 @@
     <record id="review_transfer_header" model="ir.rule">
         <field name="name">Review Treasury Transfers</field>
         <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_header"/>
-        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.link(ref('group_pos_accountant'))]"/>
+        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.unlink(ref('group_pos_accountant'))]"/>
         <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') else [('entry_type', '=', 'treasury_to_central'), ('store_id', 'not in', user.store_ids.ids)]</field>
     </record>
     <record id="review_transfer_account" model="ir.rule">
         <field name="name">Review Treasury Transfer Accounts</field>
         <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_account"/>
-        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.link(ref('group_pos_accountant'))]"/>
+        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.unlink(ref('group_pos_accountant'))]"/>
         <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') or user.has_group('ab_sales_cashier.group_wallet_config') or user.has_group('ab_sales_cashier.group_handover_transport') else [('account_type', 'in', ('treasury', 'central')), '|', ('store_ids', '=', False), ('store_ids', 'any', [('id', 'not in', user.store_ids.ids), ('sales_company_id', 'in', company_ids)])]</field>
     </record>
     <record id="review_transfer_line" model="ir.rule">
         <field name="name">Review Treasury Transfer Lines</field>
         <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_line"/>
-        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.link(ref('group_pos_accountant'))]"/>
+        <field name="groups" eval="[Command.link(ref('group_accounting_head_cashier')), Command.unlink(ref('group_pos_accountant'))]"/>
         <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') else [('header_id.entry_type', '=', 'treasury_to_central'), ('store_id', 'not in', user.store_ids.ids)]</field>
+    </record>
+    <record id="pos_accountant_cashier_header" model="ir.rule">
+        <field name="name">POS Accountant: Cashier Journal Entries</field>
+        <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_header"/>
+        <field name="groups" eval="[Command.link(ref('group_pos_accountant'))]"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') else [('store_id', 'not in', user.store_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="pos_accountant_cashier_line" model="ir.rule">
+        <field name="name">POS Accountant: Cashier Journal Lines</field>
+        <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_line"/>
+        <field name="groups" eval="[Command.link(ref('group_pos_accountant'))]"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') else [('store_id', 'not in', user.store_ids.ids)]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="pos_accountant_cashier_account" model="ir.rule">
+        <field name="name">POS Accountant: Cashier Accounts</field>
+        <field name="model_id" ref="ab_sales_cashier.model_ab_sales_cashier_account"/>
+        <field name="groups" eval="[Command.link(ref('group_pos_accountant'))]"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') or user.has_group('ab_sales_cashier.group_treasury_finance') or user.has_group('ab_sales_cashier.group_wallet_config') or user.has_group('ab_sales_cashier.group_handover_transport') else ['|', ('store_ids', '=', False), ('store_ids', 'any', [('id', 'not in', user.store_ids.ids), ('sales_company_id', 'in', company_ids)])]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
     </record>
 </odoo>
