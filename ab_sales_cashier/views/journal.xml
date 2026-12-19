@@ -45,12 +45,23 @@
             </list>
         </field>
     </record>
+    <record id="ab_sales_cashier_line_pivot" model="ir.ui.view">
+        <field name="name">ab_sales_cashier_line.pivot</field>
+        <field name="model">ab_sales_cashier_line</field>
+        <field name="arch" type="xml">
+            <pivot>
+                <field name="store_id" type="row"/>
+                <field name="account_id" type="col"/>
+                <field name="amount" type="measure"/>
+            </pivot>
+        </field>
+    </record>
     <record id="ab_sales_cashier_line_action" model="ir.actions.act_window">
         <field name="name">Cashier Journal Lines</field>
         <field name="res_model">ab_sales_cashier_line</field>
         <field name="domain">[('header_id.state', '=', 'posted')]</field>
-        <field name="context">{'group_by': ['store_id', 'account_id']}</field>
-        <field name="view_mode">list,form</field>
+        <field name="context">{}</field>
+        <field name="view_mode">list,form,pivot</field>
     </record>
     <menuitem id="ab_sales_cashier_line_menu" name="Cashier Journal Lines" action="ab_sales_cashier_line_action" parent="treasury_root" groups="ab_sales_cashier.group_treasury_finance,base.group_system"/>
     <record id="cashier_close_report_list" model="ir.ui.view">
