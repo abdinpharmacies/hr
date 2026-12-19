@@ -30,6 +30,8 @@ class HandoverAPI(models.TransientModel):
         replica = inventory._offline_replica()
         if not replica or not replica.active or store not in replica.allowed_sales_store_ids or not store.code:
             raise AccessError(_('Store is not enrolled for this branch.'))
+        if action == 'journal':
+            return inventory._branch_sync_rpc('cashier.journal', store.code, body)
         client = inventory._sales_stock_client()
         if not client:
             raise UserError(_('Configure the Central connection first.'))

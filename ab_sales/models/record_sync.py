@@ -84,8 +84,8 @@ class Store(models.Model):
                     raise ValidationError(_('The original sale has no verified stock history.'))
                 payload.append(dict(res_id=move.id, model_ref=move.model_ref, line=line.id,
                                     source=move.source_id.res_id, qty=stock_piece_payload(move.qty)))
-            result = self.env['ab_sales_inventory']._sales_stock_rpc(
-                'sync_branch_inventory', store=self.code, db_serial=replica.db_serial, rows=payload,
+            result = self.env['ab_sales_inventory']._branch_sync_rpc(
+                'inventory.post', self.code, dict(db_serial=replica.db_serial, rows=payload),
             )
             if result.get('db_serial') != replica.db_serial:
                 raise ValidationError(_('Invalid Central sales stock response.'))
@@ -161,7 +161,7 @@ class RecordDelivery(models.AbstractModel):
         try:
             replica = self.store_id._record_sync_replica()
             body = self._record_document_payload(replica.db_serial)
-            result = self.env['ab_sales_inventory']._sales_stock_rpc('sync_branch_document', document=body)
+            result = self.env['ab_sales_inventory']._branch_sync_rpc(f'{body["kind"]}.submit', body['store'], body)
             reference = dict(kind=body['kind'], db_serial=replica.db_serial, res_id=self.id)
             if result == dict(reference, state='waiting_document'):
                 return 'retry'
