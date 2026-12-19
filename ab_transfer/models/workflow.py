@@ -205,8 +205,14 @@ class BranchTransfer(models.Model):
 
     @api.model
     def _transfer_rpc(self, method, store, **payload):
+        inventory = self.env['ab_sales_inventory']
         try:
-            return self.env['ab_sales_inventory']._sales_stock_rpc(method, store=store.code, **payload)
+            if method == 'post_transfer_event':
+                event = payload['event']
+                action = event['action']
+                if action in ('dispatch', 'receive', 'reject', 'cancel'):
+                    return inventory._branch_sync_rpc(f'transfer.{action}', store.code, event)
+            return inventory._sales_stock_rpc(method, store=store.code, **payload)
         except (requests.RequestException, ValueError) as exc:
             if (isinstance(exc, requests.HTTPError) and exc.response is not None
                     and exc.response.status_code in (401, 403)):

@@ -30,8 +30,9 @@ class TransferRequestBranch(models.Model):
     def send_transfer_requests(self, store_id, requests, session_token=False):
         store, employee = self._request_employee(store_id, session_token, 'allow_transfer_request')
         try:
-            return self.env['ab_sales_inventory']._sales_stock_rpc(
-                'submit_transfer_requests', store=store.code, requests=requests, employee=employee.display_name)
+            return self.env['ab_sales_inventory']._branch_sync_rpc(
+                'transfer_request.submit', store.code, dict(requests=requests, employee=employee.display_name),
+            )
         except (http.RequestException, ValueError) as error:
             response = getattr(error, 'response', None)
             status = response.status_code if response is not None else None

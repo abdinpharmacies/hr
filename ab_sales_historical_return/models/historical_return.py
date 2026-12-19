@@ -180,6 +180,40 @@ class HistoricalReturnUi(models.TransientModel):
                 and source.uom_id.factor > 0 and (not source.exp_date or source.exp_date >= today)}
 
     @api.model
+    def _historical_return_unit(self, line):
+        unit = line.product_id.unit_l_id
+        if (not unit or not unit.active or unit.category_id != line.product_id.uom_category_id
+                or not numeric(unit.factor)):
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+        return unit
+
+    @api.model
+    def _historical_preview_lines(self, sale, facts, prior):
+        sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
+        by_product = defaultdict(list)
+        for batch in sources.values():
+            by_product[batch.product_id.id].append(batch)
+        result = []
+        for line in sale.line_ids.sudo():
+            facts_line = facts[line.id]
+            source_factor = numeric(facts_line['factor'])
+            qty = numeric(facts_line['qty'])
+            if not (source_factor and qty):
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+            unit = self._historical_return_unit(line)
+            result.append(dict(
+                id=line.id, product_name=line.product_id.display_name, item_id=line.product_id.code,
+                source_factor=float(source_factor), source_price=float(numeric(facts_line['net']) / qty),
+                source_qty_sold=float(qty), source_max_qty=float(qty - prior[line.id] / source_factor),
+                uom_id=unit.id, uom_options=[dict(id=unit.id, name=unit.display_name, factor=unit.factor)],
+                return_batches=[dict(id=batch.id, reference=batch.res_id, expiry=fields.Date.to_string(batch.exp_date),
+                                     stock_price=batch.price / batch.uom_id.factor * unit.factor)
+                                for batch in by_product[line.product_id.id]],
+                unfulfilled=False, sold_without_balance=False,
+            ))
+        return result
+
+    @api.model
     @api.readonly
     def draft_preview(self, sale_header_id, session_token=False):
         sale = self._browser_return_sale(sale_header_id)
@@ -189,31 +223,11 @@ class HistoricalReturnUi(models.TransientModel):
         sale._check_historical_history()
         facts, paid = self._historical_paid_bill(sale)
         prior, refunded = self._historical_returned(sale, facts)
-        sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
-        by_product = defaultdict(list)
-        for batch in sources.values():
-            by_product[batch.product_id.id].append(batch)
-        result = []
-        for line in sale.line_ids.sudo():
-            facts_line = facts[line.id]
-            ratio = numeric(facts_line['factor'])
-            qty = numeric(facts_line['qty'])
-            if not (ratio and qty):
-                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
-            result.append(dict(
-                id=line.id, product_name=line.product_id.display_name, item_id=line.product_id.code,
-                source_factor=float(ratio), source_price=float(numeric(facts_line['net']) / qty),
-                source_qty_sold=float(qty), source_max_qty=float(qty - prior[line.id] / ratio),
-                uom_id=line.uom_id.id, uom_options=[dict(id=line.uom_id.id, name=line.uom_id.display_name, factor=float(ratio))],
-                return_batches=[dict(id=batch.id, reference=batch.res_id, expiry=fields.Date.to_string(batch.exp_date),
-                                     stock_price=float(batch.price / batch.uom_id.factor * float(ratio)))
-                                for batch in by_product[line.product_id.id]],
-                unfulfilled=False, sold_without_balance=False,
-            ))
+        lines = self._historical_preview_lines(sale, facts, prior)
         return dict(origin_header_id=sale.id, store_id=sale.store_id.id, store_name=sale.store_id.display_name,
                     draft_scope=f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}:historical',
                     status='draft', status_label=self.env._('Draft'), status_class='text-bg-info', historical=True,
-                    external_serial=sale.eplus_serial or sale.id, can_set_pending=can_submit, lines=result,
+                    external_serial=sale.eplus_serial or sale.id, can_set_pending=can_submit, lines=lines,
                     total_sales_net=float(paid), total_sales_gross=float(paid),
                     remaining_refund=float(max(Decimal(0), paid - refunded)))
 
@@ -273,26 +287,34 @@ class HistoricalReturnUi(models.TransientModel):
                     or type(row['qty']) not in (int, float) or not isfinite(row['qty'])):
                 raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
             original, source = sold.get(row['line_id']), sources.get(row['batch_id'])
-            if (not original or original.id in seen or original.uom_id.id != row['uom_id']
-                    or not source or source.product_id != original.product_id):
+            if (not original or original.id in seen or not source or source.product_id != original.product_id):
                 raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
+            unit = self._historical_return_unit(original)
+            qty = numeric(row['qty'])
+            if row['uom_id'] != unit.id or qty != rounded(qty):
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
             fact = facts[original.id]
-            qty = rounded(numeric(row['qty']))
-            factor, originally_sold = numeric(fact['factor']), numeric(fact['qty'])
-            if not (qty and factor and originally_sold) or (qty * factor + prior[original.id] > originally_sold * factor):
+            factor = numeric(unit.factor)
+            source_factor, originally_sold = numeric(fact['factor']), numeric(fact['qty'])
+            sold_reference = originally_sold * source_factor
+            return_reference = qty * factor
+            remaining = sold_reference - prior[original.id]
+            if not (qty and sold_reference) or return_reference > remaining:
                 raise ValidationError(self.env._('Return quantity exceeds max returnable quantity.'))
-            price = numeric(fact['net']) / originally_sold
+            paid = numeric(fact['net'])
+            price = paid * factor / sold_reference
             self.env['ab_sales_return_header']._historical_pieces(qty, factor, source)
             result.append(fields.Command.create(dict(
-                sale_line_id=original.id, product_id=original.product_id.id, uom_id=original.uom_id.id,
-                source_uom_factor=float(factor), qty_str=format(qty, 'f'), qty_sold=float(originally_sold),
-                qty_sold_source=float(originally_sold), max_returnable_qty=float(originally_sold - prior[original.id] / factor),
-                max_returnable_source=float(originally_sold - prior[original.id] / factor), sell_price=float(price),
-                sales_return_source_id=source.id, posted_unit=fact['unit'], posted_unit_factor=float(factor),
+                sale_line_id=original.id, product_id=original.product_id.id, uom_id=unit.id,
+                source_uom_factor=float(source_factor), qty_str=f'{qty:.4f}', qty_sold=float(sold_reference / factor),
+                qty_sold_source=float(originally_sold), max_returnable_qty=float(remaining / factor),
+                max_returnable_source=float(remaining / source_factor), sell_price=float(price),
+                sales_return_source_id=source.id, posted_unit=unit.with_context(lang='en_US').name,
+                posted_unit_factor=float(factor),
                 posted_product_code=fact['product'],
             )))
             seen.add(original.id)
-            refund += rounded(qty * price)
+            refund += rounded(paid * return_reference / sold_reference)
         return result, refund
 
 

@@ -54,7 +54,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         return {
             "id": line.id,
             "product_name": line.product_id.display_name or "",
-            "item_id": int(line.itm_eplus_id or 0),
+            "item_id": line.product_id.code or "",
             "qty_str": line.qty_str or "0",
             "qty": float(line.qty or 0.0),
             "qty_sold": float(line.qty_sold or 0.0),
