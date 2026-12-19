@@ -7,12 +7,21 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.ab_sales_cashier.models.journal import amount
 
 
+class POSRole(models.Model):
+    _inherit = 'ab_employee_access_sales_role'
+
+    allow_treasury_to_central = fields.Boolean(
+        string='Allow Treasury Transfer to Central', groups='base.group_system', copy=False,
+    )
+
+
 class EmployeeAccess(models.Model):
     _inherit = 'ab_employee_access'
 
-    pos_allow_treasury_to_central = fields.Boolean(
-        string='Allow Treasury Transfer to Central', groups='base.group_system', copy=False,
-    )
+    def _can_transfer_treasury_to_central(self):
+        self.ensure_one()
+        role = self.sudo().pos_role_id
+        return bool(role and role.active and role.allow_treasury_to_central)
 
 
 class CashierAPI(models.TransientModel):
@@ -22,7 +31,7 @@ class CashierAPI(models.TransientModel):
         store = self._coerce_store(store_id=store_id, required=True)
         session = self._wallet_session(store, session_token)
         profile = session._get_pos_profile().sudo()
-        if not profile.pos_allow_treasury_to_central:
+        if not profile or not profile._can_transfer_treasury_to_central():
             raise AccessError(_('You are not allowed to transfer treasury funds to Central.'))
         self.env['ab_sales_cashier_header']._check_drawer_store(store)
         return store, session.employee_id

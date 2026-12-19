@@ -1,11 +1,11 @@
 <odoo>
     <record id="employee_treasury_permission_form" model="ir.ui.view">
-        <field name="name">ab_employee_access.treasury.transfer.permission</field>
-        <field name="model">ab_employee_access</field>
-        <field name="inherit_id" ref="ab_employee_access.ab_employee_access_view_form"/>
+        <field name="name">ab_employee_access_sales_role.treasury.transfer.permission</field>
+        <field name="model">ab_employee_access_sales_role</field>
+        <field name="inherit_id" ref="ab_employee_access.view_ab_employee_access_sales_role_form"/>
         <field name="arch" type="xml">
-            <field name="pos_allowed_store_ids" position="after">
-                <field name="pos_allow_treasury_to_central" groups="base.group_system"/>
+            <field name="allow_cashier_screen" position="after">
+                <field name="allow_treasury_to_central" groups="base.group_system"/>
             </field>
         </field>
     </record>
