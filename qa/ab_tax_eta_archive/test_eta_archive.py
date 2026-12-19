@@ -11,6 +11,7 @@ import unittest
 import zipfile
 from datetime import date, datetime, timedelta, timezone
 from unittest.mock import patch, Mock
+from uuid import uuid4
 
 import requests
 from odoo import fields
@@ -41,7 +42,8 @@ class EtaArchiveTests(unittest.TestCase):
         self.savepoint = self.env.cr.savepoint()
         self.savepoint.__enter__()
         self.config = self.configs.create({'name': 'ETA isolated test',
-            'start_date': self.today - timedelta(days=90), 'safety_delay_hours': 0})
+            'start_date': self.today - timedelta(days=90), 'safety_delay_hours': 0,
+            'invoice_client_id': 'qa-erp-' + uuid4().hex, 'invoice_client_secret': 'synthetic'})
         self.auth = patch.object(type(self.config), '_eta_auth_headers',
                                  return_value=('https://eta.invalid', {'Authorization': 'test'}))
         self.auth.start()
@@ -1246,6 +1248,12 @@ class EtaArchiveTests(unittest.TestCase):
             self.assertIn(f'string="{label}"', view.with_context(lang='ar_001').arch_db)
         descriptions=self.config.with_context(lang='ar_001').fields_get(['safety_delay_hours'])
         self.assertEqual(descriptions['safety_delay_hours']['string'],'مهلة الأمان بالساعات')
+        profile_labels = self.config.with_context(lang='ar_001').fields_get(['receipt_auth_mode'])
+        self.assertEqual(dict(profile_labels['receipt_auth_mode']['selection'])['separate_taxpayer'],
+                         'نظام ERP مستقل للإيصالات')
+        config_view = self.env.ref('ab_tax_eta_archive.view_eta_config_form')
+        self.assertIn('Test Receipt Authentication', config_view.with_context(lang='en_US').arch_db)
+        self.assertIn('اختبار مصادقة الإيصالات', config_view.with_context(lang='ar_001').arch_db)
         file_labels=self.exports.with_context(lang='ar_001').fields_get(['file_verified_rows'])
         self.assertEqual(file_labels['file_verified_rows']['string'],'صفوف الملف')
         detail_labels=self.exports.with_context(lang='ar_001').fields_get(['details_pending'])
@@ -1695,6 +1703,10 @@ class EtaArchiveTests(unittest.TestCase):
         attempt.assert_not_called()
         with self.assertRaises(AccessError):
             self.config.with_user(reader).read(['invoice_client_secret'])
+        with self.assertRaises(AccessError):
+            self.config.with_user(reader).action_test_receipt_authentication()
+        with self.assertRaises(AccessError):
+            self.env['ab_tax_eta_archive_connection_state'].with_user(reader).search([])
         dashboard = self.sync.with_user(reader).get_dashboard_data(
             str(run.report_date), str(run.report_date), self.config.id)
         self.assertEqual(dashboard['categories']['sent_receipt']['count'], 0)
@@ -2091,25 +2103,130 @@ class EtaArchiveTests(unittest.TestCase):
     def test_auth_contracts_and_invalid_lifetime(self):
         self.auth.stop()
         try:
-            self.config.write({'environment': 'preproduction', 'invoice_client_id': 'qa-erp',
+            invoice_id = self.config.invoice_client_id
+            receipt_id = 'qa-pos-' + uuid4().hex
+            self.config.write({'environment': 'preproduction', 'invoice_client_id': invoice_id,
                                'invoice_client_secret': 'erp-secret', 'receipt_auth_mode': 'pos',
-                               'receipt_client_id': 'qa-pos', 'receipt_client_secret': 'pos-secret',
+                               'receipt_client_id': receipt_id, 'receipt_client_secret': 'pos-secret',
                                'pos_serial': 'qa-serial', 'pos_os_version': '1',
                                'pos_model_framework': '2', 'pos_preshared_key': 'shared'})
             with patch.object(type(self.sync), '_request', return_value={
                     'access_token': 'qa-token', 'expires_in': 3600}) as issue:
                 self.config._eta_auth_headers('invoice')
-                self.assertEqual(issue.call_args.kwargs['auth'], ('qa-erp', 'erp-secret'))
+                self.assertEqual(issue.call_args.kwargs['auth'], (invoice_id, 'erp-secret'))
                 self.config._eta_auth_headers('invoice')
                 self.assertEqual(issue.call_count, 1)
                 self.config._eta_auth_headers('receipt')
                 self.assertEqual(issue.call_args.kwargs['headers']['posserial'], 'qa-serial')
-                self.assertEqual(issue.call_args.kwargs['data']['client_id'], 'qa-pos')
+                self.assertEqual(issue.call_args.kwargs['data']['client_id'], receipt_id)
                 issue.return_value = {'access_token': 'invalid', 'expires_in': ['bad']}
                 with self.assertRaises(UserError):
                     self.config._eta_auth_headers('invoice', force_refresh=True)
         finally:
             self.auth.start()
+
+    def test_dedicated_erp_profiles_authenticate_independently(self):
+        self.auth.stop()
+        try:
+            invoice_id = self.config.invoice_client_id
+            receipt_id = 'qa-receipts-' + uuid4().hex
+            self.config.write({'receipt_auth_mode': 'separate_taxpayer',
+                               'receipt_client_id': receipt_id, 'receipt_client_secret': 'receipt-secret'})
+            self.assertEqual(self.config._receipt_package_auth_kind(), 'receipt')
+            invoice_state = self.config._detail_rate_owner('invoice')
+            receipt_state = self.config._detail_rate_owner('receipt')
+            self.assertNotEqual(invoice_state._state_key('authentication'),
+                                receipt_state._state_key('authentication'))
+
+            def issue(method, url, **kwargs):
+                client_id, _secret = kwargs['auth']
+                self.assertNotIn('headers', kwargs)
+                if client_id == invoice_id:
+                    # Simulate the receipt worker authenticating while the invoice
+                    # worker holds its authentication lock and waits for ETA.
+                    self.assertEqual(self.config._eta_auth_headers('receipt')[1]['Authorization'],
+                                     'Bearer ' + receipt_id)
+                return {'access_token': client_id, 'expires_in': 3600, 'token_type': 'Bearer'}
+
+            with patch.object(type(self.sync), '_request', side_effect=issue) as request:
+                headers = self.config._eta_auth_headers('invoice')[1]
+                self.assertEqual(headers['Authorization'], 'Bearer ' + invoice_id)
+                self.assertEqual(request.call_count, 2)
+                self.config._eta_auth_headers('invoice')
+                self.config._eta_auth_headers('receipt')
+                self.assertEqual(request.call_count, 2)
+                self.config._eta_auth_headers('invoice', force_refresh=True,
+                                              rejected_authorization='Bearer older-token')
+                self.assertEqual(request.call_count, 2)
+                # A second archive with the same credentials uses the same cache.
+                duplicate = self.config.copy({'name': 'Duplicate credential test'})
+                duplicate._eta_auth_headers('receipt')
+                self.assertEqual(request.call_count, 2)
+
+            receipt_state._defer_detail_requests('receipt_raw', 120)
+            self.assertGreater(receipt_state._next_request_at('receipt_raw'), time.time() + 119)
+            self.assertEqual(invoice_state._next_request_at('receipt_raw'), 0)
+            self.config.receipt_auth_mode = 'taxpayer'
+            self.assertEqual(self.config._receipt_package_auth_kind(), 'invoice')
+            self.assertEqual(self.config._detail_rate_owner('receipt')._state_key('authentication'),
+                             invoice_state._state_key('authentication'))
+        finally:
+            self.auth.start()
+
+    def test_authentication_cooldown_survives_business_rollback(self):
+        self.auth.stop()
+        try:
+            response = requests.Response()
+            response.status_code = 429
+            response.url = 'https://id.eta.gov.eg/connect/token'
+            response._content = b'{}'
+            response._content_consumed = True
+            response.headers['Retry-After'] = '120'
+            with patch('requests.sessions.Session.request', return_value=response) as request:
+                with self.assertRaises(EtaRequestDeferred):
+                    with self.env.cr.savepoint():
+                        self.config._eta_auth_headers('invoice')
+                with self.assertRaises(EtaRequestDeferred) as deferred:
+                    self.config._eta_auth_headers('invoice')
+                self.assertGreater(deferred.exception.delay, 119)
+                self.assertEqual(request.call_count, 1)
+        finally:
+            self.auth.start()
+
+    def test_failed_credentials_are_cached_until_changed_or_tested(self):
+        self.auth.stop()
+        try:
+            with patch.object(type(self.sync), '_request', side_effect=UserError('invalid_client')) as issue:
+                for _attempt in range(2):
+                    with self.assertRaises(UserError):
+                        self.config._eta_auth_headers('invoice')
+                self.assertEqual(issue.call_count, 1)
+                with self.assertRaises(UserError):
+                    self.config.action_test_invoice_authentication()
+                self.assertEqual(issue.call_count, 2)
+                self.config.invoice_client_secret = 'rotated-secret'
+                issue.side_effect = None
+                issue.return_value = {'access_token': 'rotated-token', 'expires_in': 3600}
+                self.assertEqual(self.config._eta_auth_headers('invoice')[1]['Authorization'],
+                                 'Bearer rotated-token')
+                self.assertEqual(issue.call_count, 3)
+        finally:
+            self.auth.start()
+
+    def test_historical_receipt_packages_use_dedicated_erp_profile(self):
+        self.config.receipt_auth_mode = 'separate_taxpayer'
+        run = self.run_day('receipt', age=45)
+        run._attempt()
+        with patch.object(type(self.config), '_eta_auth_headers',
+                          return_value=('https://eta.invalid', {})) as auth:
+            with patch.object(type(run), '_request', return_value={'packageId': 'qa-dedicated-package'}):
+                run._attempt()
+            self.assertEqual(auth.call_args.args[0], 'receipt')
+            self.assertEqual(run.package_ids.sorted('start_at')[0].package_id, 'qa-dedicated-package')
+            self.config.receipt_auth_mode = 'pos'
+            with patch.object(type(run), '_request', return_value={'result': [], 'metadata': {'totalPages': 1}}):
+                run._attempt()
+            self.assertEqual(auth.call_args.args[0], 'invoice')
 
     def test_synthetic_6431_receipts_recover_details_and_xlsx(self):
         """Reproduce the reported saved/ready counts with synthetic identifiers only."""

@@ -7,6 +7,7 @@
             <list string="ETA Connections">
                 <field name="name"/>
                 <field name="environment"/>
+                <field name="receipt_auth_mode"/>
                 <field name="start_date"/>
                 <field name="active"/>
             </list>
@@ -33,6 +34,8 @@
                     <group string="Invoice API" groups="ab_tax_eta_archive.group_eta_manager">
                         <field name="invoice_client_id"/>
                         <field name="invoice_client_secret" password="True"/>
+                        <button name="action_test_invoice_authentication" type="object"
+                                string="Test Invoice Authentication" class="btn-secondary"/>
                     </group>
                     <group string="ETA Callback Registration" groups="ab_tax_eta_archive.group_eta_manager">
                         <field name="taxpayer_rin"/>
@@ -42,8 +45,10 @@
                     </group>
                     <group string="Receipt API" groups="ab_tax_eta_archive.group_eta_manager">
                         <field name="receipt_auth_mode"/>
-                        <field name="receipt_client_id" invisible="receipt_auth_mode != 'pos'"/>
-                        <field name="receipt_client_secret" password="True" invisible="receipt_auth_mode != 'pos'"/>
+                        <field name="receipt_client_id" invisible="receipt_auth_mode == 'taxpayer'"/>
+                        <field name="receipt_client_secret" password="True" invisible="receipt_auth_mode == 'taxpayer'"/>
+                        <button name="action_test_receipt_authentication" type="object"
+                                string="Test Receipt Authentication" class="btn-secondary"/>
                     </group>
                     <group string="POS Device Authentication" groups="ab_tax_eta_archive.group_eta_manager" invisible="receipt_auth_mode != 'pos'">
                         <field name="pos_serial"/>

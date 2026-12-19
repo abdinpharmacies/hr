@@ -211,9 +211,11 @@ class EtaPackageSync(models.Model):
                          'package=%s saved=%s total=%s', self.config_id.id, self.report_date,
                          self.direction, part.package_id, offset, len(items))
             return None
-        # Packages use taxpayer ERP credentials, including for receipts.
+        # Use the receipt ERP profile when configured. POS devices use the
+        # taxpayer's invoice ERP for historical packages.
+        auth_kind = self.config_id._receipt_package_auth_kind()
         api_url, headers = self.env['ab_tax_eta_archive_export']._detail_headers(
-            self.config_id, 'invoice', session=self.env.context.get('eta_request_session'))
+            self.config_id, auth_kind, session=self.env.context.get('eta_request_session'))
         if not part.package_id:
             query = {
                 'represntedTaxpayerTypeId': 'Issuer' if self.direction == 'sent' else 'Receiver',
@@ -226,8 +228,9 @@ class EtaPackageSync(models.Model):
                                         json={'type': 'Full', 'format': 'JSON', 'queryParameters': query},
                                         allow_no_result=True, allow_search_limit=True, request_attempts=1,
                                         refresh_auth=lambda: self.config_id._eta_auth_headers(
-                                            'invoice', session=self.env.context.get('eta_request_session'),
-                                            force_refresh=True)[1])
+                                            auth_kind, session=self.env.context.get('eta_request_session'),
+                                            force_refresh=True,
+                                            rejected_authorization=headers.get('Authorization'))[1])
             except EtaSearchLimit:
                 first, second = split_interval(part.start_at, part.end_at)
                 packages.create([{'sync_id': self.id, 'start_at': left, 'end_at': right,
@@ -246,7 +249,8 @@ class EtaPackageSync(models.Model):
                              self.config_id.id, part.package_id, self.report_date)
             return None
         refresh_auth = lambda: self.config_id._eta_auth_headers(
-            'invoice', session=self.env.context.get('eta_request_session'), force_refresh=True)[1]
+            auth_kind, session=self.env.context.get('eta_request_session'), force_refresh=True,
+            rejected_authorization=headers.get('Authorization'))[1]
         # A worker may not revisit this day for hours. An available package
         # remains downloadable until ETA deletes it, regardless of poll age.
         if part.remote_status == '4':

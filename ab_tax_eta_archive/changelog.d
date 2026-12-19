@@ -1,5 +1,15 @@
 Current changes before commit:
 
+- Configure independent invoice and receipt taxpayer ERP credentials under one archive connection, retain shared ERP and POS authentication options, and test each profile from the connection form.
+- Cache valid access tokens and reserve API request slots in independent credential-scoped transactions. Share limits across connections using the same identity and preserve ETA authentication cooldowns across failed retrieval steps.
+- Refresh rejected tokens once, reuse a token already renewed by another worker, validate token lifetimes, prevent repeated failed logins, and send historical receipt package requests through the dedicated receipt ERP profile when configured.
+- Restrict authentication state to ETA managers and complete the Arabic and English connection labels and notifications.
+
+Files changed: __manifest__.py, models/__init__.py, models/eta_config.py, models/eta_connection_state.py, models/eta_sync.py, models/eta_export.py, models/eta_package.py, security/ir.model.access.csv, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d.
+
+b5b6a23a - yahyazakaria22 - 2026-12-15
+Use UTC days and recover stalled ETA packages, UUID details and Excel files
+
 - Fetch invoices and receipts in 24 UTC hours starting at midnight. Apply the same day boundaries to historical packages, the safety cutoff and delivery scheduling.
 - Recheck earlier Cairo coverage before generating UTC files. Correct issue dates from stored timestamps as each stream resumes, keeping UUID details, package history and sent revisions.
 - Group Excel rows by UTC issue date and show UTC timestamps. Restore the receipt fetch tables in separate Search and Package tabs.

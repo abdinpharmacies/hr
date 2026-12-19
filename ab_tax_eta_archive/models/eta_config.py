@@ -11,8 +11,6 @@ from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from .eta_policy import retrieval_cutoff
 
-ETA_DETAIL_REQUEST_INTERVAL = 0.55  # Below ETA's 2 requests/second cap, with a safety margin.
-
 
 class EtaConfig(models.Model):
     _name = 'ab_tax_eta_archive_config'
@@ -44,11 +42,25 @@ class EtaConfig(models.Model):
     access_tokens = fields.Json(string='ETA Authentication Cache', copy=False, readonly=True,
                                 groups='ab_tax_eta_archive.group_eta_manager')
 
-    def _eta_auth_headers(self, kind, session=None, force_refresh=False):
+    def _profile_credentials(self, kind):
+        self.ensure_one()
+        if kind not in ('invoice', 'receipt'):
+            raise ValueError('Unsupported ETA stream')
+        dedicated = kind == 'receipt' and self.receipt_auth_mode != 'taxpayer'
+        if dedicated:
+            return self.receipt_client_id, self.receipt_client_secret
+        return self.invoice_client_id, self.invoice_client_secret
+
+    def _receipt_package_auth_kind(self):
+        self.ensure_one()
+        # Historical packages need taxpayer-wide ERP access. A dedicated
+        # receipt ERP profile can provide that access; POS credentials cannot.
+        return 'receipt' if self.receipt_auth_mode == 'separate_taxpayer' else 'invoice'
+
+    def _eta_auth_headers(self, kind, session=None, force_refresh=False, rejected_authorization=None):
         self.ensure_one()
         pos = kind == 'receipt' and self.receipt_auth_mode == 'pos'
-        client_id = self.receipt_client_id if pos else self.invoice_client_id
-        client_secret = self.receipt_client_secret if pos else self.invoice_client_secret
+        client_id, client_secret = self._profile_credentials(kind)
         if not client_id or not client_secret:
             raise UserError(_('Configure ETA credentials before retrieving export details.'))
         identity_url, api_url = self._base_urls()
@@ -67,72 +79,92 @@ class EtaConfig(models.Model):
         fingerprint = hashlib.sha256(json.dumps(
             [identity_url, client_id, client_secret, options.get('headers')],
             sort_keys=True).encode()).hexdigest()
-        cached = (self.access_tokens or {}).get(fingerprint, {})
-        token = cached.get('token') if cached.get('expires_at', 0) > time.time() else None
-        if force_refresh or not token:
-            payload = self.env['ab_tax_eta_archive_sync']._request(
-                'POST', f'{identity_url}/connect/token', data=data,
-                request_session=session, request_attempts=1, timeout=(5, 10), **options)
-            token = payload.get('access_token')
-            if not isinstance(token, str) or not token.strip():
-                raise UserError(_('ETA authentication returned no access token.'))
-            try:
-                lifetime = float(payload.get('expires_in') or 0)
-            except (ValueError, TypeError, OverflowError) as exc:
-                raise UserError(_('ETA returned an invalid JSON response.')) from exc
-            if not math.isfinite(lifetime):
-                raise UserError(_('ETA returned an invalid JSON response.'))
-            expires_in = max(0, lifetime - 60)
-            if self.try_lock_for_update(allow_referencing=True):
-                self.invalidate_recordset(['access_tokens'])
-                tokens = {key: value for key, value in (self.access_tokens or {}).items()
-                          if value.get('expires_at', 0) > time.time()}
-                tokens[fingerprint] = {'token': token, 'expires_at': time.time() + expires_in}
-                self.write({'access_tokens': tokens})
+        profile = self._detail_rate_owner(kind)
+        from .eta_sync import EtaRequestDeferred, eta_failure_message
+        failure = None
+        with profile._state_transaction('authentication') as state:
+            tokens = {key: value for key, value in (state.access_tokens or {}).items()
+                      if value.get('expires_at', 0) > time.time()}
+            cached = tokens.get(fingerprint, {})
+            token = cached.get('token')
+            if cached.get('error') and not (force_refresh and not rejected_authorization):
+                raise UserError(cached['error'])
+            # A concurrent worker may have refreshed the rejected token already.
+            refresh = force_refresh and (not rejected_authorization or
+                                         rejected_authorization == f'Bearer {token}')
+            if refresh or not token:
+                if state.next_request_at > time.time():
+                    raise EtaRequestDeferred(delay=state.next_request_at - time.time())
+                tokens.pop(fingerprint, None)
+                started_at = time.time()
+                try:
+                    payload = self.env['ab_tax_eta_archive_sync']._request(
+                        'POST', f'{identity_url}/connect/token', data=data,
+                        request_session=session, request_attempts=1, timeout=(5, 10),
+                        allow_redirects=False, refresh_auth=False, **options)
+                    token = payload.get('access_token')
+                    if not isinstance(token, str) or not token.strip():
+                        raise UserError(_('ETA authentication returned no access token.'))
+                    try:
+                        lifetime = float(payload.get('expires_in') or 0)
+                    except (ValueError, TypeError, OverflowError) as exc:
+                        raise UserError(_('ETA returned an invalid JSON response.')) from exc
+                    if not math.isfinite(lifetime) or lifetime <= 0 or isinstance(payload.get('expires_in'), bool):
+                        raise UserError(_('ETA returned an invalid JSON response.'))
+                    if str(payload.get('token_type', 'Bearer')).lower() != 'bearer':
+                        raise UserError(_('ETA returned an invalid JSON response.'))
+                    expires_at = started_at + lifetime - min(60, lifetime / 10)
+                    if expires_at <= time.time():
+                        raise UserError(_('ETA returned an invalid JSON response.'))
+                    tokens[fingerprint] = {'token': token, 'expires_at': expires_at}
+                    state.next_request_at = 0
+                except EtaRequestDeferred as exc:
+                    # Commit the provider's cooldown even when page work is rolled back.
+                    state.next_request_at = max(state.next_request_at, time.time() + exc.delay)
+                    failure = exc
+                except (UserError, requests.RequestException) as exc:
+                    # Prevent a backlog of daily jobs from repeatedly submitting
+                    # invalid credentials. An explicit authentication test or a
+                    # changed credential fingerprint can retry immediately.
+                    tokens[fingerprint] = {'error': eta_failure_message(exc),
+                                           'expires_at': time.time() + 60}
+                    failure = exc
+                state.access_tokens = tokens
+        if failure is not None:
+            raise failure
         return api_url, {'Authorization': f'Bearer {token}', 'Accept': 'application/json',
                          'Content-Type': 'application/json'}
 
     def _detail_rate_owner(self, kind):
-        """Duplicate connections sharing an ERP/POS identity share its API budget."""
+        """Profiles using the same ERP/POS identity share its API budget."""
         self.ensure_one()
-        pos = kind == 'receipt' and self.receipt_auth_mode == 'pos'
-        client_field = 'receipt_client_id' if pos else 'invoice_client_id'
-        domain = (fields.Domain('environment', '=', self.environment) &
-                  fields.Domain(client_field, '=', self[client_field]))
-        if pos:
-            domain &= fields.Domain('receipt_auth_mode', '=', 'pos')
-        return self.with_context(active_test=False).search(domain, order='id', limit=1)
+        client_id, _secret = self._profile_credentials(kind)
+        identity = hashlib.sha256(json.dumps([self.environment, client_id]).encode()).hexdigest()
+        return self.env['ab_tax_eta_archive_connection_state'].with_context(
+            eta_connection_identity=identity)
 
-    def _reserve_detail_request(self, endpoint, deadline):
-        """Reserve a subsecond slot across workers; called outside savepoints."""
-        from .eta_sync import EtaRequestDeferred
+    def _test_authentication(self, kind):
+        from .eta_sync import EtaRequestDeferred, eta_failure_message
         self.ensure_one()
-        if not self.try_lock_for_update(allow_referencing=True):
-            raise EtaRequestDeferred()
-        self.invalidate_recordset(['request_schedule'])
-        schedule = dict(self.request_schedule or {})
-        wait = max(0, schedule.get(endpoint, 0) - time.time())
-        if time.monotonic() + wait + 1 >= deadline:
-            raise EtaRequestDeferred()
-        if wait:
-            time.sleep(wait)
-        # ETA allows two calls/second per API. Keep a small safety margin.
-        schedule[endpoint] = time.time() + ETA_DETAIL_REQUEST_INTERVAL
-        self.write({'request_schedule': schedule})
-        if self.env.context.get('cron_id'):
-            if not self.env['ir.cron']._commit_progress(0, remaining=1):
-                raise EtaRequestDeferred()
+        self.check_access('write')
+        try:
+            self._eta_auth_headers(kind, force_refresh=True)
+        except EtaRequestDeferred as exc:
+            raise UserError(_('ETA authentication is busy or temporarily limited. Try again later.')) from exc
+        except requests.RequestException as exc:
+            raise UserError(eta_failure_message(exc)) from exc
+        return {
+            'type': 'ir.actions.client', 'tag': 'display_notification',
+            'params': {'title': _('ETA Authentication'),
+                       'message': _('ETA issued an access token successfully.'),
+                       'type': 'success', 'sticky': False},
+        }
 
-    def _defer_detail_requests(self, endpoint, delay):
-        # The reservation commit releases the lock before the HTTP request.
-        # Reacquire it so another endpoint's reservation is never overwritten.
-        self.lock_for_update(allow_referencing=True)
-        self.invalidate_recordset(['request_schedule'])
-        schedule = dict(self.request_schedule or {})
-        schedule[endpoint] = max(schedule.get(endpoint, 0), time.time() + delay)
-        self.write({'request_schedule': schedule})
-        if self.env.context.get('cron_id'):
-            self.env['ir.cron']._commit_progress(0, remaining=0)
+    def action_test_invoice_authentication(self):
+        return self._test_authentication('invoice')
+
+    def action_test_receipt_authentication(self):
+        return self._test_authentication('receipt')
 
     callback_url = fields.Char(string='Callback Base URL', compute='_compute_callback_url',
                                groups='ab_tax_eta_archive.group_eta_manager')
@@ -158,9 +190,10 @@ class EtaConfig(models.Model):
     receipt_client_id = fields.Char(groups='ab_tax_eta_archive.group_eta_manager')
     receipt_client_secret = fields.Char(groups='ab_tax_eta_archive.group_eta_manager')
     receipt_auth_mode = fields.Selection(
-        [('taxpayer', 'Taxpayer ERP'), ('pos', 'POS Device')],
+        [('taxpayer', 'Taxpayer ERP'), ('separate_taxpayer', 'Dedicated Receipt ERP'),
+         ('pos', 'POS Device')],
         string='Receipt Authentication', required=True, default='taxpayer',
-        help='Taxpayer ERP uses the Invoice API credentials for invoices and receipts across authorized POS devices. Select POS Device to use separate device credentials.',
+        help='Taxpayer ERP shares the invoice credentials. Dedicated Receipt ERP uses separate ERP credentials for receipt searches, details and packages. POS Device uses device credentials for searches and details. Both ERP profiles must belong to the same taxpayer.',
         groups='ab_tax_eta_archive.group_eta_manager')
     pos_serial = fields.Char(groups='ab_tax_eta_archive.group_eta_manager')
     pos_os_version = fields.Char(groups='ab_tax_eta_archive.group_eta_manager')

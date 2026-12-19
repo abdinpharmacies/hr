@@ -166,6 +166,7 @@ msgid "Connections"
 msgstr "الاتصالات"
 
 #. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
 msgid "Invoice API"
 msgstr "واجهة الفواتير"
 
@@ -174,22 +175,27 @@ msgid "Receipt API and POS"
 msgstr "واجهة الإيصالات ونقطة البيع"
 
 #. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
 msgid "Receipt API"
 msgstr "واجهة الإيصالات"
 
 #. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
 msgid "POS Device Authentication"
 msgstr "مصادقة جهاز نقطة البيع"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_auth_mode
 msgid "Receipt Authentication"
 msgstr "مصادقة الإيصالات"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields.selection,name:ab_tax_eta_archive.selection__ab_tax_eta_archive_config__receipt_auth_mode__taxpayer
 msgid "Taxpayer ERP"
 msgstr "نظام المكلف الضريبي"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields.selection,name:ab_tax_eta_archive.selection__ab_tax_eta_archive_config__receipt_auth_mode__pos
 msgid "POS Device"
 msgstr "جهاز نقطة البيع"
 
@@ -293,10 +299,12 @@ msgid "Configure the ETA receipt client ID and secret before retrieval."
 msgstr "اضبط معرّف عميل إيصالات الضرائب والسر الخاص به قبل الاسترجاع."
 
 #. module: ab_tax_eta_archive
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
 msgid "Configure all ETA POS authentication headers."
 msgstr "اضبط جميع بيانات مصادقة نقطة البيع الضريبية."
 
 #. module: ab_tax_eta_archive
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
 msgid "ETA authentication returned no access token."
 msgstr "لم تُرجع مصادقة مصلحة الضرائب رمز وصول."
 
@@ -413,6 +421,9 @@ msgid "ETA request failed (HTTP %(status)s)."
 msgstr "فشل طلب مصلحة الضرائب (HTTP %(status)s)."
 
 #. module: ab_tax_eta_archive
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+#: code:addons/ab_tax_eta_archive/models/eta_sync.py:0
 msgid "ETA returned an invalid JSON response."
 msgstr "أعادت مصلحة الضرائب استجابة JSON غير صالحة."
 
@@ -465,6 +476,7 @@ msgid "Invoice Client Id"
 msgstr "معرّف عميل الفواتير"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__invoice_client_secret
 msgid "Invoice Client Secret"
 msgstr "سر عميل الفواتير"
 
@@ -473,6 +485,7 @@ msgid "Receipt Client Id"
 msgstr "معرّف عميل الإيصالات"
 
 #. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_client_secret
 msgid "Receipt Client Secret"
 msgstr "سر عميل الإيصالات"
 
@@ -1029,6 +1042,7 @@ msgid "Detail Error"
 msgstr "خطأ تفاصيل المستند"
 
 #. module: ab_tax_eta_archive
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
 msgid "Configure ETA credentials before retrieving export details."
 msgstr "اضبط بيانات اعتماد مصلحة الضرائب قبل استرجاع تفاصيل التصدير."
 
@@ -1242,6 +1256,7 @@ msgstr "التفاصيل غير مكتملة"
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_receipt__display_name
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_segment__display_name
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__display_name
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_connection_state__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -1298,6 +1313,7 @@ msgstr "حالة إنشاء الملف"
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_receipt__id
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_segment__id
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__id
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_connection_state__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -1831,3 +1847,74 @@ msgstr "جولة البحث"
 #: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_sync__segment_history_ids
 msgid "Segment History"
 msgstr "سجل فترات البحث"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_connection_state__access_tokens
+msgid "Access Tokens"
+msgstr "رموز الوصول"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields.selection,name:ab_tax_eta_archive.selection__ab_tax_eta_archive_config__receipt_auth_mode__separate_taxpayer
+msgid "Dedicated Receipt ERP"
+msgstr "نظام ERP مستقل للإيصالات"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
+msgid "ETA Authentication"
+msgstr "مصادقة مصلحة الضرائب"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model,name:ab_tax_eta_archive.model_ab_tax_eta_archive_connection_state
+msgid "ETA Connection State"
+msgstr "حالة اتصال مصلحة الضرائب"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
+msgid "ETA authentication is busy or temporarily limited. Try again later."
+msgstr "مصادقة مصلحة الضرائب مشغولة أو مقيدة مؤقتًا. حاول مرة أخرى لاحقًا."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.constraint,message:ab_tax_eta_archive.constraint_ab_tax_eta_archive_connection_state_unique_key
+msgid "ETA connection state must be unique."
+msgstr "يجب أن تكون حالة اتصال مصلحة الضرائب فريدة."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_config.py:0
+msgid "ETA issued an access token successfully."
+msgstr "أصدرت مصلحة الضرائب رمز الوصول بنجاح."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_connection_state__key
+msgid "Key"
+msgstr "المفتاح"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_connection_state__next_request_at
+msgid "Next Request At"
+msgstr "موعد الطلب التالي"
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,help:ab_tax_eta_archive.field_ab_tax_eta_archive_config__receipt_auth_mode
+msgid ""
+"Taxpayer ERP shares the invoice credentials. Dedicated Receipt ERP uses "
+"separate ERP credentials for receipt searches, details and packages. POS "
+"Device uses device credentials for searches and details. Both ERP profiles "
+"must belong to the same taxpayer."
+msgstr ""
+"يشارك نظام المكلف الضريبي بيانات اعتماد الفواتير. يستخدم نظام ERP مستقل "
+"للإيصالات بيانات اعتماد منفصلة للبحث عن الإيصالات وجلب تفاصيلها وحزمها. "
+"يستخدم جهاز نقطة البيع بيانات اعتماد الجهاز للبحث والتفاصيل. يجب أن ينتمي "
+"النظامان إلى المكلف الضريبي نفسه."
+
+#. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
+msgid "Test Invoice Authentication"
+msgstr "اختبار مصادقة الفواتير"
+
+#. module: ab_tax_eta_archive
+#: model_terms:ir.ui.view,arch_db:ab_tax_eta_archive.view_eta_config_form
+msgid "Test Receipt Authentication"
+msgstr "اختبار مصادقة الإيصالات"

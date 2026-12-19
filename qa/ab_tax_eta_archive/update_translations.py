@@ -7,6 +7,32 @@ from babel.messages.pofile import read_po
 root = Path(__file__).resolve().parents[2] / 'ab_tax_eta_archive/i18n'
 pot = polib.pofile(str(Path(__file__).with_name('ab_tax_eta_archive.pot')))
 translations = {
+    'Dedicated Receipt ERP': 'نظام ERP مستقل للإيصالات',
+    'Taxpayer ERP': 'نظام المكلف الضريبي',
+    'POS Device': 'جهاز نقطة البيع',
+    'Receipt Authentication': 'مصادقة الإيصالات',
+    'Invoice API': 'واجهة الفواتير',
+    'Receipt API': 'واجهة الإيصالات',
+    'POS Device Authentication': 'مصادقة جهاز نقطة البيع',
+    'Invoice Client Secret': 'سر عميل الفواتير',
+    'Receipt Client Secret': 'سر عميل الإيصالات',
+    'Configure ETA credentials before retrieving export details.': 'اضبط بيانات اعتماد مصلحة الضرائب قبل استرجاع تفاصيل التصدير.',
+    'Configure all ETA POS authentication headers.': 'اضبط جميع بيانات مصادقة نقطة البيع الضريبية.',
+    'ETA authentication returned no access token.': 'لم تُرجع مصادقة مصلحة الضرائب رمز وصول.',
+    'ETA returned an invalid JSON response.': 'أرجعت مصلحة الضرائب استجابة JSON غير صالحة.',
+    'Taxpayer ERP shares the invoice credentials. Dedicated Receipt ERP uses separate ERP credentials for receipt searches, details and packages. POS Device uses device credentials for searches and details. Both ERP profiles must belong to the same taxpayer.':
+        'يشارك نظام المكلف الضريبي بيانات اعتماد الفواتير. يستخدم نظام ERP مستقل للإيصالات بيانات اعتماد منفصلة للبحث عن الإيصالات وجلب تفاصيلها وحزمها. يستخدم جهاز نقطة البيع بيانات اعتماد الجهاز للبحث والتفاصيل. يجب أن ينتمي النظامان إلى المكلف الضريبي نفسه.',
+    'Test Invoice Authentication': 'اختبار مصادقة الفواتير',
+    'Test Receipt Authentication': 'اختبار مصادقة الإيصالات',
+    'ETA Authentication': 'مصادقة مصلحة الضرائب',
+    'ETA issued an access token successfully.': 'أصدرت مصلحة الضرائب رمز الوصول بنجاح.',
+    'ETA authentication is busy or temporarily limited. Try again later.':
+        'مصادقة مصلحة الضرائب مشغولة أو مقيدة مؤقتًا. حاول مرة أخرى لاحقًا.',
+    'ETA Connection State': 'حالة اتصال مصلحة الضرائب',
+    'ETA connection state must be unique.': 'يجب أن تكون حالة اتصال مصلحة الضرائب فريدة.',
+    'Access Tokens': 'رموز الوصول',
+    'Next Request At': 'موعد الطلب التالي',
+    'Key': 'المفتاح',
     'Fetch Day Again': 'إعادة جلب اليوم',
     'Retrieval is busy. Try again after the current step.': 'الاسترجاع جارٍ. أعد المحاولة بعد انتهاء الخطوة الحالية.',
     'Choose a recent receipt submission day on an active connection.': 'اختر يوم تقديم إيصالات حديثًا لاتصال نشط.',

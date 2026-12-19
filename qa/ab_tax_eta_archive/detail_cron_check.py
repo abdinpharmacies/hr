@@ -2,6 +2,7 @@
 import json
 from datetime import datetime, timedelta
 from unittest.mock import patch
+from uuid import uuid4
 
 import requests
 from odoo.addons.ab_tax_eta_archive.models.eta_policy import UTC, api_stamp, day_bounds
@@ -11,7 +12,7 @@ today = datetime.now(UTC).date()
 day = today - timedelta(days=3)
 config = env['ab_tax_eta_archive_config'].create({
     'name': 'Receipt detail cron fairness fixture', 'start_date': day, 'safety_delay_hours': 0,
-    'invoice_client_id': 'qa-detail-stream-only'})
+    'invoice_client_id': 'qa-detail-stream-' + uuid4().hex})
 exports = env['ab_tax_eta_archive_export']
 try:
     env['ab_tax_eta_archive_sync'].create([

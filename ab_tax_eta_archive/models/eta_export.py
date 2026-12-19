@@ -968,6 +968,9 @@ class EtaExport(models.Model):
             if key not in auth_cache:
                 auth_cache[key] = self._detail_headers(config, kind, session=session)
             api_url, headers = auth_cache[key]
+        except EtaRequestDeferred as exc:
+            self._wake_detail_cron(kind, at=fields.Datetime.now() + timedelta(seconds=max(1, exc.delay)))
+            return 0
         except (UserError, ValueError, requests.RequestException) as exc:
             attempted_at = fields.Datetime.now()
             missing.write({'detail_error': eta_failure_message(exc)[:500],
@@ -982,7 +985,9 @@ class EtaExport(models.Model):
         rate_config = config._detail_rate_owner(kind)
 
         def refresh_auth():
-            auth_cache[key] = config._eta_auth_headers(kind, session=session, force_refresh=True)
+            auth_cache[key] = config._eta_auth_headers(
+                kind, session=session, force_refresh=True,
+                rejected_authorization=headers.get('Authorization'))
             return auth_cache[key][1]
 
         request = partial(self.env['ab_tax_eta_archive_sync']._request,
@@ -1013,9 +1018,9 @@ class EtaExport(models.Model):
                               'detail_raw_json': json.dumps(payload, ensure_ascii=False),
                               'detail_attempt_at': fields.Datetime.now()})
                 ready += 1
-            except EtaRequestDeferred:
-                resume_at = max(time.time() + 5,
-                                (rate_config.request_schedule or {}).get(kind + '_raw', 0))
+            except EtaRequestDeferred as exc:
+                resume_at = max(time.time() + max(5, exc.delay),
+                                rate_config._next_request_at(kind + '_raw'))
                 self._wake_detail_cron(kind, at=datetime.fromtimestamp(resume_at, pytz.utc).replace(tzinfo=None))
                 break
             except (UserError, ValueError, requests.RequestException) as exc:

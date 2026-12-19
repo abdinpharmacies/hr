@@ -1,7 +1,6 @@
 import logging
 import json
 import time
-import hashlib
 import re
 from email.utils import parsedate_to_datetime
 from contextlib import contextmanager
@@ -21,13 +20,17 @@ ETA_RECEIPT_SEARCH_DAYS = 29
 
 
 @contextmanager
-def eta_task_lock(env, task):
+def eta_task_lock(env, task, *, namespace=0x455441, wait=False):
     """Keep an ETA task exclusive across progress commits and cron/manual runs."""
     # A dedicated transaction owns only this advisory lock, never business rows.
     # Its cursor context releases the lock on success, exception or worker exit.
     with env.registry.cursor() as lock_cr:
-        lock_cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)', (0x455441, task))
-        yield bool(lock_cr.fetchone()[0])
+        if wait:
+            lock_cr.execute('SELECT pg_advisory_xact_lock(%s, %s)', (namespace, task))
+            yield True
+        else:
+            lock_cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)', (namespace, task))
+            yield bool(lock_cr.fetchone()[0])
 
 
 class EtaSearchNoResult(Exception):
@@ -279,8 +282,7 @@ class EtaSync(models.Model):
         if search_delay and len(self) == 1:
             search_owner = self.config_id._detail_rate_owner(self.kind)
             endpoint = self.kind + '_search'
-            search_owner.invalidate_recordset(['request_schedule'])
-            wait = (search_owner.request_schedule or {}).get(endpoint, 0) - time.time()
+            wait = search_owner._next_request_at(endpoint) - time.time()
             if wait > 0:
                 raise EtaRequestDeferred(search_owner, endpoint, wait)
         for attempt in range(request_attempts):
@@ -302,12 +304,8 @@ class EtaSync(models.Model):
                 if search_delay and search_owner is not None:
                     # Serialize search starts across manual/cron runs and duplicate
                     # configurations sharing credentials. No business-row locks.
-                    identity = '%s:%s:%s' % (search_owner.environment,
-                        search_owner.receipt_client_id if self.kind == 'receipt'
-                        and search_owner.receipt_auth_mode == 'pos'
-                        else search_owner.invoice_client_id, endpoint)
-                    lock_id = int.from_bytes(hashlib.sha256(identity.encode()).digest()[:4],
-                                             'big', signed=True)
+                    identity = search_owner._state_key(endpoint)
+                    lock_id = int.from_bytes(bytes.fromhex(identity[:8]), 'big', signed=True)
                     with self.env.registry.cursor() as slot_cr:
                         slot_cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)',
                                         (0x455442, lock_id))
@@ -329,7 +327,8 @@ class EtaSync(models.Model):
                 continue
             if response.status_code == 401 and refresh_auth is None and len(self) == 1:
                 refresh_auth = lambda: self.config_id._eta_auth_headers(
-                    self.kind, session=request_session, force_refresh=True)[1]
+                    self.kind, session=request_session, force_refresh=True,
+                    rejected_authorization=kwargs.get('headers', {}).get('Authorization'))[1]
             if response.status_code == 401 and refresh_auth:
                 response.close()
                 kwargs['headers'].update(refresh_auth())
@@ -354,8 +353,8 @@ class EtaSync(models.Model):
                     continue
                 if search_owner is not None:
                     raise EtaRequestDeferred(search_owner, endpoint, delay)
-                if len(self) == 1:
-                    # Package polling also honors long Retry-After values.
+                if len(self) == 1 or urlsplit(url).path == '/connect/token':
+                    # Package polling and authentication also honor Retry-After.
                     raise EtaRequestDeferred(delay=delay)
             if response.status_code == 400 and (allow_search_limit or allow_no_result):
                 try:
