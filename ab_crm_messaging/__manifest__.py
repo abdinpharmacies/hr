@@ -1,11 +1,12 @@
 {
     'name': 'CRM Messaging',
-    'version': '19.0.1.7.0',
+    'version': '19.0.3.0.0',
     'license': 'LGPL-3',
     'category': 'Customer Operations',
     'author': 'Abdin Pharmacies',
     'developer': 'Alhassan Hossny',
     'depends': ['ab_crm_core', 'rpc'],
+    'external_dependencies': {'python': ['PIL'], 'bin': ['ffprobe']},
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',

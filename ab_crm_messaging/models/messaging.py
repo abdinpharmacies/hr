@@ -6,7 +6,8 @@ from hashlib import sha256
 from uuid import uuid4
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import SQL
+from odoo.exceptions import AccessError, ConcurrencyError, LockError, UserError, ValidationError
 from odoo.addons.ab_crm_core.models.core import _INTERNAL
 
 _MUTATION = ContextVar('ab_messaging_mutation', default=False)
@@ -32,10 +33,10 @@ class Account(models.Model):
     provider = fields.Selection([], required=True)
     provider_account = fields.Char(required=True)
     channel_id = fields.Many2one(
-        'ab_crm_channel', required=True, ondelete='restrict', check_company=True
+        'ab_crm_channel', required=True, ondelete='restrict'
     )
     service_user_id = fields.Many2one(
-        'res.users', required=True, ondelete='restrict', check_company=True
+        'res.users', required=True, ondelete='restrict'
     )
     active = fields.Boolean(default=True)
     enabled = fields.Boolean(string='Messaging Enabled', default=False)
@@ -54,38 +55,28 @@ class Account(models.Model):
         'UNIQUE(provider, provider_account)', 'Provider account must be unique.'
     )
 
-    @api.constrains(
-        'channel_id',
-        'branch_id',
-        'company_id',
-        'provider',
-        'service_user_id',
-        'enabled',
-        'legacy_worker_disabled',
-    )
+    @api.constrains('channel_id', 'provider', 'service_user_id', 'enabled', 'legacy_worker_disabled')
     def _check_mapping(self):
         for record in self:
             if (
-                record.channel_id.branch_id != record.branch_id
-                or record.channel_id.company_id != record.company_id
-                or record.channel_id.provider != record.provider
+                record.channel_id.provider != record.provider
             ):
                 raise ValidationError(
                     _(
-                        'Account and channel must have the same provider, branch and company.'
+                        'Account and channel must have the same provider.'
                     )
                 )
             user = record.service_user_id
             if (
-                not user.has_group('ab_crm_messaging.group_service')
+                user.share
+                or not user.has_group('ab_crm_messaging.group_service')
                 or user.has_group('ab_crm_core.group_user')
                 or user.has_group('base.group_system')
-                or user not in record.branch_id.user_ids
-                or record.company_id not in user.company_ids
+                or (record.enabled and not user.active)
             ):
                 raise ValidationError(
                     _(
-                        'Assign a messaging service user authorized for this branch and company.'
+                        'Assign an authorized messaging service user.'
                     )
                 )
             if record.enabled and not record.legacy_worker_disabled:
@@ -100,6 +91,18 @@ class Account(models.Model):
             )
         return super().write(values)
 
+    def _lock_eligibility(self):
+        if not self:
+            return
+        self.ensure_one()
+        self.check_access('read')
+        rows = self.env.execute_query(SQL(
+            'SELECT id FROM %s WHERE id = %s FOR SHARE SKIP LOCKED',
+            SQL.identifier(self._table), self.id,
+        ))
+        if not rows:
+            raise LockError(_('The conversation is busy. Please try again.'))
+
     def _queue_eligibility(self, conversation):
         self.ensure_one()
         if (
@@ -112,6 +115,11 @@ class Account(models.Model):
         if conversation.channel_id != self.channel_id or not conversation.external_key:
             return 'invalid_destination', _('Invalid messaging destination.')
         return False, False
+
+    def _valid_incoming_identity(self, value):
+        if self.provider == 'whatsapp':
+            return bool(value) and value.isascii() and all(33 <= ord(char) <= 126 for char in value)
+        return self.provider == 'telegram' and value.isascii() and value.isdecimal()
 
     def _eligible(self, conversation, body):
         code, reason = self._queue_eligibility(conversation)
@@ -198,6 +206,24 @@ class Conversation(models.Model):
 class Message(models.Model):
     _inherit = 'ab_crm_message'
 
+    historical = fields.Boolean(string='Historical Unverified Import', readonly=True, copy=False, index=True)
+    original_timestamp = fields.Datetime(string='Original Timestamp', readonly=True, copy=False)
+
+    timeline_at = fields.Datetime(string='Timeline Timestamp', compute='_compute_timeline_at', store=True, index=True)
+
+    @api.depends('original_timestamp', 'create_date')
+    def _compute_timeline_at(self):
+        for record in self:
+            record.timeline_at = record.original_timestamp or record.create_date
+
+    @api.model_create_multi
+    def create(self, values_list):
+        if not _INTERNAL.get() and any(
+            {'historical', 'original_timestamp', 'timeline_at'} & values.keys() for values in values_list
+        ):
+            raise AccessError(_('Message delivery evidence is managed by the gateway.'))
+        return super().create(values_list)
+
     messaging_operation_ids = fields.One2many(
         'ab_crm_messaging_operation', 'message_id', readonly=True
     )
@@ -226,7 +252,7 @@ class Message(models.Model):
                     _('Configure a messaging account before approving replies.')
                 )
             account._authorize('read')
-            account.lock_for_update()
+            account._lock_eligibility()
             deadline = account._eligible_message(message)
             mapped.append((message, account, deadline))
         result = super().action_approve()
@@ -234,20 +260,9 @@ class Message(models.Model):
             token = _MUTATION.set(True)
             try:
                 self.env['ab_crm_messaging_operation'].sudo().with_context(
-                    {}, allowed_company_ids=message.company_id.ids
+                    {}
                 ).create(
-                    {
-                        'account_id': account.id,
-                        'message_id': message.id,
-                        'body': message.body,
-                        'content': message._outgoing_extra(),
-                        'destination': message.conversation_id.external_key,
-                        'expires_at': deadline,
-                        'branch_id': message.branch_id.id,
-                        'company_id': message.company_id.id,
-                        'approved_by': self.env.uid,
-                        'approved_at': message.approved_at,
-                    }
+                    {'account_id': account.id, 'message_id': message.id, 'body': message.body, 'content': message._outgoing_extra(), 'destination': message.conversation_id.external_key, 'expires_at': deadline, 'approved_by': self.env.uid, 'approved_at': message.approved_at}
                 )
             finally:
                 _MUTATION.reset(token)
@@ -283,6 +298,12 @@ class Event(models.Model):
     _name = 'ab_crm_messaging_event'
     _inherit = 'ab_crm_messaging_ledger'
     _description = 'Incoming Messaging Event'
+
+    @api.constrains('account_id', 'message_id')
+    def _check_message_route(self):
+        for record in self:
+            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+                raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'event_key'
 
     account_id = fields.Many2one(
@@ -301,6 +322,12 @@ class Operation(models.Model):
     _name = 'ab_crm_messaging_operation'
     _inherit = 'ab_crm_messaging_ledger'
     _description = 'Outgoing Messaging Operation'
+
+    @api.constrains('account_id', 'message_id')
+    def _check_message_route(self):
+        for record in self:
+            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+                raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'token'
 
     account_id = fields.Many2one(
@@ -454,10 +481,12 @@ class MessagingAPI(models.AbstractModel):
     _name = 'ab_crm_messaging_api'
     _description = 'Messaging Gateway API'
 
-    def _account(self, account_code, provider_account):
+    def _account(self, account_code, provider_account, *, exclusive=True):
         user = self.env.user
         if (
-            not user.has_group('ab_crm_messaging.group_service')
+            not user.active
+            or user.share
+            or not user.has_group('ab_crm_messaging.group_service')
             or user.has_group('ab_crm_core.group_user')
             or user.has_group('base.group_system')
         ):
@@ -473,11 +502,15 @@ class MessagingAPI(models.AbstractModel):
             not account
             or account.service_user_id != user
             or account.provider_account != provider_account
-            or account.company_id not in self.env.companies
-            or user not in account.branch_id.sudo().user_ids
         ):
             raise AccessError(_('The messaging account is not authorized.'))
-        account.lock_for_update()
+        try:
+            if exclusive:
+                account.lock_for_update()
+            else:
+                account._lock_eligibility()
+        except LockError:
+            raise ConcurrencyError('Concurrent messaging account operation') from None
         return account
 
     def _operation(self, account, token, attempt):
@@ -515,6 +548,7 @@ class MessagingAPI(models.AbstractModel):
             'reaction',
             'location',
             'edit',
+            'whatsapp',
         } != {
             'id',
             'sender',
@@ -533,8 +567,7 @@ class MessagingAPI(models.AbstractModel):
             or len(event['body']) > 20000
             or not isinstance(event['source_digest'], str)
             or not re.fullmatch(r'[0-9a-f]{64}', event['source_digest'])
-            or not event['sender'].isascii()
-            or not event['sender'].isdecimal()
+            or not account._valid_incoming_identity(event['sender'])
             or type(event['unsupported']) is not bool
             or not (event['body'] or event['unsupported'])
         ):
@@ -555,7 +588,6 @@ class MessagingAPI(models.AbstractModel):
             location['timestamp'] = fields.Datetime.to_string(timestamp)
         fingerprint = sha256(json.dumps(event, sort_keys=True).encode()).hexdigest()
         clean_context = {
-            'allowed_company_ids': account.company_id.ids,
             'lang': self.env.lang,
         }
         if 'edit' in event:
@@ -570,7 +602,7 @@ class MessagingAPI(models.AbstractModel):
                     _('An event identity cannot be reused with different content.')
                 )
             return {'message_id': existing.message_id.id}
-        scope = {'branch_id': account.branch_id.id, 'company_id': account.company_id.id}
+        scope = {}
         conversation = (
             self.env['ab_crm_conversation']
             .sudo()
@@ -591,12 +623,7 @@ class MessagingAPI(models.AbstractModel):
                     self.env['ab_crm_identity']
                     .sudo()
                     .search(
-                        [
-                            ('channel_id', '=', account.channel_id.id),
-                            ('external_key', '=', event['sender']),
-                            ('branch_id', '=', account.branch_id.id),
-                            ('company_id', '=', account.company_id.id),
-                        ],
+                        [('channel_id', '=', account.channel_id.id), ('external_key', '=', event['sender'])],
                         limit=1,
                     )
                 )
@@ -614,6 +641,8 @@ class MessagingAPI(models.AbstractModel):
                         )
                     )
                 )
+            if not conversation.active:
+                conversation.write({'active': True})
             body = (
                 _('Unsupported attachment received. Staff review is required.')
                 if event['unsupported']
@@ -636,6 +665,7 @@ class MessagingAPI(models.AbstractModel):
                         body=body,
                         location_snapshot=location or False,
                         direction='in',
+                        original_timestamp=timestamp,
                         delivery_state='sent',
                         approved_by=False,
                         approved_at=False,
@@ -681,7 +711,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def lease_outgoing(self, account_code, provider_account):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         if (
             not account.active
             or not account.enabled
@@ -708,6 +738,8 @@ class MessagingAPI(models.AbstractModel):
         )
         if not operation:
             return False
+        if not operation.try_lock_for_update():
+            return False
         operation._change(
             {
                 'state': 'leased',
@@ -731,7 +763,7 @@ class MessagingAPI(models.AbstractModel):
     def acknowledge_receipt(
         self, account_code, provider_account, token, attempt, lease, receipt
     ):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         if not isinstance(receipt, str) or not 1 <= len(receipt) <= 128:
             raise ValidationError(_('Invalid durable receipt.'))
@@ -750,7 +782,7 @@ class MessagingAPI(models.AbstractModel):
 
     @api.model
     def authorize_send(self, account_code, provider_account, token, attempt, receipt):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         return bool(
             account.active
@@ -773,7 +805,7 @@ class MessagingAPI(models.AbstractModel):
         reference='',
         error='none',
     ):
-        account = self._account(account_code, provider_account)
+        account = self._account(account_code, provider_account, exclusive=False)
         operation = self._operation(account, token, attempt)
         if (
             not operation.receipt
