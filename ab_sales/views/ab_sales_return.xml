@@ -62,10 +62,7 @@
                                     <field name="line_ids" nolabel="1" readonly="1">
                                         <list create="0" edit="0" delete="0">
                                             <!-- Product -->
-                                            <field name="itm_eplus_id"
-                                                   force_save="1" optional="hide"/>
                                             <field name="product_id" force_save="1"/>
-                                            <!-- B-Connect item code -->
 
                                             <!-- Quantities -->
                                             <field name="qty_sold" force_save="1" optional="show"/>

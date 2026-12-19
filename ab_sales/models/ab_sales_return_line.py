@@ -122,6 +122,7 @@ class AbdinSalesReturnLine(models.Model):
     )
 
     # ظ…ظپط§طھظٹط­ ط§ظ„ط±ط¨ط· ظ…ط¹ E-Plus
+    # Legacy E-Plus connector identifier only; use product_id.code on returns.
     itm_eplus_id = fields.Integer(
         string="External Item ID (itm_id)",
         help="Item ID in the external sales system (item_catalog.itm_id).", readonly=True,

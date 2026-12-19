@@ -26,7 +26,6 @@
                     <field name="sell_price" optional="show"/>
                     <field name="cost" optional="show"/>
                     <field name="line_value" optional="show"/>
-                    <field name="itm_eplus_id" optional="show"/>
                     <field name="sth_id" optional="show"/>
                     <field name="sto_id" optional="show"/>
                     <field name="c_id" optional="show"/>
@@ -61,7 +60,6 @@
                             <field name="sell_price"/>
                             <field name="cost"/>
                             <field name="line_value"/>
-                            <field name="itm_eplus_id"/>
                             <field name="sth_id"/>
                             <field name="sto_id"/>
                             <field name="c_id"/>
@@ -95,7 +93,6 @@
                     <field name="sell_price"/>
                     <field name="cost"/>
                     <field name="line_value"/>
-                    <field name="itm_eplus_id"/>
                     <field name="sth_id"/>
                     <field name="sto_id"/>
                     <field name="c_id"/>
