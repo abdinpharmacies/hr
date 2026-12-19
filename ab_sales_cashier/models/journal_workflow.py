@@ -85,7 +85,10 @@ class JournalSettlement(models.Model):
             return existing.id, False
         ready = (document._can_settle_return_stock()
                  if return_header else sale._can_settle_sales_stock())
-        if not ready or not sale.sales_stock_sale:
+        verified_historical = (
+            return_header and getattr(return_header, '_historical_refund_verified', lambda: False)()
+        )
+        if not ready or not (sale.sales_stock_sale or verified_historical):
             raise ValidationError(_('Only submitted pending native documents can be settled.'))
         if return_header:
             if not return_header.sales_stock_return:
