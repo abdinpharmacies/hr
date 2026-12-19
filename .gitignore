@@ -15,6 +15,8 @@ z_tools/servers_*.ods
 .aider.input*
 z_tools/.~lock*
 ---ab_*/
+# vim undo files
+.*~
 # Ignore IDE specific files
 .idea/
 .vscode/
