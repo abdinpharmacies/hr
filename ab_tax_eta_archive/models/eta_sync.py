@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 import requests
+from psycopg2 import errors as pg_errors
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
@@ -31,6 +32,27 @@ def eta_task_lock(env, task, *, namespace=0x455441, wait=False):
         else:
             lock_cr.execute('SELECT pg_try_advisory_xact_lock(%s, %s)', (namespace, task))
             yield bool(lock_cr.fetchone()[0])
+
+
+@contextmanager
+def eta_cron_transaction(env, job):
+    """Defer concurrent updates to another cron transaction with a fresh snapshot."""
+    try:
+        yield
+        if env.context.get('cron_id'):
+            env.flush_all()
+    except (pg_errors.SerializationFailure, pg_errors.DeadlockDetected,
+            pg_errors.LockNotAvailable, pg_errors.UniqueViolation) as exc:
+        if not env.context.get('cron_id'):
+            raise
+        if (isinstance(exc, pg_errors.UniqueViolation)
+                and exc.diag.constraint_name != 'ab_tax_eta_archive_export_unique_file'):
+            raise
+        # A repeatable-read snapshot cannot be repaired by a savepoint. Earlier
+        # progress commits remain intact; discard only the unfinished transaction.
+        env.cr.rollback()
+        _logger.info('ETA %s deferred after concurrent update (%s)', job, type(exc).__name__)
+        env['ir.cron']._commit_progress(remaining=1)
 
 
 class EtaSearchNoResult(Exception):

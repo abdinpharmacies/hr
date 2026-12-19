@@ -25,7 +25,7 @@ from openpyxl.utils.exceptions import IllegalCharacterError
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
-from .eta_sync import EtaRequestDeferred, eta_failure_message, eta_task_lock
+from .eta_sync import EtaRequestDeferred, eta_failure_message, eta_task_lock, eta_cron_transaction
 
 _logger = logging.getLogger(__name__)
 
@@ -465,7 +465,8 @@ class EtaExport(models.Model):
     def _cron_fetch_details(self, kind='invoice'):
         if kind not in ('invoice', 'receipt'):
             raise ValueError('Unsupported ETA stream')
-        with eta_task_lock(self.env, self._detail_task(kind)) as acquired:
+        with eta_cron_transaction(self.env, f'{kind} UUID details'), \
+                eta_task_lock(self.env, self._detail_task(kind)) as acquired:
             if not acquired:
                 _logger.info('ETA detail queue already running; skipping duplicate %s task', kind)
                 if self.env.context.get('cron_id'):
@@ -610,11 +611,12 @@ class EtaExport(models.Model):
 
     @api.model
     def _cron_prepare_files(self):
-        with eta_task_lock(self.env, 2) as acquired:
-            if not acquired:
-                return
-            self._prepare_files_batch()
-        self._wake_cron('cron_eta_delivery')
+        with eta_cron_transaction(self.env, 'file generation'):
+            with eta_task_lock(self.env, 2) as acquired:
+                if not acquired:
+                    return
+                self._prepare_files_batch()
+            self._wake_cron('cron_eta_delivery')
 
     @api.model
     def _category_fetch_domain(self, configs):
@@ -628,6 +630,7 @@ class EtaExport(models.Model):
     @api.model
     def _prepare_files_batch(self):
         self = self.with_context(eta_generation_scheduled=True)
+        cron = self.env['ir.cron'] if self.env.context.get('cron_id') else None
         deadline = min(time.monotonic() + 25,
                        self.env.context.get('cron_end_time', float('inf')) - 2)
         configs = self.env['ab_tax_eta_archive_config'].search([('active', '=', True)], order='write_date, id')
@@ -663,14 +666,25 @@ class EtaExport(models.Model):
             if day >= start_date:
                 if time.monotonic() >= deadline:
                     return
-                config.file_scan_date = day
                 self._ensure_files(config, day, deadline=deadline)
                 if time.monotonic() >= deadline:
                     return
+                # The lookup and workbook generation may have taken long enough
+                # for a parallel UUID worker to update this configuration. Take a
+                # fresh snapshot before advancing the scan cursor, and do not hold
+                # the configuration write lock while building files.
+                if cron is not None and not cron._commit_progress(0, remaining=1):
+                    return
+                locked_config = config.try_lock_for_update(allow_referencing=True)
+                if not locked_config:
+                    continue
+                if (locked_config._fetch_start_date() != start_date or
+                        locked_config._local_date() - timedelta(days=1) != cutoff):
+                    continue
                 # Advance even when a stream is blocked or has no activity. The next
                 # sweep retries it, while older gaps retain a chance to be processed.
-                config.file_scan_date = day - timedelta(days=1) if day > start_date else cutoff
-                if self.env.context.get('cron_id') and not self.env['ir.cron']._commit_progress(
+                locked_config.file_scan_date = day - timedelta(days=1) if day > start_date else cutoff
+                if cron is not None and not cron._commit_progress(
                         1, remaining=(day - start_date).days):
                     return
 
@@ -759,90 +773,102 @@ class EtaExport(models.Model):
             return self._ensure_category_files(config, report_date, deadline=deadline)
 
     def _ensure_category_files(self, config, report_date, deadline=None):
-        latest = self._latest_day_files(config, report_date)
-        targets = []
         prepared = set()
+        cron = self.env['ir.cron'] if self.env.context.get('cron_id') else None
         for category, _label, kind, direction in CATEGORIES:
             if report_date < config._fetch_start_date(kind):
                 continue
-            export = latest.get(category)
-            if not export:
+            if deadline is not None and time.monotonic() >= deadline:
+                break
+            export = self.search([
+                ('config_id', '=', config.id), ('report_date', '=', report_date),
+                ('category', '=', category),
+            ], order='revision desc', limit=1)
+            if export:
+                # Retrieval, UUID details and delivery may be updating the same
+                # file. Lock its current revision before reading or writing it.
+                export = export.try_lock_for_update(allow_referencing=True)
+                if not export:
+                    continue
+                export.invalidate_recordset()
+            else:
                 export = self.create({'config_id': config.id, 'report_date': report_date,
                                       'category': category,
                                       'filename': f'{category}_{report_date}_r1.xlsx'})
-            if not self._day_complete(config, report_date, kind=kind, direction=direction):
-                export.write({'generation_state': 'waiting', 'generation_requested': False,
-                              'generation_error': self._retrieval_reason(config, report_date, kind, direction),
-                              'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
-                _logger.info('ETA file waiting for retrieval: connection=%s day=%s category=%s',
-                             config.id, report_date, category)
-                continue
-            model = self.env['ab_tax_eta_archive_invoice' if kind == 'invoice'
-                             else 'ab_tax_eta_archive_receipt']
-            [(count, updated_at)] = model._read_group([
-                ('config_id', '=', config.id), ('report_date', '=', report_date),
-                ('direction', '=', direction),
-            ], [], ['__count', 'write_date:max'])
-            if not count:
-                export.write({'generation_state': 'empty', 'generation_error': False,
-                              'checked_through': self._coverage_end(config, report_date, kind, direction),
-                              'generation_requested': False, 'generation_retry_at': False})
+            ready = self._ensure_file_category(export, kind, direction, deadline=deadline)
+            if ready:
                 prepared.add(category)
-                continue
-            if (not export.generation_requested and count == export.record_count and
-                    export.source_updated_at == updated_at and
-                    export.export_format_version == EXPORT_FORMAT_VERSION and
-                    not export.details_pending and export._valid_file_content(count)):
-                export.write({'generation_state': 'ready', 'generation_error': False,
-                              'checked_through': self._coverage_end(config, report_date, kind, direction),
-                              'generation_requested': False, 'generation_retry_at': False})
-                prepared.add(category)
-                continue
-            targets.append((category, kind, direction, export))
-        for category, kind, direction, export in targets:
-            checked_through = self._coverage_end(config, report_date, kind, direction)
-            if (self.env.context.get('eta_generation_scheduled') and export.generation_retry_at
-                    and export.generation_retry_at > fields.Datetime.now()):
-                continue
-            model = self.env['ab_tax_eta_archive_invoice' if kind == 'invoice'
-                             else 'ab_tax_eta_archive_receipt']
-            pending_details = model.search_count([
-                    ('config_id', '=', config.id), ('report_date', '=', report_date),
-                    ('direction', '=', direction),
-                    '|', ('detail_json', '=', False), ('detail_json', '=', '')])
-            if pending_details:
-                export.write({'generation_state': 'details', 'generation_requested': False,
-                              'generation_error': export.last_detail_error or _('Details incomplete'),
-                              'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
-                _logger.info('ETA file waiting for UUID details: connection=%s day=%s '
-                             'category=%s pending=%s', config.id, report_date,
-                             category, pending_details)
-                continue
-            if deadline is not None and time.monotonic() >= deadline:
-                continue
-            try:
-                with self.env.cr.savepoint():
-                    current = self._prepare(config, report_date, category, kind, direction,
-                                            export=export)
-            except (ValueError, TypeError, KeyError, UserError, OSError, IllegalCharacterError) as exc:
-                export.write({'generation_state': 'error',
-                              'generation_error': type(exc).__name__,
-                              'generation_requested': True,
-                              'generation_retry_at': fields.Datetime.now() + timedelta(minutes=5)})
-                _logger.warning('ETA file generation failed: connection=%s day=%s category=%s error_type=%s',
-                                config.id, report_date, category, type(exc).__name__)
-                continue
-            if not current:
-                continue
-            current.write({'generation_state': 'ready', 'generation_error': False,
-                           'generation_requested': False, 'generation_retry_at': False})
-            if current.checked_through != checked_through:
-                current.checked_through = checked_through
-            prepared.add(category)
-            if (self.env.context.get('cron_id') and
-                    not self.env['ir.cron']._commit_progress(1, remaining=1)):
-                return prepared
+            # Release this category's row lock, even if it is waiting for data.
+            # The next category starts with a fresh repeatable-read snapshot.
+            if cron is not None and not cron._commit_progress(int(ready), remaining=1):
+                break
         return prepared
+
+    def _ensure_file_category(self, export, kind, direction, deadline=None):
+        config, report_date, category = export.config_id, export.report_date, export.category
+        if not self._day_complete(config, report_date, kind=kind, direction=direction):
+            export.write({'generation_state': 'waiting', 'generation_requested': False,
+                          'generation_error': self._retrieval_reason(config, report_date, kind, direction),
+                          'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
+            _logger.info('ETA file waiting for retrieval: connection=%s day=%s category=%s',
+                         config.id, report_date, category)
+            return False
+        model = self.env['ab_tax_eta_archive_' + kind]
+        document_domain = [
+            ('config_id', '=', config.id), ('report_date', '=', report_date),
+            ('direction', '=', direction),
+        ]
+        [(count, updated_at)] = model._read_group(document_domain, [], ['__count', 'write_date:max'])
+        checked_through = self._coverage_end(config, report_date, kind, direction)
+        if not count:
+            if (export.generation_state != 'empty' or export.generation_error or
+                    export.checked_through != checked_through or export.generation_requested or
+                    export.generation_retry_at):
+                export.write({'generation_state': 'empty', 'generation_error': False,
+                              'checked_through': checked_through, 'generation_requested': False,
+                              'generation_retry_at': False})
+            return True
+        if (not export.generation_requested and count == export.record_count and
+                export.source_updated_at == updated_at and
+                export.export_format_version == EXPORT_FORMAT_VERSION and
+                not export.details_pending and export._valid_file_content(count)):
+            if (export.generation_state != 'ready' or export.generation_error or
+                    export.checked_through != checked_through or export.generation_retry_at):
+                export.write({'generation_state': 'ready', 'generation_error': False,
+                              'checked_through': checked_through, 'generation_requested': False,
+                              'generation_retry_at': False})
+            return True
+        if (self.env.context.get('eta_generation_scheduled') and export.generation_retry_at
+                and export.generation_retry_at > fields.Datetime.now()):
+            return False
+        pending_details = model.search_count(document_domain + [
+            '|', ('detail_json', '=', False), ('detail_json', '=', '')])
+        if pending_details:
+            export.write({'generation_state': 'details', 'generation_requested': False,
+                          'generation_error': export.last_detail_error or _('Details incomplete'),
+                          'generation_retry_at': fields.Datetime.now() + timedelta(hours=1)})
+            _logger.info('ETA file waiting for UUID details: connection=%s day=%s category=%s pending=%s',
+                         config.id, report_date, category, pending_details)
+            return False
+        if deadline is not None and time.monotonic() >= deadline:
+            return False
+        try:
+            with self.env.cr.savepoint():
+                current = self._prepare(config, report_date, category, kind, direction, export=export)
+        except (ValueError, TypeError, KeyError, UserError, OSError, IllegalCharacterError) as exc:
+            export.write({'generation_state': 'error', 'generation_error': type(exc).__name__,
+                          'generation_requested': True,
+                          'generation_retry_at': fields.Datetime.now() + timedelta(minutes=5)})
+            _logger.warning('ETA file generation failed: connection=%s day=%s category=%s error_type=%s',
+                            config.id, report_date, category, type(exc).__name__)
+            return False
+        if not current:
+            return False
+        current.write({'generation_state': 'ready', 'generation_error': False,
+                       'generation_requested': False, 'generation_retry_at': False})
+        if current.checked_through != checked_through:
+            current.checked_through = checked_through
+        return True
 
     @api.model
     def _retrieval_reason(self, config, day, kind, direction):

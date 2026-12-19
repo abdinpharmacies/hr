@@ -1,5 +1,13 @@
 Current changes before commit:
 
+- Release daily file row locks after each processed category and advance the file scan cursor only after file work commits, allowing concurrent retrieval workers to update connection progress safely.
+- Defer concurrent transaction conflicts and overlapping file creation in the ETA retrieval, UUID detail and file-generation cron jobs. Keep previously committed work and retry pending work with a fresh PostgreSQL snapshot.
+
+Files changed: __manifest__.py, models/eta_export.py, models/eta_retrieval.py, models/eta_sync.py, changelog.d.
+
+898b2f94 - yahyazakaria22 - 2026-12-19
+Fetch newest ETA dates first using separate ranges and archive timezone
+
 - Configure independent invoice and receipt fetch start dates per taxpayer connection. Initialize both from the existing archive start date during upgrade.
 - Prioritize newest eligible submission days for invoice searches, receipt searches and historical receipt packages. Continue runnable newer-day searches ahead of older days while preserving package turns and retry checkpoints.
 - Fetch UUID details for the newest eligible issue day first. Request descending receipt results for new pages and preserve the sorting of saved in-progress pagination.

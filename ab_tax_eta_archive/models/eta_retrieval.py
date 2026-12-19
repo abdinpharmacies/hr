@@ -17,7 +17,8 @@ from .eta_export import _financial_number
 from .eta_sync import (EtaRequestDeferred, EtaSearchLimit, EtaSearchNoResult,
                        EtaHttpError, ETA_MAX_RECEIPTS_PER_SEARCH,
                        ETA_INVOICE_SEARCH_DELAY, ETA_RECEIPT_SEARCH_DAYS,
-                       ETA_RECEIPT_SEARCH_DELAY, eta_failure_message, eta_task_lock)
+                       ETA_RECEIPT_SEARCH_DELAY, eta_failure_message, eta_task_lock,
+                       eta_cron_transaction)
 
 _logger = logging.getLogger(__name__)
 INVOICE_SEGMENT_ROW_LIMIT = 1000
@@ -127,7 +128,8 @@ class EtaRetrieval(models.Model):
         if kind not in ('invoice', 'receipt'):
             raise ValueError('Unsupported ETA stream')
         # Separate cursor keeps the advisory lock alive across progress commits.
-        with eta_task_lock(self.env, 10 if kind == 'invoice' else 11) as acquired:
+        with eta_cron_transaction(self.env, f'{kind} retrieval'), \
+                eta_task_lock(self.env, 10 if kind == 'invoice' else 11) as acquired:
             if not acquired:
                 return
             deadline = min(time.monotonic() + 25,
