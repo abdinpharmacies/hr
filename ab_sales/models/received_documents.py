@@ -64,7 +64,9 @@ class SalesHeader(models.Model):
     _inherit = ['ab_sales_received_document', 'ab_sales_metadata']
     _description = 'Received branch invoice'
     _rec_name = 'res_id'
-    _sales_metadata_protected = frozenset({'replica_id', 'receipt_id', 'store_id', 'occurred_at', 'amount', 'status'})
+    _sales_metadata_protected = frozenset({
+        'replica_id', 'receipt_id', 'store_id', 'occurred_at', 'amount', 'status', 'json_message',
+    })
 
     res_id = fields.Integer(string='Branch Record ID', required=True, readonly=True, copy=False)
     db_serial = fields.Integer(string='Branch Database Serial', related='replica_id.db_serial',
@@ -73,6 +75,7 @@ class SalesHeader(models.Model):
 
     status = fields.Selection([('pending', 'Pending'), ('saved', 'Paid'), ('cancelled', 'Cancelled')],
                               required=True, default='pending', readonly=True)
+    json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     line_ids = fields.One2many('ab_sales_line', 'header_id', string='Lines', readonly=True)
 
 

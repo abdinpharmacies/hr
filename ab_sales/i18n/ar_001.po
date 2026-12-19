@@ -6109,3 +6109,8 @@ msgstr "تسوية عجز المخزون"
 #: code:addons/ab_sales/models/customer_registration.py:0
 msgid "Invalid customer registration details."
 msgstr "بيانات تسجيل العميل غير صالحة."
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__json_message
+msgid "Import Warnings"
+msgstr "تحذيرات الاستيراد"
