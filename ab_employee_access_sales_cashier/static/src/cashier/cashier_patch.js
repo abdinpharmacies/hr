@@ -3,7 +3,9 @@
 import {registry} from "@web/core/registry";
 import {patch} from "@web/core/utils/patch";
 import {_t} from "@web/core/l10n/translation";
+import {session} from "@web/session";
 import {AbEmployeeAccessLoginPanel} from "@ab_employee_access/login/employee_login";
+import {TreasuryTransferDialog} from "./treasury_transfer_dialog";
 
 const CashierAction = registry.category("actions").get("ab_sales.cashier");
 
@@ -98,6 +100,7 @@ if (CashierAction) {
 
         _applyBootstrapPayload(payload) {
             super._applyBootstrapPayload(...arguments);
+            this.state.allowTreasuryToCentral = payload?.allow_treasury_to_central === true;
             this.state.employeeAccessId = Number.parseInt(payload?.employee_access_id || this.state.employeeAccessId || 0, 10) || 0;
             if (this.state.isAuthenticated) {
                 this.state.loginOverlayMode = "";
@@ -108,6 +111,30 @@ if (CashierAction) {
                 this._cashierPrepareLoginOverlayState({
                     preserveEmployee: true,
                 });
+            }
+        },
+
+        async openTreasuryTransfer() {
+            const {isAuthenticated, sessionToken, selectedStoreId, employeeId} = this.state;
+            if (!isAuthenticated || !sessionToken || !selectedStoreId || !this.state.allowTreasuryToCentral) {
+                return;
+            }
+            const context = {store_id: Number(selectedStoreId), session_token: sessionToken};
+            const call = (name, args = {}) => this.orm.call("ab_sales_cashier_api", name, [], {...context, ...args});
+            try {
+                const accounts = await call("cashier_treasury_transfer_options");
+                if (this.state.sessionToken !== sessionToken || this.state.selectedStoreId !== selectedStoreId) {
+                    return;
+                }
+                const cacheKey = `ab.cashier.treasury.v1:${JSON.stringify([session.db, session.user_id, employeeId, selectedStoreId])}`;
+                this.dialog.add(TreasuryTransferDialog, {
+                    accounts,
+                    cacheKey,
+                    send: payload => call("cashier_transfer_treasury_to_central", payload),
+                    notify: () => this.notification.add(_t("Treasury transfer posted."), {type: "success"}),
+                });
+            } catch (error) {
+                this.notification.add(this._rpcError(error, _t("Could not open the treasury transfer.")), {type: "danger"});
             }
         },
 

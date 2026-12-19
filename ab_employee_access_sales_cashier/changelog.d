@@ -1,5 +1,16 @@
 Current changes before commit:
 
+- Configure online treasury transfer access once on a POS role. The cashier UI and transfer endpoint require an active role granting that permission; per-employee overrides no longer apply.
+
+Files changed:
+- `__manifest__.py`
+- `changelog.d`
+- `models/ab_sales_cashier_api.py`, `models/treasury_transfer.py`
+- `views/employee_treasury_permission.xml`
+- `i18n/ar.po`, `i18n/ar_001.po`
+
+1a3d8fc5 | emadco88 | 2026-12-10 | Allow PIN-authorized internal users to close cashier drawers
+
 - Expose Close Cashier to internal users with a validated employee Cashier PIN session, without requiring a separate Odoo Cashier group.
 - Keep handover hidden before PIN authentication.
 
@@ -47,3 +58,15 @@ Files changed:
 Live verification: the Cashier menu is available to internal users on Branch.
 Internal account `2449` completed a sale payment using the active PIN session
 without receiving any legacy cashier access.
+
+8c91cb73 | emadco88 | 2026-12-19 | ab_sales_cashier UPD send to central
+
+- Allow assigned PIN-authenticated employees to transfer treasury funds online and retry the same reference if Central's reply is lost.
+
+Files changed:
+- `__manifest__.py`
+- `models/__init__.py`, `models/ab_sales_cashier_api.py`, `models/treasury_transfer.py`
+- `views/employee_treasury_permission.xml`
+- `static/src/cashier/cashier_patch.js`, `static/src/cashier/cashier_templates.xml`
+- `static/src/cashier/treasury_transfer_dialog.js`, `static/src/cashier/treasury_transfer_dialog.xml`
+- `i18n/ar.po`, `i18n/ar_001.po`

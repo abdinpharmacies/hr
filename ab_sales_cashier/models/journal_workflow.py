@@ -43,7 +43,8 @@ class JournalSettlement(models.Model):
     @api.model
     def _drawer_snapshot(self, store):
         journal = self.sudo().with_context({})
-        posted = fields.Domain('store_id', '=', store.id) & fields.Domain('state', '=', 'posted')
+        posted = (fields.Domain('store_id', '=', store.id) & fields.Domain('state', '=', 'posted')
+                  & fields.Domain('entry_type', '!=', 'treasury_to_central'))
         latest = journal.search(posted, order='entry_serial desc, id desc', limit=1)
         previous = journal.search(posted & fields.Domain('entry_type', '=', 'handover'),
                                   order='entry_serial desc, id desc', limit=1)
@@ -157,7 +158,8 @@ class JournalHandover(models.TransientModel):
         journal = self.env['ab_sales_cashier_header']
         journal._check_drawer_store(store)
         accounts = self.env['ab_sales_cashier_account'].sudo()
-        return [{'id': account.id, 'name': account.name} for account in accounts.search(accounts._store_domain(store))]
+        domain = accounts._store_domain(store) & fields.Domain('account_type', '!=', 'central')
+        return [{'id': account.id, 'name': account.name} for account in accounts.search(domain)]
 
     @api.model
     def cashier_post_opening(self, store_id, counts, notes=False):
@@ -307,7 +309,8 @@ class JournalHandover(models.TransientModel):
         cutoff = drawer.cutoff
         entries = self.env['ab_sales_cashier_header'].sudo().search([
             ('store_id', '=', h.store_id.id), ('state', '=', 'posted'), ('shift_serial', '=', drawer.shift),
-            ('entry_serial', '<=', cutoff), ('handover_id', '=', False), ('entry_type', '!=', 'handover'),
+            ('entry_serial', '<=', cutoff), ('handover_id', '=', False),
+            ('entry_type', 'not in', ('handover', 'treasury_to_central')),
         ])
         h.write(dict(
             notes=self._raw_input(data['notes']), shift_serial=drawer.shift,

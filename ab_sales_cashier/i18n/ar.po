@@ -2263,3 +2263,13 @@ msgstr "طباعة التسليم (PDF)"
 #: model_terms:ir.ui.view,arch_db:ab_sales_cashier.report_handover_receipt
 msgid "Transferred to Treasury"
 msgstr "المحوّل للخزينة"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_account__account_type__central
+msgid "Central"
+msgstr "المركز"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__treasury_to_central
+msgid "Treasury to Central"
+msgstr "من الخزينة إلى المركز"
