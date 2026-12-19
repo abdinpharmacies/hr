@@ -92,3 +92,22 @@ do not delete an existing movement or change its reference to force a retry.
 The private `pending-transfer-*.json` report records the Central inventory
 header IDs, including the ones already present. No addon upgrade or service
 restart is needed to use either migration mode.
+
+## Import Bills (Odoo)
+
+Install `ab_sales_historical_return` on Central, then choose **Import Bills
+(Odoo)** or use the direct command from `/opt/odoo19`:
+
+```sh
+bash custom-addons/z_tools/migrate_inventory.sh custom-addons/z_tools/servers.csv \
+  --migrate-odoo-sales --from 2026-12-01 --to 2026-12-18 --dry-run
+```
+
+The range is inclusive in `Africa/Cairo`. Remove `--dry-run` to import after
+reviewing the results. The script reads enabled Branches in CSV order without
+a BConnect login and asks before continuing to the next server.
+
+Imported bills are historical sale references only. Exact matches are
+skipped; conflicts and unverifiable discounts are reported. The import
+writes no stock movements, payments, refunds, or prior returns. See the
+Historical Sales Return addon README for the verification and setup steps.
