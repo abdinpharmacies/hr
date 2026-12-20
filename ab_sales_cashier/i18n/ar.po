@@ -2273,3 +2273,51 @@ msgstr "المركز"
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__treasury_to_central
 msgid "Treasury to Central"
 msgstr "من الخزينة إلى المركز"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Change Delivery"
+msgstr "تغيير موظف التوصيل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Delivery Employee"
+msgstr "موظف التوصيل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Unassigned"
+msgstr "لم يتم التعيين"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Search for a delivery employee..."
+msgstr "ابحث عن موظف توصيل..."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "Could not update the delivery employee."
+msgstr "تعذّر تحديث موظف التوصيل."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Only pending delivery bills can be reassigned."
+msgstr "يمكن تغيير موظف التوصيل لفواتير التوصيل المعلقة فقط."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Select a working delivery employee."
+msgstr "اختر موظف توصيل على رأس العمل."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "The delivery employee has changed. Refresh the bill and try again."
+msgstr "تم تغيير موظف التوصيل. حدّث الفاتورة وحاول مرة أخرى."

@@ -160,6 +160,21 @@ class AbSalesCashierStoreDialog extends Component {
     }
 }
 
+class DeliveryEmployeeDialog extends Component {
+    static template = "ab_sales_cashier.DeliveryEmployeeDialog";
+    static components = {Dialog, ABMany2one};
+    static props = {employee: [Object, Boolean], finish: Function, close: Function};
+
+    setup() {
+        this.state = useState({employee: this.props.employee});
+    }
+
+    save() {
+        this.props.finish(this.state.employee.id);
+        this.props.close();
+    }
+}
+
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
     static components = {ABMany2one};
@@ -217,6 +232,7 @@ class AbSalesCashierAction extends Component {
             selectedInvoiceSnapshot: null,
             selectedStale: false,
             loadingSnapshot: false,
+            editingDelivery: false,
             isSaving: false,
             saveError: "",
             highlightedInvoiceKey: null,
@@ -921,6 +937,8 @@ class AbSalesCashierAction extends Component {
         }));
         return {
             ...summary,
+            isDelivery: snapshot?.is_delivery === true,
+            deliveryEmployee: snapshot?.delivery_employee || false,
             lineCount: toNumber(snapshot?.line_count, lines.length),
             totalPrice: toNumber(snapshot?.total_price, summary.totalAmount),
             totalNetAmount: toNumber(snapshot?.total_net_amount, summary.totalAmount),
@@ -930,6 +948,39 @@ class AbSalesCashierAction extends Component {
             lines,
             capturedAt: new Date().toISOString(),
         };
+    }
+
+    async changeDelivery() {
+        const bill = this.selectedInvoice;
+        const {selectedStoreId, sessionToken, editingDelivery, selectedStale, isSaving, loadingSnapshot} = this.state;
+        if (!bill?.isDelivery || bill.documentType !== "sale" || bill.status !== "pending"
+            || editingDelivery || selectedStale || isSaving || loadingSnapshot) {
+            return;
+        }
+        this.state.editingDelivery = true;
+        try {
+            const employeeId = await new Promise(resolve => this.dialog.add(DeliveryEmployeeDialog, {
+                employee: bill.deliveryEmployee,
+                finish: resolve,
+            }, {onClose: () => resolve(false)}));
+            if (!employeeId || this.selectedInvoice !== bill || this.state.sessionToken !== sessionToken
+                || this.state.selectedStoreId !== selectedStoreId || this.state.selectedStale) {
+                return;
+            }
+            const snapshot = await this.orm.call("ab_sales_cashier_api", "cashier_set_delivery_employee", [bill.id], {
+                employee_id: employeeId,
+                expected_employee_id: bill.deliveryEmployee?.id || false,
+                store_id: selectedStoreId,
+                session_token: sessionToken,
+            });
+            if (this.selectedInvoice === bill) {
+                this.state.selectedInvoiceSnapshot = this.normalizeSnapshot(snapshot);
+            }
+        } catch (err) {
+            this.notification.add(this._rpcError(err, _t("Could not update the delivery employee.")), {type: "danger"});
+        } finally {
+            this.state.editingDelivery = false;
+        }
     }
 
     async refreshSelectedSnapshot() {
@@ -949,7 +1000,7 @@ class AbSalesCashierAction extends Component {
     }
 
     async saveSelectedInvoice() {
-        if (this.state.isSaving) {
+        if (this.state.isSaving || this.state.editingDelivery) {
             return;
         }
         const selectedStoreId = toNumber(this.state.selectedStoreId, 0);
@@ -1118,7 +1169,7 @@ class AbSalesCashierAction extends Component {
     }
 
     onKeyDown(ev) {
-        if (document.querySelector(".ab_cashier_tender, .ab_cashier_handover")) return;
+        if (this.state.editingDelivery || document.querySelector(".ab_cashier_tender, .ab_cashier_handover")) return;
         const key = ev.key;
         const keyLower = (key || "").toLowerCase();
         const isCtrlPrint = ev.ctrlKey && keyLower === "p";

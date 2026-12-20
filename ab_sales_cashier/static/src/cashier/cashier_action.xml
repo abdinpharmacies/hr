@@ -184,6 +184,21 @@
                                     <span t-if="selectedInvoice.documentType === 'sale'">Payment Method: <t
                                             t-esc="selectedInvoice.paymentMethod || '-'"/></span>
                                 </div>
+                                <div class="ab_cashier_summary_meta align-items-center"
+                                     t-if="selectedInvoice.documentType === 'sale' and selectedInvoice.isDelivery">
+                                    <span aria-live="polite">
+                                        <strong>Delivery Employee</strong>
+                                        <bdi class="ms-1" t-if="selectedInvoice.deliveryEmployee"
+                                             t-esc="selectedInvoice.deliveryEmployee.display_name"/>
+                                        <span class="ms-1" t-else="">Unassigned</span>
+                                    </span>
+                                    <button t-if="selectedInvoice.status === 'pending' and !state.selectedStale"
+                                            type="button" class="btn btn-outline-primary btn-sm"
+                                            t-on-click="changeDelivery"
+                                            t-att-disabled="state.loadingSnapshot or state.isSaving or state.editingDelivery">
+                                        Change Delivery
+                                    </button>
+                                </div>
                                 <p class="ab_cashier_note" t-if="selectedInvoice.note">
                                     <strong>Note:</strong>
                                     <t t-esc="selectedInvoice.note"/>
@@ -194,7 +209,7 @@
                                 <button class="btn btn-outline-secondary btn-sm"
                                         type="button"
                                         t-on-click="refreshSelectedSnapshot"
-                                        t-att-disabled="state.loadingSnapshot or state.isSaving">
+                                        t-att-disabled="state.loadingSnapshot or state.isSaving or state.editingDelivery">
                                     Refresh Details
                                 </button>
                             </div>
@@ -247,7 +262,7 @@
                             <button class="btn btn-success btn-lg ab_action_primary"
                                     type="button"
                                     t-on-click="saveSelectedInvoice"
-                                    t-att-disabled="state.isSaving or state.loadingSnapshot">
+                                    t-att-disabled="state.isSaving or state.loadingSnapshot or state.editingDelivery">
                                 <t t-if="state.isSaving">Saving...</t>
                                 <t t-elif="selectedInvoice.documentType === 'return'">Post Return (F10)</t>
                                 <t t-else="">Save Invoice (F10)</t>
@@ -312,6 +327,24 @@
                 <div class="o_ab_sales_pos_window_resizer" t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
+    </t>
+
+    <t t-name="ab_sales_cashier.DeliveryEmployeeDialog">
+        <Dialog title.translate="Change Delivery" size="'md'">
+            <div class="form-label">Delivery Employee</div>
+            <ABMany2one relation="'ab_hr_employee'"
+                        value="state.employee"
+                        update="value => state.employee = value"
+                        domain="[['is_working', '=', true]]"
+                        string.translate="Delivery Employee"
+                        placeholder.translate="Search for a delivery employee..."
+                        canCreate="false" canCreateEdit="false" canQuickCreate="false" canOpen="false"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="save"
+                        t-att-disabled="!state.employee or state.employee.id === props.employee.id">Save</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
     </t>
 
     <t t-name="ab_sales.CashierStoreDialog">
