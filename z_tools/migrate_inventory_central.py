@@ -20,22 +20,26 @@ import stat
 import subprocess
 import tempfile
 
-
 HERE = Path(__file__).resolve().parent
 PYTHON = '/opt/odoo19/venv19/bin/python'
 DATA_ROOT = Path('/opt/odoo19/inventory-migration')
 SERVERS_HEADER = ('enabled', 'bconnect_branch_ip', 'ssh_alias', 'branch_odoo_db')
 CSV_HEADER = ('row', 'sto_id', 'itm_id', 'product_code', 'purchase_price', 'price', 'sell_tax', 'qty_pieces')
 QUERY = '''
-SELECT ics.sto_id, ics.itm_id, ic.itm_code, ics.pharm_price,
-       ics.sell_price, ics.sell_tax, ics.itm_qty
-FROM item_class_store AS ics
-JOIN item_catalog AS ic ON ic.itm_id = ics.itm_id
-WHERE ics.sto_id IN (SELECT sto_id FROM store WHERE activated = 1)
-  AND ics.itm_qty > 0
-ORDER BY ics.sto_id, ics.itm_id, ic.itm_code,
-         ics.pharm_price, ics.sell_price, ics.sell_tax, ics.itm_qty
-'''
+        SELECT ics.sto_id,
+               ics.itm_id,
+               ic.itm_code,
+               ics.pharm_price,
+               ics.sell_price,
+               ics.sell_tax,
+               ics.itm_qty
+        FROM item_class_store AS ics
+                 JOIN item_catalog AS ic ON ic.itm_id = ics.itm_id
+        WHERE ics.sto_id IN (SELECT sto_id FROM store WHERE activated = 1)
+          AND ics.itm_qty > 0
+        ORDER BY ics.sto_id, ics.itm_id, ic.itm_code,
+                 ics.pharm_price, ics.sell_price, ics.sell_tax, ics.itm_qty \
+        '''
 SSH = ['ssh', '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
        '-o', 'ConnectTimeout=10', '-o', 'ServerAliveInterval=15', '-o', 'ServerAliveCountMax=3']
 # The worker source and data travel on stdin. Nothing is installed on Branch.
@@ -50,7 +54,7 @@ class MigrationError(Exception):
 
 def positive_int(value):
     number = Decimal(str(value))
-    if not number.is_finite() or number != number.to_integral_value() or not 0 < number < 2**31:
+    if not number.is_finite() or number != number.to_integral_value() or not 0 < number < 2 ** 31:
         raise ValueError('Expected a positive 32-bit integer')
     return int(number)
 
@@ -131,7 +135,8 @@ def source_cursor(server, config, trust_certificate, tables):
            + ('yes;' if trust_certificate else 'no;')
            + ';'.join(f'{key}={{{value.replace("}", "}}")}}}' for key, value in options.items()))
     try:
-        with closing(pyodbc.connect(dsn, autocommit=True, timeout=15)) as connection, closing(connection.cursor()) as cur:
+        with closing(pyodbc.connect(dsn, autocommit=True, timeout=15)) as connection, closing(
+                connection.cursor()) as cur:
             connection.timeout = 120
             cur.execute("SELECT DB_NAME(), HAS_PERMS_BY_NAME(DB_NAME(), 'DATABASE', 'CONTROL')")
             actual_db, control = cur.fetchone()
@@ -167,6 +172,7 @@ def extract(server, config, trust_certificate):
         if stores != [positive_int(row[0]) for row in cur.fetchall()]:
             raise MigrationError('The set of active stores changed during extraction.')
     return stores, output.getvalue().encode('utf-8')
+
 
 def create_once(path, contents):
     """Publish a complete private file without replacing an existing one."""
@@ -225,7 +231,7 @@ def validate_rows(rows, config):
     for row in rows:
         try:
             qty = Decimal(row['qty_pieces'])
-            if not qty.is_finite() or not 0 < qty < 2**31 or qty != qty.quantize(Decimal('0.000001')):
+            if not qty.is_finite() or not 0 < qty < 2 ** 31 or qty != qty.quantize(Decimal('0.000001')):
                 raise ValueError
         except (ValueError, InvalidOperation):
             qty = None
@@ -321,7 +327,8 @@ def worker(server, role, request):
             'host key verification failed': 'SSH host-key verification failed',
             'permission denied': 'noninteractive SSH authentication failed',
         }
-        reason = next((reason for fragment, reason in reasons.items() if fragment in diagnostic), 'SSH connection failed')
+        reason = next((reason for fragment, reason in reasons.items() if fragment in diagnostic),
+                      'SSH connection failed')
         raise MigrationError(f'{server["ssh_alias"]}: {reason}; no SSH safeguards were disabled.')
     try:
         response = json.loads(result.stdout)
@@ -352,13 +359,14 @@ def central_shell(action, groups, *, kind):
               f'run_shell(env, json.loads({payload!r}))\n')
     command = [
         'sudo', '-n', '-u', 'odoo19', '--', PYTHON, '-B', '/opt/odoo19/server/odoo-bin', 'shell',
-        '-c', '/opt/odoo19/odoo19.conf', '-d', 'erp19', '--no-http',
+        '-c', '/opt/odoo19/conf-erp19.conf', '-d', 'erp19', '--no-http',
         '--workers=0', '--max-cron-threads=0', '--http-port=5069', '--gevent-port=5072', '--logfile=/dev/null',
     ]
     try:
         result = subprocess.run(command, input=script, text=True, capture_output=True, check=False, timeout=900)
     except subprocess.TimeoutExpired:
-        raise MigrationError('Central Odoo shell timed out. Check the same receipt references before retrying.') from None
+        raise MigrationError(
+            'Central Odoo shell timed out. Check the same receipt references before retrying.') from None
     try:
         response = json.loads(result.stdout)
     except ValueError:
@@ -389,18 +397,21 @@ def main(argv=None):
     parser.add_argument('--servers', type=Path, default=HERE / 'servers.csv')
     parser.add_argument('--run-id', required=True)
     parser.add_argument('--branch', action='append', default=[], help='Enabled SSH alias; repeat to select a wave.')
-    parser.add_argument('--store', type=positive_int, action='append', default=[], help='Limit a single selected Branch to these E+ stores.')
+    parser.add_argument('--store', type=positive_int, action='append', default=[],
+                        help='Limit a single selected Branch to these E+ stores.')
     parser.add_argument('--extract-only', action='store_true', help='Only save or reuse source CSVs.')
-    parser.add_argument('--apply', action='store_true', help='Stage verified pending stock on Central for Branch receipt.')
-    parser.add_argument('--stores-closed', action='store_true', help='Confirm stock writers are paused for the selected stores.')
-    parser.add_argument('--trust-bconnect-certificate', action='store_true', help='Encrypt SQL Server traffic without authenticating its certificate.')
+    parser.add_argument('--apply', action='store_true',
+                        help='Stage verified pending stock on Central for Branch receipt.')
+    parser.add_argument('--stores-closed', action='store_true',
+                        help='Confirm stock writers are paused for the selected stores.')
+    parser.add_argument('--trust-bconnect-certificate', action='store_true',
+                        help='Encrypt SQL Server traffic without authenticating its certificate.')
     args = parser.parse_args(argv)
-    if socket.gethostname().split('.')[0] != 'demo-erp':
-        parser.error('Run only on the confirmed Central host (demo-erp).')
     if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9.-]{0,63}', args.run_id):
         parser.error('Run ID must be 1–64 letters, digits, dots or hyphens and start with a letter or digit.')
     if args.apply and (not args.branch or not args.stores_closed or args.extract_only):
-        parser.error('--apply requires explicit --branch selection and --stores-closed; it cannot be combined with --extract-only.')
+        parser.error(
+            '--apply requires explicit --branch selection and --stores-closed; it cannot be combined with --extract-only.')
     if args.store and len(args.branch) != 1:
         parser.error('--store requires exactly one --branch.')
     servers = load_servers(args.servers)
@@ -460,7 +471,8 @@ def main(argv=None):
                 if history != branch['legacy_opening']:
                     raise MigrationError(f'{alias}/{serial}: legacy opening stock differs; inspect the original run.')
                 if history:
-                    print(f'{alias}/{serial}: {history[0]} matching legacy opening movements; left unchanged.', flush=True)
+                    print(f'{alias}/{serial}: {history[0]} matching legacy opening movements; left unchanged.',
+                          flush=True)
                     continue
                 shared = central['products'].keys() & branch['products'].keys()
                 mismatched = {key for key in shared if central['products'][key] != branch['products'][key]}

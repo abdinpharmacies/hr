@@ -12,7 +12,6 @@ import psycopg2
 from psycopg2 import sql
 from psycopg2.extras import execute_values
 
-
 MOVE_MODEL = 'ab_inventory'
 
 
@@ -26,7 +25,7 @@ def decimal(value):
 
 def positive_pieces(value):
     qty = decimal(value)
-    if not qty.is_finite() or not 0 < qty < 2**31 or qty != qty.quantize(Decimal('0.000001')):
+    if not qty.is_finite() or not 0 < qty < 2 ** 31 or qty != qty.quantize(Decimal('0.000001')):
         raise CheckError('stock quantity exceeds the supported decimal precision or range')
     return qty
 
@@ -37,7 +36,7 @@ def same_number(actual, expected, tolerance=Decimal('0.000000000001')):
 
 def get_config():
     config = ConfigParser(interpolation=None, strict=False)
-    if not config.read('/opt/odoo19/odoo19.conf'):
+    if not config.read('/opt/odoo19/conf-erp19.conf'):
         raise CheckError('cannot read the local Odoo configuration')
     options = config['options']
     if options.get('db_user') != 'odoo19' or options.get('db_host', 'False').lower() not in ('false', ''):
@@ -46,8 +45,10 @@ def get_config():
 
 
 def db_columns(cur, table):
-    cur.execute('''SELECT column_name, data_type FROM information_schema.columns
-                   WHERE table_schema = 'public' AND table_name = %s''', (table,))
+    cur.execute('''SELECT column_name, data_type
+                   FROM information_schema.columns
+                   WHERE table_schema = 'public'
+                     AND table_name = %s''', (table,))
     return dict(cur.fetchall())
 
 
@@ -77,7 +78,9 @@ def resolve_store(cur, req, branch, write):
     if 'store_id' in req and req['store_id'] != store:
         raise CheckError('store no longer matches the preflight mapping')
     if not branch:
-        cur.execute('''SELECT r.db_serial FROM ab_store s LEFT JOIN ab_replica_db r ON r.id = s.sales_stock_owner_id
+        cur.execute('''SELECT r.db_serial
+                       FROM ab_store s
+                                LEFT JOIN ab_replica_db r ON r.id = s.sales_stock_owner_id
                        WHERE s.id = %s''', (store,))
         owner = cur.fetchone()[0]
         if owner and owner != req['replica_serial']:
@@ -102,10 +105,14 @@ def check_schema(cur, branch):
     if (not base_source <= source.keys() or not base_move <= movement.keys() or movement['qty'] != 'numeric'
             or not {'source_id', 'tax_id'} <= db_columns(cur, 'ab_product_source_tax_rel').keys()):
         raise CheckError('installed inventory schema is not supported by this migration')
-    cur.execute('''SELECT count(*) FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid
-                   JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = 'public'
+    cur.execute('''SELECT count(*)
+                   FROM pg_trigger t
+                            JOIN pg_class c ON c.oid = t.tgrelid
+                            JOIN pg_namespace n ON n.oid = c.relnamespace
+                   WHERE n.nspname = 'public'
                      AND c.relname IN ('ab_inventory', 'ab_product_source', 'ab_product_source_tax_rel')
-                     AND NOT t.tgisinternal AND t.tgenabled <> 'D' ''')
+                     AND NOT t.tgisinternal
+                     AND t.tgenabled <> 'D' ''')
     if cur.fetchone()[0]:
         raise CheckError('custom stock write triggers differ from the audited database schema')
 
@@ -114,10 +121,14 @@ def blockers(cur, store, epoch, prefix, branch):
     issues = []
     if epoch:
         issues.append('store has an active mirrored stock epoch; use the existing stock cutover workflow')
-    cur.execute('''SELECT count(*) FROM (SELECT source_id FROM ab_inventory
-                   WHERE store_id = %s AND status = 'saved'
-                     AND (%s::text IS NULL OR NOT starts_with(COALESCE(header_ref, ''), %s))
-                   GROUP BY source_id HAVING SUM(qty) <> 0) remaining''', (store, prefix, prefix))
+    cur.execute('''SELECT count(*)
+                   FROM (SELECT source_id
+                         FROM ab_inventory
+                         WHERE store_id = %s
+                           AND status = 'saved'
+                           AND (%s::text IS NULL OR NOT starts_with(COALESCE(header_ref, ''), %s))
+                         GROUP BY source_id
+                         HAVING SUM(qty) <> 0) remaining''', (store, prefix, prefix))
     nonzero = cur.fetchone()[0]
     if nonzero:
         issues.append(f'{nonzero} existing nonzero batch balances')
@@ -128,27 +139,35 @@ def blockers(cur, store, epoch, prefix, branch):
         for table in ('ab_inventory', 'ab_sales_header', 'ab_sales_return_header'):
             columns = db_columns(cur, table)
             if {'store_id', 'sync_state'} <= columns.keys():
-                cur.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {} WHERE store_id = %s AND sync_state IN ('queued', 'attention'))")
+                cur.execute(sql.SQL(
+                    "SELECT EXISTS (SELECT 1 FROM {} WHERE store_id = %s AND sync_state IN ('queued', 'attention'))")
                             .format(sql.Identifier(table)), (store,))
                 if cur.fetchone()[0]:
                     issues.append(f'pending synchronization in {table}')
         header = db_columns(cur, 'ab_inventory_header')
         if 'sales_purchase_state' in header:
-            cur.execute("""SELECT EXISTS (SELECT 1 FROM ab_inventory_header WHERE store_id = %s
-                           AND sales_purchase_state IN ('queued', 'attention'))""", (store,))
+            cur.execute("""SELECT EXISTS (SELECT 1
+                                          FROM ab_inventory_header
+                                          WHERE store_id = %s
+                                            AND sales_purchase_state IN ('queued', 'attention'))""", (store,))
             if cur.fetchone()[0]:
                 issues.append('pending purchase deliveries exist')
         if {'transfer_queued', 'to_store_id'} <= header.keys():
-            cur.execute('''SELECT EXISTS (SELECT 1 FROM ab_inventory_header WHERE (store_id = %s OR to_store_id = %s)
-                           AND transfer_queued IS TRUE)''', (store, store))
+            cur.execute('''SELECT EXISTS (SELECT 1
+                                          FROM ab_inventory_header
+                                          WHERE (store_id = %s OR to_store_id = %s)
+                                            AND transfer_queued IS TRUE)''', (store, store))
             if cur.fetchone()[0]:
                 issues.append('pending transfer deliveries exist')
     return issues
 
 
 def active_products(cur, serials):
-    cur.execute("""SELECT eplus_serial, id, code, uom_category_id FROM ab_product
-                   WHERE eplus_serial = ANY(%s) AND active ORDER BY eplus_serial, id""", (serials,))
+    cur.execute("""SELECT eplus_serial, id, code, uom_category_id
+                   FROM ab_product
+                   WHERE eplus_serial = ANY (%s)
+                     AND active
+                   ORDER BY eplus_serial, id""", (serials,))
     products = {}
     for serial, id_, code, category in cur.fetchall():
         if serial in products:
@@ -161,8 +180,11 @@ def product_mapping(cur, serials, branch):
     # Unit positions are computed from the active category units in Odoo.
     products = active_products(cur, serials)
     categories = sorted({category for _, _, category in products.values() if category is not None})
-    cur.execute("""SELECT category_id, id, name, factor FROM ab_product_uom
-                   WHERE category_id = ANY(%s) AND active ORDER BY category_id, factor DESC, name, id""",
+    cur.execute("""SELECT category_id, id, name, factor
+                   FROM ab_product_uom
+                   WHERE category_id = ANY (%s)
+                     AND active
+                   ORDER BY category_id, factor DESC, name, id""",
                 (categories,))
     category_units = {}
     for category, id_, name, factor in cur.fetchall():
@@ -201,7 +223,9 @@ def prepare(cur, req, branch):
     mapped, box_factors = product_mapping(cur, sorted({row['product'] for row in rows}), branch)
     names = sorted({tax for row in rows for tax in row['taxes']})
     cur.execute('''SELECT name, id, percentage, COALESCE(apply_on_total, false)
-                   FROM ab_taxes WHERE active AND name = ANY(%s)''', (names,))
+                   FROM ab_taxes
+                   WHERE active
+                     AND name = ANY (%s)''', (names,))
     tax_map = {}
     for name, id_, percentage, total in cur.fetchall():
         if name in tax_map or percentage is None or not decimal(percentage).is_finite():
@@ -237,7 +261,7 @@ def prepare(cur, req, branch):
         contract = [row['row'], product, code, str(pieces.normalize()), str(price.normalize()), str(cost.normalize()),
                     str(large.normalize()), str(small.normalize()), str(medium.normalize()),
                     [[name, str(pct.normalize()), total]
-                                              for name, (_, pct, total) in zip(row['taxes'], definitions)]]
+                     for name, (_, pct, total) in zip(row['taxes'], definitions)]]
         signature.update(json.dumps(contract, ensure_ascii=True).encode() + b'\n')
     return prepared, signature.hexdigest()
 
@@ -265,7 +289,8 @@ def committed(cur, req, store, prepared, branch):
         key = str(expected['row'])
         if branch:
             remote = req.get('central_batches', {}).get(key)
-            if not remote or details[0] != remote[0] or not same_number(details[1], expected['small']) or details[2] is not None:
+            if not remote or details[0] != remote[0] or not same_number(details[1], expected['small']) or details[
+                2] is not None:
                 raise CheckError('Branch batch linkage or sync state differs from the Central handoff')
         elif (details[:4] != [product, price, None, expected['unit']]
               or not all(same_number(value, basis) for value, basis in zip(details[4:], expected['basis']))):
@@ -294,9 +319,9 @@ def bulk_insert(cur, table, columns, rows):
 def fractional_reports(cur):
     period_fields = ('opening_qty', 'incoming_qty', 'outgoing_qty', 'closing_qty')
     for table, names in (
-        ('ab_inventory_balance_report_line', ('balance_qty',)),
-        ('ab_inventory_period_report_line', period_fields),
-        ('ab_inventory_period_movement_line', period_fields),
+            ('ab_inventory_balance_report_line', ('balance_qty',)),
+            ('ab_inventory_period_report_line', period_fields),
+            ('ab_inventory_period_movement_line', period_fields),
     ):
         columns = db_columns(cur, table)
         cur.execute('SELECT name, ttype FROM ir_model_fields WHERE model = %s AND name = ANY(%s)',
@@ -318,7 +343,8 @@ def pending_catalog(cur, req, branch):
         'units': {str(item['product']): item['unit'] for item in prepared.values()},
         'tax_statuses': [list(row) for row in cur.fetchall()],
     }
-    if any(item['qty'] != item['qty'].to_integral_value() for item in prepared.values()) and not fractional_reports(cur):
+    if any(item['qty'] != item['qty'].to_integral_value() for item in prepared.values()) and not fractional_reports(
+            cur):
         raise CheckError('inventory reports still use integer quantities')
     return prepared, contract
 
@@ -354,7 +380,7 @@ def pending_routes(cur, serial, branch, transfers_only):
     if len({row[0] for row in rows}) != len(rows) or any(not row[2] for row in rows):
         raise CheckError('expected distinct active E+ stores with a configured store code')
     return {'serial': serial, 'stores': [dict(store_serial=legacy, store_id=id_, store_code=code)
-                                        for legacy, id_, code in rows]}
+                                         for legacy, id_, code in rows]}
 
 
 def run(cur, req, options):
@@ -417,8 +443,9 @@ def main():
     options = get_config()
     port = options.get('db_port', 'False')
     with closing(psycopg2.connect(dbname=req['database'], user='odoo19', host='/var/run/postgresql',
-                                   port=5432 if port.lower() in ('false', '') else int(port),
-                                   connect_timeout=8, options='-c search_path=public -c lock_timeout=5000 -c statement_timeout=90000')) as conn:
+                                  port=5432 if port.lower() in ('false', '') else int(port),
+                                  connect_timeout=8,
+                                  options='-c search_path=public -c lock_timeout=5000 -c statement_timeout=90000')) as conn:
         conn.set_session(readonly=True)
         with conn, conn.cursor() as cur:
             result = run(cur, req, options)
