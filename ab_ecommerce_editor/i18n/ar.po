@@ -4323,3 +4323,73 @@ msgstr "إعدادات الثيم هذه غير مدعومة."
 msgid ""
 "Changes stay in the draft until you save and set this theme as default."
 msgstr "تظل التغييرات في المسودة حتى تحفظها وتعين هذا الثيم كافتراضي."
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/site_map.py:0
+msgid "Header"
+msgstr "الهيدر"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/site_map.py:0
+msgid "Footer"
+msgstr "الفوتر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Shared website section"
+msgstr "قسم مشترك بالموقع"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Changes apply to all website pages."
+msgstr "التغييرات تطبق على جميع صفحات الموقع."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.js:0
+msgid "Website Editor access is required to edit shared sections."
+msgstr "تحتاج إلى صلاحية محرر الموقع لتعديل الأقسام المشتركة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.js:0
+msgid "Studio editor access is required to edit shared sections."
+msgstr "تحتاج صلاحية محرر الاستوديو لتعديل الأقسام المشتركة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Set as default also publishes saved header and footer changes across this website. You can apply the current default again."
+msgstr "التعيين كأساسي ينشر أيضًا تعديلات الهيدر والفوتر المحفوظة على صفحات هذا الموقع. يمكنك تطبيق الثيم الأساسي الحالي مرة أخرى."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Each theme has its own header and footer. Set as default applies this theme and its saved header and footer to the website."
+msgstr "لكل ثيم هيدر وفوتر مستقلان. التعيين كأساسي يطبق الثيم والهيدر والفوتر المحفوظين له على الموقع."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Selected theme section"
+msgstr "قسم الثيم المختار"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/site_map.xml:0
+msgid "Changes go live when this theme is set as default."
+msgstr "تظهر التعديلات على الموقع عند تعيين هذا الثيم كأساسي."
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__shared_theme_id
+msgid "Header/footer theme"
+msgstr "ثيم الهيدر والفوتر"
+
+#. module: ab_ecommerce_editor
+#: model:ir.model.fields,field_description:ab_ecommerce_editor.field_ab_ecommerce_editor_document__shared_theme_scope
+msgid "Shared Theme Scope"
+msgstr "نطاق ثيم الهيدر والفوتر"

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from copy import deepcopy
 from urllib.parse import urlencode
 
@@ -48,6 +49,16 @@ def block_style(style):
 
 
 class EditorContent(http.Controller):
+    def _theme_region_markup(self, markup, website, theme_id):
+        from ..models.site_page_render import render_site_page
+
+        language = 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US'
+        def render_block(block):
+            return request.env['ir.ui.view']._render_template('ab_ecommerce_editor.site_page_block', {'block': block, 'block_style': block_style})
+        for document in request.env['ab_ecommerce_editor_document']._shared_theme_documents(website, theme_id):
+            markup = render_site_page(markup, document._snapshot(), language, render_block, path=document.native_path)
+        return markup
+
     @http.route('/editor/theme-preview/<int:website_id>/<string:variant>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
     def homepage_theme_preview(self, website_id, variant, lang='en_US', **kwargs):
         from ..models.homepage_content import default_home_blocks
@@ -75,6 +86,8 @@ class EditorContent(http.Controller):
             blocks = snapshot['blocks'][language]
             style = {**snapshot.get('design_tokens', {}), **snapshot.get('platform_overrides', {}).get('web', {})}
         response = request.render('ab_ecommerce_editor.homepage_preview', {'ae_home_blocks': blocks, 'ae_home_style': style})
+        response.flatten()
+        response.set_data(self._theme_region_markup(response.get_data(as_text=True), request.website, document.id if variant != 'standard' else False))
         response.headers['Cache-Control'] = 'private, no-store'
         response.headers['X-Robots-Tag'] = 'noindex, nofollow'
         return response
@@ -195,6 +208,76 @@ class EditorContent(http.Controller):
         response.headers['X-Robots-Tag'] = 'noindex, nofollow'
         return response
 
+    @http.route('/editor/site-map/region-preview/<int:website_id>/<string:region>', type='http', auth='user', website=True, methods=['GET'], sitemap=False, multilang=False)
+    def site_map_region_preview(self, website_id, region, lang=None, **kwargs):
+        from ..models.editor_document import validate_website
+
+        if website_id != request.website.id or region not in ('header', 'footer'):
+            return request.not_found()
+        request.env['ab_ecommerce_editor_document'].check_access('read')
+        validate_website(request.website)
+        from ..models.site_page_render import render_site_page
+
+        model = request.env['ab_ecommerce_editor_document']
+        path = '/#top' if region == 'header' else '/#bottom'
+        domain = fields.Domain([
+            ('website_id', '=', website_id), ('native_path', '=', path), ('active', '=', True),
+        ])
+        preview_id = kwargs.get('ae_preview')
+        if preview_id:
+            document = model.search(domain & fields.Domain('id', '=', int(preview_id) if preview_id.isdigit() else 0), limit=1)
+            if not document:
+                return request.not_found()
+            snapshot = document._snapshot()
+            if kwargs.get('ae_source') == '1':
+                snapshot = {'blocks': {language: [{'id': 'source', 'type': 'storefront_page', 'content': {}}] for language in ('en_US', 'ar_001')}}
+        else:
+            theme = kwargs.get('theme') or model.homepage_theme_state(website_id)['working']
+            if theme != 'standard' and not re.fullmatch(r'theme_[1-9][0-9]*', theme):
+                return request.not_found()
+            theme_id = int(theme.removeprefix('theme_')) if theme != 'standard' else False
+            document = model._shared_theme_documents(request.website, theme_id).filtered(lambda record: record.native_path == path)
+            snapshot = document._snapshot() if document else None
+        language = request.env['res.lang'].search(fields.Domain('code', '=', lang or request.env.lang), limit=1)
+        if language:
+            request.update_context(lang=language.code)
+            request.lang = request.env['res.lang']._get_data(code=language.code)
+            request.website = request.website.with_env(request.env)
+        response = request.render('ab_ecommerce_editor.homepage_preview', {
+            'ae_home_blocks': [], 'ae_home_style': {},
+        })
+        response.flatten()
+        markup = response.get_data(as_text=True)
+        if snapshot:
+            def render_block(block):
+                return request.env['ir.ui.view']._render_template('ab_ecommerce_editor.site_page_block', {'block': block, 'block_style': block_style})
+            markup = render_site_page(markup, snapshot, 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US', render_block, preview=bool(preview_id), path=path, document_id=document.id)
+        tree = html.document_fromstring(markup)
+        anchor = 'top' if region == 'header' else 'bottom'
+        elements = tree.xpath(f'//{region}[@id="{anchor}"]')
+        wrappers = tree.xpath('//*[@id="wrapwrap"]')
+        if not elements or not wrappers:
+            return request.not_found()
+        element, wrapper = elements[0], wrappers[0]
+        element.getparent().remove(element)
+        for child in list(wrapper):
+            wrapper.remove(child)
+        wrapper.text = None
+        wrapper.append(element)
+        for unsafe in tree.xpath('//script[not(@id="ae-native-catalog")] | //iframe | //object | //embed | //input | //textarea | //select'):
+            unsafe.getparent().remove(unsafe)
+        for node in tree.iter():
+            for key in list(node.attrib):
+                if key.lower().startswith('on'):
+                    del node.attrib[key]
+        style = html.Element('style')
+        style.text = 'html,body,#wrapwrap{min-height:0!important;height:auto!important}#wrapwrap{display:block!important}#wrapwrap>header,#wrapwrap>footer{position:static!important;margin:0!important}'
+        tree.find('head').append(style)
+        response.set_data('<!doctype html>' + html.tostring(tree, encoding='unicode'))
+        response.headers['Cache-Control'] = 'private, no-store'
+        response.headers['X-Robots-Tag'] = 'noindex, nofollow'
+        return response
+
     @http.route('/editor/site-map/preview/<int:website_id>', type='http', auth='user', website=True, methods=['GET'], sitemap=False)
     def site_map_preview(self, website_id, path='/', **kwargs):
         catalog = request.env['ab_ecommerce_editor_document'].get_site_map(website_id)
@@ -284,7 +367,9 @@ class EditorContent(http.Controller):
             request.website = request.website.with_env(request.env)
             document = document.with_context(lang=language)
         if document.native_path:
-            target = '/shop/category' if document.native_path == '/shop/offers' else document.native_path
+            from ..models.site_map import SHARED_REGIONS
+            region = SHARED_REGIONS.get(document.native_path)
+            target = f'/editor/site-map/region-preview/{document.website_id.id}/{region}' if region else '/shop/category' if document.native_path == '/shop/offers' else document.native_path
             query = urlencode({
                 **({'deal': 'discount'} if document.native_path == '/shop/offers' else {}),
                 'ae_preview': document.id, 'section': kwargs.get('section', ''),
@@ -312,6 +397,9 @@ class EditorContent(http.Controller):
                 'ae_home_style': {**snapshot['design_tokens'], **snapshot['platform_overrides']['web']},
                 'ae_home_blocks': blocks, 'ae_preview_section': section, 'no_header': bool(section), 'no_footer': bool(section),
             })
+            if not section:
+                response.flatten()
+                response.set_data(self._theme_region_markup(response.get_data(as_text=True), request.website, document.id))
             response.headers['Cache-Control'] = 'no-store'
             response.headers['X-Robots-Tag'] = 'noindex, nofollow'
             response.headers['X-Ab-Editor-Document'] = str(document.id)

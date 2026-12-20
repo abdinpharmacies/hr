@@ -104,6 +104,7 @@ class EditorHomepage(models.Model):
                 values[field] = source[field]
         document = self.create(values)
         super(EditorDocument, document).write({'kind': 'homepage', 'homepage_theme_copy': bool(root), 'homepage_theme_name': name.strip()})
+        self._copy_shared_regions(website, source.id or False, document.id)
         return {'document_id': document.id, 'info': self.homepage_theme_state(website.id)}
 
     def prepare_homepage_theme_edit(self):
@@ -141,6 +142,28 @@ class EditorHomepage(models.Model):
         super(EditorDocument, self).write({'homepage_theme_name': name.strip()})
         return self.homepage_theme_state(self.website_id.id)
 
+    @api.model
+    def set_standard_homepage_default(self, website_id):
+        self._require_role('publisher')
+        from .editor_document import validate_website
+        website = self.env['website'].browse(website_id).exists()
+        website.ensure_one()
+        validate_website(website)
+        root = self.search(fields.Domain([
+            ('website_id', '=', website.id), ('kind', '=', 'homepage'), ('slug', '=', 'home'),
+            ('active', '=', True),
+        ]), limit=1)
+        if root:
+            return root.set_homepage_theme_default('standard')
+        from .site_map import SHARED_REGIONS
+        shared = self.search(fields.Domain([
+            ('website_id', '=', website.id), ('native_path', 'in', list(SHARED_REGIONS)),
+            ('active', '=', True),
+        ]), limit=1)
+        if shared:
+            shared._activate_shared_regions()
+        return self.homepage_theme_state(website.id)
+
     def set_homepage_theme_default(self, theme):
         self.ensure_one()
         self._require_role('publisher')
@@ -153,12 +176,14 @@ class EditorHomepage(models.Model):
             raise ValidationError(_('Choose a homepage theme for this website.'))
         root._require_role('publisher')
         if theme == 'custom':
+            self._copy_shared_regions(self.website_id, False, self.id)
             revision = self._save_revision()
             self._check_publishable(revision.payload)
             self._publish_media(revision)
             revision._release(self.env.user)
             super(EditorDocument, self).write({'state': 'draft', 'published_revision_id': revision.id, 'published_at': fields.Datetime.now(), 'review_revision_id': False, 'scheduled_at': False, 'scheduled_by_id': False})
         super(EditorDocument, root).write({'homepage_theme_selection': theme, 'homepage_default_copy_id': self.id if theme == 'custom' and self != root else False})
+        self._activate_shared_regions(self.id if theme == 'custom' else False)
         return self.homepage_theme_state(self.website_id.id)
 
     @api.model
@@ -190,6 +215,27 @@ class EditorHomepage(models.Model):
 
 class EditorWebsite(models.Model):
     _inherit = 'website'
+
+    def _ab_editor_live_shared_regions(self):
+        self.ensure_one()
+        from .site_map import SHARED_REGIONS
+        model = self.env['ab_ecommerce_editor_document'].sudo()
+        root = model.search(fields.Domain([
+            ('website_id', '=', self.id), ('company_id', '=', self.company_id.id),
+            ('kind', '=', 'homepage'), ('slug', '=', 'home'), ('active', '=', True),
+        ]), limit=1)
+        theme = root.homepage_default_copy_id or root
+        if root and root.homepage_theme_selection != 'standard':
+            if not theme.active or theme.website_id != self or theme.company_id != self.company_id or not theme.published_revision_id:
+                return model.browse()
+            theme_id = theme.id
+        else:
+            theme_id = False
+        return model.search(fields.Domain([
+            ('website_id', '=', self.id), ('company_id', '=', self.company_id.id),
+            ('native_path', 'in', list(SHARED_REGIONS)), ('shared_theme_id', '=', theme_id),
+            ('active', '=', True), ('published_revision_id', '!=', False),
+        ]))
 
     def _ab_editor_home_payload(self):
         self.ensure_one()

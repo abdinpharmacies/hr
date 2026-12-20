@@ -3,6 +3,7 @@
         <Dialog title="title" size="'lg'" contentClass="'ab-editor-themes'">
             <p>Choose the theme to use in the editor and site map. Selecting a card does not open the editor.</p>
             <p>Saved edits go live only when you choose Set as default.</p>
+            <p>Each theme has its own header and footer. Set as default applies this theme and its saved header and footer to the website.</p>
             <div class="ab-editor-themes__grid">
                 <div t-foreach="themes" t-as="theme" t-key="theme.id" class="ab-editor-themes__card-shell">
                     <button type="button" class="ab-editor-themes__card" t-att-class="state.selected === theme.id ? 'is-selected' : ''" t-att-aria-pressed="state.selected === theme.id ? 'true' : 'false'" t-att-disabled="state.busy" t-on-click="() => this.selectTheme(theme.id)">

@@ -12,6 +12,7 @@ from .native_sections import NATIVE_TYPE, assemble_native, native_parts, page_ro
 from .rich_text import apply_text_markup
 from .section_background import apply_backgrounds
 from .card_text import card_text_fields
+from .site_map import SHARED_REGIONS
 
 
 def normalize_native_path(path, deal=None):
@@ -95,7 +96,12 @@ def editable_text_fields(wrap):
 
 def render_site_page(markup, snapshot, language, render_block, preview=False, section_only=False, path=None, document_id=None):
     tree = html.document_fromstring(markup)
-    wrap = page_root(tree)
+    region = SHARED_REGIONS.get(path)
+    if region:
+        roots = tree.xpath(f'//*[@id="wrapwrap"]/{region}')
+        wrap = roots[0] if roots else None
+    else:
+        wrap = page_root(tree)
     if wrap is None:
         return markup
     blocks = snapshot['blocks'][language]
@@ -106,6 +112,9 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
         return markup
     if native and not preview and not native.get('content') and not native.get('style') and len(blocks) == 1:
         return markup
+    if region:
+        for node in wrap.xpath('.//*[@data-ab-location-label or @data-ab-location-status or @data-ab-current-location] | .//*[contains(concat(" ", normalize-space(@class), " "), " my_cart_quantity ") or contains(concat(" ", normalize-space(@class), " "), " my_wish_quantity ") or contains(concat(" ", normalize-space(@class), " "), " ab-storefront-actions ") or contains(concat(" ", normalize-space(@class), " "), " ab-storefront-language-item ")]'):
+            node.set('data-oe-readonly', '1')
     for key, element in editable_text_fields(wrap):
         element.set('data-ae-field', key)
         if preview:
@@ -168,7 +177,8 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
         for image in tree.xpath('//img'):
             image.set('loading', 'eager')
         style = html.Element('style')
-        style.text = 'header#top,footer#bottom,.o_frontend_to_backend_nav{display:none!important}html,body,#wrapwrap{min-height:0!important}html,body{overflow:hidden!important}#wrapwrap{padding:0!important}*,*::before,*::after{animation:none!important;transition:none!important}'
+        hidden = '.o_frontend_to_backend_nav' if region else 'header#top,footer#bottom,.o_frontend_to_backend_nav'
+        style.text = hidden + '{display:none!important}html,body,#wrapwrap{min-height:0!important}html,body{overflow:hidden!important}#wrapwrap{padding:0!important}*,*::before,*::after{animation:none!important;transition:none!important}'
         tree.find('head').append(style)
         wrap.set('data-ae-native-page', '1')
     return '<!DOCTYPE html>' + html.tostring(tree, encoding='unicode', method='html')
@@ -197,6 +207,22 @@ class EditorSitePageHttp(models.AbstractModel):
         path = normalize_native_path(path, request.httprequest.args.get('deal'))
         preview_id = request.httprequest.args.get('ae_preview')
         model = request.env['ab_ecommerce_editor_document']
+        language = 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US'
+
+        def render_block(block):
+            from ..controllers.editor_content import block_style
+            return request.env['ir.ui.view']._render_template('ab_ecommerce_editor.site_page_block', {
+                'block': block, 'block_style': block_style,
+            })
+
+        if not preview_id and not path.startswith(('/editor/preview/', '/editor/site-map/', '/editor/theme-preview/', '/odoo', '/web/')):
+            shared = request.website._ab_editor_live_shared_regions()
+            if shared:
+                response.flatten()
+                markup = response.get_data(as_text=True)
+                for document in shared:
+                    markup = render_site_page(markup, document.published_revision_id.payload, language, render_block, path=document.native_path)
+                response.set_data(markup)
         domain = fields.Domain([
             ('website_id', '=', request.website.id), ('company_id', '=', request.website.company_id.id),
             ('native_path', '=', path), ('active', '=', True),
@@ -218,14 +244,7 @@ class EditorSitePageHttp(models.AbstractModel):
             if not document:
                 return
             snapshot = document.published_revision_id.payload
-        language = 'ar_001' if (request.env.lang or '').startswith('ar') else 'en_US'
         response.flatten()
-        from ..controllers.editor_content import block_style
-
-        def render_block(block):
-            return request.env['ir.ui.view']._render_template('ab_ecommerce_editor.site_page_block', {
-                'block': block, 'block_style': block_style,
-            })
         response.set_data(render_site_page(
             response.get_data(as_text=True), snapshot, language, render_block,
             preview=bool(preview_id), section_only=bool(preview_id and request.httprequest.args.get('section')),

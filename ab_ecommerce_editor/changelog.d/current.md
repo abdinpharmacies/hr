@@ -250,14 +250,13 @@ Files changed:
 - `static/src/editor_workspace.js`, `static/src/editor_workspace.xml`, `static/src/editor_workspace.scss`, `static/src/template_preview.js`
 - `views/editor_templates.xml`, `i18n/ar.po`, `i18n/ar_001.po`, `changelog.d/current.md`
 
-## Current changes before commit:
+## 85d74a2175520d56d9edd23e33994c25bbce277e
 
-- Add a module-scoped storefront section authoring workspace with layouts, product sections, backgrounds, image galleries, icons, rich text and live previews. Keep its validators, versioned JSON schema, rendering, builder history and editor controls together.
-- Keep bilingual text/layout choices synchronized while preserving draft/published separation, company/website permissions, and stable content references.
-- Add named homepage copies, independent per-user working-theme selection, protected publisher-only Set as default, preview/rename controls and immutable released snapshots. Preserve the Standard storefront and existing palette rendering.
-- Preserve canvas focus/scroll and layer previews during editing, drag/drop and section settings; retain RTL, responsive layouts and reduced-motion behavior.
-- Style editor notifications consistently and maintain English source strings plus both Arabic catalogs.
-- Keep validation scripts, test fixtures and generated evidence outside the runtime addon and this commit.
+Author: Mohamed Fawzy
+Date: 2026-12-16
+Original commit subject: ab_ecommerce_editor/IMP: extend the bilingual storefront authoring workspace
+
+- Add bilingual section authoring, independent homepage theme copies and editor controls for images, backgrounds, galleries and icons.
 
 Files changed:
 
@@ -268,40 +267,37 @@ Files changed:
 - `i18n/ar.po`
 - `i18n/ar_001.po`
 - `models/__init__.py`
+- `models/card_text.py`
 - `models/editor_document.py`
 - `models/editor_layout.py`
 - `models/homepage.py`
 - `models/homepage_content.py`
-- `models/native_sections.py`
-- `models/site_map.py`
-- `models/site_page_render.py`
-- `models/website_section.py`
-- `static/schema/content-v1.json`
-- `static/src/component_design.scss`
-- `static/src/editor_public.scss`
-- `static/src/editor_workspace.js`
-- `static/src/editor_workspace.scss`
-- `static/src/editor_workspace.xml`
-- `static/src/inline_text.js`
-- `static/src/native_page_parts.js`
-- `static/src/section_builder.js`
-- `static/src/section_builder.xml`
-- `static/src/template_preview.js`
-- `views/editor_templates.xml`
-- `views/homepage.xml`
-- `models/card_text.py`
 - `models/native_image.py`
+- `models/native_sections.py`
 - `models/product_section.py`
 - `models/rich_text.py`
 - `models/section_background.py`
 - `models/section_gallery.py`
 - `models/section_icon.py`
+- `models/site_map.py`
+- `models/site_page_render.py`
 - `models/themes.py`
+- `models/website_section.py`
+- `static/schema/content-v1.json`
 - `static/src/bilingual_design.js`
+- `static/src/component_design.scss`
+- `static/src/editor_public.scss`
+- `static/src/editor_workspace.js`
+- `static/src/editor_workspace.scss`
+- `static/src/editor_workspace.xml`
 - `static/src/icon_catalog.json`
+- `static/src/inline_text.js`
+- `static/src/native_page_parts.js`
 - `static/src/notifications.js`
 - `static/src/product_section.scss`
 - `static/src/rich_text.js`
+- `static/src/section_builder.js`
+- `static/src/section_builder.xml`
 - `static/src/section_focus.js`
 - `static/src/section_focus.scss`
 - `static/src/section_focus.xml`
@@ -309,9 +305,83 @@ Files changed:
 - `static/src/section_library.js`
 - `static/src/section_library.scss`
 - `static/src/section_library.xml`
+- `static/src/template_preview.js`
 - `static/src/theme_public.scss`
 - `static/src/themes.js`
 - `static/src/themes.json`
 - `static/src/themes.scss`
 - `static/src/themes.xml`
+- `views/editor_templates.xml`
+- `views/homepage.xml`
 - `views/product_section.xml`
+
+## Current changes before commit:
+
+- Deployment preflight: targeted upgrade and 19 shared-region/seasonal tests passed on scratch_ab_editor_usage_20261213; 16 JavaScript lifecycle/navigation/activation checks passed. Evidence remains in outputs/validation/deploy-20261220.
+
+- Add independent Header/Footer Studio documents for each homepage theme, including Standard, with authenticated site-map previews and bilingual native-section editing.
+- Copy region drafts with their owning theme and activate only the selected theme's saved regions atomically under publisher permissions.
+- Preserve company/website isolation, immutable ownership, reviewed snapshots, live commerce controls and ordinary page bodies.
+- Keep the already-default activation button disabled and save pending shared-region changes before switching themes.
+- Maintain both Arabic catalogs and document the supported flow. Keep validation code and evidence outside the runtime addon.
+
+Files changed:
+
+- `ab_ecommerce_editor/README.md`
+- `ab_ecommerce_editor/changelog.d/current.md`
+- `ab_ecommerce_editor/controllers/editor_content.py`
+- `ab_ecommerce_editor/i18n/ar.po`
+- `ab_ecommerce_editor/i18n/ar_001.po`
+- `ab_ecommerce_editor/models/homepage.py`
+- `ab_ecommerce_editor/models/site_map.py`
+- `ab_ecommerce_editor/models/site_page_render.py`
+- `ab_ecommerce_editor/static/src/editor_workspace.js`
+- `ab_ecommerce_editor/static/src/editor_workspace.xml`
+- `ab_ecommerce_editor/static/src/site_map.js`
+- `ab_ecommerce_editor/static/src/site_map.scss`
+- `ab_ecommerce_editor/static/src/site_map.xml`
+- `ab_ecommerce_editor/static/src/themes.xml`
+
+## Recent commit
+
+Commit: `859ec309`
+Author: Mohamed Fawzy
+Date: 2026-12-20
+Original subject: `ab_ecommerce_editor/IMP: keep desktop studio actions on one row`
+
+- Keep desktop actions in one row while preserving mobile wrapping and RTL.
+
+Files changed:
+
+- `ab_ecommerce_editor/changelog.d/2026-12-20-header.md`
+- `ab_ecommerce_editor/static/src/editor_workspace.scss`
+
+## Recent commit
+
+Commit: `9142eb22`
+Author: Mohamed Fawzy
+Date: 2026-12-20
+Original subject: `ab_ecommerce_editor/IMP: add seasonal homepage theme settings`
+
+- Add validated homepage palette and seasonal settings with bilingual greetings and draft/public rendering.
+
+Files changed:
+
+- `ab_ecommerce_editor/README.md`
+- `ab_ecommerce_editor/__manifest__.py`
+- `ab_ecommerce_editor/changelog.d/2026-12-20-theme-settings.md`
+- `ab_ecommerce_editor/controllers/editor_content.py`
+- `ab_ecommerce_editor/i18n/ar.po`
+- `ab_ecommerce_editor/i18n/ar_001.po`
+- `ab_ecommerce_editor/models/editor_document.py`
+- `ab_ecommerce_editor/models/themes.py`
+- `ab_ecommerce_editor/static/schema/content-v1.json`
+- `ab_ecommerce_editor/static/src/editor_workspace.js`
+- `ab_ecommerce_editor/static/src/editor_workspace.xml`
+- `ab_ecommerce_editor/static/src/img/new-year-santa.svg`
+- `ab_ecommerce_editor/static/src/theme_public.scss`
+- `ab_ecommerce_editor/static/src/themes.js`
+- `ab_ecommerce_editor/static/src/themes.json`
+- `ab_ecommerce_editor/static/src/themes.scss`
+- `ab_ecommerce_editor/static/src/themes.xml`
+- `ab_ecommerce_editor/views/homepage.xml`

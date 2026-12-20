@@ -4,7 +4,7 @@
             <div class="ab_editor__map-toolbar">
                 <div><h1><i class="fa fa-map-o" aria-hidden="true"/> Site map</h1><p>Choose a page to edit. Arrows show links from the selected page.</p></div>
                 <button type="button" class="ab_editor__button ab_editor__button--quiet" t-on-click="props.onBack">Back</button>
-                <label>Links from<select t-model="state.source"><option t-foreach="nodes" t-as="node" t-key="node.url" t-att-value="node.url" t-esc="node.title"/></select></label>
+                <label>Links from<select t-model="state.source"><option t-foreach="props.nodes" t-as="node" t-key="node.url" t-att-value="node.url" t-esc="node.title"/></select></label>
                 <button type="button" class="ab_editor__button ab_editor__button--quiet" t-on-click="refreshPreviews">Refresh previews</button>
                 <p>Previews are cached for five minutes. Refresh to load current pages.</p>
             </div>
@@ -15,18 +15,19 @@
                         <path t-foreach="connections" t-as="connection" t-key="connection.url" t-att-d="connection.path" marker-end="url(#ae-map-arrow)"/>
                     </svg>
                     <article t-foreach="nodes" t-as="node" t-key="node.url" class="ab_editor__map-node" t-att-data-url="node.url" t-att-class="state.source === node.url ? 'is-source' : ''" t-att-style="'left:' + node.x + 'px;top:' + node.y + 'px'">
-                        <button type="button" class="ab_editor__map-open" t-on-click="() => props.onOpen(node)">
+                        <button type="button" class="ab_editor__map-open" t-att-disabled="node.kind === 'shared' &amp;&amp; !node.editable" t-att-title="node.kind === 'shared' &amp;&amp; !node.editable ? sharedAccessHint : undefined" t-on-click="() => props.onOpen(node)">
                             <span class="ab_editor__map-preview" t-att-aria-busy="!state.loaded[node.url] &amp;&amp; !state.failed[node.url]">
                                 <span t-if="state.failed[node.url]" class="ab_editor__map-placeholder">Preview unavailable</span>
                                 <span t-elif="!state.loaded[node.url]" class="ab_editor__map-placeholder">Loading preview...</span>
                                 <iframe t-if="state.requested[node.url] &amp;&amp; !state.failed[node.url]" t-key="state.generation" t-att-src="state.html[node.url] ? undefined : node.preview_url" t-att-srcdoc="state.html[node.url]" t-att-title="node.title" loading="eager" sandbox="allow-same-origin" tabindex="-1" aria-hidden="true" t-on-load="(ev) => this.previewLoaded(node, ev)"/>
                             </span>
                             <span class="ab_editor__map-title"><strong t-esc="node.title"/><i class="fa fa-pencil" aria-hidden="true"/></span>
-                            <small dir="ltr" t-esc="node.url"/>
+                            <small t-if="node.kind === 'shared'">Selected theme section</small><small t-else="" dir="ltr" t-esc="node.url"/>
                         </button>
                         <div class="ab_editor__map-links">
+                            <span t-if="node.kind === 'shared'">Changes go live when this theme is set as default.</span>
                             <button t-foreach="outgoing(node)" t-as="target" t-key="target.url" type="button" t-on-click="() => props.onOpen(target)"><span aria-hidden="true">→ </span><t t-esc="target.title"/></button>
-                            <span t-if="state.loaded[node.url] &amp;&amp; !outgoing(node).length">No mapped links</span>
+                            <span t-if="node.kind !== 'shared' &amp;&amp; state.loaded[node.url] &amp;&amp; !outgoing(node).length">No mapped links</span>
                         </div>
                     </article>
                 </div>

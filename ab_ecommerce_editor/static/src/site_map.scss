@@ -13,6 +13,7 @@
     &__map-node { position: absolute; width: 300px; background: var(--ae-paper); border: 1px solid var(--ae-border); border-radius: 14px; box-shadow: 0 8px 24px #17255412; transition: box-shadow 200ms, border-color 200ms; }
     &__map-node.is-source { border-color: var(--ae-violet); box-shadow: 0 0 0 3px #7652df20; }
     &__map-open { display: block; width: 100%; padding: 0 0 12px; border: 0; border-radius: 14px; background: transparent; color: var(--ae-ink); text-align: start; overflow: hidden; }
+    &__map-open:disabled { cursor: default; }
     &__map-open:hover { background: var(--ae-ground); }
     &__map-open:focus-visible, &__map-links button:focus-visible { outline: 3px solid var(--ae-blue); outline-offset: 3px; }
     &__map-preview { display: block; position: relative; height: 188px; background: #fff; overflow: hidden; border-bottom: 1px solid var(--ae-border); pointer-events: none; }

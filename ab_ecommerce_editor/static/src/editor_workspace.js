@@ -28,13 +28,13 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const LAYOUT_FIELDS = ["tools_open", "layers_open", "inspector_open", "canvas_toolbar_open", "dark_mode", "tools_width", "layers_height", "inspector_width"];
 
 const DOCUMENT_FIELDS = [
-    "name", "kind", "native_path", "website_id", "slug", "category", "image_url", "title_en", "title_ar",
+    "name", "kind", "native_path", "shared_theme_id", "website_id", "slug", "category", "image_url", "title_en", "title_ar",
     "summary_en", "summary_ar", "blocks_en", "blocks_ar", "design_tokens", "web_overrides",
     "flutter_overrides", "seo_title_en", "seo_title_ar", "seo_description_en", "seo_description_ar",
     "state", "scheduled_at", "published_at", "published_revision_id", "version", "active", "write_date", "draft_token",
 ];
 const EDITABLE_FIELDS = DOCUMENT_FIELDS.filter((field) => ![
-    "state", "scheduled_at", "published_at", "published_revision_id", "version", "active", "write_date", "draft_token", "native_path",
+    "state", "scheduled_at", "published_at", "published_revision_id", "version", "active", "write_date", "draft_token", "native_path", "shared_theme_id",
 ].includes(field));
 const BLOCKS = [
     { type: "website_section", label: _t("Website section"), icon: "fa fa-columns" },
@@ -482,6 +482,9 @@ export class EditorWorkspace extends Component {
     }
 
     async openSiteMapPage(node) {
+        if (node.kind === "shared") {
+            if (!node.editable) return;
+        }
         if (node.kind === "homepage") return this.openHomepage();
         if (node.document_id) return this.openDocument(node.document_id);
         if (this.state.busy) return;
@@ -516,7 +519,7 @@ export class EditorWorkspace extends Component {
 
     async loadLibrary() {
         const [documents, templates, websites] = await Promise.all([
-            this.orm.searchRead("ab_ecommerce_editor_document", [], ["name", "kind", "website_id", "slug", "title_en", "title_ar", "state", "version", "write_date", "draft_token", "published_revision_id"], { order: "write_date desc" }),
+            this.orm.searchRead("ab_ecommerce_editor_document", [], ["name", "kind", "native_path", "website_id", "slug", "title_en", "title_ar", "state", "version", "write_date", "draft_token", "published_revision_id"], { order: "write_date desc" }),
             this.orm.searchRead("ab_ecommerce_editor_template", [], ["name", "website_id", "scope", "blocks", "design_tokens", "write_date", "active"], { context: { active_test: false } }),
             this.orm.searchRead("website", [], ["name", "company_id"]),
         ]);
@@ -529,7 +532,7 @@ export class EditorWorkspace extends Component {
     }
 
     get filteredDocuments() {
-        return this.state.documents.filter((document) => document.website_id[0] === this.state.websiteId && (this.state.filter === "all" || document.kind === this.state.filter));
+        return this.state.documents.filter((document) => !["/#top", "/#bottom"].includes(document.native_path) && document.website_id[0] === this.state.websiteId && (this.state.filter === "all" || document.kind === this.state.filter));
     }
     selectWebsite(event) {
         this.state.websiteId = Number(event.target.value);
@@ -702,6 +705,7 @@ export class EditorWorkspace extends Component {
         return { element, point: event ? { x: event.clientX, y: event.clientY } : null, context: { id: block.id, key: element.dataset.aeBlockField, native: false, language: this.state.language, scope: this.trashScope, focusTarget: wrapper } };
     }
     get isHomepage() { return this.state.draft?.kind === "homepage"; }
+    get isSharedRegion() { return ["/#top", "/#bottom"].includes(this.state.draft?.native_path); }
     get nativePartPalette() { return (this.state.nativeSources[this.state.language]?.catalog.parts || []).map((part) => ({ ...part, label: part.column === "filters" ? _t("Product filters") : part.column === "products" ? _t("Product list") : part.label })); }
     get blockPalette() {
         return [...HOME_BLOCKS, ...this.nativePartPalette.map((part) => ({ ...part, icon: "fa fa-puzzle-piece" })), ...BLOCKS];
@@ -1268,8 +1272,17 @@ export class EditorWorkspace extends Component {
                 },
                 setDefault: async (id) => {
                     if (this.destroyed || this.state.websiteId !== websiteId) return false;
+                    const sharedId = this.isSharedRegion ? this.state.currentId : null;
+                    if (sharedId) await this.saveDraft(false);
+                    if (this.destroyed || this.state.websiteId !== websiteId) return false;
                     if (id && this.state.currentId === id) editRequested = true;
-                    return id ? this.activateHomepageTheme(id) : this.orm.call("ab_ecommerce_editor_document", "set_homepage_theme_default", [[info.document_id], "standard"]);
+                    const result = id ? await this.activateHomepageTheme(id) : await this.orm.call("ab_ecommerce_editor_document", "set_standard_homepage_default", [websiteId]);
+                    this.siteMapPreviewCache.clear();
+                    if (sharedId && !this.destroyed && this.state.currentId === sharedId) {
+                        const [metadata] = await this.orm.read("ab_ecommerce_editor_document", [sharedId], ["state", "version", "draft_token", "published_at", "published_revision_id"]);
+                        if (!this.destroyed && this.state.currentId === sharedId) Object.assign(this.state.draft, metadata);
+                    }
+                    return result;
                 },
             }, { onClose: () => { this.themePickerClose = null; this.sectionLibraryOpen = false; if (editRequested && !this.destroyed) this.ensureNativeEditor(); } });
         } catch (error) {
@@ -1288,6 +1301,7 @@ export class EditorWorkspace extends Component {
             if (this.destroyed) return;
             this.state.busy = true;
             const info = await this.orm.call("ab_ecommerce_editor_document", "set_homepage_theme_default", [[id], "custom"]);
+            this.siteMapPreviewCache.clear();
             if (!this.destroyed && this.state.currentId === id) {
                 const [metadata] = await this.orm.read("ab_ecommerce_editor_document", [id], ["state", "version", "draft_token", "published_at"]);
                 if (!this.destroyed && this.state.currentId === id) Object.assign(this.state.draft, metadata);

@@ -18,7 +18,7 @@
                     <label t-if="state.view === 'library' &amp;&amp; state.websites.length > 1" class="ab_editor__site-picker">Website<select t-att-value="state.websiteId" t-on-change="selectWebsite"><option t-foreach="state.websites" t-as="website" t-key="website.id" t-att-value="website.id" t-esc="website.name"/></select></label>
                     <div class="ab_editor__top-actions" t-if="state.view === 'editor'">
                         <button t-if="isHomepage" type="button" class="ab_editor__button ab_editor__button--quiet" t-att-disabled="isLocked || state.busy || state.layoutMutation || state.layoutSaving || (state.layoutSession &amp;&amp; !state.layoutReady)" t-on-click="openThemeSettings"><i class="fa fa-sliders" aria-hidden="true"/>Theme settings</button>
-                        <button t-if="isHomepage" class="ab_editor__button ab_editor__button--quiet" type="button" t-att-disabled="state.busy || state.navigating || state.layoutSaving || !state.websiteId" t-on-click="openThemes"><i class="fa fa-paint-brush" aria-hidden="true"/>Themes</button>
+                        <button t-if="isHomepage || isSharedRegion" class="ab_editor__button ab_editor__button--quiet" type="button" t-att-disabled="state.busy || state.navigating || state.layoutSaving || !state.websiteId" t-on-click="openThemes"><i class="fa fa-paint-brush" aria-hidden="true"/>Themes</button>
                         <span class="ab_editor__state" t-att-class="'ab_editor__state--' + state.draft.state" t-esc="stateLabel(state.draft.state)"/>
                         <span t-if="state.dirty || state.layoutDirty" class="ab_editor__unsaved">Unsaved changes</span>
                         <button class="ab_editor__icon-button" type="button" title="Undo" aria-label="Undo" t-att-disabled="isLocked || (!state.layoutCanUndo &amp;&amp; !state.history.length)" t-on-click="undo"><i class="fa fa-undo"/></button>
@@ -32,7 +32,7 @@
                     </div>
                 </header>
 
-                <EditorSiteMap t-key="siteMapCacheScope" t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" previewCache="siteMapPreviewCache" cacheScope="siteMapCacheScope" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
+                <EditorSiteMap t-key="siteMapCacheScope" t-if="state.view === 'sitemap'" nodes="state.siteMap.nodes" sharedNodes="state.siteMap.shared_nodes || []" previewCache="siteMapPreviewCache" cacheScope="siteMapCacheScope" onOpen.bind="openSiteMapPage" onBack.bind="backToLibrary"/>
 
                 <div t-if="state.view === 'library'" class="ab_editor__library" t-key="'library'">
                     <div class="ab_editor__library-hero">

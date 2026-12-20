@@ -1,13 +1,15 @@
 /** @odoo-module **/
 
+import { _t } from "@web/core/l10n/translation";
 import { Component, onMounted, onWillUnmount, useRef, useState } from "@odoo/owl";
 
 export class EditorSiteMap extends Component {
     static template = "ab_ecommerce_editor.SiteMap";
-    static props = { nodes: Array, onOpen: Function, onBack: Function, previewCache: Map, cacheScope: String };
+    static props = { nodes: Array, sharedNodes: { type: Array, optional: true }, onOpen: Function, onBack: Function, previewCache: Map, cacheScope: String };
 
     setup() {
         this.root = useRef("map");
+        this.sharedAccessHint = _t("Studio editor access is required to edit shared sections.");
         this.state = useState({ source: "/", links: {}, loaded: {}, failed: {}, requested: {}, html: {}, generation: 0 });
         this.visible = new Set();
         this.active = null;
@@ -31,14 +33,16 @@ export class EditorSiteMap extends Component {
     }
 
     get nodes() {
-        return this.props.nodes.map((node, index) => ({
+        const offset = this.props.sharedNodes?.length ? 350 : 0;
+        const shared = (this.props.sharedNodes || []).map((node, index) => ({ ...node, x: 240 + index * 360, y: 30 }));
+        return [...shared, ...this.props.nodes.map((node, index) => ({
             ...node,
             x: index === 0 ? 420 : 60 + ((index - 1) % 3) * 360,
-            y: index === 0 ? 30 : 390 + Math.floor((index - 1) / 3) * 360,
-        }));
+            y: offset + (index === 0 ? 30 : 390 + Math.floor((index - 1) / 3) * 360),
+        }))];
     }
 
-    get height() { return 420 + Math.ceil((this.nodes.length - 1) / 3) * 360; }
+    get height() { return (this.props.sharedNodes?.length ? 350 : 0) + 420 + Math.ceil((this.props.nodes.length - 1) / 3) * 360; }
 
     get connections() {
         const source = this.nodes.find((node) => node.url === this.state.source);
@@ -55,11 +59,12 @@ export class EditorSiteMap extends Component {
     }
 
     outgoing(node) {
+        if (node.kind === "shared") return [];
         return this.nodes.filter((target) => (this.state.links[node.url] || []).includes(target.url));
     }
 
     cacheKey(node) {
-        return JSON.stringify([this.props.cacheScope, node.preview_url, node.document_id]);
+        return JSON.stringify(["shared-regions-v1", this.props.cacheScope, node.preview_url, node.document_id]);
     }
 
     loadVisible() {
@@ -130,6 +135,13 @@ export class EditorSiteMap extends Component {
             }
             for (const image of doc.querySelectorAll("img")) {
                 if (image.getBoundingClientRect().top < 752) image.loading = "eager";
+            }
+            if (node.kind === "shared") {
+                const height = Math.max(1, doc.querySelector("#wrapwrap").getBoundingClientRect().height);
+                const scale = Math.min(.25, 188 / height);
+                frame.style.height = `${Math.max(752, height)}px`;
+                frame.style.transform = `scale(${scale})`;
+                frame.style.left = `${(300 - 1200 * scale) / 2}px`;
             }
             this.state.links[node.url] = [...links];
             this.state.loaded[node.url] = true;
