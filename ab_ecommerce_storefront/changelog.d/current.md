@@ -2,6 +2,25 @@
 
 ## Current changes before commit:
 
+- Fix Homepage access for staff who have the assigned Homepage operation but cannot manage users. Give the server action explicit administrator, Homepage and Website Tools allowed groups instead of falling back to res.users write access.
+- Keep the existing action XML ID, role checks, company boundaries and user-management restrictions. Keep the action definition and execution groups together in security XML; do not change employee memberships.
+- Pass a targeted scratch upgrade and all 51 staff tests, including real Arabic/English browser navigation. Reproduce the original denial with two development-only regression tests before the fix. Retain QA code and evidence outside the runtime addon in outputs/validation/staff-homepage-action-20261220.
+- Preserve the unchanged English label and its existing translations in both Arabic catalogs.
+
+Files changed:
+
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/views/staff_operation_views.xml`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+
+## Latest committed staff-operation change
+
+Commit: `e6049b83`
+Author: Mohamed Fawzy
+Date: 2026-12-20
+Original subject: `ab_ecommerce_storefront/IMP: manage staff access by storefront operation`
+
+
 - Require Inventory Manager or System Administrator access in addition to the barcode operation for source-barcode updates and product/master barcode edits. Deny direct ORM and wizard access for the barcode-only role.
 - Deployment preflight: targeted upgrade and 49 tests passed on scratch_staff_offers_password_20261217, including real Arabic/English homepage navigation and denied/allowed barcode paths. Evidence remains in outputs/validation/deploy-20261220.
 

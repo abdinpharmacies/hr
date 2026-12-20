@@ -261,12 +261,6 @@
     <record id="menu_offer_drafts" model="ir.ui.menu">
         <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_offers')])]"/>
     </record>
-    <record id="action_staff_homepage" model="ir.actions.server">
-        <field name="name">View Website Homepage</field>
-        <field name="model_id" ref="base.model_res_users"/>
-        <field name="state">code</field>
-        <field name="code">action = model.action_storefront_homepage()</field>
-    </record>
     <record id="website.menu_website_preview" model="ir.ui.menu">
         <field name="action" ref="action_staff_homepage"/>
         <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_homepage'), ref('group_staff_website_tools')])]"/>
