@@ -8,12 +8,7 @@ import sys
 from tempfile import TemporaryFile
 from zoneinfo import ZoneInfo
 
-from migrate_inventory_central import HERE, PYTHON, SSH, MigrationError
-
-
-CONFIG = '/opt/odoo19/odoo19.conf'
-SHELL = '/opt/odoo19/server/odoo-bin'
-CENTRAL_DB = 'erp19'
+from migrate_inventory_central import BRANCH_CONFIG, CENTRAL_CONFIG, CENTRAL_DB, HERE, SSH, MigrationError, odoo_shell
 
 
 def date_range(start, end):
@@ -40,12 +35,6 @@ def date_range(start, end):
     return tuple(value.isoformat() for value in dates)
 
 
-def shell(database):
-    return ['sudo', '-n', '-u', 'odoo19', '--', PYTHON, '-B', SHELL, 'shell',
-            '-c', CONFIG, '-d', database, '--no-http', '--workers=0', '--max-cron-threads=0',
-            '--http-port=5069', '--gevent-port=5072', '--logfile=/dev/null']
-
-
 def import_batch(identity, bills, apply):
     request = json.dumps(dict(serial=identity['serial'], origin=identity['origin'], bills=bills, apply=apply))
     script = (
@@ -62,7 +51,8 @@ def import_batch(identity, bills, apply):
         'print(json.dumps(result))\n'
     )
     try:
-        result = subprocess.run(shell(CENTRAL_DB), input=script, text=True, capture_output=True, timeout=180, check=False)
+        result = subprocess.run(odoo_shell(CENTRAL_DB, CENTRAL_CONFIG), input=script, text=True,
+                                capture_output=True, timeout=180, check=False)
     except subprocess.TimeoutExpired:
         raise MigrationError('Central stopped responding. Rerun the same import to check committed bill IDs.') from None
     try:
@@ -79,7 +69,7 @@ def migrate_sales(servers, start, end, *, apply):
     seen = set()
     for index, server in enumerate(servers):
         alias, db = server['ssh_alias'], server['branch_odoo_db']
-        command = [*SSH, alias, shlex.join(shell(db))]
+        command = [*SSH, alias, shlex.join(odoo_shell(db, BRANCH_CONFIG))]
         script = f'{export_source}\nexport(env, {start!r}, {end!r}, {db!r})\n'
         totals = Counter()
         with TemporaryFile(mode='w+t', encoding='utf-8') as stream:
