@@ -35,9 +35,9 @@ def same_number(actual, expected, tolerance=Decimal('0.000000000001')):
     return actual is not None and abs(decimal(actual) - decimal(expected)) <= tolerance
 
 
-def get_config():
+def get_config(path):
     config = ConfigParser(interpolation=None, strict=False)
-    if not config.read('/opt/odoo19/odoo19.conf'):
+    if not config.read(path):
         raise CheckError('cannot read the local Odoo configuration')
     options = config['options']
     if options.get('db_user') != 'odoo19' or options.get('db_host', 'False').lower() not in ('false', ''):
@@ -414,7 +414,7 @@ def main():
     req = json.load(sys.stdin.buffer)
     if os.geteuid() == 0:
         raise CheckError('the SQL worker must run as the Odoo OS user')
-    options = get_config()
+    options = get_config(req['odoo_config'])
     port = options.get('db_port', 'False')
     with closing(psycopg2.connect(dbname=req['database'], user='odoo19', host='/var/run/postgresql',
                                    port=5432 if port.lower() in ('false', '') else int(port),

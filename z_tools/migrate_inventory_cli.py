@@ -56,6 +56,8 @@ def main():
     servers = stock.load_servers(args.servers)
     if not servers:
         raise stock.MigrationError('No enabled destinations in servers.csv.')
+    if not args.migrate_cashier_opening:
+        stock.check_central_config()
     os.umask(0o077)
     root = stock.DATA_ROOT
     if not root.is_dir() or root.is_symlink() or root.stat().st_uid != os.geteuid() or root.stat().st_mode & 0o077:

@@ -1,27 +1,38 @@
 # BConnect inventory migration
 
-Run on `vps-demo-erp19` (hostname `demo-erp`) from the SSH checkout
-`/opt/odoo19/custom-addons`. Central Odoo database: `erp19`.
+Run on `vps-erp19` (hostname `demo-erp`) from the SSH checkout
+`/opt/odoo19/addons-erp19`. Central Odoo database: `erp19`.
 
 ```bash
-cd /opt/odoo19/custom-addons/z_tools
-bash migrate_inventory.sh servers.csv
-bash migrate_inventory.sh servers.csv --migrate-stock
-bash migrate_inventory.sh servers.csv --migrate-transfer
+cd /opt/odoo19/addons-erp19/z_tools
+bash migrate_inventory.sh selected-branches.csv
+bash migrate_inventory.sh selected-branches.csv --migrate-stock
+bash migrate_inventory.sh selected-branches.csv --migrate-transfer
 ```
 
 With no option, choose a mode from the menu. Opening stock, pending transfers,
-and cashier opening visit every enabled row in `servers.csv`. Cashier opening
-uses at most one destination store per Branch.
+and cashier opening visit every enabled row in the supplied CSV. Cashier
+opening uses at most one destination store per Branch.
 
 ## Configuration
 
 The existing CSV columns are `enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db`.
 Use the SQL Server IP separately from the Odoo SSH alias. Only enable verified
-Branch entries. Central's Allowed Sales Stores determine destinations. The Branch
-must report the same store mapping and the Central standalone receipt workflow
-must be installed. The script uses noninteractive SSH with host-key verification and
-the existing Odoo OS user; no files are installed on Branch.
+Branch entries. For a first check, use a separate CSV (for example,
+`selected-branches.csv`) with the same header and just one verified test Branch
+enabled; do not use the full `serv-prod.csv`. Central's Allowed Sales Stores
+determine destinations. The Branch must report the same store mapping, and the
+Central standalone receipt workflow must be installed. The script uses
+noninteractive SSH with host-key verification and the existing Odoo OS user;
+no files are installed on Branch. For an unknown host, enroll its independently
+verified host key in the operator's `known_hosts`, or configure a trusted SSH
+host CA so valid Branch host certificates are accepted automatically. Investigate
+any unexpected key change; do not disable SSH host verification.
+
+Central uses `/opt/odoo19/conf-erp19.conf`. On a different Central installation
+set `MIGRATE_INVENTORY_CENTRAL_CONFIG` to the absolute path of its active Odoo
+config, readable by the `odoo19` OS user. Branches still use their own
+`/opt/odoo19/odoo19.conf`; the Central override is never sent to a Branch.
 
 Keep BConnect settings in the operator-owned mode-0600 file
 `/opt/odoo19/inventory-migration/bconnect.settings.py`. It contains literal
@@ -53,6 +64,16 @@ per store on Central, moving it from `pending_main` to `pending_store` before
 commit. It does not write stock on Branch. Receive the same document through
 **Pending Stock** on Branch to save stock on both sides. A matching staged or
 received opening is skipped on retry.
+
+Each Branch is checked and staged independently. If a Branch fails, the
+launcher reports it and continues with the other Branches. Branches that claim
+the same destination are all skipped. Each Branch's new openings commit together
+on Central, and a later failure does not undo earlier commits. A run with any
+skipped or unconfirmed Branch exits nonzero after the summary.
+
+If staging was not confirmed, check the original receipt references before
+retrying. Use the same enabled server list and resume ID to reuse the saved
+snapshots and skip openings already staged or received.
 Investigate any conflicting snapshot or incomplete legacy import rather than
 creating a replacement. The low-level coordinator without `--apply` provides a
 preflight without staging stock.
@@ -96,11 +117,11 @@ restart is needed to use either migration mode.
 ## Import Bills (Odoo)
 
 Install `ab_sales_historical_return` on Central, then choose **Import Bills
-(Odoo)** or use the direct command from `/opt/odoo19`:
+(Odoo)** or use the direct command from `/opt/odoo19/addons-erp19/z_tools`:
 
 ```sh
-bash custom-addons/z_tools/migrate_inventory.sh custom-addons/z_tools/servers.csv \
-  --migrate-odoo-sales --from 2026-12-01 --to 2026-12-18 --dry-run
+bash migrate_inventory.sh selected-branches.csv --migrate-odoo-sales \
+  --from 2026-12-01 --to 2026-12-18 --dry-run
 ```
 
 The range is inclusive in `Africa/Cairo`. Remove `--dry-run` to import after
@@ -121,7 +142,7 @@ Option **4** on Central posts automatically. To preview without posting, run
 this command from `z_tools`:
 
 ```sh
-bash migrate_inventory.sh servers.csv --migrate-cashier-opening --dry-run
+bash migrate_inventory.sh selected-branches.csv --migrate-cashier-opening --dry-run
 ```
 
 The tool reads `F_Cash_Store` with the existing read-only BConnect login. It
