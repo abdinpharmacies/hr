@@ -51,8 +51,6 @@ def main():
         parser.error('--from and --to apply only to --migrate-odoo-sales.')
     if args.dry_run and not (args.migrate_odoo_sales or args.migrate_cashier_opening):
         parser.error('--dry-run applies only to --migrate-odoo-sales and --migrate-cashier-opening.')
-    if socket.gethostname().split('.')[0] != 'demo-erp':
-        parser.error('Run this launcher only on the confirmed Central host (demo-erp).')
     servers = stock.load_servers(args.servers)
     if not servers:
         raise stock.MigrationError('No enabled destinations in servers.csv.')

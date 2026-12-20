@@ -8,7 +8,11 @@ import sys
 from tempfile import TemporaryFile
 from zoneinfo import ZoneInfo
 
-from migrate_inventory_central import BRANCH_CONFIG, CENTRAL_CONFIG, CENTRAL_DB, HERE, SSH, MigrationError, odoo_shell
+from migrate_inventory_central import HERE, PYTHON, SSH, MigrationError
+
+CONFIG = '/opt/odoo19/conf-erp19.conf'
+SHELL = '/opt/odoo19/server/odoo-bin'
+CENTRAL_DB = 'erp19'
 
 
 def date_range(start, end):
@@ -35,6 +39,12 @@ def date_range(start, end):
     return tuple(value.isoformat() for value in dates)
 
 
+def shell(database):
+    return ['sudo', '-n', '-u', 'odoo19', '--', PYTHON, '-B', SHELL, 'shell',
+            '-c', CONFIG, '-d', database, '--no-http', '--workers=0', '--max-cron-threads=0',
+            '--http-port=5069', '--gevent-port=5072', '--logfile=/dev/null']
+
+
 def import_batch(identity, bills, apply):
     request = json.dumps(dict(serial=identity['serial'], origin=identity['origin'], bills=bills, apply=apply))
     script = (
@@ -51,8 +61,8 @@ def import_batch(identity, bills, apply):
         'print(json.dumps(result))\n'
     )
     try:
-        result = subprocess.run(odoo_shell(CENTRAL_DB, CENTRAL_CONFIG), input=script, text=True,
-                                capture_output=True, timeout=180, check=False)
+        result = subprocess.run(shell(CENTRAL_DB), input=script, text=True, capture_output=True, timeout=180,
+                                check=False)
     except subprocess.TimeoutExpired:
         raise MigrationError('Central stopped responding. Rerun the same import to check committed bill IDs.') from None
     try:
@@ -69,7 +79,7 @@ def migrate_sales(servers, start, end, *, apply):
     seen = set()
     for index, server in enumerate(servers):
         alias, db = server['ssh_alias'], server['branch_odoo_db']
-        command = [*SSH, alias, shlex.join(odoo_shell(db, BRANCH_CONFIG))]
+        command = [*SSH, alias, shlex.join(shell(db))]
         script = f'{export_source}\nexport(env, {start!r}, {end!r}, {db!r})\n'
         totals = Counter()
         with TemporaryFile(mode='w+t', encoding='utf-8') as stream:
@@ -77,7 +87,8 @@ def migrate_sales(servers, start, end, *, apply):
                 run = subprocess.run(command, input=script, text=True, stdout=stream, stderr=subprocess.PIPE,
                                      timeout=600, check=False)
             except subprocess.TimeoutExpired:
-                raise MigrationError(f'{alias}: timed out reading Odoo; no bills for this server were imported.') from None
+                raise MigrationError(
+                    f'{alias}: timed out reading Odoo; no bills for this server were imported.') from None
             if run.returncode:
                 raise MigrationError(f'{alias}: read-only Odoo export failed (exit {run.returncode}).') from None
             stream.seek(0)
@@ -109,7 +120,8 @@ def migrate_sales(servers, start, end, *, apply):
                     batch.append(record['bill'])
                     if len(batch) == 500:
                         flush()
-            if batch or not any(totals[key] for key in ('ready', 'skipped', 'imported', 'review_ready', 'review_imported')):
+            if batch or not any(
+                    totals[key] for key in ('ready', 'skipped', 'imported', 'review_ready', 'review_imported')):
                 flush()
         if apply:
             outcome = f'{totals["imported"]} imported as Paid, {totals["review_imported"]} imported for review'
