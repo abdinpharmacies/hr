@@ -159,6 +159,8 @@
                                     <div class="ab_invoice_customer">
                                         <span t-esc="invoice.customerName"/>
                                         <small t-if="invoice.customerPhone" t-esc="invoice.customerPhone"/>
+                                        <small t-if="invoice.documentType === 'sale'">Salesperson: <bdi
+                                                t-esc="invoice.salespersonName || '-'"/></small>
                                     </div>
                                     <div class="ab_invoice_bottom">
                                         <span>Items: <t t-esc="invoice.itemCount"/></span>
@@ -183,6 +185,8 @@
                                     <span>Total: <t t-esc="formatMoney(selectedInvoice.totalAmount)"/></span>
                                     <span t-if="selectedInvoice.documentType === 'sale'">Payment Method: <t
                                             t-esc="selectedInvoice.paymentMethod || '-'"/></span>
+                                    <span t-if="selectedInvoice.documentType === 'sale'">Salesperson: <bdi
+                                            t-esc="selectedInvoice.salespersonName || '-'"/></span>
                                 </div>
                                 <div class="ab_cashier_summary_meta align-items-center"
                                      t-if="selectedInvoice.documentType === 'sale' and selectedInvoice.isDelivery">

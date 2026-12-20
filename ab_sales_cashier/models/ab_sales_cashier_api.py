@@ -241,6 +241,7 @@ class AbSalesCashierApi(models.TransientModel):
             item_count=0,
             store_name="",
             note="",
+            salesperson_name="",
     ):
         return {
             "id": self._safe_int(invoice_id, 0),
@@ -250,6 +251,7 @@ class AbSalesCashierApi(models.TransientModel):
             "write_date": self._serialize_datetime(write_date or create_date),
             "customer_name": self._clean_text(customer_name),
             "customer_phone": self._clean_text(customer_phone),
+            "salesperson_name": salesperson_name,
             "total_amount": self._safe_float(total_amount, 0.0),
             "total_price": self._safe_float(total_price, 0.0),
             "total_net_amount": self._safe_float(total_net_amount, 0.0),
@@ -332,6 +334,7 @@ class AbSalesCashierApi(models.TransientModel):
             write_date=header.write_date or header.create_date,
             customer_name=customer_name,
             customer_phone=customer_phone,
+            salesperson_name=header.employee_id.display_name or "",
             total_amount=total_amount,
             total_price=total_price,
             total_net_amount=total_net_amount,

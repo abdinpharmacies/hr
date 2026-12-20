@@ -2321,3 +2321,9 @@ msgstr "اختر موظف توصيل على رأس العمل."
 #: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
 msgid "The delivery employee has changed. Refresh the bill and try again."
 msgstr "تم تغيير موظف التوصيل. حدّث الفاتورة وحاول مرة أخرى."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Salesperson:"
+msgstr "مندوب المبيعات:"

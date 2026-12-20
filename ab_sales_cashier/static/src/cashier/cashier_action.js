@@ -832,6 +832,7 @@ class AbSalesCashierAction extends Component {
             originHeaderId: toNumber(raw?.origin_header_id, 0),
             customerName,
             customerPhone,
+            salespersonName: (raw?.salesperson_name || "").trim(),
             totalAmount,
             itemCount,
             createDate,
