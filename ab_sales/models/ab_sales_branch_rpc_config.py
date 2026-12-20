@@ -43,6 +43,7 @@ class AbSalesBranchRpcConfig(models.Model):
     administrator_id = fields.Many2one('res.users', string='Responsible Administrator',
         required=True, default=lambda self: self.env.user)
     remote_user_id = fields.Integer(readonly=True, copy=False)
+    can_post = fields.Boolean(readonly=True, copy=False)
     alert_activity_id = fields.Many2one('mail.activity', readonly=True, copy=False)
 
     native_sales_cutover_date = fields.Date(string='First Complete Native Sales Day')
