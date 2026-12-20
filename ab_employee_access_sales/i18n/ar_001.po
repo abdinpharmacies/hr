@@ -861,3 +861,9 @@ msgstr "المخزن المحدد غير متاح لنقطة البيع."
 #: code:addons/ab_employee_access_sales/models/ab_employee_access_sales_pos_api.py:0
 msgid "Selected store is outside the effective POS scope."
 msgstr "المخزن المحدد خارج نطاق نقطة البيع المسموح."
+
+#. module: ab_employee_access_sales
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_templates.xml:0
+msgid "Retry"
+msgstr "إعادة المحاولة"

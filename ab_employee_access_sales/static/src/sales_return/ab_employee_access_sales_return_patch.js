@@ -57,6 +57,7 @@ if (ReturnAction) {
                 employee: false,
                 pin: "",
                 error: "",
+                loadError: "",
                 loginLoading: false,
             };
 
@@ -77,6 +78,7 @@ if (ReturnAction) {
             this.returnLoginPanelPinInput = this.returnLoginPanelPinInput.bind(this);
             this.returnLoginPanelPinKeydown = this.returnLoginPanelPinKeydown.bind(this);
             this.submitReturnLoginPanel = this.submitReturnLoginPanel.bind(this);
+            this.retryReturnLoad = this.retryReturnLoad.bind(this);
 
             if (!this._abReturnOrmWrapped) {
                 const rawCall = this.orm.call.bind(this.orm);
@@ -143,6 +145,7 @@ if (ReturnAction) {
                 : false;
             this.state.abReturnAccess.pin = "";
             this.state.abReturnAccess.error = "";
+            this.state.abReturnAccess.loadError = "";
             if (payload?.token) {
                 this._abReturnSaveCachedSession({session_token: payload.token});
             } else {
@@ -156,6 +159,7 @@ if (ReturnAction) {
             this.state.abReturnAccess.pin = "";
             this.state.abReturnAccess.loginLoading = false;
             this._abReturnLastLoadError = "";
+            this.state.abReturnAccess.loadError = "";
         },
 
         _abReturnInactive() {
@@ -196,12 +200,8 @@ if (ReturnAction) {
                 const sessionPayload = payload?.session || false;
                 if (sessionPayload?.permissions?.allow_return_screen) {
                     this._abReturnApplySession(sessionPayload);
-                    const loaded = await this.load({reportError: false});
+                    await this.load({reportError: false});
                     if (this._abReturnInactive()) return;
-                    if (!loaded) {
-                        this.state.abReturnAccess.error = this._abReturnLastLoadError || _t("Employee login is required.");
-                        await this._abReturnLogout({silent: true, preserveError: true});
-                    }
                 } else {
                     this._abReturnClearCachedSession();
                     this._abReturnClearSessionState();
@@ -229,6 +229,7 @@ if (ReturnAction) {
             }
             this.state.loading = true;
             this._abReturnLastLoadError = "";
+            this.state.abReturnAccess.loadError = "";
             try {
                 if (!this.returnHeaderId && this.saleHeaderId) {
                     const action = await this.orm.call("ab_sales_return_ui_api", "open_from_sale_header", [], {
@@ -248,11 +249,13 @@ if (ReturnAction) {
                 });
                 if (this._abReturnInactive()) return false;
                 this._applyRecord(record);
+                this.state.abReturnAccess.loadError = "";
                 return true;
             } catch (error) {
                 if (this._abReturnInactive()) return false;
                 this.state.record = null;
                 this._abReturnLastLoadError = this._messageFromError(error, _t("Failed to load sales return."));
+                this.state.abReturnAccess.loadError = this._abReturnLastLoadError;
                 if (reportError) {
                     this.notification.add(this._abReturnLastLoadError, {type: "danger"});
                 }
@@ -335,8 +338,6 @@ if (ReturnAction) {
                 const loaded = await this.load({reportError: false});
                 if (this._abReturnInactive()) return false;
                 if (!loaded) {
-                    this.state.abReturnAccess.error = this._abReturnLastLoadError || _t("Employee login is required.");
-                    await this._abReturnLogout({silent: true, preserveError: true});
                     return false;
                 }
                 return true;
@@ -347,6 +348,13 @@ if (ReturnAction) {
             } finally {
                 if (!this._abReturnInactive()) this.state.abReturnAccess.loginLoading = false;
             }
+        },
+
+        async retryReturnLoad() {
+            if (this._abReturnInactive() || !this._abReturnSessionToken() || this.state.loading) {
+                return false;
+            }
+            return this.load({reportError: false});
         },
 
         async _abReturnLogout({silent = true, preserveError = false} = {}) {
