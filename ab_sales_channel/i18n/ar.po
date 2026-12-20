@@ -172,3 +172,9 @@ msgstr "واتساب AD"
 #: model:ir.model,name:ab_sales_channel.model_ab_sales_header
 msgid "ab_sales_header"
 msgstr "رأس المبيعات"
+
+#. module: ab_sales_channel
+#. odoo-python
+#: code:addons/ab_sales_channel/models/ab_sales_pos_api.py:0
+msgid "Select an active Sales Channel before submitting the sale."
+msgstr "اختر قناة بيع نشطة قبل إرسال الفاتورة."
