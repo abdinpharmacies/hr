@@ -59,3 +59,55 @@ class StorefrontProductPriceHistory(models.Model):
 
     def unlink(self):
         raise AccessError(self.env._("Price change history cannot be edited or deleted."))
+
+
+def _check_product_identifiers(records, values):
+    protected = {"code", "default_code", "eplus_serial", "ab_product_id", "product_card_id", "barcode", "barcode_ids", "ab_barcode_verified", "ab_barcode_value", "ab_barcode_product_code", "ab_barcode_eplus_serial"}
+    if records._name == "ab_product_barcode":
+        protected |= {"name", "product_ids"}
+    if protected.intersection(values) and not (records.env.su or records.env.user.has_group("base.group_system") or records.env.user.has_group("stock.group_stock_manager")):
+        raise AccessError(records.env._("Only inventory managers or administrators can change product identifiers."))
+
+
+class ProductMasterAudit(models.Model):
+    _inherit = "ab_product"
+
+    def write(self, values):
+        _check_product_identifiers(self, values)
+        self.check_access("write")
+        snapshot = _price_snapshot(self, values)
+        result = super().write(values)
+        _record_price_changes(self, snapshot)
+        return result
+
+
+class ProductTemplateAudit(models.Model):
+    _inherit = "product.template"
+
+    def write(self, values):
+        _check_product_identifiers(self, values)
+        self.check_access("write")
+        snapshot = _price_snapshot(self, values)
+        result = super().write(values)
+        _record_price_changes(self, snapshot)
+        return result
+
+
+class ProductVariantAudit(models.Model):
+    _inherit = "product.product"
+
+    def write(self, values):
+        _check_product_identifiers(self, values)
+        self.check_access("write")
+        snapshot = _price_snapshot(self, values)
+        result = super().write(values)
+        _record_price_changes(self, snapshot)
+        return result
+
+
+class ProductBarcodeProtection(models.Model):
+    _inherit = "ab_product_barcode"
+
+    def write(self, values):
+        _check_product_identifiers(self, values)
+        return super().write(values)

@@ -47,4 +47,3 @@ from . import direct_sheet_offer
 from . import barcode_update
 from . import barcode_dashboard
 from . import staff_price_history
-from . import staff_permissions

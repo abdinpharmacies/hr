@@ -266,20 +266,8 @@ class Website(models.Model):
         ], limit=1)
         return not prior_wish
 
-    def _ab_storefront_home_catalog(self, product_limit=8, category_limit=8, offers_offset=0, public_preview=False):
+    def _ab_storefront_home_catalog(self, product_limit=8, category_limit=8, offers_offset=0):
         self.ensure_one()
-        user = self.env.user
-        if not user.has_group("base.group_system") and user.has_group("ab_ecommerce_storefront.group_staff_homepage"):
-            operations = self.env["ab_ecommerce_staff_user_wizard"]._operation_groups()
-            selected = user.all_group_ids & operations
-            if selected == self.env.ref("ab_ecommerce_storefront.group_staff_homepage"):
-                public_website = self.with_user(self.user_id).with_context(
-                    allowed_company_ids=self.company_id.ids,
-                )
-                return public_website._ab_storefront_home_catalog(
-                    product_limit=product_limit, category_limit=category_limit, offers_offset=offers_offset,
-                    public_preview=True,
-                )
         categories = self._ab_storefront_categories(limit=category_limit)
         candidate_limit = max(product_limit * 8, 32)
         candidates = self.env["product.template"].with_context(bin_size=True).search(
@@ -308,7 +296,7 @@ class Website(models.Model):
             variant.product_tmpl_id.id: variant
             for variant in variants
         }
-        wishlist_product_ids = set() if public_preview else set(
+        wishlist_product_ids = set(
             self.env["product.wishlist"].current().product_id.ids
         )
         return {

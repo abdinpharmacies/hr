@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_ecommerce_storefront.menu_staff_user_wizard" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('website.group_website_designer')])]"/>
+    </record>
+    <record id="website_sale.menu_orders" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_order_overview" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_salesman')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_ab_prescription_order_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_user')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_abdin_management_contact" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('website.group_website_designer'), ref('ab_ecommerce_storefront.group_call_center')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.contact_message_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('website.group_website_designer'), ref('ab_ecommerce_storefront.group_call_center')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.business_partnership_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('website.group_website_designer'), ref('ab_ecommerce_storefront.group_call_center')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_abdin_management_products" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_salesman'), ref('website.group_website_designer')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_abdin_products" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_stock" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_inventory_sync_jobs" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_branch_stock" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.image_batch_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_barcode_dashboard" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('stock.group_stock_manager')])]"/>
+    </record>
+    <record id="website.menu_site" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="website.menu_reporting" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="website.menu_website_global_configuration" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
+    </record>
+    <record id="website_sale.menu_ecommerce" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_salesman')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_abdin_management_style_ads" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('website.group_website_designer'), ref('ab_ecommerce_storefront.group_call_center')])]"/>
+    </record>
+    <record id="website_sale.menu_catalog_categories" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_website_product_sync_jobs" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_abdin_management_offers" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_manager'), ref('website.group_website_designer'), ref('base.group_system'), ref('ab_ecommerce_storefront.group_call_center'), ref('ab_ecommerce_storefront.group_offer_draft_reviewer')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_storefront_offers" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('sales_team.group_sale_manager'), ref('website.group_website_designer'), ref('base.group_system'), ref('ab_ecommerce_storefront.group_call_center')])]"/>
+    </record>
+    <record id="ab_ecommerce_storefront.menu_offer_drafts" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('ab_ecommerce_storefront.group_offer_draft_reviewer'), ref('sales_team.group_sale_manager')])]"/>
+    </record>
+    <record id="website.menu_website_preview" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+        <field name="action" ref="website.website_preview"/>
+    </record>
+    <record id="website.menu_edit_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="website.menu_content" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="website.menu_current_page" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([])]"/>
+    </record>
+    <record id="staff_price_history_company" model="ir.rule">
+        <field name="name">Product price audit in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_product_price_history"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

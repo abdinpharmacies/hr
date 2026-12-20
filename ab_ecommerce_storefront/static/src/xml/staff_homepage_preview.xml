@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<templates xml:space="preserve">
-    <t t-name="ab_ecommerce_storefront.StaffHomepagePreview">
-        <div class="o_ab_storefront_homepage_preview w-100 h-100">
-            <iframe src="/" title="Website homepage" class="w-100 h-100 border-0"/>
-        </div>
-    </t>
-</templates>

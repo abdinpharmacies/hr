@@ -2,6 +2,50 @@
 
 ## Current changes before commit:
 
+- Revert the experimental operation-checkbox permission system and its Homepage action fix. Restore the prior native role editor, staff directory, website Homepage action, menus, image/barcode workflows and ordinary Odoo ACL/rule behavior.
+- Restore persisted menu group/action values explicitly so upgrading an already deployed database does not leave overridden native menus behind.
+- Retain legacy role identifiers as hidden internal-user markers only, with no operational implied grants; preserve account memberships without retaining the experimental restrictions or privileged role ladder.
+- Preserve immutable, company-scoped product price history and manager-only product-identifier protection. Keep existing translations and committed validation records.
+- Validate a targeted scratch upgrade and seven focused rollback tests with 0 failures/errors; verify native menus, removed operation rules, administrator-only user management, internal-account preservation, immutable price audit and identifier guards.
+- Keep the editor toolbar, seasonal theme settings and independent theme headers/footers unchanged. Retain development-only rollback validation outside the runtime addon.
+
+Files changed:
+
+- `ab_ecommerce_storefront/__manifest__.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/models/__init__.py`
+- `ab_ecommerce_storefront/models/ab_product.py`
+- `ab_ecommerce_storefront/models/barcode_update.py`
+- `ab_ecommerce_storefront/models/business_partnership.py`
+- `ab_ecommerce_storefront/models/contact_message.py`
+- `ab_ecommerce_storefront/models/image_sync_batch.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/models/staff_price_history.py`
+- `ab_ecommerce_storefront/models/website.py`
+- `ab_ecommerce_storefront/security/ir.model.access.csv`
+- `ab_ecommerce_storefront/security/native_access.xml`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/static/src/js/staff_homepage_preview.js`
+- `ab_ecommerce_storefront/static/src/js/staff_password_field.js`
+- `ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml`
+- `ab_ecommerce_storefront/static/src/xml/staff_password_field.xml`
+- `ab_ecommerce_storefront/views/ab_product_views.xml`
+- `ab_ecommerce_storefront/views/staff_operation_views.xml`
+- `ab_ecommerce_storefront/views/staff_price_history_views.xml`
+- `ab_ecommerce_storefront/views/staff_user_views.xml`
+- `ab_ecommerce_storefront/wizard/offer_sheet.py`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
+
+## Latest committed homepage-action fix
+
+Commit: `9faf2c15`
+Author: Mohamed Fawzy
+Date: 2026-12-20
+Original subject: `ab_ecommerce_storefront/FIX: allow homepage actions without user management access`
+
 - Fix Homepage access for staff who have the assigned Homepage operation but cannot manage users. Give the server action explicit administrator, Homepage and Website Tools allowed groups instead of falling back to res.users write access.
 - Keep the existing action XML ID, role checks, company boundaries and user-management restrictions. Keep the action definition and execution groups together in security XML; do not change employee memberships.
 - Pass a targeted scratch upgrade and all 51 staff tests, including real Arabic/English browser navigation. Reproduce the original denial with two development-only regression tests before the fix. Retain QA code and evidence outside the runtime addon in outputs/validation/staff-homepage-action-20261220.

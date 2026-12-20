@@ -44,8 +44,8 @@ ISSUES = [
     ("connection", "E-Plus is unavailable. The current product image has been kept. Retry later."),
     ("invalid", "This file could not be validated as a supported image."),
     ("changed", "The product image changed after review. Scan again before replacing it."),
-    ("updated", "The image was applied."),
-    ("unchanged", "This image is already applied."),
+    ("updated", "The image was applied and the product was published."),
+    ("unchanged", "This image is already applied. The product was published."),
     ("ignored", "Another image was chosen for this product."),
     ("error", "The image could not be applied. The previous image and publication state were kept."),
     ("scope", "The matched product belongs to another company or website."),
@@ -217,8 +217,7 @@ class StorefrontImageBatch(models.Model):
         raise UserError(_("Archive image batches to preserve their files and history."))
 
     def _check_scope(self):
-        if not (self.env.user.has_group("base.group_system")
-                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_images")):
+        if not self.env.user.has_group("base.group_system"):
             raise AccessError(_("Only administrators can synchronize product images."))
         self.check_access("write")
         for batch in self:
@@ -694,16 +693,6 @@ class StorefrontImageFile(models.Model):
                 or (resolved.get("template_id") or False) != (self.template_id.id or False)
                 or resolved.get("current_checksum", "") != (self.current_checksum or "")):
             self._result("changed", "changed", "apply")
-            return
-        from .staff_permissions import _managed_staff
-
-        if _managed_staff(self.env):
-            if not template:
-                raise AccessError(_("Create the website product before applying its image."))
-            self._check_template(template)
-            template.check_access("write")
-            template.write({"image_1920": self.with_context(bin_size=False).image})
-            self._result("updated", "updated", "apply", template_id=template.id)
             return
         with tempfile.TemporaryDirectory(prefix="ab_image_batch_apply_") as root:
             entry = self._entry(root, os.path.basename(self.name))

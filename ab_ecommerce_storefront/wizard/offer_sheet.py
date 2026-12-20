@@ -45,12 +45,7 @@ class OfferSheet(models.TransientModel):
     line_ids = fields.One2many("ab_storefront_offer_sheet_line", "wizard_id", string="Offers")
 
     def _check_scope(self):
-        from ..models.staff_permissions import _check_operation
-
         self.ensure_one()
-        _check_operation(self.env, "offers")
-        if self.include_brands:
-            _check_operation(self.env, "products")
         self.check_access("write")
         if not self.env.user.has_group("sales_team.group_sale_manager") or self.website_id.company_id != self.env.company:
             raise AccessError(_("Choose a website in your current company."))
