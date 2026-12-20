@@ -23,7 +23,15 @@ class BranchNativeApi(models.AbstractModel):
         self._business_permissions(kind, post=write)
         self.env['ab_sales_inventory']._sales_stock_scope(store)
         if write:
-            self.env['ab_sales_inventory']._sales_stock_operator(store)
+            scope = current_request(self)
+            call_center_request = bool(
+                scope and scope.store_id == store.id and scope.user_id == self.env.uid
+                and self.env.user.active and not self.env.user.share
+                and self.env.user.has_group('base.group_user')
+                and self.env.user.has_group('ab_sales.group_call_center')
+            )
+            if not call_center_request:
+                self.env['ab_sales_inventory']._sales_stock_operator(store)
             if not self._native_stock_ready(store):
                 raise UserError(_('Native branch stock and cashier must be ready before posting.'))
         return store

@@ -446,6 +446,10 @@ Branch creates a Callcenter-origin Odoo sale and calls its native submission
 workflow. The result reports the Branch sale ID, stock sync state, and posted
 cashier entry ID. `pending` means Branch stock posted; `saved` requires a posted
 cashier payment. Old version 1 write endpoints remain disabled.
+An active internal Call Center key owner can post sales and returns through the
+scoped Branch API request without the Sales Stock Operator role. The request
+still checks the replica, allowed store, company, model permissions, and native
+stock scope. Other callers retain the Sales Stock Operator requirement.
 
 For a settled Callcenter-origin sale, `prepare_stock_return` takes its Branch
 sale ID and returns original line IDs, verified batch source IDs, remaining
