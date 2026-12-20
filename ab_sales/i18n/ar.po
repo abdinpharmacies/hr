@@ -8037,3 +8037,36 @@ msgstr "أعاد المركز الرئيسي بيانات رصيد غير صال
 #: code:addons/ab_sales/static/src/pos/store_balance_rows.xml:0
 msgid "No Central balances found."
 msgstr "لم يتم العثور على أرصدة من المركز الرئيسي."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/bill_corrections.py:0
+msgid "The selected %s is missing or ambiguous on the branch."
+msgstr "خيار %s المحدد غير موجود أو غير محدد بشكل فريد في الفرع."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/bill_corrections.py:0
+msgid "The selected %s is unavailable."
+msgstr "خيار %s المحدد غير متاح."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "contract"
+msgstr "العقد"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "doctor"
+msgstr "الطبيب"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+#: code:addons/ab_sales/models/bill_corrections.py:0
+msgid "promotion"
+msgstr "العرض الترويجي"

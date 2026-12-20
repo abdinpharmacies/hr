@@ -179,17 +179,19 @@ class BranchClient(models.AbstractModel):
         employee_ref = self._employee_reference(employee)
         requested = {}
         selected = {}
+        option_names = {'contract_id': _('contract'), 'doctor_id': _('doctor'),
+                        'promotion_id': _('promotion')}
         for field, model_name in (('contract_id', 'ab_contract'), ('doctor_id', 'ab_doctor'),
-                                  ('sales_channel_id', 'ab_sales_channel'), ('promotion_id', 'ab_promo_program')):
+                                  ('promotion_id', 'ab_promo_program')):
             local_id = payload.get('applied_program_id') if field == 'promotion_id' else values.get(field)
             if isinstance(local_id, (list, tuple)):
                 local_id = local_id[0] if local_id else False
             if not local_id:
                 continue
             record = self.env[model_name].browse(int(local_id)).exists()
-            record.check_access('read')
             if not record:
-                raise UserError(_('The selected sale option is unavailable.'))
+                raise UserError(_('The selected %s is unavailable.') % option_names[field])
+            record.check_access('read')
             code = record.code if 'code' in record._fields else False
             requested[model_name] = {'field': 'code' if code else 'name',
                                      'value': code or record.name}
@@ -199,7 +201,7 @@ class BranchClient(models.AbstractModel):
         for field, model_name in selected.items():
             matches = options.get(model_name, [])
             if len(matches) != 1:
-                raise UserError(_('The selected sale option is missing or ambiguous on the branch.'))
+                raise UserError(_('The selected %s is missing or ambiguous on the branch.') % option_names[field])
             choices[field] = matches[0]['branch_id']
         lines = []
         for item in payload.get('lines') or []:
