@@ -13,7 +13,7 @@ from PIL import Image
 from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
-from .themes import THEMES
+from .themes import THEMES, validate_theme_options
 from .website_section import clean_section
 from .native_sections import NATIVE_TYPE, source_family, validate_native_block
 from .component_design import validate_design
@@ -30,7 +30,7 @@ FONTS = {'system', 'arabic', 'georgia', 'monospace'}
 ALIGNMENTS = {'start', 'center', 'end'}
 HEX_COLOR = re.compile(r'^#[0-9a-fA-F]{6}$')
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
-STYLE_KEYS = {'theme', 'section_layout', 'background_images', 'section_galleries', 'section_sizes', 'section_images', 'icon_colors', 'icons', 'color', 'background', 'backgrounds', 'font', 'size', 'padding', 'radius', 'align', 'border_color', 'border_width', 'mobile_size', 'visibility', 'weight', 'italic'}
+STYLE_KEYS = {'palette', 'seasonal', 'theme', 'section_layout', 'background_images', 'section_galleries', 'section_sizes', 'section_images', 'icon_colors', 'icons', 'color', 'background', 'backgrounds', 'font', 'size', 'padding', 'radius', 'align', 'border_color', 'border_width', 'mobile_size', 'visibility', 'weight', 'italic'}
 TEXT_KEYS = {'title', 'body', 'label', 'alt'}
 
 
@@ -43,6 +43,7 @@ def validate_website(website):
 def validate_style(style, allow_backgrounds=False, allow_icons=False):
     if not isinstance(style, dict) or set(style) - STYLE_KEYS:
         raise ValidationError(_('This design style is not supported.'))
+    validate_theme_options(style)
     if 'theme' in style and (not isinstance(style['theme'], str) or style['theme'] not in THEMES):
         raise ValidationError(_('This theme is not supported.'))
     if 'icon_colors' in style:

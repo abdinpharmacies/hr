@@ -136,3 +136,14 @@ Authenticated section discovery loads the original page body independently of th
 The component update passed 18 backend tests on the disposable `scratch_ab_editor_components_20261126` database, using HTTP 5093/gevent 5094, workers 0 and cron threads 0. Browser evidence and development-only test sources are recorded in `outputs/ab_ecommerce_editor_validation/native_components_validation.md`. The existing `ecom19` database was not upgraded for this update, and its running service was not restarted. Activating the new code there requires a targeted upgrade of `ab_ecommerce_editor`.
 
 The subsequent in-place text update passed 22 backend tests through targeted install/upgrade on disposable `scratch_ab_editor_inline_20261126` and a complete Chrome workflow covering direct contact-form text editing, generic text, English/Arabic, mobile, composition, keyboard history, draft persistence, review locks and publication. See `outputs/ab_ecommerce_editor_validation/inline_text_validation.md`. The canvas uses focusable block containers so editable text and native frame hit testing work correctly in RTL.
+
+
+### New Year theme and visual settings
+
+The configured **New Year** homepage copy appears directly in **Themes**. It retains the Standard homepage sections, product sources and commerce behavior. Select its existing card and open its homepage from the site map. There is no dedicated New Year creation button; ordinary **Create copy** continues to duplicate any selected theme.
+
+**Theme settings** in the homepage toolbar lets editors choose any color preset, customize seven palette colors and card corners, and reset the colors to the selected preset. Seasonal controls enable or disable the greeting banner, choose no/light/dense snow, show or hide Santa and the garland, place Santa at the logical start/end, and edit separate English and Arabic greetings (180 characters each). These controls also work on other homepage copies. Snow is a static decorative texture; it does not loop or capture pointer input. Santa is a local SVG asset.
+
+**Apply to draft** creates an editor history step; **Cancel** discards the dialog changes. Opening settings safely collects pending native-builder changes. Save the draft normally, then a publisher can choose **Set as default**. Later edits stay private until applied again. Restore **Standard** at any time from Themes. Upgrades preserve the existing configured copy and its current publication state.
+
+The existing v1 style contract gains optional validated `palette` and `seasonal` objects plus the `new_year` preset. The storefront owns decoration rendering; API clients receive the optional style data without any change to commerce records. Existing header/footer, reusable section, content, background, image and component controls retain their existing ownership and publishing behavior.

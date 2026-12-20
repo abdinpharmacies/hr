@@ -116,8 +116,22 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "theme": {"enum": ["standard", "ocean", "violet", "sand"]},
-        "section_layout": {"enum": ["standard", "cards", "stacked"]},
+        "theme": {
+          "enum": [
+            "standard",
+            "ocean",
+            "violet",
+            "sand",
+            "new_year"
+          ]
+        },
+        "section_layout": {
+          "enum": [
+            "standard",
+            "cards",
+            "stacked"
+          ]
+        },
         "color": {
           "type": "string",
           "pattern": "^#[0-9a-fA-F]{6}$"
@@ -324,6 +338,81 @@
             }
           },
           "additionalProperties": false
+        },
+        "palette": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "primary": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "dark": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "background": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "surface": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "ink": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "soft": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "border": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            },
+            "radius": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 48
+            }
+          }
+        },
+        "seasonal": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "santa": {
+              "type": "boolean"
+            },
+            "garland": {
+              "type": "boolean"
+            },
+            "snow": {
+              "enum": [
+                "none",
+                "light",
+                "dense"
+              ]
+            },
+            "position": {
+              "enum": [
+                "start",
+                "end"
+              ]
+            },
+            "message_en": {
+              "type": "string",
+              "maxLength": 180
+            },
+            "message_ar": {
+              "type": "string",
+              "maxLength": 180
+            }
+          }
         }
       }
     },

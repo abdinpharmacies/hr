@@ -30,3 +30,13 @@
     @media (prefers-reduced-motion: reduce) { .ab-editor-themes__card, .ab-editor-themes__preview iframe, .ab-editor-themes__open-preview { transition: none; } .ab-editor-themes__markers > span { animation: none; } .ab-editor-themes__card:hover, .ab-editor-themes__open-preview:hover:enabled { transform: none; } }
 }
 @keyframes ab-editor-theme-marker-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }
+
+.ae-theme-settings {
+    label { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-block: 12px; }
+    fieldset { margin-block: 20px; padding: 16px; border: 1px solid #dfe4f2; border-radius: 16px; }
+    legend { float: none; width: auto; padding-inline: 6px; font-size: 1rem; font-weight: 600; }
+    input[type="color"] { width: 64px; min-height: 40px; cursor: pointer; }
+    input[type="checkbox"] { width: 22px; height: 22px; accent-color: #7051b8; }
+    .form-select, .form-control { transition: border-color 180ms ease, box-shadow 180ms ease; }
+    @media (prefers-reduced-motion: reduce) { .form-select, .form-control { transition: none; } }
+}

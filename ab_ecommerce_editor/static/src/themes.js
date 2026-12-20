@@ -9,9 +9,59 @@ export async function loadThemes() {
     return response.json();
 }
 
-export function themeStyle(theme, palettes) {
-    if (!theme || theme === "standard" || !palettes?.[theme]) return "";
-    return Object.entries(palettes[theme]).map(([key, value]) => `--ae-theme-${key}:${value}`).join(";");
+export function themeStyle(theme, palettes, overrides = {}) {
+    const base = !theme || theme === "standard" ? (Object.keys(overrides).length ? palettes?.standard : {}) : palettes?.[theme];
+    return Object.entries({ ...base, ...overrides }).map(([key, value]) => `--ae-theme-${key}:${value}${key === "radius" && typeof value === "number" ? "px" : ""}`).join(";");
+}
+
+export function renderSeasonal(root, style, language) {
+    if (!root) return;
+    root.querySelector(":scope > .ae-seasonal")?.remove();
+    const settings = style.seasonal || {};
+    if (!settings.enabled) return;
+    const doc = root.ownerDocument;
+    const banner = doc.createElement("div");
+    banner.className = "ae-seasonal";
+    banner.dataset.snow = settings.snow || "light";
+    banner.dataset.garland = String(settings.garland !== false);
+    banner.dataset.position = settings.position || "end";
+    const message = doc.createElement("span");
+    message.className = "ae-seasonal__message";
+    message.textContent = (language.startsWith("ar") ? settings.message_ar : settings.message_en) ?? (root.dataset.aeNewYearGreeting || _t("Happy New Year!"));
+    banner.append(message);
+    if (settings.santa !== false) {
+        const santa = doc.createElement("img");
+        santa.className = "ae-seasonal__santa";
+        santa.src = "/ab_ecommerce_editor/static/src/img/new-year-santa.svg";
+        santa.alt = "";
+        santa.width = 144;
+        santa.height = 128;
+        banner.append(santa);
+    }
+    root.prepend(banner);
+}
+
+export class ThemeSettingsDialog extends Component {
+    static template = "ab_ecommerce_editor.ThemeSettingsDialog";
+    static components = { Dialog };
+    static props = { close: Function, tokens: Object, palettes: Object, apply: Function };
+
+    setup() {
+        this.title = _t("Theme settings");
+        this.state = useState(JSON.parse(JSON.stringify(this.props.tokens)));
+        this.labels = { primary: _t("Primary color"), dark: _t("Hover color"), background: _t("Page background"), surface: _t("Card background"), ink: _t("Content color"), soft: _t("Soft background"), border: _t("Card border") };
+        this.themeNames = { standard: _t("Standard"), new_year: _t("New Year"), ocean: _t("Ocean"), violet: _t("Violet"), sand: _t("Sand") };
+    }
+    get radius() { return parseInt(this.palette.radius) || 0; }
+    get seasonal() { return this.state.seasonal || {}; }
+    get palette() { return { ...this.props.palettes[this.state.theme || "standard"], ...this.state.palette }; }
+    change(key, event, group) {
+        const value = event.target.type === "checkbox" ? event.target.checked : event.target.type === "range" ? Number(event.target.value) : event.target.value;
+        if (group) this.state[group] = { ...this.state[group], [key]: value };
+        else this.state[key] = value;
+    }
+    reset() { delete this.state.palette; }
+    apply() { this.props.apply(JSON.parse(JSON.stringify(this.state))); this.props.close(); }
 }
 
 export async function loadHomepageThemePreview(websiteId, theme, language, signal) {

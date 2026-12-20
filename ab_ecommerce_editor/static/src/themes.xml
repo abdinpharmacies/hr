@@ -22,7 +22,7 @@
             <p t-if="state.error" class="text-danger" role="alert" t-esc="state.error"/>
             <t t-set-slot="footer">
                 <button type="button" class="btn btn-primary" t-att-disabled="state.busy || !canSetDefault" t-on-click="setDefault">Set as default</button>
-                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="copy">Create copy</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.copy()">Create copy</button>
                 <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Close</button>
             </t>
         </Dialog>
@@ -38,6 +38,29 @@
         <Dialog title="title" size="'xl'" contentClass="'ab-editor-themes'">
             <ThemeHomepagePreview html="props.html" failed="false" expanded="true"/>
             <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+        </Dialog>
+    </t>
+    <t t-name="ab_ecommerce_editor.ThemeSettingsDialog">
+        <Dialog title="title" size="'md'" contentClass="'ab-editor-themes ae-theme-settings'">
+            <p>Changes stay in the draft until you save and set this theme as default.</p>
+            <label>Color preset<select class="form-select" t-att-value="state.theme || 'standard'" t-on-change="(ev) => this.change('theme', ev)"><option t-foreach="themeNames" t-as="key" t-key="key" t-att-value="key" t-esc="themeNames[key]"/></select></label>
+            <fieldset><legend>Colors and cards</legend>
+                <label t-foreach="labels" t-as="key" t-key="key"><span t-esc="labels[key]"/><input type="color" t-att-value="palette[key]" t-on-change="(ev) => this.change(key, ev, 'palette')"/></label>
+                <label>Card corners<input type="range" min="0" max="48" t-att-value="radius" t-on-change="(ev) => this.change('radius', ev, 'palette')"/><output t-esc="palette.radius"/></label>
+                <button type="button" class="btn btn-outline-secondary" t-on-click="reset">Reset preset colors</button>
+            </fieldset>
+            <fieldset><legend>Seasonal decorations</legend>
+                <label>Enable decorations<input type="checkbox" t-att-checked="seasonal.enabled" t-on-change="(ev) => this.change('enabled', ev, 'seasonal')"/></label>
+                <t t-if="seasonal.enabled">
+                    <label>Snow density<select class="form-select" t-att-value="seasonal.snow || 'light'" t-on-change="(ev) => this.change('snow', ev, 'seasonal')"><option value="none">No snow</option><option value="light">Light snow</option><option value="dense">Dense snow</option></select></label>
+                    <label>Show Santa<input type="checkbox" t-att-checked="seasonal.santa !== false" t-on-change="(ev) => this.change('santa', ev, 'seasonal')"/></label>
+                    <label>Show garland<input type="checkbox" t-att-checked="seasonal.garland !== false" t-on-change="(ev) => this.change('garland', ev, 'seasonal')"/></label>
+                    <label>Santa position<select class="form-select" t-att-value="seasonal.position || 'end'" t-on-change="(ev) => this.change('position', ev, 'seasonal')"><option value="start">Start</option><option value="end">End</option></select></label>
+                    <label>English greeting<input class="form-control" dir="ltr" maxlength="180" t-att-value="seasonal.message_en" t-on-change="(ev) => this.change('message_en', ev, 'seasonal')"/></label>
+                    <label>Arabic greeting<input class="form-control" dir="rtl" maxlength="180" t-att-value="seasonal.message_ar" t-on-change="(ev) => this.change('message_ar', ev, 'seasonal')"/></label>
+                </t>
+            </fieldset>
+            <t t-set-slot="footer"><button type="button" class="btn btn-primary" t-on-click="apply">Apply to draft</button><button type="button" class="btn btn-secondary" t-on-click="props.close">Cancel</button></t>
         </Dialog>
     </t>
 </templates>

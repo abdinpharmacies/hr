@@ -12,7 +12,7 @@ import { Dropdown } from "@web/core/dropdown/dropdown";
 import { DropdownItem } from "@web/core/dropdown/dropdown_item";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
-import { ThemePicker, HomepageThemeDialog, loadHomepageThemePreview, loadThemes, themeStyle } from "./themes";
+import { ThemePicker, ThemeSettingsDialog, renderSeasonal, HomepageThemeDialog, loadHomepageThemePreview, loadThemes, themeStyle } from "./themes";
 
 import { EditorSiteMap } from "./site_map";
 import { TemplatePreview, DocumentPreview, ReusableTemplatePreview } from "./template_preview";
@@ -194,6 +194,7 @@ export class EditorWorkspace extends Component {
             if (this.layoutTimer) this.saveLayout(true);
             this.destroyed = true;
             this.themePickerClose?.();
+            this.themeSettingsClose?.();
             this.standardThemeController?.abort();
             this.reusablePreviewClose?.();
             this.addIconClose?.();
@@ -838,6 +839,7 @@ export class EditorWorkspace extends Component {
                 element.setAttribute("href", block.content?.[element.dataset.aeUrl] ?? element.dataset.aeSavedUrl);
             }
             const section = this.isPagePart(block.type) ? page.querySelector(`[data-ae-native-type="${block.type}"]`) : page.querySelector("[data-ae-native-page], .ab-editor-homepage, #wrap.ab-storefront-home");
+            if (section?.matches(".ab-editor-homepage")) renderSeasonal(section, { ...this.state.draft.design_tokens, ...this.state.draft.web_overrides }, this.state.language);
             if (this.isPagePart(block.type)) {
                 const target = page.querySelector("[data-ae-native-page]");
                 this.applyComponentDesign(target, block);
@@ -1209,6 +1211,23 @@ export class EditorWorkspace extends Component {
         }
     }
 
+    async openThemeSettings() {
+        if (this.isLocked || !this.isHomepage || this.sectionLibraryOpen || this.state.layoutMutation || this.layoutFinish || this.state.layoutSession && !this.state.layoutReady) return;
+        this.sectionLibraryOpen = true;
+        const id = this.state.currentId;
+        try {
+            if (this.state.layoutSession && !await this.finishLayout()) { this.sectionLibraryOpen = false; return; }
+            if (this.destroyed || this.state.currentId !== id) { this.sectionLibraryOpen = false; return; }
+            this.themeSettingsClose = this.dialog.add(ThemeSettingsDialog, {
+                tokens: this.state.draft.design_tokens || {}, palettes: this.themes,
+                apply: (tokens) => { if (!this.destroyed && this.state.currentId === id) this.edit((draft) => { draft.design_tokens = tokens; }); },
+            }, { onClose: () => { this.themeSettingsClose = null; this.sectionLibraryOpen = false; if (!this.destroyed) this.ensureNativeEditor(); } });
+        } catch (error) {
+            this.sectionLibraryOpen = false;
+            if (!this.destroyed) this.notification.add(error.message, { type: "danger" });
+        }
+    }
+
     async openThemes() {
         if (this.state.busy || this.state.navigating || this.state.layoutMutation || this.layoutFinish || this.themePickerClose || this.sectionLibraryOpen || !this.state.websiteId) return;
         const websiteId = this.state.websiteId;
@@ -1412,7 +1431,7 @@ export class EditorWorkspace extends Component {
     }
 
     styleFor(style = {}) {
-        const theme = themeStyle(style.theme, this.themes);
+        const theme = themeStyle(style.theme, this.themes, style.palette);
         const rules = theme ? [theme] : [];
         if (style.weight) rules.push(`font-weight:${style.weight};--ae-font-weight:${style.weight}`);
         if (style.italic) rules.push("font-style:italic");

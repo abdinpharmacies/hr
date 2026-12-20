@@ -8,7 +8,7 @@ from lxml import html
 from odoo import fields, http
 from odoo.http import request
 
-from ..models.themes import theme_style
+from ..models.themes import custom_theme_style
 
 
 FONT_FAMILIES = {
@@ -20,7 +20,7 @@ FONT_FAMILIES = {
 
 
 def block_style(style):
-    theme = theme_style(style.get('theme'))
+    theme = custom_theme_style(style)
     declarations = [theme] if theme else []
     for key, css in (('color', 'color'), ('background', 'background-color')):
         if key in style:

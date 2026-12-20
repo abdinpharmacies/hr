@@ -38,5 +38,15 @@
     "soft": "#f0e7d5",
     "border": "#e6dbc6",
     "radius": "8px"
+  },
+  "new_year": {
+    "primary": "#b52c3b",
+    "dark": "#8b1d2b",
+    "background": "#f4f9fc",
+    "surface": "#ffffff",
+    "ink": "#19352b",
+    "soft": "#e8f3ef",
+    "border": "#dce8e3",
+    "radius": "12px"
   }
 }

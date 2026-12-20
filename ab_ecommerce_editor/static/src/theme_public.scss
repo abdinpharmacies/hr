@@ -15,3 +15,39 @@
     :is(.btn-primary, .ab-storefront-card-buy-now, .ab-storefront-view-all-button) { background-color: var(--ae-theme-primary); border-color: var(--ae-theme-primary); color: #fff; border-radius: var(--ae-theme-radius); }
     :is(.btn-primary, .ab-storefront-card-buy-now, .ab-storefront-view-all-button):hover { background-color: var(--ae-theme-dark); border-color: var(--ae-theme-dark); color: #fff; }
 }
+
+.ab-editor-homepage > .ae-seasonal {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 150px;
+    padding: 40px 170px;
+    background: linear-gradient(120deg, var(--ae-theme-primary, #16834f), var(--ae-theme-dark, #0b5f39));
+    color: #fff;
+    border-bottom: 3px solid #e7bd65;
+
+    .ae-seasonal__message { position: relative; z-index: 1; font-size: clamp(20px, 3vw, 34px); font-weight: 700; text-align: center; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .ae-seasonal__santa { position: absolute; inset-inline-end: 20px; bottom: 0; width: 144px; height: 128px; pointer-events: none; }
+    &[data-position="start"] .ae-seasonal__santa { inset-inline-start: 20px; inset-inline-end: auto; }
+    &::before, &::after { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; }
+    &[data-snow="light"]::before, &[data-snow="dense"]::before {
+        background-image: radial-gradient(circle, #fff 1.5px, transparent 2px), radial-gradient(circle, #fff9 1px, transparent 2px);
+        background-size: 83px 59px, 47px 71px;
+        background-position: 12px 9px, 38px 31px;
+        opacity: .6;
+    }
+    &[data-snow="dense"]::before { background-size: 41px 29px, 23px 35px; opacity: .8; }
+    &[data-garland="true"]::after {
+        height: 24px;
+        background: radial-gradient(ellipse at top, transparent 62%, #e7bd65 64%, #e7bd65 68%, transparent 70%) 0 0 / 100px 24px repeat-x;
+    }
+    @media (max-width: 575px) {
+        min-height: 132px;
+        padding: 36px 94px;
+        .ae-seasonal__santa { width: 88px; height: 80px; inset-inline-end: 0; }
+        &[data-position="start"] .ae-seasonal__santa { inset-inline-start: 0; }
+    }
+}

@@ -2,11 +2,13 @@
     <template id="homepage_editor" inherit_id="ab_ecommerce_storefront.homepage" priority="200">
         <xpath expr="//div[@id='wrap']" position="attributes">
             <attribute name="class" add="ab-editor-homepage" separator=" "/>
+            <attribute name="t-att-data-ae-new-year-greeting">ae_new_year_greeting</attribute>
             <attribute name="t-att-style">website._ab_editor_block_style(ae_home_style if ae_home_style is not None else website._ab_editor_home_tokens())</attribute>
         </xpath>
         <xpath expr="//div[@id='wrap']" position="before">
             <t t-set="ae_home_blocks" t-value="ae_home_blocks if ae_home_blocks is not None else website._ab_editor_home_blocks()"/>
             <t t-set="ae_home_content" t-value="{}"/>
+            <t t-set="ae_new_year_greeting">Happy New Year!</t>
         </xpath>
         <xpath expr="//div[@id='wrap']/section[hasclass('ab-storefront-hero-slider')]" position="replace">
             <t t-set="ae_home_slider" t-if="not ae_preview_section or ae_preview_section == 'home_slider'">$0</t>
@@ -323,6 +325,12 @@
             </t>
         </xpath>
         <xpath expr="//div[@id='wrap']" position="inside">
+            <t t-set="ae_seasonal_style" t-value="ae_home_style if ae_home_style is not None else website._ab_editor_home_tokens()"/>
+            <t t-set="ae_seasonal" t-value="ae_seasonal_style.get('seasonal', {})"/>
+            <div t-if="ae_seasonal.get('enabled')" class="ae-seasonal" t-att-data-snow="ae_seasonal.get('snow', 'light')" t-att-data-garland="'true' if ae_seasonal.get('garland', True) else 'false'" t-att-data-position="ae_seasonal.get('position', 'end')">
+                <span class="ae-seasonal__message"><t t-if="('message_ar' if (request.env.lang or '').startswith('ar') else 'message_en') in ae_seasonal" t-out="ae_seasonal.get('message_ar' if (request.env.lang or '').startswith('ar') else 'message_en')"/><t t-else="">Happy New Year!</t></span>
+                <img t-if="ae_seasonal.get('santa', True)" class="ae-seasonal__santa" src="/ab_ecommerce_editor/static/src/img/new-year-santa.svg" alt="" width="144" height="128"/>
+            </div>
             <t t-set="ae_native" t-value="{'home_slider': ae_home_slider, 'home_offers': ae_home_offers, 'home_services': ae_home_services, 'home_categories': ae_home_categories, 'home_best_sellers': ae_home_best_sellers, 'home_history': ae_home_history, 'home_feedback': ae_home_feedback, 'home_reviews': ae_home_reviews, 'home_support': ae_home_support}"/>
             <t t-foreach="ae_home_blocks" t-as="block">
                 <t t-if="block.get('active', True)">

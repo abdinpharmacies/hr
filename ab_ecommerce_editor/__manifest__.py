@@ -1,7 +1,7 @@
 {
     'name': 'Abdin eCommerce Editor',
     'summary': 'Visual content studio with safe previews and versioned publishing',
-    'version': '19.0.1.4.1',
+    'version': '19.0.1.4.2',
     'license': 'LGPL-3',
     'category': 'Website/eCommerce',
     'author': 'Abdin Pharmacies',

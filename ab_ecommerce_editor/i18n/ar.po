@@ -4158,3 +4158,168 @@ msgid ""
 "This template is used by content. Remove it from that content before "
 "deleting it."
 msgstr "نموذج المحتوى مستخدم في محتوى آخر. أزل ارتباطه بذلك المحتوى قبل حذفه."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/editor_workspace.xml:0
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Theme settings"
+msgstr "إعدادات الثيم"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "New Year"
+msgstr "رأس السنة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Create New Year theme"
+msgstr "إنشاء ثيم رأس السنة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Primary color"
+msgstr "اللون الأساسي"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Hover color"
+msgstr "لون المرور بالمؤشر"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Page background"
+msgstr "خلفية الصفحة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Content color"
+msgstr "لون المحتوى"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Soft background"
+msgstr "الخلفية الهادئة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+msgid "Card border"
+msgstr "حدود البطاقات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Color preset"
+msgstr "مجموعة الألوان"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Colors and cards"
+msgstr "الألوان والبطاقات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Card corners"
+msgstr "استدارة البطاقات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Reset preset colors"
+msgstr "استعادة ألوان المجموعة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Seasonal decorations"
+msgstr "زينة المناسبات"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Enable decorations"
+msgstr "تفعيل الزينة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Snow density"
+msgstr "كثافة الثلج"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "No snow"
+msgstr "بدون ثلج"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Light snow"
+msgstr "ثلج خفيف"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Dense snow"
+msgstr "ثلج كثيف"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Show Santa"
+msgstr "إظهار بابا نويل"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Show garland"
+msgstr "إظهار الزينة المعلقة"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Santa position"
+msgstr "موضع بابا نويل"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "English greeting"
+msgstr "التهنئة بالإنجليزية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid "Arabic greeting"
+msgstr "التهنئة بالعربية"
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.js:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_editor.homepage_editor
+msgid "Happy New Year!"
+msgstr "كل عام وأنتم بخير!"
+
+#. module: ab_ecommerce_editor
+#. odoo-python
+#: code:addons/ab_ecommerce_editor/models/themes.py:0
+msgid "These theme settings are not supported."
+msgstr "إعدادات الثيم هذه غير مدعومة."
+
+#. module: ab_ecommerce_editor
+#. odoo-javascript
+#: code:addons/ab_ecommerce_editor/static/src/themes.xml:0
+msgid ""
+"Changes stay in the draft until you save and set this theme as default."
+msgstr "تظل التغييرات في المسودة حتى تحفظها وتعين هذا الثيم كافتراضي."
