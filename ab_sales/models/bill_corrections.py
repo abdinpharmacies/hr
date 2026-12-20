@@ -174,15 +174,15 @@ class BillCorrectionApi(models.TransientModel):
             wire['choices'].pop('promotion_id', None)
             if promotion:
                 program = self.env['ab_promo_program'].browse(int(promotion)).exists()
-                program.check_access('read')
                 if not program:
-                    raise UserError(_('The selected sale option is unavailable.'))
+                    raise UserError(_('The selected %s is unavailable.') % _('promotion'))
+                program.check_access('read')
                 code = program.code if 'code' in program._fields else False
                 requested = {'ab_promo_program': {'field': 'code' if code else 'name',
                                                   'value': code or program.name}}
                 matches = config._native_call('get_sale_options_v2', requested=requested)['options']['ab_promo_program']
                 if len(matches) != 1:
-                    raise UserError(_('The selected sale option is missing or ambiguous on the branch.'))
+                    raise UserError(_('The selected %s is missing or ambiguous on the branch.') % _('promotion'))
                 wire['choices']['promotion_id'] = matches[0]['branch_id']
         payload['applied_program_id'] = promotion
         wire = self.env['ab_sales_branch_client']._sale_correction_payload(wire)
