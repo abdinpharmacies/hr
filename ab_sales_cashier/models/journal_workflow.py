@@ -117,7 +117,8 @@ class JournalSettlement(models.Model):
             if value <= 0 or row['wallet_id'] in values:
                 raise ValidationError(_('Invalid wallet allocation.'))
             values[row['wallet_id']] = value
-        due = amount(document._posted_sync_amount())
+        currency = store.company_id.currency_id or self.env.company.currency_id
+        due = amount(currency.round(document._posted_sync_amount()))
         if sum(values.values()) != due:
             raise ValidationError(_('Wallet amounts must equal the bill total.'))
         h = self._drawer_entry(
