@@ -162,7 +162,7 @@
                 <field name="report_date"/>
                 <field name="category"/>
                 <field name="generation_state"/>
-                <field name="generation_error" optional="show"/>
+                <field name="generation_message" optional="show"/>
                 <field name="generation_requested" optional="hide"/>
                 <field name="generation_retry_at" widget="ab_eta_window_datetime" optional="hide"/>
                 <field name="revision"/>
@@ -215,7 +215,7 @@
                         <field name="category"/>
                         <field name="generation_state"/>
                         <field name="generation_requested"/>
-                        <field name="generation_error"/>
+                        <field name="generation_message"/>
                         <field name="revision"/>
                         <field name="supersedes_id"/>
                         <field name="record_count"/>

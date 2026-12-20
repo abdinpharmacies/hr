@@ -25,6 +25,7 @@ from openpyxl.utils.exceptions import IllegalCharacterError
 
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError
+from odoo.tools.misc import format_datetime
 from .eta_sync import EtaRequestDeferred, eta_failure_message, eta_task_lock, eta_cron_transaction
 
 _logger = logging.getLogger(__name__)
@@ -168,6 +169,57 @@ def _signature_name(signatures, fallback):
     return fallback
 
 
+_INVOICE_XML_ARRAYS = {
+    'invoiceLines': 'invoiceLine',
+    'taxableItems': 'taxableItem',
+    'taxTotals': 'taxTotal',
+    'signatures': 'signature',
+    'references': 'reference',
+}
+
+
+class _InvoiceXMLTreeBuilder(ElementTree.TreeBuilder):
+    def doctype(self, name, pubid, system):
+        raise ValueError('DTD is forbidden in ETA invoice XML')
+
+
+def _invoice_xml_name(element):
+    name = element.tag.rsplit('}', 1)[-1]
+    return 'uuid' if name.lower() == 'uuid' else name[:1].lower() + name[1:]
+
+
+def _invoice_xml_value(element):
+    """Convert ETA's XML elements and explicit array wrappers into detail objects."""
+    item_name = _INVOICE_XML_ARRAYS.get(_invoice_xml_name(element))
+    if item_name or len(element):
+        if (element.text or '').strip() or any((child.tail or '').strip() for child in element):
+            raise ValueError('Unexpected text in ETA invoice XML container')
+    if item_name:
+        if any(_invoice_xml_name(child) != item_name for child in element):
+            raise ValueError('Unexpected ETA invoice XML array element')
+        return [_invoice_xml_value(child) for child in element]
+    if not len(element):
+        return element.text or ''
+    result = {}
+    for child in element:
+        name = _invoice_xml_name(child)
+        if name in result:
+            raise ValueError('Duplicate ETA invoice XML element')
+        result[name] = _invoice_xml_value(child)
+    return result
+
+
+def _invoice_xml_body(source):
+    try:
+        parser = ElementTree.XMLParser(target=_InvoiceXMLTreeBuilder())
+        root = ElementTree.fromstring(source, parser=parser)
+        if _invoice_xml_name(root) != 'document':
+            raise ValueError('Unexpected ETA invoice XML root')
+        return _invoice_xml_value(root)
+    except (ElementTree.ParseError, ValueError, RecursionError) as exc:
+        raise ValueError(_('ETA returned an invalid invoice XML document.')) from exc
+
+
 def _detail_values(payload, kind, expected_uuid=None):
     if not isinstance(payload, dict):
         raise ValueError(_('ETA returned an invalid JSON response.'))
@@ -178,10 +230,14 @@ def _detail_values(payload, kind, expected_uuid=None):
         payload = payload['result']
         body = payload.get(key)
     if isinstance(body, str):
-        try:
-            body = json.loads(body)
-        except ValueError as exc:
-            raise ValueError(f'ETA {kind}: {key} contains invalid JSON text') from exc
+        body = body.lstrip('\ufeff \t\r\n')
+        if kind == 'invoice' and body.startswith('<'):
+            body = _invoice_xml_body(body)
+        else:
+            try:
+                body = json.loads(body)
+            except ValueError as exc:
+                raise ValueError(f'ETA {kind}: {key} contains invalid JSON text') from exc
     markers = (('issuer', 'receiver', 'invoiceLines') if kind == 'invoice'
                else ('seller', 'documentType', 'itemData'))
     if not body and all(marker in payload for marker in markers):
@@ -289,6 +345,7 @@ class EtaExport(models.Model):
         ('empty', 'No records'), ('error', 'File generation failed'),
         ('ready', 'File generated')], default='waiting', readonly=True)
     generation_error = fields.Text(readonly=True)
+    generation_message = fields.Text(string='Generation Details', compute='_compute_generation_message')
     generation_requested = fields.Boolean(readonly=True, index=True)
     generation_retry_at = fields.Datetime(readonly=True)
     file_content_digest = fields.Char(readonly=True, copy=False)
@@ -305,6 +362,30 @@ class EtaExport(models.Model):
     detail_job_active = fields.Boolean(string='Detail Job Enabled', compute='_compute_detail_job', compute_sudo=True)
     detail_job_nextcall = fields.Datetime(string='Next Detail Run', compute='_compute_detail_job', compute_sudo=True)
     detail_job_lastcall = fields.Datetime(string='Last Scheduled Detail Run', compute='_compute_detail_job', compute_sudo=True)
+
+    @api.depends('generation_state', 'generation_error', 'config_id', 'report_date', 'category')
+    @api.depends_context('uid', 'tz', 'lang')
+    def _compute_generation_message(self):
+        for export in self:
+            export.generation_message = export.generation_error
+        waiting = self.filtered(lambda row: row.generation_state == 'waiting' and
+                               row.config_id and row.report_date and row.category)
+        for (config, category), exports in waiting.grouped(lambda row: (row.config_id, row.category)).items():
+            direction, kind = category.split('_', 1)
+            days = exports.mapped('report_date')
+            received_by_day = dict(self.env['ab_tax_eta_archive_' + kind]._read_group(fields.Domain([
+                ('config_id', '=', config.id), ('direction', '=', direction),
+                ('report_date', 'in', days)]), ['report_date:day'], ['received_at:max']))
+            cutoff = config._retrieval_cutoff()
+            ends = {day: max(day, self._coverage_end(config, day, received_at=received_by_day.get(day),
+                                                    cutoff=cutoff)) for day in days}
+            runs = self.env['ab_tax_eta_archive_sync'].search(fields.Domain([
+                ('config_id', '=', config.id), ('kind', '=', kind), ('direction', '=', direction),
+                ('report_date', '>=', min(days)), ('report_date', '<=', max(ends.values()))]))
+            by_day = {run.report_date: run for run in runs}
+            for export in exports:
+                export.generation_message = self._describe_retrieval_wait(
+                    config, export.report_date, ends[export.report_date], by_day, cutoff)
 
     @api.depends('detail_fetched_rows', 'detail_fetch_seconds')
     def _compute_detail_rate(self):
@@ -872,44 +953,67 @@ class EtaExport(models.Model):
 
     @api.model
     def _retrieval_reason(self, config, day, kind, direction):
-        end = self._coverage_end(config, day, kind, direction)
+        cutoff = config._retrieval_cutoff()
+        end = max(day, self._coverage_end(config, day, kind, direction, cutoff=cutoff))
         runs = self.env['ab_tax_eta_archive_sync'].search([
             ('config_id', '=', config.id), ('kind', '=', kind), ('direction', '=', direction),
             ('report_date', '>=', day), ('report_date', '<=', end)])
         by_day = {run.report_date: run for run in runs}
-        labels = dict(runs._fields['state']._description_selection(self.env))
+        return self._describe_retrieval_wait(config, day, end, by_day, cutoff)
+
+    @api.model
+    def _describe_retrieval_wait(self, config, day, end, by_day, cutoff):
+        sync = self.env['ab_tax_eta_archive_sync']
+        labels = dict(sync._fields['state']._description_selection(self.env))
+        now = fields.Datetime.now()
+        tz = self.env.context.get('tz') or self.env.user.tz or config.archive_timezone
         while day <= end:
             run = by_day.get(day)
+            _start, day_end = config._day_bounds(day)
+            safety_message = ''
+            if day_end > cutoff:
+                eligible_at = (day_end + timedelta(hours=config.safety_delay_hours)).replace(tzinfo=None)
+                safety_message = _('Full submission day eligible at %(time)s.',
+                                   time=format_datetime(self.env, eligible_at, tz=tz))
             if not run:
-                return _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day)
+                return ' '.join(filter(None, [
+                    _('Retrieval not started for %(date)s; awaiting the retrieval job.', date=day),
+                    safety_message]))
             if not run._has_current_coverage() and run.state == 'done':
                 return _('Waiting for submission coverage in the archive timezone on %(date)s.', date=day)
             if run.state != 'done':
-                if not run.error_message and not run.next_attempt_at:
-                    return _('Retrieval %(date)s: %(state)s. Saved submissions: %(count)s.',
-                             date=day, state=labels[run.state], count=run.item_count)
-                retry = run.next_attempt_at or (run.last_run_at and run.last_run_at + timedelta(minutes=5))
-                return _('Retrieval %(date)s: %(state)s. Next retry: %(retry)s. %(error)s',
-                         date=day, state=labels[run.state],
-                         retry=config._format_archive_datetime(retry) if retry else _('Pending'),
-                         error=run.error_message or '')
+                messages = [_('Retrieval %(date)s: %(state)s. Saved submissions: %(count)s.',
+                              date=day, state=labels[run.state], count=run.item_count)]
+                retry = run.next_attempt_at or (run.error_message and run.last_run_at and
+                                                run.last_run_at + timedelta(minutes=5))
+                if retry:
+                    retry_text = format_datetime(self.env, retry, tz=tz)
+                    messages.append(_('Next retry: %(retry)s.', retry=retry_text) if retry > now else
+                                    _('Retry due since %(retry)s.', retry=retry_text))
+                if safety_message:
+                    messages.append(safety_message)
+                if run.error_message:
+                    messages.append(run.error_message)
+                return ' '.join(messages)
+            if safety_message:
+                return safety_message
             day += timedelta(days=1)
-        return _('The ETA retrieval for this file must finish before sending.')
+        return _('Retrieval complete. Waiting for the file generation job.')
 
     @api.model
-    def _coverage_end(self, config, report_date, kind=None, direction=None):
+    def _coverage_end(self, config, report_date, kind=None, direction=None, *, received_at=None, cutoff=None):
         # Coverage at delivery includes the four-day holding period. This is a
         # bounded snapshot, never a guarantee against future late submissions.
-        latest = config._local_date(config._retrieval_cutoff()) - timedelta(days=1)
+        latest = config._local_date(cutoff or config._retrieval_cutoff()) - timedelta(days=1)
         end = min(report_date + timedelta(days=3), latest)
         if kind:
-            [(received,)] = self.env['ab_tax_eta_archive_' + kind]._read_group(
+            [(received_at,)] = self.env['ab_tax_eta_archive_' + kind]._read_group(
                 [('config_id', '=', config.id), ('report_date', '=', report_date),
                  ('direction', '=', direction)], [], ['received_at:max'])
-            if received:
-                # A late row from a partially imported submission day must not
-                # turn an otherwise complete old file into a partial correction.
-                end = max(end, config._local_date(received))
+        if received_at:
+            # A late row from a partially imported submission day must not
+            # turn an otherwise complete old file into a partial correction.
+            end = max(end, config._local_date(received_at))
         return end
 
     @api.model

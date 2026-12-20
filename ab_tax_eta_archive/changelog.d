@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Decode ETA invoice source documents returned as either XML or JSON, including UTF-8 byte-order marks and XML namespaces. Preserve the original response and retain UUID, financial amount and tax validation before generating Excel files.
+- Let the existing UUID retry queue recover invoices previously blocked by XML source documents. Reject malformed XML and document type declarations.
+- Display current retrieval progress and overdue retries on waiting daily files, including saved submissions, safety-delay eligibility and retry times in the viewing user's Odoo timezone. Preserve the required later submission-day coverage before generation.
+
+Files changed: __manifest__.py, models/eta_export.py, views/eta_views.xml, i18n/ar.po, i18n/ar_001.po, changelog.d.
+
+0754ae84 - yahyazakaria22 - 2026-12-19
+Fix ETA file generation concurrent transaction conflicts
+
 - Release daily file row locks after each processed category and advance the file scan cursor only after file work commits, allowing concurrent retrieval workers to update connection progress safely.
 - Defer concurrent transaction conflicts and overlapping file creation in the ETA retrieval, UUID detail and file-generation cron jobs. Keep previously committed work and retry pending work with a fresh PostgreSQL snapshot.
 

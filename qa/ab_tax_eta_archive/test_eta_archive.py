@@ -883,6 +883,75 @@ class EtaArchiveTests(unittest.TestCase):
                          (123.45678, 123.45678, 'EGP', 1.23456))
         self.assertEqual(json.loads(row.detail_raw_json), source)
 
+    def test_received_xml_invoice_recovers_failed_details_and_generates_excel(self):
+        from openpyxl import load_workbook
+        day = self.ready_day()
+        row = self.detail_row(day, 'xml-invoice', kind='invoice', direction='received',
+                              error='ETA invoice: document contains invalid JSON text')
+        source = {'uuid': row.uuid, 'longId': 'shared-id', 'document': '\ufeff' + '''
+            <?xml version="1.0" encoding="UTF-16"?>
+            <Document xmlns="urn:eta:invoice">
+                <Issuer><Name>Supplier</Name><Address><BuildingNumber>17</BuildingNumber>
+                    <Street>Main Street</Street><Country>EG</Country></Address></Issuer>
+                <Receiver><Name>Buyer</Name></Receiver>
+                <DocumentTypeVersion>1.0</DocumentTypeVersion>
+                <InvoiceLines>
+                    <InvoiceLine><TaxableItems><TaxableItem><TaxType>T1</TaxType>
+                        <Amount>14.12345</Amount><Rate>14</Rate></TaxableItem></TaxableItems></InvoiceLine>
+                    <InvoiceLine><TaxableItems><TaxableItem><TaxType>T4</TaxType>
+                        <Amount>1.23456</Amount><Rate>1</Rate></TaxableItem></TaxableItems></InvoiceLine>
+                </InvoiceLines>
+                <TotalSalesAmount>100</TotalSalesAmount><NetAmount>99</NetAmount>
+                <TotalDiscountAmount>1</TotalDiscountAmount><ExtraDiscountAmount>0</ExtraDiscountAmount>
+                <TaxTotals><TaxTotal><TaxType>T1</TaxType><Amount>14.12345</Amount></TaxTotal>
+                    <TaxTotal><TaxType>T4</TaxType><Amount>1.23456</Amount></TaxTotal></TaxTotals>
+                <TotalAmount>111.88889</TotalAmount>
+                <PurchaseOrderReference>PO-1</PurchaseOrderReference>
+                <Delivery><Approach>Ground</Approach></Delivery>
+                <Signatures><Signature><SignerName>Test signer</SignerName></Signature></Signatures>
+            </Document>'''.strip()}
+        # The normal retry queue picks up the previously failed UUID.
+        row.detail_attempt_at = fields.Datetime.now() - timedelta(minutes=6)
+        with patch.object(type(self.sync), '_request', return_value=source) as request:
+            self.assertEqual(self.exports._enrich_details(self.config, 'invoice', day, 'received'), 1)
+        self.assertEqual(request.call_count, 1)
+        self.assertFalse(row.detail_error)
+        self.assertEqual(json.loads(row.detail_raw_json), source)
+        detail = json.loads(row.detail_json)
+        self.assertEqual(detail['issuer_address'], '17 Main Street EG')
+        self.assertEqual(detail['total'], 111.88889)
+        self.assertEqual(detail['taxes']['T4'], 1.23456)
+        self.assertEqual(detail['rates']['T1'], 14)
+        self.assertEqual(detail['purchase_ref'], 'PO-1')
+        self.assertEqual(detail['signature'], 'Test signer')
+        self.exports._ensure_files(self.config, day)
+        export = self.exports._latest_day_files(self.config, day)['received_invoice']
+        self.assertEqual((export.generation_state, export.record_count), ('ready', 1))
+        workbook = load_workbook(io.BytesIO(base64.b64decode(export.file_data)), read_only=True)
+        try:
+            cells = list(workbook.active.values)[1]
+            self.assertEqual(cells[10], 14.12345)
+            self.assertEqual(cells[14], 1.23456)
+            self.assertEqual(cells[20], 111.88889)
+            self.assertIn(row.uuid, cells)
+        finally:
+            workbook.close()
+
+    def test_invoice_xml_rejects_malformed_unsafe_and_mismatched_documents(self):
+        from odoo.addons.ab_tax_eta_archive.models.eta_export import _detail_values
+        valid = ('<document><uuid>expected</uuid><issuer><name>Seller</name></issuer>'
+                 '<receiver><name>Buyer</name></receiver>'
+                 '<invoiceLines><invoiceLine><description>Item</description></invoiceLine></invoiceLines>'
+                 '<taxTotals/><totalAmount>10</totalAmount></document>')
+        self.assertEqual(_detail_values({'document': valid}, 'invoice', 'expected')['total'], 10)
+        for source in (valid[:-1], valid.replace('expected', 'other'),
+                       valid.replace('>10<', '>NaN<'),
+                       valid.replace('<taxTotals/>', '<taxTotals>invalid</taxTotals>'),
+                       valid.replace('<taxTotals/>', '<taxTotals><invalid/></taxTotals>'),
+                       '<!DOCTYPE document [<!ENTITY x "10">]>' + valid.replace('>10<', '>&x;<')):
+            with self.subTest(source=source), self.assertRaises(ValueError):
+                _detail_values({'document': source}, 'invoice', 'expected')
+
     def test_missing_search_amount_does_not_create_zero_total(self):
         for kind, key in [('invoice', 'total'), ('receipt', 'totalAmount')]:
             run = self.run_day(kind)
@@ -1465,6 +1534,8 @@ class EtaArchiveTests(unittest.TestCase):
         self.assertEqual(file_labels['file_verified_rows']['string'],'صفوف الملف')
         detail_labels=self.exports.with_context(lang='ar_001').fields_get(['details_pending'])
         self.assertEqual(detail_labels['details_pending']['string'],'التفاصيل المعلقة')
+        generation_labels = self.exports.with_context(lang='ar_001').fields_get(['generation_message'])
+        self.assertEqual(generation_labels['generation_message']['string'], 'تفاصيل إنشاء الملف')
 
     def ready_day(self):
         day=self.today-timedelta(days=3)
@@ -1827,6 +1898,48 @@ class EtaArchiveTests(unittest.TestCase):
         later.state = 'pending'
         self.assertFalse(self.exports._day_complete(self.config, day, 'invoice', 'sent'))
         self.assertTrue(self.exports._day_complete(self.config, day, 'receipt', 'sent'))
+
+    def test_waiting_file_shows_current_retrieval_retry_and_local_safety_time(self):
+        from odoo.tools.misc import format_datetime
+        day = self.ready_day()
+        later_day = day + timedelta(days=1)
+        self.config.safety_delay_hours = 12
+        later = self.sync.search([('config_id', '=', self.config.id), ('kind', '=', 'invoice'),
+                                  ('direction', '=', 'received'), ('report_date', '=', later_day)])
+        start, end = self.config._day_bounds(later_day)
+        now = fields.Datetime.now()
+        retry = now - timedelta(minutes=5)
+        later.write({'state': 'partial', 'item_count': 7, 'next_attempt_at': retry})
+        item = dict(self.item(later, 'late-invoice'),
+                    dateTimeIssued=api_stamp(self.config._day_bounds(day)[0]),
+                    dateTimeReceived=api_stamp(start + timedelta(hours=1)))
+        model = self.env['ab_tax_eta_archive_invoice']
+        model.create(dict(model._eta_values(item, 'received', self.config),
+                          detail_json='{"taxes":{},"rates":{},"total":10}'))
+        with patch.object(type(self.config), '_retrieval_cutoff', return_value=start + timedelta(hours=6)):
+            self.exports._ensure_files(self.config, day)
+            export = self.exports._latest_day_files(self.config, day)['received_invoice']
+            self.assertEqual(export.generation_state, 'waiting')
+            display = export.with_context(lang='en_US', tz='Africa/Cairo')
+            message = display.generation_message
+            self.assertIn(str(later_day), message)
+            self.assertIn('Saved submissions: 7', message)
+            self.assertIn('Retry due since ' + format_datetime(display.env, retry, tz='Africa/Cairo'), message)
+            eligible_at = (end + timedelta(hours=12)).replace(tzinfo=None)
+            self.assertIn('Full submission day eligible at ' + format_datetime(
+                display.env, eligible_at, tz='Africa/Cairo'), message)
+            self.assertFalse(self.exports._day_complete(self.config, day, 'invoice', 'received'))
+            later.write({'item_count': 8, 'next_attempt_at': now + timedelta(minutes=5)})
+            display.invalidate_recordset(['generation_message'])
+            self.assertIn('Saved submissions: 8', display.generation_message)
+            self.assertIn('Next retry:', display.generation_message)
+            self.assertNotIn('Saved submissions: 8', export.generation_error)
+        later.write({'state': 'done', 'next_attempt_at': False})
+        with patch.object(type(self.config), '_retrieval_cutoff', return_value=end):
+            display.invalidate_recordset(['generation_message'])
+            self.assertIn('Retrieval complete.', display.generation_message)
+            self.exports._ensure_files(self.config, day)
+            self.assertEqual(export.generation_state, 'ready')
 
     def test_summary_change_invalidates_details_and_queues_both_dates(self):
         from odoo.addons.ab_tax_eta_archive.models.eta_document import update_eta_document

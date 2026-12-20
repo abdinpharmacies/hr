@@ -1992,3 +1992,38 @@ msgstr ""
 #: code:addons/ab_tax_eta_archive/models/eta_export.py:0
 msgid "Waiting for submission coverage in the archive timezone on %(date)s."
 msgstr "بانتظار تغطية التقديمات بتوقيت الأرشيف في %(date)s."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "ETA returned an invalid invoice XML document."
+msgstr "أرجعت مصلحة الضرائب مستند فاتورة XML غير صالح."
+
+#. module: ab_tax_eta_archive
+#: model:ir.model.fields,field_description:ab_tax_eta_archive.field_ab_tax_eta_archive_export__generation_message
+msgid "Generation Details"
+msgstr "تفاصيل إنشاء الملف"
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Full submission day eligible at %(time)s."
+msgstr "يصبح يوم التقديم بالكامل متاحًا للجلب في %(time)s."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Next retry: %(retry)s."
+msgstr "المحاولة التالية: %(retry)s."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Retry due since %(retry)s."
+msgstr "إعادة المحاولة مستحقة منذ %(retry)s."
+
+#. module: ab_tax_eta_archive
+#. odoo-python
+#: code:addons/ab_tax_eta_archive/models/eta_export.py:0
+msgid "Retrieval complete. Waiting for the file generation job."
+msgstr "اكتمل الجلب. بانتظار مهمة إنشاء الملف."
