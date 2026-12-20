@@ -35,6 +35,15 @@
                         onPinKeydown.bind="returnLoginPanelPinKeydown"
                 />
             </div>
+            <div t-if="state.abReturnAccess.session &amp;&amp; state.abReturnAccess.loadError"
+                 class="alert alert-danger d-flex align-items-center justify-content-between gap-3 mt-3"
+                 role="alert">
+                <span t-esc="state.abReturnAccess.loadError"/>
+                <button type="button" class="btn btn-outline-danger"
+                        t-on-click="retryReturnLoad" t-att-disabled="state.loading">
+                    Retry
+                </button>
+            </div>
         </xpath>
     </t>
 </templates>
