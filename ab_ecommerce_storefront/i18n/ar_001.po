@@ -2961,6 +2961,7 @@ msgstr "من"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_cart_hold__product_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__template_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__template_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__product_name
 msgid "Product"
 msgstr "المنتج"
 
@@ -3370,6 +3371,7 @@ msgstr "المدينة / المحافظة"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__company_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__company_id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__company_id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__company_id
 msgid "Company"
 msgstr "الشركة"
 
@@ -3438,6 +3440,7 @@ msgstr "تم التواصل"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__create_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__create_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__create_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -3510,6 +3513,7 @@ msgstr "خدمة العملاء"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__display_name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__display_name
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__display_name
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__display_name
 msgid "Display Name"
 msgstr "الاسم المعروض"
 
@@ -3684,6 +3688,7 @@ msgstr "كيف يمكننا مساعدتك؟"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__id
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__id
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -3778,6 +3783,7 @@ msgstr "المسمى الوظيفي"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__write_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__write_uid
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__write_uid
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -3813,6 +3819,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__write_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__write_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__write_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__write_date
 msgid "Last Updated on"
 msgstr "آخر تحديث في"
 
@@ -5929,6 +5936,7 @@ msgstr "إنشاء حساب"
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_run_item__create_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update__create_date
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_barcode_update_line__create_date
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -7569,6 +7577,7 @@ msgstr "نسيت كلمة المرور؟"
 #: code:addons/ab_ecommerce_storefront/static/src/js/auth.js:0
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.auth_login
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.auth_signup_fields
+#: code:addons/ab_ecommerce_storefront/static/src/js/staff_password_field.js:0
 msgid "Show password"
 msgstr "إظهار كلمة المرور"
 
@@ -8822,6 +8831,7 @@ msgstr "قوية"
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/auth.js:0
+#: code:addons/ab_ecommerce_storefront/static/src/js/staff_password_field.js:0
 msgid "Hide password"
 msgstr "إخفاء كلمة المرور"
 
@@ -24559,3 +24569,238 @@ msgstr "اختر شركة العرض قبل التحقق من المخزون ا�
 #: code:addons/ab_ecommerce_storefront/wizard/staff_user.py:0
 msgid "Only administrators can manage staff users here."
 msgstr "يمكن لمسؤولي النظام فقط إدارة المستخدمين الموظفين من هنا."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_ecommerce_staff_user_wizard__operation_ids
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_res_users__ab_storefront_staff_operations
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_user_wizard_form
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_res_users__ab_storefront_staff_operation_ids
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_directory_form
+msgid "Allowed Operations"
+msgstr "العمليات المسموح بها"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_images
+msgid "Add and Edit Product Images"
+msgstr "إضافة وتعديل صور المنتجات"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_products
+msgid "Add and Edit Products"
+msgstr "إضافة وتعديل المنتجات"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_barcodes
+msgid "Add and Edit Barcodes"
+msgstr "إضافة وتعديل الباركود"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_inventory
+msgid "Manage Inventory"
+msgstr "إضافة وتعديل المخزون"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_orders
+msgid "Follow Up Orders"
+msgstr "متابعة الطلبات والعملاء"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_messages
+msgid "Review Business Messages"
+msgstr "مراجعة الرسائل والشراكات التجارية"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_website_tools
+msgid "Website, Reporting and Configuration"
+msgstr "باقي الصلاحيات: الموقع وإعداد التقارير والتهيئة"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_operations
+msgid "Storefront Staff"
+msgstr "موظفو المتجر الإلكتروني"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_staff_can_edit_images
+msgid "Can Edit Product Images"
+msgstr "يمكنه تعديل صور المنتجات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+#: code:addons/ab_ecommerce_storefront/models/staff_directory.py:0
+msgid "You are not allowed to perform this storefront operation."
+msgstr "ليس لديك صلاحية لتنفيذ هذه العملية في المتجر الإلكتروني."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid ""
+"Only inventory managers or administrators can change product identifiers."
+msgstr "يمكن لمديري المخزون أو مسؤولي النظام فقط تعديل معرّفات المنتجات."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "Archive products instead of deleting them."
+msgstr "قم بأرشفة المنتجات بدلاً من حذفها."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "Use the image upload screen to synchronize product images."
+msgstr "استخدم شاشة رفع الصور لمزامنة صور المنتجات."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "The inventory job must belong to an allowed company and warehouse."
+msgstr "يجب أن تنتمي مهمة المخزون إلى شركة ومستودع مسموح لك بالوصول إليهما."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "Only administrators can run scheduled inventory synchronization."
+msgstr "يمكن لمسؤولي النظام فقط تشغيل مزامنة المخزون المجدولة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "Use the inventory synchronization actions to change job results."
+msgstr "استخدم إجراءات مزامنة المخزون لتغيير نتائج المهمة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/wizard/staff_user.py:0
+msgid "Select only the listed storefront operations."
+msgstr "اختر فقط عمليات المتجر الإلكتروني الموجودة في القائمة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/image_sync_batch.py:0
+msgid "Create the website product before applying its image."
+msgstr "أنشئ منتج المتجر الإلكتروني قبل تطبيق صورته."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__updated
+msgid "The image was applied."
+msgstr "تم تطبيق الصورة."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_image_file__issue__unchanged
+msgid "This image is already applied."
+msgstr "هذه الصورة مطبقة بالفعل."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "You cannot change prices shared with an unavailable company."
+msgstr "لا يمكنك تعديل أسعار مشتركة مع شركة غير مسموح لك بالوصول إليها."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "The product must belong to an allowed company and website."
+msgstr "يجب أن ينتمي المنتج إلى شركة وموقع إلكتروني مسموح لك بالوصول إليهما."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__change_date
+msgid "Change Date"
+msgstr "تاريخ التغيير"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__changed_by
+msgid "Changed By"
+msgstr "تم التغيير بواسطة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_product_price_history__field_name__standard_price
+msgid "Cost"
+msgstr "التكلفة"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_product_price_history__field_name__default_cost
+msgid "Default Cost"
+msgstr "التكلفة الافتراضية"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_product_price_history__field_name__default_price
+msgid "Default Price"
+msgstr "السعر الافتراضي"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__new_price
+msgid "New Price"
+msgstr "السعر الجديد"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__old_price
+msgid "Old Price"
+msgstr "السعر السابق"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__field_name
+msgid "Price Type"
+msgstr "نوع السعر"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_price_history.py:0
+msgid "Price change history cannot be edited or deleted."
+msgstr "لا يمكن تعديل سجل تغييرات الأسعار أو حذفه."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.staff_price_history_action
+#: model:ir.ui.menu,name:ab_ecommerce_storefront.staff_price_history_menu
+msgid "Product Price History"
+msgstr "سجل تغييرات أسعار المنتجات"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__record_id
+msgid "Record"
+msgstr "السجل"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_product_price_history__record_model
+msgid "Record Model"
+msgstr "نموذج السجل"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_product_price_history__field_name__list_price
+msgid "Sales Price"
+msgstr "سعر البيع"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_product_price_history
+msgid "Storefront Product Price History"
+msgstr "سجل تغييرات أسعار منتجات المتجر الإلكتروني"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_offers
+msgid "Manage Offers"
+msgstr "إدارة العروض"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_directory.py:0
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_directory_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_staff_password_form
+msgid "Change Password"
+msgstr "تغيير كلمة المرور"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/wizard/staff_user.py:0
+msgid "Enter and confirm a new password."
+msgstr "أدخل كلمة مرور جديدة وأكّدها."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.server,name:ab_ecommerce_storefront.action_staff_homepage
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_homepage
+msgid "View Website Homepage"
+msgstr "عرض الصفحة الرئيسية للموقع"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml:0
+msgid "Website homepage"
+msgstr "الصفحة الرئيسية للموقع"

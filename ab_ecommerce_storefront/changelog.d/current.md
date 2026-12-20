@@ -2,26 +2,58 @@
 
 ## Current changes before commit:
 
-- Show existing and inactive internal employees in the Staff Users directory for the selected companies, without requiring creator-tracking records.
-- Explicitly open the employee list before the detail form, using the same existing internal user records as Settings.
-- Remove the company field from the employee detail screen.
-- Restrict creation, editing, and password links to Settings administrators, including direct ORM/RPC calls; preserve native user permissions and company checks.
-- Display effective staff roles including inherited group membership.
-- Keep directory views read-only and translate the new views, roles, and administrator message into both Arabic locales.
-- See [staff directory validation](2026-12-14-staff-directory.md) for checks and relevant history.
+- Require Inventory Manager or System Administrator access in addition to the barcode operation for source-barcode updates and product/master barcode edits. Deny direct ORM and wizard access for the barcode-only role.
+- Deployment preflight: targeted upgrade and 49 tests passed on scratch_staff_offers_password_20261217, including real Arabic/English homepage navigation and denied/allowed barcode paths. Evidence remains in outputs/validation/deploy-20261220.
+
+- Remove Send Password Link buttons from staff list/detail views; keep direct administrator password changes available.
+- Enable native Odoo Delete actions in the staff directory list and employee detail form, retaining native user ACLs and protected-account checks; validated with three focused tests on an isolated database.
+- Keep the homepage-only preview inside the Odoo backend so the Site → Homepage dropdown and other granted operations remain reachable.
+- Add View Website Homepage as the first checkbox, exposing Site → Homepage without website editing or other operation grants; see [homepage access validation](2026-12-17-homepage-access.md).
+- Add an independent Manage Offers checkbox and an administrator-only native Odoo Change Password dialog on the employee detail form; see [validation](2026-12-17-offers-password.md) for the 38 passing tests.
+- Keep offer management separate from order access, product editing, reporting and price-list configuration; require product permission for optional offer-import brand linking.
+- Place Password and Confirm Password directly below Email in the staff user dialog.
+- Add an eye button to show or hide each staff password field, with Arabic and English labels.
+- Replace the native staff permission hierarchy with nine independent operation checkboxes, editable directly on the employee detail form, and an operation summary in the employee list.
+- Restrict staff creation, editing, password links and the employee-management menu to system administrators, including direct RPC calls and company checks.
+- Separate product images, product editing, barcode updates, inventory management, order/customer follow-up, business messages and website/reporting tools in menus, buttons and server access.
+- Enable image editing on the Abdin product form and existing-product image batches without publishing products; keep barcode-only list access focused on barcode updates.
+- Guard inventory jobs and their lines by company and warehouse, reject forged job results, and allow stock refresh without the bundled product import for inventory staff.
+- Record old/new prices and costs, actor and timestamp in immutable company-scoped history.
+- Maintain both Arabic catalogs and verify the operation names and form heading at runtime.
+- See [permission validation and limitations](2026-12-16-staff-operations.md) for the 32 passing tests, upgrade evidence and existing installation blockers.
 
 Files changed:
 
-- `ab_ecommerce_storefront/models/__init__.py`
-- `ab_ecommerce_storefront/models/staff_account.py`
-- `ab_ecommerce_storefront/models/staff_directory.py`
-- `ab_ecommerce_storefront/wizard/staff_user.py`
-- `ab_ecommerce_storefront/security/ir.model.access.csv`
-- `ab_ecommerce_storefront/views/staff_user_views.xml`
+- `ab_ecommerce_storefront/static/src/js/staff_homepage_preview.js`
+- `ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml`
+- `ab_ecommerce_storefront/changelog.d/2026-12-17-homepage-access.md`
+- `ab_ecommerce_storefront/models/website.py`
+- `ab_ecommerce_storefront/changelog.d/2026-12-17-offers-password.md`
+- `ab_ecommerce_storefront/wizard/offer_sheet.py`
+- `ab_ecommerce_storefront/static/src/js/staff_password_field.js`
+- `ab_ecommerce_storefront/static/src/xml/staff_password_field.xml`
+- `ab_ecommerce_storefront/__manifest__.py`
+- `ab_ecommerce_storefront/changelog.d/2026-12-16-staff-operations.md`
+- `ab_ecommerce_storefront/changelog.d/current.md`
 - `ab_ecommerce_storefront/i18n/ar.po`
 - `ab_ecommerce_storefront/i18n/ar_001.po`
-- `ab_ecommerce_storefront/changelog.d/current.md`
-- `ab_ecommerce_storefront/changelog.d/2026-12-14-staff-directory.md`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/models/__init__.py`
+- `ab_ecommerce_storefront/models/ab_product.py`
+- `ab_ecommerce_storefront/models/barcode_update.py`
+- `ab_ecommerce_storefront/models/business_partnership.py`
+- `ab_ecommerce_storefront/models/contact_message.py`
+- `ab_ecommerce_storefront/models/image_sync_batch.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/models/staff_price_history.py`
+- `ab_ecommerce_storefront/security/ir.model.access.csv`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/views/ab_product_views.xml`
+- `ab_ecommerce_storefront/views/staff_operation_views.xml`
+- `ab_ecommerce_storefront/views/staff_user_views.xml`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
 
 ## November demo verification — 2026-11-24
 
@@ -32,6 +64,28 @@ Files changed:
 - Database backups are separate from the filestore.
 
 ## Recent commits
+
+Commit: `123e3a7c`
+Author: Mohamed Fawzy
+Date: 2026-12-16
+Original subject: `ab_ecommerce_storefront/IMP: add an administrator-managed staff directory`
+
+- Show existing internal employees, including inactive accounts, in the company-scoped employee directory.
+- Keep directory views read-only and require administrator access for account creation, editing and password links.
+- Display effective account roles and preserve both Arabic catalogs.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/2026-12-14-staff-directory.md`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/models/__init__.py`
+- `ab_ecommerce_storefront/models/staff_account.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/security/ir.model.access.csv`
+- `ab_ecommerce_storefront/views/staff_user_views.xml`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
 
 Commit: `002a2b0d`
 Author: Mohamed Fawzy

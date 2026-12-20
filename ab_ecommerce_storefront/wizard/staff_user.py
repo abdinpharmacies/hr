@@ -1,5 +1,3 @@
-from copy import deepcopy
-
 from odoo import _, api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
@@ -16,50 +14,83 @@ class StaffUserWizard(models.TransientModel):
     new_password = fields.Char(string="Password", copy=False)
     confirm_password = fields.Char(string="Confirm Password", copy=False)
     login_from_anywhere = fields.Boolean(string="Login From Anywhere", readonly=True, default=True)
-    group_ids = fields.Many2many(
-        "res.groups",
-        string="Access Rights",
-        default=lambda self: self.env.ref("base.group_user"),
-    )
-    view_group_hierarchy = fields.Json(
-        default=lambda self: self._default_staff_group_hierarchy(),
+    user_id = fields.Many2one("res.users", readonly=True)
+    operation_ids = fields.Many2many(
+        "res.groups", string="Allowed Operations",
+        domain=lambda self: fields.Domain("id", "in", self._operation_groups().ids),
     )
 
     @api.model
-    def _default_staff_group_hierarchy(self):
-        hierarchy = deepcopy(self.env["res.groups"].sudo()._get_view_group_hierarchy())
-        protected_id = self.env.ref("ab_store.ab_login_from_anywhere").id
-        hierarchy["groups"].pop(protected_id, None)
-        for group in hierarchy["groups"].values():
-            for key in ("disjoint_ids", "implied_ids", "all_implied_ids", "all_implied_by_ids"):
-                group[key] = [group_id for group_id in group[key] if group_id != protected_id]
-        for privilege in hierarchy["privileges"].values():
-            privilege["group_ids"] = [group_id for group_id in privilege["group_ids"] if group_id != protected_id]
-        for category in hierarchy["categories"]:
-            category["privilege_ids"] = [
-                privilege_id for privilege_id in category["privilege_ids"]
-                if hierarchy["privileges"][privilege_id]["group_ids"]
-            ]
-        return hierarchy
+    def _operation_groups(self):
+        return self.env["res.groups"].browse([
+            self.env.ref("ab_ecommerce_storefront.group_staff_" + key).id
+            for key in ("homepage", "images", "products", "barcodes", "inventory", "orders", "messages", "offers", "website_tools")
+        ])
+
+    @api.model
+    def _validate_operation_commands(self, commands):
+        allowed = set(self._operation_groups().ids)
+        for command in commands:
+            if command[0] == fields.Command.SET:
+                valid = set(command[2]).issubset(allowed)
+            elif command[0] in (fields.Command.LINK, fields.Command.UNLINK):
+                valid = command[1] in allowed
+            else:
+                valid = command[0] == fields.Command.CLEAR
+            if not valid:
+                raise AccessError(_("Select only the listed storefront operations."))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for values in vals_list:
+            self._validate_operation_commands(values.get(
+                "operation_ids", self.env.context.get("default_operation_ids", []),
+            ))
+        return super().create(vals_list)
+
+    def write(self, values):
+        self._validate_operation_commands(values.get("operation_ids", []))
+        return super().write(values)
 
     @api.model
     def default_get(self, fields_list):
         values = super().default_get(fields_list)
+        if not self.env.user.has_group("base.group_system"):
+            raise AccessError(_("Only administrators can manage staff users here."))
+        user_id = self.env.context.get("default_user_id")
         account_id = self.env.context.get("default_account_id")
-        if account_id:
-            account = self.env["ab_ecommerce_staff_account"].browse(account_id)
-            account._check_manage_access()
-            target = account.user_id.sudo()
+        if user_id or account_id:
+            if user_id:
+                target = self.env["res.users"].with_context(active_test=False).browse(user_id).exists()
+                target._check_storefront_staff_admin()
+            else:
+                account = self.env["ab_ecommerce_staff_account"].browse(account_id)
+                account._check_manage_access()
+                target = account.user_id
             values.update({
-                "account_id": account.id,
+                "user_id": target.id,
+                "account_id": account_id,
                 "name": target.name,
                 "login": target.login,
                 "email": target.email,
                 "active": target.active,
-                "group_ids": [fields.Command.set(target.group_ids.ids)],
-                "login_from_anywhere": self.env.ref("ab_store.ab_login_from_anywhere") in target.group_ids,
+                "operation_ids": [fields.Command.set((target.group_ids & self._operation_groups()).ids)],
+                "login_from_anywhere": self.env.ref("ab_store.ab_login_from_anywhere") in target.all_group_ids,
             })
         return values
+
+    def action_save_password(self):
+        self.ensure_one()
+        if not self.user_id:
+            raise AccessError(_("This account cannot be managed from this screen."))
+        self.user_id._check_storefront_staff_admin()
+        if not self.new_password or not self.confirm_password:
+            raise ValidationError(_("Enter and confirm a new password."))
+        if self.new_password != self.confirm_password:
+            raise ValidationError(_("The passwords do not match."))
+        self.user_id._change_password(self.new_password)
+        self.sudo().unlink()
+        return {"type": "ir.actions.act_window_close"}
 
     def action_create_user(self):
         return self.action_save_user()
@@ -77,13 +108,10 @@ class StaffUserWizard(models.TransientModel):
         if self.new_password or self.confirm_password:
             if self.new_password != self.confirm_password:
                 raise ValidationError(_("The passwords do not match."))
-        internal = self.env.ref("base.group_user")
-        portal = self.env.ref("base.group_portal")
-        public = self.env.ref("base.group_public")
-        groups = self.group_ids.sudo()
-        if portal in groups.all_implied_ids or public in groups.all_implied_ids:
-            raise ValidationError(_("Only internal employee accounts can be managed here."))
-        groups |= internal
+        allowed = self._operation_groups()
+        if self.operation_ids - allowed:
+            raise AccessError(_("Select only the listed storefront operations."))
+        groups = self.operation_ids | self.env.ref("ab_ecommerce_storefront.group_staff_operations")
         login_anywhere = self.env.ref("ab_store.ab_login_from_anywhere")
         values = {
             "name": name,
@@ -91,15 +119,16 @@ class StaffUserWizard(models.TransientModel):
             "email": email,
             "active": self.active,
         }
-        if self.account_id:
-            account = self.account_id
-            account._check_manage_access()
-            target = account.user_id.sudo()
-            groups -= login_anywhere
-            if login_anywhere in target.group_ids:
-                groups |= login_anywhere
-            values["group_ids"] = [fields.Command.set(groups.ids)]
-            target.write(values)
+        if self.user_id or self.account_id:
+            if self.user_id:
+                target = self.user_id.with_context(active_test=False)
+                target._check_storefront_staff_admin()
+            else:
+                self.account_id._check_manage_access()
+                target = self.account_id.user_id
+            retained = target.group_ids - allowed
+            values["group_ids"] = [fields.Command.set((retained | groups).ids)]
+            target.sudo().write(values)
         else:
             company = self.env.company
             if company not in actor.company_ids:
@@ -119,7 +148,9 @@ class StaffUserWizard(models.TransientModel):
             })
         if self.new_password:
             target._change_password(self.new_password)
-        invitation_failed = not self.account_id and not self.new_password and not target.partner_id.signup_type
+        invitation_failed = (
+            not (self.user_id or self.account_id) and not self.new_password and not target.partner_id.signup_type
+        )
         action = self.env.ref("ab_ecommerce_storefront.action_staff_accounts").sudo().read()[0]
         self.sudo().unlink()
         if invitation_failed:

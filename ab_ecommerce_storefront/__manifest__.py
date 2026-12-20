@@ -34,6 +34,7 @@
         "security/auth_security.xml",
         "security/checkout_security.xml",
         "security/storefront_pricing.xml",
+        "security/staff_operation_rules.xml",
         "data/auth_queue.xml",
         "data/image_sync_queue.xml",
         "data/barcode_queue.xml",
@@ -91,6 +92,7 @@
         "views/empty_states.xml",
         "views/seo.xml",
         "data/seo_metadata.xml",
+        "views/staff_operation_views.xml",
     ],
     "assets": {
         "im_livechat.assets_embed_core": [
@@ -98,6 +100,10 @@
             "ab_ecommerce_storefront/static/src/scss/livechat_theme.scss",
         ],
         "web.assets_backend": [
+            "ab_ecommerce_storefront/static/src/js/staff_homepage_preview.js",
+            "ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml",
+            "ab_ecommerce_storefront/static/src/js/staff_password_field.js",
+            "ab_ecommerce_storefront/static/src/xml/staff_password_field.xml",
             "ab_ecommerce_storefront/static/src/js/barcode_dashboard.js",
             "ab_ecommerce_storefront/static/src/xml/barcode_dashboard.xml",
             "ab_ecommerce_storefront/static/src/scss/barcode_dashboard.scss",

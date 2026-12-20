@@ -1,0 +1,186 @@
+<odoo>
+    <record id="staff_rule_ab_storefront_image_batch" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront image batch</field>
+        <field name="model_id" ref="model_ab_storefront_image_batch"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_image_file" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront image file</field>
+        <field name="model_id" ref="model_ab_storefront_image_file"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_image_attempt" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront image attempt</field>
+        <field name="model_id" ref="model_ab_storefront_image_attempt"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_image_event" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront image event</field>
+        <field name="model_id" ref="model_ab_storefront_image_event"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_barcode_run" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront barcode run</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_run"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_barcodes')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_barcode_run_item" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront barcode run item</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_run_item"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_barcodes')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_barcode_update" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront barcode update</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_update"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_barcodes')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_storefront_barcode_update_line" model="ir.rule">
+        <field name="name">Storefront operation: ab storefront barcode update line</field>
+        <field name="model_id" ref="model_ab_storefront_barcode_update_line"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_barcodes')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_eplus_stock_snapshot" model="ir.rule">
+        <field name="name">Storefront operation: ab eplus stock snapshot</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_stock_snapshot"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_inventory')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_eplus_stock_snapshot_store" model="ir.rule">
+        <field name="name">Storefront operation: ab eplus stock snapshot store</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_stock_snapshot_store"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_inventory')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_eplus_inventory_sync_job" model="ir.rule">
+        <field name="name">Storefront operation: ab eplus inventory sync job</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_inventory_sync_job"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_inventory')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_eplus_inventory_sync_job_line" model="ir.rule">
+        <field name="name">Storefront operation: ab eplus inventory sync job line</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_inventory_sync_job_line"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_inventory')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_contact_message" model="ir.rule">
+        <field name="name">Storefront operation: ab contact message</field>
+        <field name="model_id" ref="model_ab_contact_message"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_messages')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_ab_business_partnership" model="ir.rule">
+        <field name="name">Storefront operation: ab business partnership</field>
+        <field name="model_id" ref="model_ab_business_partnership"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_messages')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_orders" model="ir.rule">
+        <field name="name">Storefront staff: orders</field>
+        <field name="model_id" ref="sale.model_sale_order"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ([('website_id', '!=', False), ('company_id', 'in', company_ids)] if user.has_group('ab_ecommerce_storefront.group_staff_orders') else [(0, '=', 1)])</field>
+    </record>
+    <record id="staff_rule_order_lines" model="ir.rule">
+        <field name="name">Storefront staff: order lines</field>
+        <field name="model_id" ref="sale.model_sale_order_line"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ([('order_id.website_id', '!=', False), ('company_id', 'in', company_ids)] if user.has_group('ab_ecommerce_storefront.group_staff_orders') else [(0, '=', 1)])</field>
+    </record>
+    <record id="staff_rule_prescriptions" model="ir.rule">
+        <field name="name">Storefront staff: prescriptions</field>
+        <field name="model_id" ref="model_ab_prescription_order"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ([('company_id', 'in', company_ids)] if user.has_group('ab_ecommerce_storefront.group_staff_orders') else [(0, '=', 1)])</field>
+    </record>
+    <record id="staff_rule_website" model="ir.rule">
+        <field name="name">Storefront operation: website</field>
+        <field name="model_id" ref="website.model_website"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_rule_pages" model="ir.rule">
+        <field name="name">Storefront operation: pages</field>
+        <field name="model_id" ref="website.model_website_page"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_rule_website_menu" model="ir.rule">
+        <field name="name">Storefront operation: website menu</field>
+        <field name="model_id" ref="website.model_website_menu"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_rule_categories" model="ir.rule">
+        <field name="name">Storefront operation: categories</field>
+        <field name="model_id" ref="website_sale.model_product_public_category"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_rule_product_card" model="ir.rule">
+        <field name="name">Storefront operation: product card</field>
+        <field name="model_id" ref="ab_product.model_ab_product_card"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images') or user.has_group('ab_ecommerce_storefront.group_staff_products') or user.has_group('ab_ecommerce_storefront.group_staff_barcodes') or user.has_group('ab_ecommerce_storefront.group_staff_inventory') or user.has_group('ab_ecommerce_storefront.group_staff_orders') or user.has_group('ab_ecommerce_storefront.group_staff_offers') or user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_product" model="ir.rule">
+        <field name="name">Storefront operation: product</field>
+        <field name="model_id" ref="ab_product.model_ab_product"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images') or user.has_group('ab_ecommerce_storefront.group_staff_products') or user.has_group('ab_ecommerce_storefront.group_staff_barcodes') or user.has_group('ab_ecommerce_storefront.group_staff_inventory') or user.has_group('ab_ecommerce_storefront.group_staff_orders') or user.has_group('ab_ecommerce_storefront.group_staff_offers') or user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_template" model="ir.rule">
+        <field name="name">Storefront operation: template</field>
+        <field name="model_id" ref="product.model_product_template"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images') or user.has_group('ab_ecommerce_storefront.group_staff_products') or user.has_group('ab_ecommerce_storefront.group_staff_barcodes') or user.has_group('ab_ecommerce_storefront.group_staff_inventory') or user.has_group('ab_ecommerce_storefront.group_staff_orders') or user.has_group('ab_ecommerce_storefront.group_staff_offers') or user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_rule_variant" model="ir.rule">
+        <field name="name">Storefront operation: variant</field>
+        <field name="model_id" ref="product.model_product_product"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or (user.has_group('ab_ecommerce_storefront.group_staff_images') or user.has_group('ab_ecommerce_storefront.group_staff_products') or user.has_group('ab_ecommerce_storefront.group_staff_barcodes') or user.has_group('ab_ecommerce_storefront.group_staff_inventory') or user.has_group('ab_ecommerce_storefront.group_staff_orders') or user.has_group('ab_ecommerce_storefront.group_staff_offers') or user.has_group('ab_ecommerce_storefront.group_staff_website_tools')) else [(0, '=', 1)]</field>
+    </record>
+    <record id="staff_inventory_job_company" model="ir.rule">
+        <field name="name">Storefront inventory jobs in allowed companies</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_inventory_sync_job"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else [('warehouse_id.company_id', 'in', company_ids), ('location_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="staff_inventory_job_line_company" model="ir.rule">
+        <field name="name">Storefront inventory job lines in allowed companies</field>
+        <field name="model_id" ref="ab_website_sale_product.model_ab_eplus_inventory_sync_job_line"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else [('job_id.warehouse_id.company_id', 'in', company_ids), ('job_id.location_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="staff_customer_access" model="ir.rule">
+        <field name="name">Storefront customer access follows order permissions</field>
+        <field name="model_id" ref="base.model_res_partner"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') or user.has_group('ab_ecommerce_storefront.group_staff_orders') else (['|', '|', ('id', 'in', user.partner_id.ids + user.company_ids.partner_id.ids), ('user_ids', 'any', [('share', '=', False)]), ('supplier_rank', '&gt;', 0)] if user.has_group('ab_ecommerce_storefront.group_staff_inventory') or user.has_group('ab_ecommerce_storefront.group_staff_products') else ['|', ('id', 'in', user.partner_id.ids + user.company_ids.partner_id.ids), ('user_ids', 'any', [('share', '=', False)])])</field>
+    </record>
+    <record id="staff_image_gallery_company" model="ir.rule">
+        <field name="name">Storefront product gallery in allowed companies</field>
+        <field name="model_id" ref="website_sale.model_product_image"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ['|', '&amp;', ('product_tmpl_id', '!=', False), '|', ('product_tmpl_id.company_id', '=', False), ('product_tmpl_id.company_id', 'in', company_ids), '&amp;', ('product_variant_id', '!=', False), '|', ('product_variant_id.company_id', '=', False), ('product_variant_id.company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="staff_website_scope" model="ir.rule">
+        <field name="name">Storefront staff company scope: website scope</field>
+        <field name="model_id" ref="website.model_website"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else [('company_id', 'in', company_ids)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_website_page_scope" model="ir.rule">
+        <field name="name">Storefront staff company scope: website page scope</field>
+        <field name="model_id" ref="website.model_website_page"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ['|', ('website_id', '=', False), ('website_id.company_id', 'in', company_ids)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_website_menu_scope" model="ir.rule">
+        <field name="name">Storefront staff company scope: website menu scope</field>
+        <field name="model_id" ref="website.model_website_menu"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ['|', ('website_id', '=', False), ('website_id.company_id', 'in', company_ids)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_website_category_scope" model="ir.rule">
+        <field name="name">Storefront staff company scope: website category scope</field>
+        <field name="model_id" ref="website_sale.model_product_public_category"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else ['|', ('website_id', '=', False), ('website_id.company_id', 'in', company_ids)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_website_view_scope" model="ir.rule">
+        <field name="name">Storefront staff company scope: website view scope</field>
+        <field name="model_id" ref="base.model_ir_ui_view"/>
+        <field name="domain_force">[] if user.has_group('base.group_system') or not user.has_group('ab_ecommerce_storefront.group_staff_operations') else [('website_id.company_id', 'in', company_ids)]</field>
+        <field name="perm_read" eval="False"/>
+    </record>
+    <record id="staff_price_history_company" model="ir.rule">
+        <field name="name">Product price audit in allowed companies</field>
+        <field name="model_id" ref="model_ab_storefront_product_price_history"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+</odoo>

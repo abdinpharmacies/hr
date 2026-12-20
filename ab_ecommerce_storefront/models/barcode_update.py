@@ -15,6 +15,9 @@ def _internal(records):
 
 
 def _check_manager(env):
+    from .staff_permissions import _check_operation
+
+    _check_operation(env, "barcodes")
     if not (env.user.has_group("base.group_system") or env.user.has_group("stock.group_stock_manager")):
         raise AccessError(env._("Only inventory managers or administrators can update product barcodes."))
 

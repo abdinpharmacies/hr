@@ -22695,3 +22695,9 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
 msgid "Select the offer's company before checking available stock."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml:0
+msgid "Website homepage"
+msgstr ""

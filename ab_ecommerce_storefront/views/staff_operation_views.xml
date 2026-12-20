@@ -1,0 +1,283 @@
+<odoo>
+    <record id="menu_staff_user_wizard" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
+    </record>
+    <record id="website_sale.menu_orders" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+    </record>
+    <record id="menu_order_overview" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+    </record>
+    <record id="menu_ab_prescription_order_root" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+    </record>
+    <record id="menu_abdin_management_contact" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_messages')])]"/>
+    </record>
+    <record id="contact_message_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_messages')])]"/>
+    </record>
+    <record id="business_partnership_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_messages')])]"/>
+    </record>
+    <record id="menu_abdin_management_products" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_images'), ref('group_staff_products'), ref('group_staff_barcodes'), ref('group_staff_inventory')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_abdin_products" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_images'), ref('group_staff_products'), ref('group_staff_barcodes'), ref('group_staff_inventory')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_stock" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_inventory')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_inventory_sync_jobs" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_inventory')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_eplus_branch_stock" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_inventory')])]"/>
+    </record>
+    <record id="image_batch_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_images')])]"/>
+    </record>
+    <record id="menu_barcode_dashboard" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_barcodes')])]"/>
+    </record>
+    <record id="website.menu_site" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools'), ref('group_staff_homepage')])]"/>
+    </record>
+    <record id="website.menu_reporting" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website.menu_website_global_configuration" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website_sale.menu_ecommerce" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="menu_abdin_management_style_ads" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website_sale.menu_catalog_categories" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="ab_website_sale_product.menu_catalog_website_product_sync_jobs" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+
+    <record id="staff_view_list_publish" model="ir.ui.view">
+        <field name="name">storefront.staff.list_publish</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.ab_product_tree_view_add_many_by_codes"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_add_many_by_codes_wizard']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_products</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_kanban_publish" model="ir.ui.view">
+        <field name="name">storefront.staff.kanban_publish</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.view_ab_product_kanban_abdin_ecommerce"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_add_many_by_codes_wizard']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_products</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_list_images" model="ir.ui.view">
+        <field name="name">storefront.staff.list_images</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.ab_product_tree_view_sync_images"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_sync_images_wizard']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_images</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_kanban_images" model="ir.ui.view">
+        <field name="name">storefront.staff.kanban_images</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.view_ab_product_kanban_sync_images"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_sync_images_wizard']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_images</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_form_actions" model="ir.ui.view">
+        <field name="name">storefront.staff.form_actions</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.ab_product_form_view_professional"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_sync_website_product']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_products</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_open_website_product']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_products</attribute>
+            </xpath>
+            <xpath expr="//button[@name='btn_edit_product_main_data']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_products</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_refresh_eplus_stock_items']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_open_eplus_stock_items']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_open_eplus_branch_stock']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory</attribute>
+            </xpath>
+            <xpath expr="//page[@name='page_eplus_items']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory</attribute>
+            </xpath>
+            <xpath expr="//page[@name='page_eplus_branch_stock']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_form_image_check" model="ir.ui.view">
+        <field name="name">storefront.staff.form_image_check</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.ab_product_form_view_sync_images"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_check_website_product_image']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_images</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_template_inventory" model="ir.ui.view">
+        <field name="name">storefront.staff.template_inventory</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="ab_website_sale_product.product_template_form_view_inherit_ab_product"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='eplus_stock']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_inventory,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_list_barcodes" model="ir.ui.view">
+        <field name="name">storefront.staff.list_barcodes</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_product_list_barcode_update"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_barcode_update']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_kanban_barcodes" model="ir.ui.view">
+        <field name="name">storefront.staff.kanban_barcodes</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_product_kanban_barcode_update"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_barcode_update']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_form_barcodes" model="ir.ui.view">
+        <field name="name">storefront.staff.form_barcodes</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_product_form_barcode_update"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_barcode_update']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_template_barcodes" model="ir.ui.view">
+        <field name="name">storefront.staff.template_barcodes</field>
+        <field name="model">product.template</field>
+        <field name="inherit_id" ref="product_template_form_barcode_update"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@name='action_open_barcode_update']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+            <xpath expr="//button[@name='action_open_barcode_history']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_barcodes</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_legacy_seo_list" model="ir.ui.view">
+        <field name="name">storefront.staff.legacy_seo_list</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="view_ab_product_list_legacy_seo_import"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@type='action']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_website_tools</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_view_legacy_seo_kanban" model="ir.ui.view">
+        <field name="name">storefront.staff.legacy_seo_kanban</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="view_ab_product_kanban_legacy_seo_import"/>
+        <field name="priority">120</field>
+        <field name="arch" type="xml">
+            <xpath expr="//button[@type='action']" position="attributes">
+                <attribute name="groups">base.group_system,ab_ecommerce_storefront.group_staff_website_tools</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="staff_price_history_list" model="ir.ui.view">
+        <field name="name">storefront.product.price.history.list</field>
+        <field name="model">ab_storefront_product_price_history</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="change_date"/>
+                <field name="product_name"/>
+                <field name="field_name"/>
+                <field name="old_price"/>
+                <field name="new_price"/>
+                <field name="changed_by"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+            </list>
+        </field>
+    </record>
+    <record id="staff_price_history_action" model="ir.actions.act_window">
+        <field name="name">Product Price History</field>
+        <field name="res_model">ab_storefront_product_price_history</field>
+        <field name="view_mode">list</field>
+    </record>
+    <menuitem id="staff_price_history_menu" name="Product Price History" parent="menu_abdin_management_products"
+              action="staff_price_history_action" groups="base.group_system,group_staff_products" sequence="60"/>
+    <record id="menu_abdin_management_offers" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_offers')])]"/>
+    </record>
+    <record id="menu_storefront_offers" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_offers')])]"/>
+    </record>
+    <record id="menu_offer_drafts" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_offers')])]"/>
+    </record>
+    <record id="action_staff_homepage" model="ir.actions.server">
+        <field name="name">View Website Homepage</field>
+        <field name="model_id" ref="base.model_res_users"/>
+        <field name="state">code</field>
+        <field name="code">action = model.action_storefront_homepage()</field>
+    </record>
+    <record id="website.menu_website_preview" model="ir.ui.menu">
+        <field name="action" ref="action_staff_homepage"/>
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_homepage'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website.menu_edit_menu" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website.menu_content" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+    <record id="website.menu_current_page" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_website_tools')])]"/>
+    </record>
+</odoo>
