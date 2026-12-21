@@ -37,6 +37,7 @@
                             <group>
                                 <field name="store_id" string="Branch"/>
                                 <field name="db_serial"/>
+                                <field name="active"/>
                             </group>
                             <group>
                                 <field name="rpc_url" placeholder="https://branch.example.com"/>
@@ -56,15 +57,6 @@
                                 <field name="expires_at" invisible="not expires_at"/>
                             </group>
                         </group>
-                        <details class="mt-3">
-                            <summary>Advanced Settings</summary>
-                            <group class="mt-3">
-                                <field name="active"/>
-                                <field name="administrator_id"/>
-                                <field name="connection_timeout"/>
-                                <field name="native_sales_cutover_date"/>
-                            </group>
-                        </details>
                     </sheet>
                     <chatter/>
                 </form>
