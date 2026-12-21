@@ -10,6 +10,7 @@ import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {formatInteger} from "@web/views/fields/formatters";
 import {_t} from "@web/core/l10n/translation";
 import {pendingInventoryPage, writePendingInventoryPrint} from "./pending_stock_presentation";
+import {printTransferSlip} from "./transfer_slip";
 
 const model = "ab_transfer_header";
 const inbox = "ab_transfer_pending_receipt";
@@ -86,6 +87,21 @@ export class PendingTransferReceipt extends Component {
         this.s.reason = "";
         this.s.error = "";
         this.props.onActivity?.(Boolean(action));
+    }
+
+    async printSlip() {
+        if (this.s.busy) return;
+        this.s.busy = true;
+        this.s.error = "";
+        try {
+            const {storeId, receipt, sessionToken} = this.props;
+            await printTransferSlip(() => this.orm.call(model, "transfer_slip_html", [storeId, receipt.key],
+                sessionToken ? {session_token: sessionToken} : {}), this.notification);
+        } catch (error) {
+            this.s.error = error.data?.message || error.message || _t("Could not print the transfer slip.");
+        } finally {
+            this.s.busy = false;
+        }
     }
 
     async confirm() {

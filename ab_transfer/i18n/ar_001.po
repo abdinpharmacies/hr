@@ -50,6 +50,9 @@ msgstr "رجوع"
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Batch"
 msgstr "الدفعة"
 
@@ -501,9 +504,14 @@ msgid "Pending stock access is required."
 msgstr "يلزم إذن الوصول إلى المخزون المعلّق."
 
 #. module: ab_transfer
+#. odoo-python
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#: code:addons/ab_transfer/models/printing.py:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Pieces"
 msgstr "القطع"
 
@@ -515,6 +523,7 @@ msgstr "سيارة خاصة"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__product_code
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Product Code"
 msgstr "رمز المنتج"
 
@@ -721,6 +730,7 @@ msgstr "تم استلام المخزون."
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/printing.py:0
 msgid "Stock transfer is not available to this store."
 msgstr "تحويل المخزون غير متاح لهذا المخزن."
 
@@ -1089,6 +1099,8 @@ msgstr "القطع المتوقعة"
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Expiry"
 msgstr "تاريخ الصلاحية"
 
@@ -1157,6 +1169,8 @@ msgstr "الاستلامات المعلقة"
 #: code:addons/ab_transfer/static/src/transfer_window.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Product"
 msgstr "الصنف"
 
@@ -1219,6 +1233,7 @@ msgstr "نافذة التحويلات"
 #. module: ab_transfer
 #. odoo-python
 #: code:addons/ab_transfer/models/pending_receipt.py:0
+#: code:addons/ab_transfer/models/printing.py:0
 msgid "Transfer access is required."
 msgstr "يلزم الحصول على صلاحية التحويلات."
 
@@ -1504,6 +1519,8 @@ msgstr "معرّف الحركة"
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Quantity"
 msgstr "الكمية"
 
@@ -2224,6 +2241,7 @@ msgstr "الصفحة التالية"
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.js:0
+#: code:addons/ab_transfer/static/src/transfer_slip.js:0
 msgid "Popup blocked. Allow popups to print."
 msgstr "حُظرت النافذة المنبثقة. اسمح بالنوافذ المنبثقة للطباعة."
 
@@ -2257,3 +2275,89 @@ msgstr "طباعة PDF"
 #, python-format
 msgid "Total lines: %s"
 msgstr "إجمالي السطور: %s"
+
+
+#. module: ab_transfer
+#: model:ir.actions.report,print_report_name:ab_transfer.action_report_transfer_slip
+msgid "'Transfer - %s' % object.name"
+msgstr "'تحويل - %s' % object.name"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Date:</strong>"
+msgstr "<strong>التاريخ:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Notes:</strong>"
+msgstr "<strong>ملاحظات:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Received On:</strong>"
+msgstr "<strong>تاريخ الاستلام:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Receiving Store:</strong>"
+msgstr "<strong>المخزن المستلم:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Sending Store:</strong>"
+msgstr "<strong>المخزن المرسل:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Status:</strong>"
+msgstr "<strong>الحالة:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Total Pieces:</strong>"
+msgstr "<strong>إجمالي القطع:</strong>"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "<strong>Transfer Number:</strong>"
+msgstr "<strong>رقم الإذن:</strong>"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Could not print the transfer slip."
+msgstr "تعذرت طباعة إذن التحويل."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Print Transfer Slip"
+msgstr "طباعة إذن التحويل"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "Receiver Signature: __________________"
+msgstr "توقيع المستلم: __________________"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "Sender Signature: __________________"
+msgstr "توقيع المرسل: __________________"
+
+#. module: ab_transfer
+#: model:ir.actions.report,name:ab_transfer.action_report_transfer_slip
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "Stock Transfer Slip"
+msgstr "إذن تحويل مخزني"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
+msgid "Transfer Unit"
+msgstr "وحدة التحويل"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/printing.py:0
+msgid "Upgrade the Central transfer module to print this incoming transfer."
+msgstr "حدّث موديول التحويلات في المركز لطباعة هذا التحويل الوارد."

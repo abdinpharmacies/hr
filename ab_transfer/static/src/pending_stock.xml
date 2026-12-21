@@ -196,6 +196,8 @@
                 </table>
             </div>
             <footer t-att-class="props.actionsOnly ? 'd-flex flex-wrap justify-content-end gap-2' : 'o_ab_transfer_receipt_footer'">
+                <button type="button" class="btn btn-outline-primary btn-sm" t-att-disabled="s.busy"
+                        t-on-click="printSlip">Print Transfer Slip</button>
                 <span t-if="!props.actionsOnly">Lines <strong t-esc="row.lines.length"/></span>
                 <span t-if="!props.actionsOnly">Pieces <strong t-esc="totalPieces"/></span>
                 <t t-if="props.canReceive">
