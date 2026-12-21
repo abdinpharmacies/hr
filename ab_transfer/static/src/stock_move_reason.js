@@ -11,6 +11,8 @@ export function stockMoveReasons() {
         {value: "major_slow_moving_cycle", label: _t("Major slow-moving stock cycle")},
         {value: "minor_slow_moving_cycle", label: _t("Minor slow-moving stock cycle")},
         {value: "near_expiry_cycle", label: _t("Near-expiry stock cycle")},
+        {value: "expired_items", label: _t("Expired items")},
+        {value: "other", label: _t("Other")},
     ];
 }
 

@@ -477,6 +477,7 @@ msgstr "لا تؤكد إلا بعد عودة جميع القطع فعليًا إ
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0 model:ir.model.fields.selection,name:ab_transfer.selection__ab_transfer_line__rejected_reason__other
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
 msgid "Other"
 msgstr "أخرى"
 
@@ -2079,6 +2080,12 @@ msgstr "دورة رواكد كبرى"
 #: code:addons/ab_transfer/static/src/stock_move_reason.js:0
 msgid "Minor slow-moving stock cycle"
 msgstr "دورة رواكد صغرى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/stock_move_reason.js:0
+msgid "Expired items"
+msgstr "أصناف منتهية الصلاحية"
 
 #. module: ab_transfer
 #. odoo-javascript
