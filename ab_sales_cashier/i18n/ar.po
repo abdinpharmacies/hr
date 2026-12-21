@@ -584,6 +584,7 @@ msgstr "السعر"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Print Receipt"
 msgstr "طباعة الإيصال"
@@ -1320,6 +1321,8 @@ msgid "Revision"
 msgstr "رقم المراجعة"
 
 #. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__sale_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__sale_id
 msgid "Sale"
@@ -2327,3 +2330,43 @@ msgstr "تم تغيير موظف التوصيل. حدّث الفاتورة وح�
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Salesperson:"
 msgstr "مندوب المبيعات:"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Receipt copies"
+msgstr "عدد نسخ الإيصال"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Invoice Type"
+msgstr "نوع الفاتورة"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.receipt_payment_methods
+msgid "Payment Method"
+msgstr "طريقة الدفع"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.receipt_payment_methods
+msgid "Refund Method"
+msgstr "طريقة رد المبلغ"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Enter a whole number of copies from 1 to 10."
+msgstr "أدخل عددًا صحيحًا للنسخ من 1 إلى 10."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid ""
+"Sent %(sent)s of %(copies)s copies before printing stopped. Check the "
+"printer before retrying. %(error)s"
+msgstr ""
+"تم إرسال %(sent)s من أصل %(copies)s نسخ قبل توقف الطباعة. تحقق من الطابعة "
+"قبل إعادة المحاولة. %(error)s"

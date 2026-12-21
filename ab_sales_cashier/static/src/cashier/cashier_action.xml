@@ -1,5 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_sales_cashier.CashierPrintDialog" t-inherit="ab_sales.BillWizardPrintDialog" t-inherit-mode="primary">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">title</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('justify-content-end')]" position="before">
+            <div>
+                <label class="form-label" for="ab_cashier_receipt_copies">Receipt copies</label>
+                <input id="ab_cashier_receipt_copies" type="number" min="1" max="10" step="1"
+                       class="form-control" t-att-class="{'is-invalid': !validCopies}"
+                       t-att-disabled="state.saving" t-model="state.copies"
+                       aria-describedby="ab_cashier_copies_hint"/>
+                <div id="ab_cashier_copies_hint" class="invalid-feedback">
+                    Enter a whole number of copies from 1 to 10.
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//button[@t-on-click='confirm']" position="attributes">
+            <attribute name="t-att-disabled">state.saving || !validCopies</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="ab_sales_cashier.Salesperson">
+        <bdi t-esc="bill.salespersonName || '-'"/>
+        <bdi t-if="bill.salespersonCode" class="ms-1" dir="ltr">(<t t-esc="bill.salespersonCode"/>)</bdi>
+    </t>
+
     <t t-name="ab_sales.CashierAction">
         <t t-if="!state.windowClosed">
             <div t-attf-class="ab_cashier_window_root o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
@@ -159,8 +185,10 @@
                                     <div class="ab_invoice_customer">
                                         <span t-esc="invoice.customerName"/>
                                         <small t-if="invoice.customerPhone" t-esc="invoice.customerPhone"/>
-                                        <small t-if="invoice.documentType === 'sale'">Salesperson: <bdi
-                                                t-esc="invoice.salespersonName || '-'"/></small>
+                                        <small t-if="invoice.documentType === 'sale'">Salesperson: <t t-call="ab_sales_cashier.Salesperson">
+                                            <t t-set="bill" t-value="invoice"/>
+                                        </t></small>
+                                        <small><span>Invoice Type</span> <bdi class="fw-semibold" t-esc="invoice.invoiceType"/></small>
                                     </div>
                                     <div class="ab_invoice_bottom">
                                         <span>Items: <t t-esc="invoice.itemCount"/></span>
@@ -185,8 +213,10 @@
                                     <span>Total: <t t-esc="formatMoney(selectedInvoice.totalAmount)"/></span>
                                     <span t-if="selectedInvoice.documentType === 'sale'">Payment Method: <t
                                             t-esc="selectedInvoice.paymentMethod || '-'"/></span>
-                                    <span t-if="selectedInvoice.documentType === 'sale'">Salesperson: <bdi
-                                            t-esc="selectedInvoice.salespersonName || '-'"/></span>
+                                    <span t-if="selectedInvoice.documentType === 'sale'">Salesperson: <t t-call="ab_sales_cashier.Salesperson">
+                                        <t t-set="bill" t-value="selectedInvoice"/>
+                                    </t></span>
+                                    <span><span>Invoice Type</span> <bdi class="fw-semibold" t-esc="selectedInvoice.invoiceType"/></span>
                                 </div>
                                 <div class="ab_cashier_summary_meta align-items-center"
                                      t-if="selectedInvoice.documentType === 'sale' and selectedInvoice.isDelivery">

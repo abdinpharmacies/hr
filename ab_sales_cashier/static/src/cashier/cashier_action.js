@@ -97,6 +97,40 @@ const isTypingTarget = (target) => {
 
 const requestId = (prefix = "req") => `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 
+class CashierPrintDialog extends AbSalesBillWizardPrintDialog {
+    static template = "ab_sales_cashier.CashierPrintDialog";
+
+    setup() {
+        super.setup();
+        this.title = _t("Print Receipt");
+        this.state.copies = 1;
+    }
+
+    get validCopies() {
+        const copies = Number(this.state.copies);
+        return Number.isInteger(copies) && copies >= 1 && copies <= 10;
+    }
+
+    async confirm() {
+        if (this.state.saving || !this.validCopies) {
+            return;
+        }
+        this.state.saving = true;
+        try {
+            await this.props.onConfirm({
+                printerId: this.state.printerId,
+                printerName: this.state.printerName,
+                printFormat: this.state.printFormat,
+                printer: findPrinterById(this.state.availablePrinters, this.state.printerId),
+                copies: Number(this.state.copies),
+            });
+            this.props.close();
+        } finally {
+            this.state.saving = false;
+        }
+    }
+}
+
 class AbSalesCashierStoreDialog extends Component {
     static template = "ab_sales.CashierStoreDialog";
     static components = {Dialog, ABMany2one};
@@ -833,6 +867,8 @@ class AbSalesCashierAction extends Component {
             customerName,
             customerPhone,
             salespersonName: (raw?.salesperson_name || "").trim(),
+            salespersonCode: (raw?.salesperson_code || "").trim(),
+            invoiceType: raw?.invoice_type || "",
             totalAmount,
             itemCount,
             createDate,
@@ -1170,7 +1206,9 @@ class AbSalesCashierAction extends Component {
     }
 
     onKeyDown(ev) {
-        if (this.state.editingDelivery || document.querySelector(".ab_cashier_tender, .ab_cashier_handover")) return;
+        if (this.state.editingDelivery || document.querySelector(
+            ".ab_cashier_tender, .ab_cashier_handover, #ab_cashier_receipt_copies"
+        )) return;
         const key = ev.key;
         const keyLower = (key || "").toLowerCase();
         const isCtrlPrint = ev.ctrlKey && keyLower === "p";
@@ -1399,40 +1437,6 @@ class AbSalesCashierAction extends Component {
         window.addEventListener("pointercancel", onUp);
     }
 
-    _buildSnapshotPrintPayload(snapshot) {
-        const snapshotId = toNumber(snapshot?.id, 0);
-        const isReturn = snapshot?.documentType === "return";
-        return {
-            document_type: isReturn ? "return" : "sale",
-            header: {
-                id: snapshotId || "",
-                invoice_number: snapshot?.invoiceNumber || "",
-                eplus_serial: snapshot?.invoiceNumber || snapshotId || "",
-                origin_header_id: isReturn ? (snapshot?.originHeaderId || false) : false,
-                create_date: snapshot?.createDate || snapshot?.capturedAt || new Date().toISOString(),
-                store_name: snapshot?.storeName || "",
-                customer_name: snapshot?.customerName || "",
-                customer_phone: snapshot?.customerPhone || "",
-                bill_customer_name: snapshot?.customerName || "",
-                bill_customer_phone: snapshot?.customerPhone || "",
-                employee_name: this.state.deviceName || "",
-                total_price: toNumber(snapshot?.totalPrice, snapshot?.totalAmount || 0),
-                total_net_amount: toNumber(snapshot?.totalNetAmount, snapshot?.totalAmount || 0),
-                promo_discount_amount: toNumber(snapshot?.promoDiscountAmount, 0),
-                applied_program_name: snapshot?.appliedProgramName || "",
-                selected_program_name: snapshot?.selectedProgramName || "",
-            },
-            lines: (snapshot?.lines || []).map((line) => ({
-                product_name: line?.productName || "",
-                product_code: line?.productCode || "",
-                qty: toNumber(line?.qty, 0),
-                qty_str: line?.qtyLabel || String(toNumber(line?.qty, 0)),
-                sell_price: toNumber(line?.sellPrice, 0),
-                net_amount: toNumber(line?.netAmount, 0),
-            })),
-        };
-    }
-
     async _loadPrintOptions({silent = false} = {}) {
         try {
             const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_get_print_options", [], {});
@@ -1505,29 +1509,17 @@ class AbSalesCashierAction extends Component {
         };
     }
 
-    async _resolveSnapshotBillWizardRef(snapshot) {
-        const snapshotId = toNumber(snapshot?.id, 0);
-        if (!snapshotId) {
-            return false;
-        }
-        const selectedStoreId = toNumber(this.state.selectedStoreId, 0) || false;
-        const documentType = snapshot?.documentType === "return" ? "return" : "sale";
-        try {
-            const result = await this.orm.call("ab_sales_cashier_api", "get_invoice_print_ref", [], {
-                invoice_id: snapshotId,
-                store_id: selectedStoreId,
-                document_type: documentType,
-                session_token: this.state.sessionToken || false,
-            });
-            const ref = toNumber(result?.header_ref, 0);
-            return ref || false;
-        } catch {
-            return false;
-        }
+    _cashierReceipt(snapshot, options) {
+        return this.orm.call("ab_sales_cashier_api", "cashier_receipt", [], {
+            invoice_id: snapshot.id,
+            document_type: snapshot.documentType,
+            store_id: this.state.selectedStoreId,
+            session_token: this.state.sessionToken || false,
+            ...options,
+        });
     }
 
     async _previewSnapshotReceipt(snapshot, payload = {}) {
-        const printPayload = this._buildSnapshotPrintPayload(snapshot);
         await this._loadPrintOptions({silent: true});
         const hasPayloadFormat = Object.prototype.hasOwnProperty.call(payload || {}, "printFormat");
         const selectedId = Number.parseInt(
@@ -1547,16 +1539,7 @@ class AbSalesCashierAction extends Component {
                 printFormat: format,
                 printer: selectedRecord,
             });
-            const headerRef = await this._resolveSnapshotBillWizardRef(snapshot);
-            const result = headerRef
-                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_html", [], {
-                    header_id: headerRef,
-                    print_format: format,
-                })
-                : await this.orm.call("ab_sales_ui_api", "bill_wizard_render_print_html_from_payload", [], {
-                    payload: printPayload,
-                    print_format: format,
-                });
+            const result = await this._cashierReceipt(snapshot, {preview: true, print_format: format});
             const content = String(result?.content || "").trim();
             if (!content) {
                 this.notification.add(_t("Nothing to preview."), {type: "warning"});
@@ -1572,7 +1555,6 @@ class AbSalesCashierAction extends Component {
     }
 
     async _confirmSnapshotPrint(snapshot, payload = {}) {
-        const printPayload = this._buildSnapshotPrintPayload(snapshot);
         const selectedId = Number.parseInt(
             payload?.printerId !== undefined ? payload.printerId : (this.state.printerId || 0),
             10
@@ -1594,22 +1576,12 @@ class AbSalesCashierAction extends Component {
             return;
         }
         try {
-            const headerRef = await this._resolveSnapshotBillWizardRef(snapshot);
-            const result = headerRef
-                ? await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print", [], {
-                    header_id: headerRef,
-                    print_format: printFormat,
-                    printer_id: selectedId,
-                    printer_name: selectedPrinter || this.state.printerName || "",
-                    selected_printer: selectedRecord || false,
-                })
-                : await this.orm.call("ab_sales_ui_api", "bill_wizard_direct_print_from_payload", [], {
-                    payload: printPayload,
-                    print_format: printFormat,
-                    printer_id: selectedId,
-                    printer_name: selectedPrinter || this.state.printerName || "",
-                    selected_printer: selectedRecord || false,
-                });
+            const result = await this._cashierReceipt(snapshot, {
+                print_format: printFormat,
+                printer_id: selectedId,
+                printer_name: selectedPrinter || this.state.printerName || "",
+                copies: payload.copies,
+            });
             const finalPrinter = (result?.printer_name || selectedPrinter || this.state.printerName || "").trim();
             this.state.printerId = Number.parseInt(result?.printer_id || this.state.printerId || 0, 10) || 0;
             this.notification.add(
@@ -1625,7 +1597,7 @@ class AbSalesCashierAction extends Component {
 
     async _openSnapshotPrintDialog(snapshot) {
         await this._loadPrintOptions({silent: true});
-        this.dialog.add(AbSalesBillWizardPrintDialog, {
+        this.dialog.add(CashierPrintDialog, {
             printerId: this.state.printerId || 0,
             printerName: this.state.printerName || "",
             printFormat: this.state.defaultPrintFormat || "a4",
