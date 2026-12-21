@@ -1,6 +1,6 @@
 {
     'name': 'Branch Transfer Receiver',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.1.1',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
@@ -12,6 +12,7 @@
         'security/record_rules.xml',
         'security/ir.model.access.csv',
         'views/transfer.xml',
+        'report/transfer_slip.xml',
     ],
     'assets': {
         'web.assets_backend': [
