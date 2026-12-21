@@ -515,9 +515,8 @@ class AbdinSalesHeader(models.Model):
     def _validate_before_push(self):
         if self.eplus_serial or self.status not in ('prepending', 'rejected') or not self.pos_client_token:
             raise ValidationError(_('Only new POS sales can use the sales stock ledger.'))
-        if not self.line_ids or any(not line.active or line.qty <= 0 or line.product_id.is_service
-                                    for line in self.line_ids):
-            raise ValidationError(_('Sales stock posting requires positive stock item lines.'))
+        if not self.line_ids or any(not line.active or line.qty <= 0 for line in self.line_ids):
+            raise ValidationError(_('The bill must contain active lines with positive quantities.'))
 
     def _submission_internal(self):
         return self.env.context.get("_ab_sales_submission_workflow") is _SUBMISSION_WORKFLOW

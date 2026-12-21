@@ -140,3 +140,17 @@ Pending Stock shows one table per inventory header. Where receipts share a
 header, their buttons still act only on their own lines. The price columns show
 the recorded selling price in the product's largest and smallest units; an
 unavailable quote is left blank. No purchase cost is shown.
+
+## Printing transfer slips
+
+Open **Transfers → Transfer History**, open a document, and choose
+**Print → Stock Transfer Slip** to download its PDF. **Print Transfer Slip**
+is also available in outgoing/history details in Transfer POS and incoming
+transfer details in Pending Stock, including the Sales POS popup. These buttons
+open the browser print dialog, where the slip can be printed or saved as PDF.
+
+The slip includes the document number, date, both stores, status, products,
+batches, expiry dates, quantities, transfer units, and signature spaces. Missing
+verified conversion information is shown in pieces. Printing an incoming transfer
+before receipt reads an authorized Central snapshot and requires the updated
+Central transfer module. It never confirms receipt or changes stock.

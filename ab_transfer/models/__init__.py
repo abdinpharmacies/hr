@@ -5,4 +5,5 @@ from . import pending_receipt
 from . import receipt_return
 from . import reservation
 from . import standalone_receipt
+from . import printing
 from . import pending_stock_display

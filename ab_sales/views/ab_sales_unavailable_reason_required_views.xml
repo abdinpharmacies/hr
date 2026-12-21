@@ -8,15 +8,15 @@
             <field name="arch" type="xml">
                 <xpath expr="//field[@name='line_ids']/list/field[@name='unavailable_reason']" position="attributes">
                     <attribute name="optional">show</attribute>
-                    <attribute name="required">(qty - balance) &gt; 0.025</attribute>
-                    <attribute name="invisible">(qty - balance) &lt;= 0.025</attribute>
+                    <attribute name="required">(qty - balance) &gt; 0.025 and not (inventory_json or {}).get('is_service')</attribute>
+                    <attribute name="invisible">(qty - balance) &lt;= 0.025 or (inventory_json or {}).get('is_service')</attribute>
                 </xpath>
 
                 <xpath expr="//field[@name='line_ids']/list/field[@name='unavailable_reason_other']"
                        position="attributes">
                     <attribute name="optional">show</attribute>
-                    <attribute name="required">(qty - balance) &gt; 0.025 and unavailable_reason == 'other'</attribute>
-                    <attribute name="invisible">(qty - balance) &lt;= 0.025 or unavailable_reason != 'other'</attribute>
+                    <attribute name="required">(qty - balance) &gt; 0.025 and unavailable_reason == 'other' and not (inventory_json or {}).get('is_service')</attribute>
+                    <attribute name="invisible">(qty - balance) &lt;= 0.025 or unavailable_reason != 'other' or (inventory_json or {}).get('is_service')</attribute>
                     <attribute name="placeholder">Required when qty exceeds balance</attribute>
                 </xpath>
             </field>

@@ -357,7 +357,8 @@ class StockCache(models.Model):
     @api.model
     def _sales_stock_payloads(self, store, products):
         by_code = {product.code: product for product in products}
-        payloads = {product.id: {'sales_ledger': True, 'data': []} for product in products}
+        payloads = {product.id: {'sales_ledger': True, 'is_service': product.is_service, 'data': []}
+                    for product in products}
         for row in self._sales_local_batches(store, products):
             product = by_code.get(row['product'])
             if not product or not product.uom_id.factor:
@@ -437,14 +438,16 @@ class StockSale(models.Model):
         if not self._submission_internal() and any(protected & vals.keys() for vals in vals_list):
             raise AccessError(_('Sales stock sync state cannot be changed manually.'))
 
-    def _allocate_sales_batches(self, lines, batches_available):
-        """Allocate against the supplied batches and local stock under the store lock."""
+    def _allocate_sales_batches(self, lines):
+        """Allocate only the requested stock lines under the store lock."""
         inventory = self.env['ab_sales_inventory']
-        local = inventory._sales_local_sources(self.store_id, self.line_ids.product_id)
+        stock_products = self.line_ids.browse([row['line'] for row in lines]).product_id
+        batches_available = inventory._sales_local_batches(self.store_id, stock_products)
+        local = inventory._sales_local_sources(self.store_id, stock_products)
         step = (STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1))
         available = {key: Decimal(str(qty)).quantize(step, rounding=ROUND_DOWN) for key, (_, qty) in local.items()}
         batches = {row['source']: row for row in batches_available}
-        products = {product.code: product for product in self.line_ids.product_id}
+        products = {product.code: product for product in stock_products}
         by_product = defaultdict(list)
         quantities = defaultdict(lambda: defaultdict(float))
         for batch in sorted(batches_available, key=lambda row: (not row['expiry'], row['expiry'] or '', row['source'])):
@@ -545,14 +548,20 @@ class StockSale(models.Model):
         if self.status in ('pending', 'saved') and self.sales_stock_sale:
             return True
         self._submission_records()._validate_before_push()
-        lines = []
+        # Freeze every billed line for Central, but only allocate physical goods.
+        sale_rows, stock_rows = [], []
         for line in self.line_ids:
             if line.uom_id.factor <= 0 or line.uom_id.category_id != line.product_id.uom_category_id:
                 raise ValidationError(_('Select an active unit from the product unit category.'))
-            lines.append(_line_event(line, []))
-        store._sales_ledger_lock()
-        batches_available = inventory._sales_local_batches(store, self.line_ids.product_id)
-        rows, postings, short = self._allocate_sales_batches(lines, batches_available)
+            row = _line_event(line, [])
+            sale_rows.append(row)
+            if not line.product_id.is_service:
+                stock_rows.append(row)
+        if stock_rows:
+            store._sales_ledger_lock()
+            rows, postings, short = self._allocate_sales_batches(stock_rows)
+        else:
+            rows, postings, short = [], [], set()
         if any(line.id in short and (not line.unavailable_reason
                or (line.unavailable_reason == 'other' and not (line.unavailable_reason_other or '').strip()))
                for line in self.line_ids):
@@ -560,7 +569,7 @@ class StockSale(models.Model):
         totals = self._compute_header_numbers()
         frozen_lines = self.sudo()._submission_records().line_ids
         by_id = {line.id: line for line in frozen_lines}
-        for row in rows:
+        for row in sale_rows:
             line = by_id[row['line']]
             facts = {key: row[key] for key in ('product', 'unit', 'factor', 'price')}
             line.write({'stock_evidence_json': dict(facts, net_amount=line.net_amount)})
@@ -576,7 +585,8 @@ class StockSale(models.Model):
             'posted_gross_amount': totals['total_bill'], 'posted_net_amount': totals['total_bill_net'],
         })
         self._schedule_record_delivery()
-        store._schedule_record_inventory_delivery()
+        if stock_rows:
+            store._schedule_record_inventory_delivery()
         return True
 
     def _outstanding_stock(self, rows):
@@ -618,7 +628,7 @@ class StockSale(models.Model):
             if not data or data.get('product') != line.product_id.code:
                 raise ValidationError(_('The original sale has no verified stock history.'))
             rows.append(dict(data, line=line.id, price=short['price'], qty=short['qty'] / short['factor'], batches=[]))
-        _rows, postings, short = self._allocate_sales_batches(rows, inventory._sales_local_batches(store, self.line_ids.product_id))
+        _rows, postings, short = self._allocate_sales_batches(rows)
         if short:
             products = self.line_ids.filtered(lambda line: line.id in short).product_id
             raise ValidationError(_('Not enough verified stock at the billed price for: %(products)s.',
@@ -767,7 +777,7 @@ class StockSalePOS(models.TransientModel):
         data = self.env['ab_sales_inventory']._sales_stock_payloads(store, products)
         return {
             product.id: dict(balance=balance, refresh_success=True, inventory_json=data[product.id],
-                             is_priced=product._pos_uses_batch_prices(),
+                             is_priced=product._pos_uses_batch_prices(), is_service=product.is_service,
                              available_prices=self._available_prices_from_inventory(product, data[product.id]))
             if include_sync_metadata else balance
             for product in products
@@ -795,7 +805,7 @@ class StockSalePOS(models.TransientModel):
         preferred = next((option for option in prices if option['is_default']), prices[-1])
         return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0,
                     sell_price=preferred['price'], available_prices=prices,
-                    is_priced=product._pos_uses_batch_prices(), inventory_table_html='',
+                    is_priced=product._pos_uses_batch_prices(), is_service=product.is_service, inventory_table_html='',
                     uom_id=product.uom_id.id, uom_name=product.uom_id.name, uom_factor=product.uom_id.factor,
                     uom_category_id=product.uom_category_id.id, default_uom_id=product.uom_id.id,
                     default_uom_factor=product.uom_id.factor, default_price=product.default_price,

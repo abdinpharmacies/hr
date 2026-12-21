@@ -1,5 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <templates xml:space="preserve">
+    <t t-name="ab_sales_cashier.CashierPrintDialog" t-inherit="ab_sales.BillWizardPrintDialog" t-inherit-mode="primary">
+        <xpath expr="//Dialog" position="attributes">
+            <attribute name="title">title</attribute>
+        </xpath>
+        <xpath expr="//div[hasclass('justify-content-end')]" position="before">
+            <div>
+                <label class="form-label" for="ab_cashier_receipt_copies">Receipt copies</label>
+                <input id="ab_cashier_receipt_copies" type="number" min="1" max="10" step="1"
+                       class="form-control" t-att-class="{'is-invalid': !validCopies}"
+                       t-att-disabled="state.saving" t-model="state.copies"
+                       aria-describedby="ab_cashier_copies_hint"/>
+                <div id="ab_cashier_copies_hint" class="invalid-feedback">
+                    Enter a whole number of copies from 1 to 10.
+                </div>
+            </div>
+        </xpath>
+        <xpath expr="//button[@t-on-click='confirm']" position="attributes">
+            <attribute name="t-att-disabled">state.saving || !validCopies</attribute>
+        </xpath>
+    </t>
+
+    <t t-name="ab_sales_cashier.Salesperson">
+        <bdi t-esc="bill.salespersonName || '-'"/>
+        <bdi t-if="bill.salespersonCode" class="ms-1" dir="ltr">(<t t-esc="bill.salespersonCode"/>)</bdi>
+    </t>
+
     <t t-name="ab_sales.CashierAction">
         <t t-if="!state.windowClosed">
             <div t-attf-class="ab_cashier_window_root o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
@@ -159,6 +185,10 @@
                                     <div class="ab_invoice_customer">
                                         <span t-esc="invoice.customerName"/>
                                         <small t-if="invoice.customerPhone" t-esc="invoice.customerPhone"/>
+                                        <small t-if="invoice.documentType === 'sale'">Salesperson: <t t-call="ab_sales_cashier.Salesperson">
+                                            <t t-set="bill" t-value="invoice"/>
+                                        </t></small>
+                                        <small><span>Invoice Type</span> <bdi class="fw-semibold" t-esc="invoice.invoiceType"/></small>
                                     </div>
                                     <div class="ab_invoice_bottom">
                                         <span>Items: <t t-esc="invoice.itemCount"/></span>
@@ -183,6 +213,25 @@
                                     <span>Total: <t t-esc="formatMoney(selectedInvoice.totalAmount)"/></span>
                                     <span t-if="selectedInvoice.documentType === 'sale'">Payment Method: <t
                                             t-esc="selectedInvoice.paymentMethod || '-'"/></span>
+                                    <span t-if="selectedInvoice.documentType === 'sale'">Salesperson: <t t-call="ab_sales_cashier.Salesperson">
+                                        <t t-set="bill" t-value="selectedInvoice"/>
+                                    </t></span>
+                                    <span><span>Invoice Type</span> <bdi class="fw-semibold" t-esc="selectedInvoice.invoiceType"/></span>
+                                </div>
+                                <div class="ab_cashier_summary_meta align-items-center"
+                                     t-if="selectedInvoice.documentType === 'sale' and selectedInvoice.isDelivery">
+                                    <span aria-live="polite">
+                                        <strong>Delivery Employee</strong>
+                                        <bdi class="ms-1" t-if="selectedInvoice.deliveryEmployee"
+                                             t-esc="selectedInvoice.deliveryEmployee.display_name"/>
+                                        <span class="ms-1" t-else="">Unassigned</span>
+                                    </span>
+                                    <button t-if="selectedInvoice.status === 'pending' and !state.selectedStale"
+                                            type="button" class="btn btn-outline-primary btn-sm"
+                                            t-on-click="changeDelivery"
+                                            t-att-disabled="state.loadingSnapshot or state.isSaving or state.editingDelivery">
+                                        Change Delivery
+                                    </button>
                                 </div>
                                 <p class="ab_cashier_note" t-if="selectedInvoice.note">
                                     <strong>Note:</strong>
@@ -194,7 +243,7 @@
                                 <button class="btn btn-outline-secondary btn-sm"
                                         type="button"
                                         t-on-click="refreshSelectedSnapshot"
-                                        t-att-disabled="state.loadingSnapshot or state.isSaving">
+                                        t-att-disabled="state.loadingSnapshot or state.isSaving or state.editingDelivery">
                                     Refresh Details
                                 </button>
                             </div>
@@ -247,7 +296,7 @@
                             <button class="btn btn-success btn-lg ab_action_primary"
                                     type="button"
                                     t-on-click="saveSelectedInvoice"
-                                    t-att-disabled="state.isSaving or state.loadingSnapshot">
+                                    t-att-disabled="state.isSaving or state.loadingSnapshot or state.editingDelivery">
                                 <t t-if="state.isSaving">Saving...</t>
                                 <t t-elif="selectedInvoice.documentType === 'return'">Post Return (F10)</t>
                                 <t t-else="">Save Invoice (F10)</t>
@@ -312,6 +361,24 @@
                 <div class="o_ab_sales_pos_window_resizer" t-on-pointerdown="onWindowResizeStart"/>
             </div>
         </t>
+    </t>
+
+    <t t-name="ab_sales_cashier.DeliveryEmployeeDialog">
+        <Dialog title.translate="Change Delivery" size="'md'">
+            <div class="form-label">Delivery Employee</div>
+            <ABMany2one relation="'ab_hr_employee'"
+                        value="state.employee"
+                        update="value => state.employee = value"
+                        domain="[['is_working', '=', true]]"
+                        string.translate="Delivery Employee"
+                        placeholder.translate="Search for a delivery employee..."
+                        canCreate="false" canCreateEdit="false" canQuickCreate="false" canOpen="false"/>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="save"
+                        t-att-disabled="!state.employee or state.employee.id === props.employee.id">Save</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
     </t>
 
     <t t-name="ab_sales.CashierStoreDialog">

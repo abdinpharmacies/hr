@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="receipt_payment_methods">
+        <t t-set="payments" t-value="env.context.get('ab_cashier_payments')"/>
+        <t t-if="payments and payments.lines">
+            <div class="receipt-summary-row">
+                <strong t-if="payments.refund">Refund Method</strong>
+                <strong t-else="">Payment Method</strong>
+            </div>
+            <div t-foreach="payments.lines" t-as="payment" class="receipt-summary-row">
+                <div class="receipt-summary-label" style="overflow-wrap: anywhere" t-out="payment[0]"/>
+                <div class="receipt-summary-value" dir="ltr" t-out="payment[1]"/>
+            </div>
+        </t>
+    </template>
+    <template id="cashier_receipt_pos" inherit_id="ab_sales.bill_wizard_receipt_print_html_pos">
+        <xpath expr="//div[hasclass('receipt-summary')]" position="inside">
+            <t t-if="env.context.get('ab_cashier_payments')" t-call="ab_sales_cashier.receipt_payment_methods"/>
+        </xpath>
+    </template>
+    <template id="cashier_receipt_a4" inherit_id="ab_sales.bill_wizard_receipt_print_html_a4">
+        <xpath expr="//div[hasclass('receipt-summary')]" position="inside">
+            <t t-if="env.context.get('ab_cashier_payments')" t-call="ab_sales_cashier.receipt_payment_methods"/>
+        </xpath>
+    </template>
+</odoo>

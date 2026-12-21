@@ -14,7 +14,6 @@ from .journal import amount
 class Drawer(NamedTuple):
     store: models.Model
     previous: models.Model
-    employee: models.Model
     origin: str
     reference: str
     shift: int
@@ -36,7 +35,7 @@ class JournalSettlement(models.Model):
     def _journal_drawer(self, store):
         self._check_drawer_store(store)
         # The stock ledger lock also advances its lock row under repeatable read.
-        # All drawer readers and writers must see the same committed serial and owner.
+        # All cashiers sharing the drawer must see the same committed shift and serial.
         store._sales_ledger_lock()
         return self._drawer_snapshot(store)
 
@@ -53,7 +52,7 @@ class JournalSettlement(models.Model):
         local_origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid')
         origin = open_entry.origin_uuid or local_origin
         reference = str(uuid5(NAMESPACE_URL, f'{local_origin}/cashier/{store.id}/{shift}/{previous.reference or "initial"}'))
-        return Drawer(store, previous, open_entry.employee_id, origin, reference, shift, latest.entry_serial or 0)
+        return Drawer(store, previous, origin, reference, shift, latest.entry_serial or 0)
 
     @api.model
     def _drawer_entry(self, drawer, kind, employee=False, **vals):
@@ -100,8 +99,6 @@ class JournalSettlement(models.Model):
                 raise ValidationError(_('The original invoice must be settled before issuing a refund.'))
         accounts = self.env['ab_sales_cashier_account']._operation_wallets(store, bool(return_header))
         drawer = self._journal_drawer(store)
-        if drawer.employee and drawer.employee != session.employee_id:
-            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         rows = self.env.context.get('cashier_allocations')
         if not isinstance(rows, list) or len(rows) > 200:
             raise ValidationError(_('Enter the wallet allocation for this bill.'))
@@ -205,8 +202,6 @@ class JournalHandover(models.TransientModel):
         store = self._coerce_store(store_id=store_id, required=True)
         emp = self._wallet_session(store, session_token).employee_id
         drawer = self.env['ab_sales_cashier_header']._journal_drawer(store)
-        if drawer.employee and drawer.employee != emp:
-            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         balances = self._balances(store)
         wallets, relays, _short_over = self._count_accounts(store, balances)
         return dict(
@@ -240,8 +235,6 @@ class JournalHandover(models.TransientModel):
             return self._journal_result(previous_attempt)
         if reference != drawer.reference:
             raise ValidationError(_('Refresh the drawer before confirming.'))
-        if drawer.employee and drawer.employee != emp:
-            raise AccessError(_('The drawer must be handed over by its current cashier.'))
         data = dict(declarations=declarations, notes=notes, submitted_cutoff=cutoff)
         try:
             if len(json.dumps(data, allow_nan=False)) > 250_000:
