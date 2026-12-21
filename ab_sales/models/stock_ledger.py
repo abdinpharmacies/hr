@@ -286,9 +286,8 @@ class StockCache(models.Model):
     @api.model
     def _sales_stock_operator(self, store):
         record = self._sales_stock_scope(store)
-        if not (self.env.user.has_group('base.group_system') or (
-                self.env.user.has_group('ab_sales.group_sales_stock_operator')
-                and store in self.env.user.inventory_store_ids)):
+        if not (self.env.user.has_group('base.group_system')
+                or self.env.user.has_group('ab_sales.group_sales_stock_operator')):
             raise AccessError(_('Sales stock posting is not allowed for this store.'))
         return record
 
