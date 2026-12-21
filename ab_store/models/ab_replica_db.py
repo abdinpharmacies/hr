@@ -16,7 +16,7 @@ class AbReplicaDB(models.Model):
         string="DB Serial",
         required=True,
         index=True,
-        readonly=True,
+        readonly=False,
         copy=False,
     )
     active = fields.Boolean(default=True)
