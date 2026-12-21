@@ -3922,3 +3922,9 @@ msgstr "ابحث عن الفروع بالاسم أو الرمز..."
 #: code:addons/ab_sales/static/src/pos/shortage_reconciliation.xml:0
 msgid "Sold price"
 msgstr "سعر البيع"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_header.py:0
+msgid "The bill must contain active lines with positive quantities."
+msgstr "يجب أن تحتوي الفاتورة على بنود نشطة بكميات موجبة."

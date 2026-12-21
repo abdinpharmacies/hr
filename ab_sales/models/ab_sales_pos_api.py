@@ -72,6 +72,7 @@ class AbSalesPosApi(models.TransientModel):
 
         products = self.env["ab_product"].sudo().browse(list(product_ids)).exists().read([
             "is_priced",
+            "is_service",
             "only_default_sales_uom",
             "uom_id",
         ])
@@ -84,6 +85,7 @@ class AbSalesPosApi(models.TransientModel):
                 uom_ids.append(uom_id)
             product_flags[row["id"]] = {
                 "is_priced": bool(row.get("is_priced")),
+                "is_service": bool(row.get("is_service")),
                 "only_default_sales_uom": bool(row.get("only_default_sales_uom")),
                 "uom_id": uom_id,
                 "uom_name": uom_val[1] if isinstance(uom_val, (list, tuple)) and len(uom_val) > 1 else "",
@@ -107,6 +109,7 @@ class AbSalesPosApi(models.TransientModel):
                     uom_id = flags["uom_id"]
                     uom_factor = uom_factor_by_id.get(uom_id, 1.0) if uom_id else 1.0
                     line["product_is_priced"] = flags["is_priced"]
+                    line["is_service"] = flags["is_service"]
                     line["only_default_sales_uom"] = flags["only_default_sales_uom"]
                     line["default_uom_id"] = uom_id or line.get("default_uom_id") or False
                     line["default_uom_name"] = flags["uom_name"] or line.get("default_uom_name") or ""
@@ -352,6 +355,8 @@ class AbSalesPosApi(models.TransientModel):
         payloads = inventory._sales_stock_payloads(store, products)
         for vals in lines:
             vals["inventory_json"] = payloads[int(vals["product_id"])]
+            if vals["inventory_json"]["is_service"]:
+                vals.update(unavailable_reason=False, unavailable_reason_other=False)
 
     @api.model
     def _pos_submit_response(self, header, apply_submit=True):
