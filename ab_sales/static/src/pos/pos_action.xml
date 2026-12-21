@@ -908,6 +908,7 @@
                             value="state.eplus_employee"
                             update="onEmployeeUpdate"
                             domain="() => [['is_working', '=', true], ['costcenter_id.eplus_serial', '!=', false]]"
+                            context="{pos_salesperson_store_id: props.bill.header.store_id}"
                             placeholder="'Select employee...'"
                             canCreate="false"
                             canCreateEdit="false"

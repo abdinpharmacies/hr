@@ -2,6 +2,7 @@ from . import ab_sales_inventory
 from . import ab_sales_inventory_report
 from . import ab_sales_per_day
 from . import ab_sales_header
+from . import ab_hr_employee
 from . import ab_replica_db_inherit
 from . import ab_sales_line
 from . import ab_printer
