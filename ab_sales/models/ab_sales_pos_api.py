@@ -354,9 +354,13 @@ class AbSalesPosApi(models.TransientModel):
         products.check_access("read")
         payloads = inventory._sales_stock_payloads(store, products)
         for vals in lines:
+            if (vals.get("inventory_json") or {}).get("stock_mode", "stock") not in ("stock", "shortage"):
+                raise UserError(_("Invalid payload."))
             vals["inventory_json"] = dict(payloads[int(vals["product_id"])], **(
                 {"selected_group": vals["inventory_json"]["selected_group"]}
-                if "selected_group" in (vals.get("inventory_json") or {}) else {}))
+                if "selected_group" in (vals.get("inventory_json") or {}) else {}),
+                stock_mode=vals["inventory_json"].get("stock_mode", "stock"),
+                allocation_version=1)
             if vals["inventory_json"]["is_service"]:
                 vals.update(unavailable_reason=False, unavailable_reason_other=False)
 
@@ -600,7 +604,8 @@ class AbSalesPosApi(models.TransientModel):
             if product_id not in by_id:
                 raise UserError(_("Invalid product."))
             vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "0"})
-            vals["inventory_json"] = {"selected_group": line["selected_group"]} if "selected_group" in line else {}
+            vals["inventory_json"] = dict({"selected_group": line["selected_group"]} if "selected_group" in line else {},
+                stock_mode=line.get("stock_mode", "stock"), allocation_version=line.get("allocation_version", 0))
             vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"))
             vals_list.append(vals)
         if not vals_list:
@@ -816,7 +821,8 @@ class AbSalesPosApi(models.TransientModel):
             vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"))
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "0"
-            vals["inventory_json"] = {"selected_group": line["selected_group"]} if "selected_group" in line else {}
+            vals["inventory_json"] = dict({"selected_group": line["selected_group"]} if "selected_group" in line else {},
+                stock_mode=line.get("stock_mode", "stock"), allocation_version=line.get("allocation_version", 0))
             lines_to_create.append(vals)
 
         if lines_to_create:

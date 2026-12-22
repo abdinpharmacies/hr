@@ -64,6 +64,8 @@ class AbSalesReturnUiApi(models.TransientModel):
             "uom_id": line.uom_id.id if line.uom_id else False,
             "uom_name": line.uom_id.display_name or "",
             "sold_without_balance": bool(line.itm_nexist),
+            "batch_reference": line.sudo().sales_return_source_id.res_id if line.sales_return_source_id else False,
+            "batch_expiry": fields.Date.to_string(line.sudo().sales_return_source_id.exp_date) if line.sales_return_source_id else False,
         }
 
     @api.model
@@ -182,6 +184,31 @@ class AbSalesReturnUiApi(models.TransientModel):
                 'unfulfilled': bool(outstanding.get(str(line.id))),
                 'sold_without_balance': bool(outstanding.get(str(line.id))),
             })
+        expanded = []
+        for row in lines:
+            row['original_line_id'] = row['id']
+            sold = sale_lines.browse(row['id'])
+            if (sold.stock_evidence_json or {}).get('group'):
+                expanded.append(row)
+                continue
+            factor = row['source_factor']
+            for source in batches.get(sold.id, ()):
+                quantity = float(issued.get((sold.id, source.id), 0)) * source.sales_reference_per_piece / factor
+                if quantity > 0:
+                    expanded.append(dict(
+                        row, id=f"{sold.id}:{source.id}", fixed_batch_id=source.id,
+                        batch_reference=source.res_id, batch_expiry=fields.Date.to_string(source.exp_date),
+                        source_max_qty=min(row['source_max_qty'], quantity),
+                        unfulfilled=False, sold_without_balance=False,
+                    ))
+            missing = float(outstanding.get(str(sold.id), {}).get('qty', 0)) / factor
+            if missing > 0:
+                expanded.append(dict(
+                    row, id=f"{sold.id}:financial", fixed_batch_id=False,
+                    source_max_qty=min(row['source_max_qty'], missing),
+                    unfulfilled=True, sold_without_balance=True,
+                ))
+        lines = expanded
         return {
             'origin_header_id': sale.id, 'store_id': sale.store_id.id, 'store_name': sale.store_id.display_name,
             'draft_scope': f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}',
@@ -254,7 +281,7 @@ class AbSalesReturnUiApi(models.TransientModel):
                                                          or not 0 < row['batch_id'] < 2**31))):
                 raise ValidationError(self.env._('Invalid return draft.'))
             sold, unit, qty = originals.get(row['line_id']), units.get(row['uom_id']), row['qty']
-            if not sold or not unit or unit.category_id != sold.product_id.uom_category_id or sold.id in seen:
+            if not sold or not unit or unit.category_id != sold.product_id.uom_category_id or (sold.id,row['batch_id']) in seen:
                 raise ValidationError(self.env._('Invalid return draft.'))
             if type(qty) not in (float, int) or not 0 < qty <= 10**12 or not isfinite(qty):
                 raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))
@@ -267,7 +294,18 @@ class AbSalesReturnUiApi(models.TransientModel):
             factor = facts['factor']
             ratio = factor / unit.factor
             remaining = self._remaining_source_qty(sold, factor, prior[sold.id])
-            seen.add(sold.id)
+            requested = Decimal(str(qty)) * Decimal(str(unit.factor))
+            if requested > Decimal(str(remaining)) * Decimal(str(factor)) + Decimal('0.000001'):
+                raise ValidationError(self.env._('Return quantity exceeds max returnable quantity.'))
+            if facts.get('group'):
+                if row['batch_id'] is not False:
+                    raise ValidationError(self.env._('Invalid return draft.'))
+            elif row['batch_id'] is False:
+                unfulfilled = Decimal(str((sale.sudo().without_stock_json or {}).get(str(sold.id), {}).get('qty', 0)))
+                if requested > unfulfilled + Decimal('0.000001'):
+                    raise ValidationError(self.env._('Invalid return draft.'))
+            prior[sold.id] += requested
+            seen.add((sold.id, row['batch_id']))
             commands.append(fields.Command.create({
                 'sale_line_id': sold.id, 'product_id': sold.product_id.id, 'uom_id': unit.id,
                 'source_uom_factor': factor, 'qty_str': f'{qty:.4f}', 'qty_sold': sold.qty * ratio,

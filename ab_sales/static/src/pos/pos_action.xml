@@ -443,6 +443,7 @@
                                                 t-att-data-product-id="line.product_id"
                                                 t-att-class="(line.balance or 0) &lt;= 0 ? 'o_ab_sales_pos_line--no-balance' : ''">
                                                 <td class="ab_pos_line_cell_product">
+                                                    <span t-if="line.stock_mode === 'shortage'" class="badge text-bg-warning">Sold Without Stock</span>
                                                     <div class="fw-semibold ab-smaller-text ab_pos_line_product_name"
                                                          t-esc="line.product_name"/>
                                                 </td>
@@ -502,7 +503,7 @@
                                                 <td class="ab_pos_line_cell_net" t-esc="formatMoney2(line.net_amount)"/>
                                                 <td class="text-end ab_pos_line_cell_actions">
                                                     <div class="ab_pos_line_actions">
-                                                        <button t-if="billEditable(currentBill) and _duplicateGroups(line).length"
+                                                        <button t-if="billEditable(currentBill)"
                                                                 type="button" class="btn btn-sm ab_pos_line_btn_duplicate"
                                                                 title="Duplicate" aria-label="Duplicate"
                                                                 t-on-click="() => duplicateLine(line)">
@@ -529,6 +530,7 @@
                 <footer class="ab_pos_keyboard_shortcuts" role="note" aria-label="Keyboard shortcuts">
                     <span><kbd t-esc="'F2'"/><span>Find products</span></span>
                     <span><kbd t-esc="'F9'"/><span>Register barcode</span></span>
+                    <span><kbd t-esc="'F8'"/><span>Distribute stock</span></span>
                     <span><kbd t-esc="'F10'"/><span>Submit bill</span></span>
                     <span><kbd t-esc="'↑ / ↓'"/><span>Navigate products or bill lines</span></span>
                     <span><kbd t-esc="'Enter'"/><span>Add selected product</span></span>

@@ -7204,3 +7204,93 @@ msgstr "أدخل كمية أكبر من صفر واختر مجموعة مخزو�
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
 msgid "Duplicate"
 msgstr "تكرار"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Stock Distribution"
+msgstr "توزيع المخزون"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Requested quantity:"
+msgstr "الكمية المطلوبة:"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Group"
+msgstr "المجموعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Allocated"
+msgstr "الكمية الموزعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Total:"
+msgstr "الإجمالي:"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Distribute"
+msgstr "توزيع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.js:0
+msgid "Distribute the requested quantity within the available group balances."
+msgstr "وزّع الكمية المطلوبة في حدود أرصدة المجموعات المتاحة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.js:0
+msgid "Select a verified original stock group for the shortage."
+msgstr "اختر مجموعة مخزون أصلية مثبتة للكمية الناقصة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Select an invoice line first."
+msgstr "حدد سطر فاتورة أولًا."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Stock changed. Review the distribution before submitting."
+msgstr "تغير المخزون. راجع التوزيع قبل التأكيد."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Available stock must be distributed before selling without stock."
+msgstr "يجب توزيع المخزون المتاح قبل البيع بدون رصيد."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Not enough verified stock in the original group."
+msgstr "لا يوجد مخزون مثبت كافٍ في المجموعة الأصلية."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Allocated quantity"
+msgstr "الكمية الموزعة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
+msgid "Proposed invoice lines"
+msgstr "سطور الفاتورة المقترحة"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Distribute stock"
+msgstr "توزيع المخزون"

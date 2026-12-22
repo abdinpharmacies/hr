@@ -421,6 +421,7 @@ def _line_event(line, batches, original_line=None):
         'qty': line.qty, 'factor': line.uom_id.factor, 'price': line.sell_price,
         'batches': batches, 'original_line': original_line,
         'group': (line.inventory_json or {}).get('selected_group'),
+        'stock_mode': (line.inventory_json or {}).get('stock_mode', 'stock'),
     }
 
 
@@ -592,6 +593,8 @@ class StockSale(models.Model):
             for ref in by_product[row['product']]:
                 if available.get(ref, 0) <= 0:
                     continue
+                if row.get('stock_mode') == 'shortage' and not reconcile:
+                    continue
                 rate = verified_rate(ref, row, stock_prices[row['line']])
                 if not rate:
                     continue
@@ -631,6 +634,16 @@ class StockSale(models.Model):
         if stock_rows:
             store._sales_ledger_lock()
             rows, postings, short = self._allocate_sales_batches(stock_rows)
+            modern = {line.id for line in self.line_ids if (line.inventory_json or {}).get('allocation_version')}
+            if any(row['line'] in modern and row.get('stock_mode') != 'shortage' and row['line'] in short for row in rows):
+                raise ValidationError(_('Stock changed. Review the distribution before submitting.'))
+            local = inventory._sales_local_batches(store, self.line_ids.product_id)
+            for code in {row['product'] for row in rows if row['line'] in modern and row.get('stock_mode') == 'shortage'}:
+                requested = sum(row['qty']*row['factor'] for row in rows if row['product']==code)
+                shortage = sum(row['qty']*row['factor'] for row in rows if row['product']==code and row.get('stock_mode')=='shortage')
+                supply = sum(batch['pieces']*batch['reference_per_piece'] for batch in local if batch['product']==code)
+                if shortage > max(0,requested-supply)+1e-6:
+                    raise ValidationError(_('Available stock must be distributed before selling without stock.'))
         else:
             rows, postings, short = [], [], set()
         if any(line.id in short and (not line.unavailable_reason
@@ -645,6 +658,7 @@ class StockSale(models.Model):
             facts = {key: row[key] for key in ('product', 'unit', 'factor', 'price')}
             if row.get('group') is not None:
                 facts['group'] = row['group']
+            facts['stock_mode'] = row.get('stock_mode', 'stock')
             line.write({'stock_evidence_json': dict(facts, net_amount=line.net_amount)})
         store._pin_record_sync_destination()
         if postings:
@@ -701,13 +715,11 @@ class StockSale(models.Model):
             if not data or data.get('product') != line.product_id.code:
                 raise ValidationError(_('The original sale has no verified stock history.'))
             rows.append(dict(data, line=line.id, price=short['price'], qty=short['qty'] / short['factor'], batches=[]))
-        _rows, postings, short = self._allocate_sales_batches(rows, reconcile=True)
-        if short:
-            products = self.line_ids.filtered(lambda line: line.id in short).product_id
-            raise ValidationError(_('Not enough verified stock at the billed price for: %(products)s.',
-                                    products=', '.join(products.mapped('display_name'))))
+        allocated, postings, short = self._allocate_sales_batches(rows, reconcile=True)
+        if not postings:
+            raise ValidationError(_('Not enough verified stock in the original group.'))
         self.env['ab_inventory_process']._post_sales_movements(store, str(uuid4()), postings)
-        self.sudo()._write_submission_state({'without_stock_json': False})
+        self.sudo()._write_submission_state({'without_stock_json': self._outstanding_stock(allocated) or False})
         store._schedule_record_inventory_delivery()
         return True
 
@@ -752,7 +764,9 @@ class StockSaleLine(models.Model):
             for line in lines:
                 line.inventory_json = dict(payloads[line.product_id.id], **(
                     {'selected_group': line.inventory_json['selected_group']}
-                    if 'selected_group' in (line.inventory_json or {}) else {}))
+                    if 'selected_group' in (line.inventory_json or {}) else {}),
+                    stock_mode=(line.inventory_json or {}).get('stock_mode','stock'),
+                    allocation_version=(line.inventory_json or {}).get('allocation_version',0))
 
 
 class StockSalePOS(models.TransientModel):
@@ -875,7 +889,7 @@ class StockSalePOS(models.TransientModel):
         balance = sum(row['qty'] for row in payload['data'])
         preferred = next((option for option in prices if option['is_default']), prices[-1])
         return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0,
-                    sell_price=preferred['price'], available_prices=prices,
+                    sell_price=preferred['price'], available_prices=prices, inventory_json=payload,
                     is_priced=product._pos_uses_batch_prices(), is_service=product.is_service, inventory_table_html='',
                     uom_id=product.uom_id.id, uom_name=product.uom_id.name, uom_factor=product.uom_id.factor,
                     uom_category_id=product.uom_category_id.id, default_uom_id=product.uom_id.id,
@@ -964,7 +978,7 @@ class StockReturn(models.Model):
                 or any(line.qty <= 0 for line in selected)):
             raise ValidationError(_('Select positive quantities on a draft stock return.'))
         eligible_sources = self._sales_return_batches_by_line(issued, original)
-        postings, assignments = [], defaultdict(list)
+        postings = []
         gross = 0
         original_lines = {line.id: line for line in original.line_ids}
         original_facts = {str(line.id): line.stock_evidence_json for line in original.line_ids.sudo()}
@@ -987,37 +1001,40 @@ class StockReturn(models.Model):
                 raise ValidationError(_('Return quantity exceeds max returnable quantity.'))
             short = outstanding.get(key, {})
             remaining = Decimal(str(short.get('qty', 0)))
-            if not line.sales_return_source_id and remaining and needed <= remaining:
-                # No stock was handed over for this quantity. Refund the line
-                # without creating a fictitious inventory receipt.
-                after = remaining - needed
+            financial = min(needed, remaining) if not line.sales_return_source_id else Decimal(0)
+            financial_only = financial > 0 and financial == needed
+            needed -= financial
+            if financial:
+                after = remaining-financial
                 if after > Decimal('0.000001'):
-                    outstanding[key] = dict(short, qty=float(after))
+                    outstanding[key] = dict(short,qty=float(after))
                 else:
-                    outstanding.pop(key)
-            else:
-                sources = eligible_sources.get(sold.id, self.env['ab_product_source'].sudo())
-                source = (sources & line.sales_return_source_id.sudo() if line.sales_return_source_id
-                          else sources if not remaining and len(sources) == 1 else self.env['ab_product_source'].sudo())
-                if not source:
-                    raise ValidationError(_('Select the verified, unexpired batch returned for this sale line.'))
-                pieces = needed / Decimal(str(source.sales_reference_per_piece))
-                step = STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1)
-                count = pieces.quantize(step)
-                movement = (sold.id, source.id)
-                if count <= 0 or abs(pieces - count) > Decimal('0.000001') or issued.get(movement, 0) < count:
-                    raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
-                issued[movement] -= count
-                if not line.sales_return_source_id:
-                    assignments[source.id].append(line.id)
-                postings.append((line._name, line.id, source.id, count))
+                    outstanding.pop(key,None)
+            sources = eligible_sources.get(sold.id,self.env['ab_product_source'].sudo())
+            if line.sales_return_source_id:
+                sources = sources & line.sales_return_source_id.sudo()
+            sources = sources.sorted(lambda source:source.res_id,reverse=True)
+            for source in sources:
+                if needed <= Decimal('0.000001'):
+                    break
+                movement=(sold.id,source.id)
+                rate=Decimal(str(source.sales_reference_per_piece))
+                count=min(issued.get(movement,Decimal(0)),needed/rate)
+                step=STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1)
+                count=count.quantize(step,rounding=ROUND_DOWN)
+                if count <= 0:
+                    continue
+                issued[movement]-=count
+                needed-=count*rate
+                postings.append((line._name,line.id,source.id,count))
+            if needed > Decimal('0.000001'):
+                raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
             original_price = original_facts.get(key, {}).get('price', sold.sell_price)
             gross += original_price * line.qty * factor / basis
             frozen = self.sudo()._return_records().line_ids.browse(line.id)
             frozen.write({'posted_unit': line.uom_id.with_context(lang='en_US').name,
-                          'posted_unit_factor': factor, 'posted_product_code': line.product_id.code})
-        for source_id, line_ids in assignments.items():
-            self.line_ids.browse(line_ids).write({'sales_return_source_id': source_id})
+                          'posted_unit_factor': factor, 'posted_product_code': line.product_id.code,
+                          'itm_nexist': financial_only})
         totals = original._posted_sale_totals()
         refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
         prior_refunds = sum(record._posted_sync_amount() for record in previous)
@@ -1060,13 +1077,11 @@ class StockReturn(models.Model):
             {source_id for (_, source_id), qty in issued.items() if qty > 0},
         )}
         products = {line.id: line.product_id.id for line in original.line_ids}
-        today = fields.Date.context_today(self)
         available = defaultdict(list)
         for (line_id, source_id), qty in sorted(issued.items()):
             source = by_source.get(source_id)
             if (qty > 0 and source and source.product_id.id == products.get(line_id) and source.res_id > 0
-                    and source.sales_reference_per_piece > 0
-                    and (not source.exp_date or source.exp_date >= today)):
+                    and source.sales_reference_per_piece > 0):
                 available[line_id].append(source_id)
         return {line_id: sources.browse(ids) for line_id, ids in available.items()}
 

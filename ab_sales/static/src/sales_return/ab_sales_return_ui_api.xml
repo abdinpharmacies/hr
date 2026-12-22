@@ -22,18 +22,10 @@
                         <span class="badge fs-6" t-att-class="state.record.status_class">
                             <t t-esc="state.record.status_label"/>
                         </span>
-                        <button t-if="isDraft &amp;&amp; state.record.can_set_pending &amp;&amp; !state.draft?.checking"
-                                class="btn btn-success"
-                                type="button"
-                                t-on-click="setPending"
-                                t-att-disabled="!canSubmit">
+                        <button t-if="isDraft &amp;&amp; state.record.can_set_pending &amp;&amp; !state.draft?.checking" class="btn btn-success" type="button" t-on-click="setPending" t-att-disabled="!canSubmit">
                             Submit
                         </button>
-                        <button t-if="isDraft &amp;&amp; state.draft?.checking"
-                                class="btn btn-warning"
-                                type="button"
-                                t-on-click="checkReturn"
-                                t-att-disabled="state.busy || state.loading">
+                        <button t-if="isDraft &amp;&amp; state.draft?.checking" class="btn btn-warning" type="button" t-on-click="checkReturn" t-att-disabled="state.busy || state.loading">
                             Check Return
                         </button>
                         <button t-if="editable" class="btn btn-outline-danger" type="button" t-on-click="discardDraft">
@@ -56,22 +48,10 @@
                             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <strong>Return Lines</strong>
                                 <div t-if="isDraft" class="d-flex flex-wrap gap-2">
-                                    <button class="btn btn-outline-primary btn-sm"
-                                            type="button"
-                                            t-on-click="reloadLines"
-                                            t-att-disabled="!editable">
-                                        Load Lines
-                                    </button>
-                                    <button class="btn btn-outline-success btn-sm"
-                                            type="button"
-                                            t-on-click="totalReturnInvoice"
-                                            t-att-disabled="!editable">
+                                    <button class="btn btn-outline-success btn-sm" type="button" t-on-click="totalReturnInvoice" t-att-disabled="!editable">
                                         Total Return Invoice
                                     </button>
-                                    <button class="btn btn-outline-danger btn-sm"
-                                            type="button"
-                                            t-on-click="clearLines"
-                                            t-att-disabled="!editable">
+                                    <button class="btn btn-outline-danger btn-sm" type="button" t-on-click="clearLines" t-att-disabled="!editable">
                                         Clear Lines
                                     </button>
                                 </div>
@@ -86,7 +66,6 @@
                                             <tr>
                                                 <th class="ps-3">Product</th>
                                                 <th>UoM</th>
-                                                <th t-if="isDraft">Returned Batch</th>
                                                 <th class="text-end">Sold</th>
                                                 <th class="text-end">Max Return</th>
                                                 <th class="text-end">Qty</th>
@@ -98,7 +77,7 @@
                                             <tr t-foreach="lines" t-as="line" t-key="line.id">
                                                 <td class="ps-3">
                                                     <div class="fw-semibold" t-esc="line.product_name"/>
-                                                    <div class="small text-muted">
+                                                    <small t-if="line.batch_reference" class="d-block text-muted"><t t-esc="line.batch_reference"/><t t-if="line.batch_expiry" t-esc="' · '+line.batch_expiry"/></small><div class="small text-muted">
                                                         Item #<t t-esc="line.item_id"/>
                                                         <t t-if="line.sold_without_balance">
                                                             <span class="ms-2 badge text-bg-warning">Sold Without Balance</span>
@@ -106,43 +85,18 @@
                                                     </div>
                                                 </td>
                                                 <td style="min-width: 11rem;">
-                                                    <select class="form-select form-select-sm"
-                                                            t-att-value="line.uom_id || ''"
-                                                            t-if="isDraft"
-                                                            t-att-disabled="!editable"
-                                                            t-on-change="(ev) => this.onUomChange(line.id, ev)">
+                                                    <select class="form-select form-select-sm" t-att-value="line.uom_id || ''" t-if="isDraft" t-att-disabled="!editable" t-on-change="(ev) =&gt; this.onUomChange(line.id, ev)">
                                                         <option t-if="!line.uom_options.length" value="">No UoM</option>
-                                                        <option t-foreach="line.uom_options" t-as="uom" t-key="uom.id"
-                                                                t-att-value="uom.id">
+                                                        <option t-foreach="line.uom_options" t-as="uom" t-key="uom.id" t-att-value="uom.id">
                                                             <t t-esc="uom.name"/>
                                                         </option>
                                                     </select>
                                                     <span t-else="" t-esc="line.uom_name"/>
                                                 </td>
-                                                <td t-if="isDraft">
-                                                    <select class="form-select form-select-sm"
-                                                            aria-label="Returned Batch"
-                                                            t-att-value="line.return_batch_id || ''"
-                                                            t-att-disabled="!editable"
-                                                            t-on-change="(ev) => this.onReturnBatchChange(line.id, ev)">
-                                                        <option t-if="line.unfulfilled" value="">Not handed over</option>
-                                                        <option t-else="" value="">Select a batch</option>
-                                                        <option t-foreach="line.return_batches" t-as="batch" t-key="batch.id"
-                                                                t-att-value="batch.id">
-                                                            <t t-esc="batch.reference"/>
-                                                            <t t-if="batch.expiry"> (<t t-esc="batch.expiry"/>)</t>
-                                                        </option>
-                                                    </select>
-                                                </td>
                                                 <td class="text-end" t-esc="formatNumber(line.qty_sold, 4)"/>
                                                 <td class="text-end" t-esc="formatNumber(line.max_returnable_qty, 4)"/>
                                                 <td style="min-width: 8rem;">
-                                                    <input class="form-control form-control-sm text-end"
-                                                           type="text"
-                                                           t-att-value="line.qty_str"
-                                                           t-att-disabled="!editable"
-                                                           t-att-class="isDraft &amp;&amp; line.invalid_qty ? 'is-invalid' : ''"
-                                                           t-on-input="(ev) => this.onQtyInput(line.id, ev)"/>
+                                                    <input class="form-control form-control-sm text-end" type="text" t-att-value="line.qty_str" t-att-disabled="!editable" t-att-class="isDraft &amp;&amp; line.invalid_qty ? 'is-invalid' : ''" t-on-input="(ev) =&gt; this.onQtyInput(line.id, ev)"/>
                                                 </td>
                                                 <td class="text-end" t-esc="formatNumber(line.sell_price, 2)"/>
                                                 <td class="text-end pe-3" t-esc="formatNumber(line.line_value, 2)"/>
@@ -186,13 +140,7 @@
                                 <strong>Notes</strong>
                             </div>
                             <div class="card-body">
-                                <textarea class="form-control"
-                                          rows="6"
-                                          placeholder="Add notes"
-                                          maxlength="4000"
-                                          t-att-value="isDraft ? state.draft.notes : state.record.notes"
-                                          t-on-input="onNotesInput"
-                                          t-att-disabled="!editable"/>
+                                <textarea class="form-control" rows="6" placeholder="Add notes" maxlength="4000" t-att-value="isDraft ? state.draft.notes : state.record.notes" t-on-input="onNotesInput" t-att-disabled="!editable"/>
                             </div>
                         </div>
 

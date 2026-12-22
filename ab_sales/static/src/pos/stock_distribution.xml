@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_sales.StockDistributionDialog">
+        <Dialog title.translate="Stock Distribution" size="'lg'">
+            <div t-on-keydown="keydown">
+                <strong t-esc="props.name"/>
+                <p class="text-muted mt-1">Requested quantity: <t t-esc="props.plan.total"/> <t t-esc="props.plan.unit"/></p>
+                <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle">
+                        <thead><tr><th>Group</th><th>Price</th><th>Available</th><th>Allocated</th><th>Value</th></tr></thead>
+                        <tbody><tr t-foreach="state.rows" t-as="row" t-key="row.key">
+                            <td><t t-if="row.shortage">Sold Without Stock</t>
+                                <t t-elif="row.group.expiry" t-esc="row.group.expiry.split('-').reverse().join('/')"/>
+                            </td>
+                            <td t-esc="row.price.toFixed(2)"/>
+                            <td t-esc="row.qty"/>
+                            <td><input type="number" min="0" step="any" class="form-control form-control-sm"
+                                       aria-label="Allocated quantity" t-model="row.allocated"/></td>
+                            <td t-esc="((row.allocated || 0) * row.price).toFixed(2)"/>
+                        </tr></tbody>
+                    </table>
+                </div>
+                <div t-if="previewLines.length" class="border rounded p-2 mb-2">
+                    <strong>Proposed invoice lines</strong>
+                    <div t-foreach="previewLines" t-as="line" t-key="line_index" class="d-flex gap-2 mt-1">
+                        <span t-if="line.stock_mode === 'shortage'">Sold Without Stock</span>
+                        <span t-esc="line.qty"/><span t-esc="line.uom_name"/>
+                        <span>×</span><span t-esc="line.sell_price.toFixed(2)"/>
+                        <span>=</span><strong t-esc="line.net_amount.toFixed(2)"/>
+                    </div>
+                </div>
+                <p class="text-end mb-0">Total: <strong t-esc="amount.toFixed(2)"/></p>
+            </div>
+            <t t-set-slot="footer">
+                <button class="btn btn-primary" t-on-click="confirm">Distribute</button>
+                <button class="btn btn-secondary" t-on-click="cancel">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
