@@ -2388,3 +2388,8 @@ msgstr "المبلغ المدخل يتجاوز إجمالي الفاتورة"
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
 msgid "Use full amount for %s"
 msgstr "تخصيص كامل المبلغ لحساب %s"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__collect_to_ids
+msgid "Transfer Destinations"
+msgstr "وجهات التحويل"

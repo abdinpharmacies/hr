@@ -38,6 +38,13 @@ class Account(models.Model):
         default='wallet',
     )
     store_ids = fields.Many2many('ab_store')
+    collect_to_ids = fields.Many2many(
+        'ab_sales_cashier_account',
+        relation='ab_sales_cashier_account_collect_to_rel',
+        column1='source_account_id',
+        column2='destination_account_id',
+        string='Transfer Destinations',
+    )
     is_cash = fields.Boolean(compute='_compute_cash', store=True)
     allow_collection = fields.Boolean(compute='_compute_collection', store=True, readonly=False, precompute=True)
     allow_refund = fields.Boolean(compute='_compute_refund', store=True, readonly=False, precompute=True)
