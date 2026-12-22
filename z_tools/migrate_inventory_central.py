@@ -244,7 +244,7 @@ def snapshot(server, run_id, folder, config, trust_certificate, *, reuse_only=Fa
     return by_store
 
 
-def validate_rows(rows, config):
+def validate_rows(rows, config, *, price_corrections=None):
     issues = Counter()
     prepared, fallback = [], set()
     for row in rows:
@@ -276,17 +276,21 @@ def validate_rows(rows, config):
                 value = Decimal(row[field])
                 if not value.is_finite() or value < 0:
                     raise ValueError('Invalid price')
-                prices.append(str(value))
             except (ValueError, InvalidOperation):
-                issues['invalid prices'] += 1
+                if price_corrections is None:
+                    issues['invalid prices'] += 1
+                    continue
+                price_corrections.append((row, field))
+                value = Decimal(0)
+            prices.append(str(value))
         if qty and taxes and len(prices) == 2:
             prepared.append({'row': positive_int(row['row']), 'product': positive_int(row['itm_id']), 'qty': str(qty),
                              'price': prices[0], 'purchase_price': prices[1], 'taxes': sorted(set(taxes))})
     return prepared, issues, fallback
 
 
-def record_selection(folder, alias, serial, skipped, fallback_rows):
-    if not skipped and not fallback_rows:
+def record_selection(folder, alias, serial, skipped, fallback_rows, price_corrections):
+    if not skipped and not fallback_rows and not price_corrections:
         return
     stream = io.StringIO(newline='')
     writer = csv.writer(stream, lineterminator='\n')
@@ -296,6 +300,9 @@ def record_selection(folder, alias, serial, skipped, fallback_rows):
         writer.writerow((*(row[key] for key in fields), 'skip', reason))
     for row in fallback_rows:
         writer.writerow((*(row[key] for key in fields), 'tax fallback', 'Exempt (0%)'))
+    for row, field in price_corrections:
+        writer.writerow((*(row[key] for key in fields), 'price correction',
+                         f'{field} {row[field]!r} replaced with 0 (invalid source price)'))
     data = stream.getvalue().encode('utf-8')
     path = folder / f'{alias}.{serial}.{sha256(data).hexdigest()[:16]}.selection.csv'
     if not path.exists():
@@ -433,9 +440,13 @@ def plan_branch_opening(server, routes, replica_serial, groups, config, folder, 
                 missing = ', '.join(side for side, result in [('Central', central), ('Branch', branch)]
                                     if row['itm_id'] not in result['products'])
                 skipped.append((row, f'No active product match on {missing}'))
-        prepared, issues, fallback = validate_rows(eligible, config)
+        price_corrections = []
+        prepared, issues, fallback = validate_rows(eligible, config, price_corrections=price_corrections)
         fallbacks = [row for row in rows if row['row'] in fallback]
-        record_selection(folder, alias, serial, skipped, fallbacks)
+        record_selection(folder, alias, serial, skipped, fallbacks, price_corrections)
+        if price_corrections:
+            print(f'{alias}/{serial}: {len(price_corrections)} invalid source price fields set to 0; '
+                  'see selection audit.', flush=True)
         if issues or mismatched or not prepared:
             errors = [f'{count} {reason}' for reason, count in issues.items()]
             if mismatched:
