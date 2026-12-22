@@ -57,6 +57,11 @@ stable for the same enabled server identities. Immutable source files and older
 handoffs remain under `/opt/odoo19/inventory-migration/<run-id>/`.
 
 All store, product, stock, tax, UoM, and synchronization preflights still apply.
+For opening stock, a blank, nonnumeric, nonfinite, or negative source selling
+price or purchase price is replaced with zero in the import. The selection
+audit records each original value and replacement. The BConnect source and
+saved snapshot are unchanged, and the existing below-cost adjustment still
+applies.
 Matching openings imported by the old worker on both sides are left untouched.
 Before staging new openings, the script checks that their BConnect stock still
 matches the saved snapshot. It stages one `bconnect-opening/<E+ store>` document
@@ -90,29 +95,40 @@ systems. BConnect is never changed by this tool.
 Quantities remain positive physical pieces, including up to six decimal
 places. The script first uses the sending `item_class_store` batch identified
 by `Store_Trans.st_c_id`, the sending store and the item. If the batch no longer
-exists, a largest-unit (`st_itm_unit = 1`) line can supply its recorded cost,
-selling price and tax amount. Otherwise a unique destination quote, or a unique
-sending-store quote if the destination has none, is required. The existing tax
-mapping and below-cost price check still apply. Review reported Exempt
-fallbacks before applying. The pending-transfer seed still uses no expiry.
-Missing or ambiguous metadata blocks the transfer batch rather than silently
-omitting lines.
+exists or has no usable quote, the script tries the largest-unit
+(`st_itm_unit = 1`) transfer line, the destination store, the sending store,
+then BConnect's item-catalog default selling price, cost, and tax. Within the
+first usable source, it selects the highest selling price and uses the highest
+cost to break a tie. Missing, invalid, or conflicting tax on the selected
+quote uses Exempt (0%); otherwise the normal tax mapping applies. The
+below-cost price check still applies. The audit records price resolutions for
+new transfers. The pending-transfer seed still uses no expiry. Missing prices
+with no usable default or conflicting item codes still block the Branch rather
+than silently omitting lines.
 
-The Central Odoo shell uses parameterized PostgreSQL inserts in one transaction.
-It creates one `ab_inventory_header` per destination/legacy transfer ID, and
-links new `ab_product_source`, tax relationships and positive `ab_inventory`
+The Central Odoo shell uses one transaction per destination Branch. Failed
+Branches are reported and skipped; later failures do not undo successful
+commits. If multiple Branches claim the same store, all those Branches are
+skipped. The script exits nonzero after the summary if any Branch needs review.
+
+Staging uses parameterized PostgreSQL inserts. It creates one
+`ab_inventory_header` per legacy transfer ID and exact sender/destination pair,
+and links new `ab_product_source`, tax relationships and positive `ab_inventory`
 lines in `pending_store`. It checks the deployed receipt engine before the
 commit. **It does not create a transfer document, debit the sender, or insert a
 pending copy or sellable stock on Branch.** A receiver confirms the stock from
-Branch Pending Stock. Central references use
-`bconnect-pending/<destination E+ store>/<stnh_id>`.
+Branch Pending Stock. New Central references use
+`bconnect-pending/<destination E+ store>/<stnh_id>/<sender E+ store>`.
+Older references without a sender suffix are matched by their recorded
+sender and destination, not renamed.
 
 Matching imports are skipped on reruns, including when the destination already
-received them. A conflicting or incomplete reference stops the transaction;
-do not delete an existing movement or change its reference to force a retry.
-The private `pending-transfer-*.json` report records the Central inventory
-header IDs, including the ones already present. No addon upgrade or service
-restart is needed to use either migration mode.
+received them. A conflicting or incomplete reference stops that Branch's
+transaction; do not delete an existing movement or change its reference to
+force a retry. If staging is unconfirmed, check the original receipt references
+before retrying. Private `pending-transfer-*.json` reports record the Central
+inventory header IDs per Branch, including the ones already present. No addon
+upgrade or service restart is needed to use either migration mode.
 
 ## Import Bills (Odoo)
 
