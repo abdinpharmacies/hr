@@ -2370,3 +2370,21 @@ msgid ""
 msgstr ""
 "تم إرسال %(sent)s من أصل %(copies)s نسخ قبل توقف الطباعة. تحقق من الطابعة "
 "قبل إعادة المحاولة. %(error)s"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Full amount"
+msgstr "كامل المبلغ"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Payment exceeds bill total"
+msgstr "المبلغ المدخل يتجاوز إجمالي الفاتورة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid "Use full amount for %s"
+msgstr "تخصيص كامل المبلغ لحساب %s"

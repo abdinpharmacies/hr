@@ -12,7 +12,6 @@ function cents(value) {
     return Number.isSafeInteger(result) ? result : NaN;
 }
 
-// Tender is what the customer hands over; only the net allocation is posted.
 export function settleTender(rows, due, refund) {
     const amounts = rows.map(row => cents(row.amount));
     const total = amounts.reduce((sum, n) => sum + n, 0);
@@ -20,16 +19,8 @@ export function settleTender(rows, due, refund) {
     if (!Number.isSafeInteger(total) || !Number.isSafeInteger(difference)) return {status:'invalid'};
     const base = {total, difference};
     if (difference < 0) return {...base, status:'short'};
-    if (difference > 0 && refund) return {...base, status:'overRefund'};
-    let change = difference;
-    for (let i = rows.length - 1; i >= 0 && change; i--) {
-        if (!rows[i].cash) continue;
-        const returned = Math.min(change, amounts[i]);
-        amounts[i] -= returned;
-        change -= returned;
-    }
-    if (change) return {...base, status:'overWallet'};
-    return {...base, status:difference ? 'change' : 'exact',
+    if (difference > 0) return {...base, status: refund ? 'overRefund' : 'overPayment'};
+    return {...base, status:'exact',
         allocations:rows.flatMap((row, i) => amounts[i] ? [{wallet_id:row.id, amount:(amounts[i]/100).toFixed(2)}] : [])};
 }
 
@@ -46,14 +37,22 @@ export class AllocationDialog extends Component {
     }
     get title() { return this.props.refund ? _t('Issue Refund') : _t('Collect Payment'); }
     get tender() { return settleTender(this.state.rows, this.props.due, this.props.refund); }
-    get statusLabel() {
-        switch (this.tender.status) {
+    statusLabel(status) {
+        switch (status) {
             case 'invalid': return _t('Enter a valid amount with at most two decimal places.');
             case 'short': return this.props.refund ? _t('Still to refund') : _t('Still to collect');
             case 'overRefund': return _t('Over refund');
-            case 'overWallet': return _t('Electronic overpayment');
-            case 'change': return _t('Change to give');
+            case 'overPayment': return _t('Payment exceeds bill total');
             default: return this.props.refund ? _t('Refund fully allocated') : _t('Paid in full');
+        }
+    }
+    fullAmountLabel(row) {
+        return _t('Use full amount for %s', row.name);
+    }
+    fillFullAmount(selectedId) {
+        const due = this.props.due.toFixed(2);
+        for (const row of this.state.rows) {
+            row.amount = row.id === selectedId ? due : '0.00';
         }
     }
     onAmountKeyDown(ev) {
