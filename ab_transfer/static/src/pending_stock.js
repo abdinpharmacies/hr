@@ -10,7 +10,6 @@ import {deserializeDate, formatDate} from "@web/core/l10n/dates";
 import {formatInteger} from "@web/views/fields/formatters";
 import {_t} from "@web/core/l10n/translation";
 import {pendingInventoryPage, writePendingInventoryPrint} from "./pending_stock_presentation";
-import {printTransferSlip} from "./transfer_slip";
 
 const model = "ab_transfer_header";
 const inbox = "ab_transfer_pending_receipt";
@@ -87,21 +86,6 @@ export class PendingTransferReceipt extends Component {
         this.s.reason = "";
         this.s.error = "";
         this.props.onActivity?.(Boolean(action));
-    }
-
-    async printSlip() {
-        if (this.s.busy) return;
-        this.s.busy = true;
-        this.s.error = "";
-        try {
-            const {storeId, receipt, sessionToken} = this.props;
-            await printTransferSlip(() => this.orm.call(model, "transfer_slip_html", [storeId, receipt.key],
-                sessionToken ? {session_token: sessionToken} : {}), this.notification);
-        } catch (error) {
-            this.s.error = error.data?.message || error.message || _t("Could not print the transfer slip.");
-        } finally {
-            this.s.busy = false;
-        }
     }
 
     async confirm() {
@@ -245,8 +229,19 @@ class PendingStock extends InventoryPendingStock {
         }
         try {
             popup.opener = null;
+            const transfers = card.receipts.filter((operation) => operation.kind === "transfer");
+            const transferOnly = transfers.length > 0 && transfers.length === card.receipts.length;
             writePendingInventoryPrint(popup.document, {
-                title: _t("Pending Stock"),
+                title: transferOnly ? _t("Stock Transfer Slip") : _t("Pending Stock"),
+                details: transfers.flatMap((operation) => [
+                    [_t("Reference"), operation.document],
+                    [_t("From Store"), operation.from],
+                    [_t("To Store"), group.store.name],
+                ]).filter(([, value]) => value),
+                signatures: transferOnly ? [
+                    _t("Sender Signature: __________________"),
+                    _t("Receiver Signature: __________________"),
+                ] : [],
                 caption: [group.store.name, card.reference || card.details[0]?.document,
                     _t("Total lines: %s", formatInteger(card.lines.length))].filter(Boolean).join(" · "),
                 headings: [_t("Product"), _t("Batch"), _t("Expiry"), _t("Pieces"), _t("Quantity"), _t("Unit"),

@@ -21,7 +21,6 @@
             'ab_transfer/static/src/transfer_dashboard.xml',
             'ab_transfer/static/src/transfer_dashboard.scss',
             'ab_transfer/static/src/pending_stock_presentation.js',
-            'ab_transfer/static/src/transfer_slip.js',
             'ab_transfer/static/src/pending_stock.js',
             'ab_transfer/static/src/pending_stock.xml',
             'ab_transfer/static/src/pending_stock.scss',

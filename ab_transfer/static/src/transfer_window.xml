@@ -495,9 +495,7 @@
                 <t t-if="selected">
                     <t t-set="row" t-value="selected"/>
                     <h3 t-if="s.tab !== 'receipts'" t-esc="row.name"/>
-                    <button t-if="s.tab !== 'receipts' &amp;&amp; !row.reservation" type="button"
-                            class="btn btn-outline-primary btn-sm mb-2" t-att-disabled="s.busy"
-                            t-on-click="() => this.printSlip(row)">Print Transfer Slip</button>
+
                     <p t-if="s.tab !== 'receipts'">
                         <span t-if="s.tab === 'history'" t-esc="row.sender + ' → ' + row.destination"/>
                         <span t-else="" t-esc="row.sender || row.peer"/>
