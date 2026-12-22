@@ -1,10 +1,15 @@
-Historical Sales Return — Central importer
-============================================================
+Historical Sales Return — Central
+=================================
 
-This Central addon installs with `ab_sales` only. It imports paid non-native
-Branch invoice references into the existing sales tables. It does not import
-old returns, create payments, change inventory, or enable a Branch return
-button by itself.
+With the matching Branch workflow, Central accepts an audit receipt for each
+new historical return without importing the original invoice or its lines.
+The receipt authorizes the exact saved credits received through the normal
+inventory queue. Central verifies the Branch, store, saved batch and physical
+quantity. The Cashier journal links the refund to that receipt, not to an
+invented sale or return document.
+
+The existing historical invoice importer is optional. It does not import old
+returns, post payments or change inventory.
 
 From `/opt/odoo19` on Central, preflight the selected dates::
 
@@ -34,6 +39,6 @@ The import creates standard Central sales records and a historical receipt
 reference. Uninstalling this addon does not remove those records. The
 Branch variant adds the historical-return screen and Cashier integration.
 Configure Central Cashier with the same cash/wallet account references as
-Branch before enabling returns. The authenticated Branch must be able to
-send cashier journals, and Central revalidates the selected stock batch
-and physical quantity before Branch posts stock.
+Branch before enabling returns. The authenticated Branch must be able to send
+cashier journals. Legacy acknowledgements for already imported invoices remain
+available to older Branch versions.
