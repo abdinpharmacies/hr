@@ -48,6 +48,29 @@ class TransferRequestBranch(models.Model):
         return self._transfer_rpc('incoming_transfer_requests', store, after=after)
 
     @api.model
+    def list_sent_transfer_requests(self, store_id, after=0, session_token=False):
+        store, _employee = self._request_employee(store_id, session_token, 'allow_transfer_request')
+        return self._transfer_rpc('outgoing_transfer_requests', store, after=after)
+
+    @api.model
+    def reject_transfer_request(self, store_id, key, reason, session_token=False):
+        store, _employee = self._request_employee(store_id, session_token, 'allow_transfer_dispatch')
+        try:
+            result = self.env['ab_sales_inventory']._branch_sync_rpc(
+                'transfer_request.reject', store.code, dict(key=_key(key), reason=reason),
+            )
+        except (http.RequestException, ValueError) as error:
+            response = getattr(error, 'response', None)
+            if response is not None and response.status_code in (401, 403):
+                raise AccessError(_('Central did not authorize the transfer request.')) from None
+            result = {}
+        if result.get('state') == 'closed':
+            raise UserError(_('This transfer request has already been processed.'))
+        if result.get('state') != 'rejected':
+            raise UserError(_('Central did not confirm the rejection. Retry with the same reason.'))
+        return result
+
+    @api.model
     def inspect_transfer_request(self, store_id, key, session_token=False):
         store, _employee = self._request_employee(store_id, session_token, 'allow_transfer_dispatch')
         request = self._transfer_rpc('incoming_transfer_request', store, key=_key(key))
@@ -68,12 +91,22 @@ class TransferRequestBranch(models.Model):
         return by_product
 
     @api.model
-    def prepare_transfer_request(self, store_id, key, selections, session_token=False):
+    def prepare_transfer_request(self, store_id, key, selections=None, session_token=False):
         store, _employee = self._request_employee(store_id, session_token, 'allow_transfer_dispatch')
         request = self._transfer_rpc('incoming_transfer_request', store, key=_key(key))
+        batches = self._request_local_batches(store, request)
+        if selections is None:
+            lines = []
+            for line in request['lines']:
+                code = line['product']
+                product_batches = [batch for batch in batches[code] if batch['pieces'] >= 1]
+                if product_batches:
+                    batch = product_batches[0]
+                    product = dict(product=line['name'], code=code, batches=product_batches)
+                    lines.append(dict(batch, product=product, available=batch['pieces'], pieces=''))
+            return dict(to=request['requester'], lines=lines)
         selected = self._request_quantities(selections)
         self._check_requested_quantities(request, selected)
-        batches = self._request_local_batches(store, request)
         lines = []
         for line in request['lines']:
             code = line['product']

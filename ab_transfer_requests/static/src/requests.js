@@ -55,18 +55,30 @@ class StockRequestRow extends Component {
     }
 }
 
-class IncomingRequests extends Component {
-    static template = "ab_transfer_requests.IncomingRequests";
+class TransferRequests extends Component {
+    static template = "ab_transfer_requests.TransferRequests";
     static components = {Dialog};
     static props = {scope: Object, onProceed: Function, close: Function};
 
     setup() {
         this.service = useService("ab_transfer_requests");
-        this.state = useState({rows: [], next: 0, request: null, quantities: {}, busy: false, error: ""});
+        this.state = useState({direction: this.props.scope.permissions.allow_transfer_dispatch ? "incoming" : "sent",
+            rows: [], next: 0, request: null, reason: "", busy: false, error: ""});
+        this.reasons = {
+            reserved_for_customer: _t("Reserved for another customer"),
+            unavailable_at_branch: _t("Unavailable at the branch"),
+            phantom_stock: _t("Phantom stock"),
+        };
+        this.statuses = {
+            pending: _t("Pending"),
+            accepted: _t("Accepted"),
+            rejected: _t("Rejected"),
+        };
         onWillStart(() => this.load());
     }
 
     get title() { return _t("Transfer Requests"); }
+    get incoming() { return this.state.direction === "incoming"; }
 
     async run(task) {
         if (this.state.busy) return;
@@ -81,50 +93,66 @@ class IncomingRequests extends Component {
     }
 
     load(more = false) {
+        return this.run(() => this.loadPage(more));
+    }
+
+    async loadPage(more = false) {
+        const method = this.incoming ? "list_transfer_requests" : "list_sent_transfer_requests";
+        const {rows, next} = await this.service.call(this.props.scope, method, [more ? this.state.next : 0]);
+        Object.assign(this.state, {rows: more ? [...this.state.rows, ...rows] : rows, next});
+    }
+
+    switchDirection(direction) {
         return this.run(async () => {
-            const {rows, next} = await this.service.call(this.props.scope, "list_transfer_requests",
-                [more ? this.state.next : 0]);
-            Object.assign(this.state, {rows: more ? [...this.state.rows, ...rows] : rows, next, request: null});
+            Object.assign(this.state, {direction, rows: [], next: 0, request: null, reason: ""});
+            await this.loadPage();
         });
     }
 
     open(row) {
         return this.run(async () => {
-            const request = await this.service.call(this.props.scope, "inspect_transfer_request", [row.key]);
-            Object.assign(this.state, {request, quantities: {}});
+            const request = this.incoming
+                ? await this.service.call(this.props.scope, "inspect_transfer_request", [row.key])
+                : row;
+            Object.assign(this.state, {request, reason: ""});
         });
     }
 
-    maximum(line) {
-        return Math.min(line.pieces, line.available);
+    back() {
+        Object.assign(this.state, {request: null, reason: "", error: ""});
     }
 
-    get canProceed() {
-        if (!this.state.request) return false;
-        const lines = this.state.request.lines;
-        const units = (line) => Number(this.state.quantities[line.product] || 0);
-        return lines.some((line) => units(line) > 0) && lines.every((line) => {
-            const count = units(line);
-            return count === 0 || (validPieces(count) && count <= this.maximum(line));
+    reject() {
+        return this.run(async () => {
+            if (!this.state.reason) return;
+            const {key} = this.state.request;
+            await this.service.call(this.props.scope, "reject_transfer_request", [key, this.state.reason]);
+            this.state.rows = this.state.rows.filter((row) => row.key !== key);
+            this.back();
+            await this.loadPage();
         });
     }
 
     proceed() {
         return this.run(async () => {
-            if (!this.canProceed) return;
-            const {key, lines} = this.state.request;
-            const selected = lines.map((line) => ({product: line.product,
-                pieces: Number(this.state.quantities[line.product] || 0)})).filter((line) => line.pieces > 0);
-            const prefill = await this.service.call(this.props.scope, "prepare_transfer_request", [key, selected]);
+            const {key} = this.state.request;
+            const prefill = await this.service.call(this.props.scope, "prepare_transfer_request", [key]);
             this.props.onProceed(key, prefill);
             this.props.close();
         });
     }
 }
 
+class RequestTransferWindow extends TransferWindow {
+    applyPrefill() {
+        super.applyPrefill();
+        this.lineSerial = this.s.draft.lines.length;
+    }
+}
+
 class RequestControls extends Component {
     static template = "ab_transfer_requests.Controls";
-    static components = {TransferWindow};
+    static components = {RequestTransferWindow};
     static props = {scope: Object, onPosted: Function};
 
     setup() {
@@ -191,8 +219,8 @@ class RequestControls extends Component {
         }
     }
 
-    incoming() {
-        this.dialog.add(IncomingRequests, {
+    openRequests() {
+        this.dialog.add(TransferRequests, {
             scope: this.props.scope,
             onProceed: (key, prefill) => { this.state.review = {key, prefill}; },
         });

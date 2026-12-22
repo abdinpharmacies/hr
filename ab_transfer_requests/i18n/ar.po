@@ -315,3 +315,99 @@ msgstr "تم إرسال طلب التحويل."
 #: code:addons/ab_transfer_requests/static/src/requests.xml:0
 msgid "Request quantity (pieces)"
 msgstr "الكمية المطلوبة (بالقطع)"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Accepted"
+msgstr "مقبول"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "Central did not confirm the rejection. Retry with the same reason."
+msgstr "لم يؤكّد النظام المركزي الرفض. أعد المحاولة بنفس السبب."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Incoming Requests"
+msgstr "الطلبات الواردة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "No sent transfer requests."
+msgstr "لا توجد طلبات تحويل مرسلة."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Phantom stock"
+msgstr "رصيد وهمي"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Reject Request"
+msgstr "رفض الطلب"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Rejection Reason"
+msgstr "سبب الرفض"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Reserved for another customer"
+msgstr "محجوز لعميل آخر"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Select a reason"
+msgstr "اختر سببًا"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Sent Requests"
+msgstr "الطلبات المرسلة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.xml:0
+msgid "Supplying Branch"
+msgstr "الفرع المورّد"
+
+#. module: ab_transfer_requests
+#. odoo-python
+#: code:addons/ab_transfer_requests/models/transfer.py:0
+msgid "This transfer request has already been processed."
+msgstr "تم البتّ في طلب التحويل هذا بالفعل."
+
+#. module: ab_transfer_requests
+#. odoo-javascript
+#: code:addons/ab_transfer_requests/static/src/requests.js:0
+msgid "Unavailable at the branch"
+msgstr "غير متوفر بالفرع"
