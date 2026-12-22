@@ -140,7 +140,8 @@ class RecordDelivery(models.AbstractModel):
                 facts = line.stock_evidence_json
                 if not facts or not {'product', 'unit', 'factor', 'price', 'net_amount'} <= facts.keys():
                     raise ValidationError(_('The original sale has no verified stock history.'))
-                rows.append(dict(facts, res_id=line.id, qty=line.qty, original=False))
+                rows.append(dict({key: facts[key] for key in ('product', 'unit', 'factor', 'price', 'net_amount')},
+                                 res_id=line.id, qty=line.qty, original=False))
             elif line.qty:
                 if not line.posted_product_code or not line.posted_unit or line.posted_unit_factor <= 0:
                     raise ValidationError(_('The original sale has no verified stock history.'))

@@ -4,7 +4,7 @@
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'application': True,
-    'depends': ['base', 'ab_odoo_replication', 'ab_sales'],
+    'depends': ['base', 'ab_odoo_replication', 'ab_sales', 'ab_sales_cashier', 'ab_employee_access'],
     'data': [
         'data/ab_odoo_replication_cron_jobs.xml',
     ],

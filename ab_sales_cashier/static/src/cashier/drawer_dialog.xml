@@ -9,21 +9,28 @@
                 <div><span t-if="props.refund">Refund allocated</span><span t-else="">Customer paid</span>
                     <strong dir="ltr" t-esc="result.total === undefined ? '—' : (result.total / 100).toFixed(2)"/></div>
                 <div role="status" aria-live="polite" aria-atomic="true" t-att-class="result.allocations ? 'ab_ready' : 'ab_attention'">
-                    <span t-esc="statusLabel"/>
+                    <span t-esc="statusLabel(result.status)"/>
                     <strong dir="ltr" t-esc="result.difference === undefined ? '—' : (result.difference > 0 ? '+' : '') + (result.difference / 100).toFixed(2)"/>
                 </div>
             </div>
-            <div class="ab_accounts" t-ref="accounts" t-on-keydown="onAmountKeyDown">
+            <div class="ab_accounts" t-att-class="{'ab_payment_accounts': !props.refund}" t-ref="accounts">
                 <div class="ab_account_row ab_column_heads">
                     <span>Payment account</span>
                     <span t-if="props.refund">Amount to refund</span><span t-else="">Amount received</span>
                 </div>
-                <label t-foreach="state.rows" t-as="row" t-key="row.id" class="ab_account_row">
-                    <span class="ab_account_name"><i t-att-class="row.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/>
-                        <bdi t-esc="row.name"/></span>
-                    <input class="form-control" type="text" inputmode="decimal" dir="ltr" autocomplete="off"
-                        placeholder="0.00" t-att-aria-label="row.name" t-model="row.amount" t-on-focus="ev => ev.target.select()"/>
-                </label>
+                <div t-foreach="state.rows" t-as="row" t-key="row.id" class="ab_account_row">
+                    <label class="ab_account_name" t-attf-for="ab_cashier_amount_{{ row.id }}"><i t-att-class="row.cash ? 'fa fa-money' : 'fa fa-credit-card'" aria-hidden="true"/>
+                        <bdi t-esc="row.name"/></label>
+                    <div t-att-class="props.refund ? '' : 'input-group'">
+                        <input class="form-control" type="text" inputmode="decimal" dir="ltr" autocomplete="off"
+                            placeholder="0.00" t-attf-id="ab_cashier_amount_{{ row.id }}" t-model="row.amount"
+                            t-att-class="{'is-invalid': result.status === 'overPayment'}"
+                            t-att-aria-invalid="result.status === 'overPayment' ? 'true' : undefined"
+                            t-on-focus="ev => ev.target.select()" t-on-keydown="onAmountKeyDown"/>
+                        <button t-if="!props.refund" type="button" class="btn btn-outline-secondary text-nowrap"
+                            t-att-aria-label="fullAmountLabel(row)" t-on-click="() => this.fillFullAmount(row.id)">Full amount</button>
+                    </div>
+                </div>
             </div>
             <small class="ab_hint">Tab or ↑ ↓ to move between accounts</small>
             <t t-set-slot="footer">

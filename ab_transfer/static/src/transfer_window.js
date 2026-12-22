@@ -10,7 +10,6 @@ import {useDebounced} from "@web/core/utils/timing";
 import {useService} from "@web/core/utils/hooks";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {PendingTransferReceipt} from "./pending_stock";
-import {printTransferSlip} from "./transfer_slip";
 import {stockMoveReasonLabel, stockMoveReasons} from "./stock_move_reason";
 
 const TRANSFER = "ab_transfer_header";
@@ -184,11 +183,6 @@ export class TransferWindow extends Component {
         } finally {
             this.s.busy = false;
         }
-    }
-
-    printSlip(row) {
-        return this.run(() => printTransferSlip(
-            () => this.call(TRANSFER, "transfer_slip_html", [this.s.storeId, row.key]), this.notification));
     }
 
     async loadStore(storeId, openOutgoing = false) {

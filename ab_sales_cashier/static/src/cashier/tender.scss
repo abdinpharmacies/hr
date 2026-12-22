@@ -22,6 +22,12 @@
     .ab_account_name { display: flex; align-items: center; gap: .6rem; overflow-wrap: anywhere; }
     .ab_summary, input { font-variant-numeric: tabular-nums; }
     .ab_hint { display: block; margin-top: .65rem; }
+    @media (max-width: 575.98px) {
+        .ab_payment_accounts {
+            .ab_account_row { grid-template-columns: minmax(0, 1fr); }
+            .ab_column_heads { display: none; }
+        }
+    }
     @media (max-width: 480px) {
         .ab_summary { gap: .3rem; }
         .ab_summary > div, .ab_account_row { padding: .5rem; }

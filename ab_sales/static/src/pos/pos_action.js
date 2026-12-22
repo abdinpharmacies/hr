@@ -15,6 +15,7 @@ import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
 import {StoreTotalsDialog} from "./store_totals_dialog";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
+import {StockDistributionDialog, distributionPlan, distributionLines} from "./stock_distribution";
 import {ShortageReconciliationTag} from "./shortage_reconciliation";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
@@ -1069,6 +1070,9 @@ class AbSalesPosAction extends Component {
         this.updateLineTargetPrice = this.updateLineTargetPrice.bind(this);
         this.loadLineDetails = this.loadLineDetails.bind(this);
         this.removeLine = this.removeLine.bind(this);
+        this.duplicateLine = this.duplicateLine.bind(this);
+        this.reviewStockDistribution = this.reviewStockDistribution.bind(this);
+        this.selectStockGroup = this.selectStockGroup.bind(this);
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
         this.checkCurrentBill = this.checkCurrentBill.bind(this);
         this.openBillWizard = this.openBillWizard.bind(this);
@@ -2383,11 +2387,12 @@ class AbSalesPosAction extends Component {
         normalized.id = normalized.header.pos_client_token || normalized.id || generateId("bill");
         for (const line of normalized.lines) {
             line.id = line.id || generateId("line");
-            line.qty_str = line.qty_str || DEFAULT_QTY;
+            line.qty_str = line.qty_str ?? DEFAULT_QTY;
             line.sell_price = Number.isFinite(line.sell_price) ? line.sell_price : parseFloat(line.sell_price || 0) || 0;
             line.sell_price_str = line.sell_price_str !== undefined && line.sell_price_str !== null
+                && typeof line.sell_price_str !== "object" && line.sell_price_str !== "[object Object]"
                 ? String(line.sell_price_str)
-                : String(line.sell_price || 0);
+                : String(line.sell_price);
             line.cost = Number.isFinite(line.cost) ? line.cost : parseFloat(line.cost || 0) || 0;
             line.target_sell_price =
                 Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
@@ -3490,7 +3495,7 @@ class AbSalesPosAction extends Component {
     }
 
     _applyUnpricedSalePrice(line) {
-        if (line.product_is_priced !== false || !line.available_prices?.length) return false;
+        if (line.selected_group || line.product_is_priced !== false || !line.available_prices?.length) return false;
         const price = line.available_prices[0].price;
         if (this._sameSalePrice(line.sell_price, price)) return false;
         line.sell_price = price;
@@ -3508,6 +3513,16 @@ class AbSalesPosAction extends Component {
             prices = [{price: Math.max(...prices.map(row => row.price)),
                 qty: prices.reduce((qty, row) => qty + row.qty, 0), is_default: true, badge_key: "default"}];
         }
+        if (!line.selected_group && !line.group_selection_required) {
+            const matching = prices.filter(row => row.group && this._sameSalePrice(
+                row.price, line.base_sell_price ?? line.sell_price / ratio));
+            if (matching.length === 1) line.selected_group = {...matching[0].group};
+        }
+        if (line.selected_group && !prices.some(row => this._sameStockGroup(row.group, line.selected_group))) {
+            prices = [...prices, {price: line.base_sell_price ?? line.sell_price / ratio, qty: 0, stock_qty: 0,
+                stock_price: line.selected_group.stock_price, group: line.selected_group,
+                badge_key: "selected-unavailable"}];
+        }
         line.available_prices = prices.map(row => ({
             ...row, price: row.price * ratio, qty: row.qty / ratio,
             ...("stock_price" in row ? {
@@ -3524,8 +3539,14 @@ class AbSalesPosAction extends Component {
         let available = (badge.stock_qty ?? badge.qty) * ratio;
         for (const earlier of bill.lines) {
             if (earlier.id === line.id) break;
-            if (earlier.product_id !== line.product_id) continue;
+            if (earlier.product_id !== line.product_id || earlier.stock_mode === "shortage") continue;
             const earlierRatio = this._saleUnitRatio(earlier);
+            if (badge.group) {
+                if (this._sameStockGroup(earlier.selected_group, badge.group)) {
+                    available -= Math.max(0, earlier.qty || 0) * earlierRatio;
+                }
+                continue;
+            }
             const earlierBadge = ledger && earlier.available_prices?.find(
                 row => this._sameSalePrice(earlier.sell_price, row.price)
             );
@@ -3994,7 +4015,7 @@ class AbSalesPosAction extends Component {
             if (lineId) {
                 row = root.querySelector(`tr[data-line-id="${lineId}"]`);
             }
-            if (!row && productId) {
+            if (!row && !lineId && productId) {
                 row = root.querySelector(`tr[data-product-id="${productId}"]`);
             }
             return row?.querySelector?.('input[data-field="qty_str"]') || null;
@@ -4157,6 +4178,14 @@ class AbSalesPosAction extends Component {
             }
             return;
         }
+        if (ev.key === "F8" && !document.body.classList.contains("modal-open")) {
+            ev.preventDefault();ev.stopPropagation();
+            const line=this._getFocusedLine();
+            if (line) this.reviewStockDistribution(this.currentBill,line.product_id,true)
+                .catch(error=>this.notification.add(this._getRpcErrorMessage(error),{type:"warning"}));
+            else this.notification.add(_t("Select an invoice line first."),{type:"warning"});
+            return;
+        }
         if (ev.key === "F10") {
             if (!this.state.submitting && !document.body.classList.contains("modal-open")) {
                 ev.preventDefault();
@@ -4239,6 +4268,55 @@ class AbSalesPosAction extends Component {
         this._recomputeBill(this.currentBill);
     }
 
+    _sameStockGroup(a, b) {
+        return !!a && !!b && a.expiry === b.expiry && this._sameSalePrice(a.stock_price, b.stock_price);
+    }
+
+    _priceGroupActive(line, badge) {
+        return badge.group ? this._sameStockGroup(line.selected_group, badge.group)
+            && this._sameSalePrice(line.sell_price, badge.price) : this._sameSalePrice(line.sell_price, badge.price);
+    }
+
+    _duplicateGroups(line) {
+        const seen = new Set();
+        return (line.available_prices || []).filter(badge => {
+            const key = JSON.stringify(badge.group);
+            if (!badge.group || this._sameStockGroup(line.selected_group, badge.group)
+                || seen.has(key) || this._availableSaleQty(line, badge) <= 0) return false;
+            seen.add(key);
+            return true;
+        });
+    }
+
+    duplicateLine(line) {
+        if (!this.billEditable(this.currentBill) || !this.currentBill.lines.includes(line)) return;
+        const alternatives = this._duplicateGroups(line);
+
+        const copy = JSON.parse(JSON.stringify(line));
+        Object.assign(copy, {id: generateId("line"), qty_str: "", qty: 0, net_amount: 0,
+            selected_group: null, group_selection_required: true});
+        const index = this.currentBill.lines.indexOf(line) + 1;
+        this.currentBill.lines.splice(index, 0, copy);
+        const addedLine = this.currentBill.lines[index];
+        if (alternatives.length === 1) this.selectStockGroup(addedLine, alternatives[0]);
+        this._recomputeBill(this.currentBill);
+        this.persistCache();
+        if (alternatives.length === 1) this._focusLineQty(addedLine);
+    }
+
+    selectStockGroup(line, badge) {
+        if (!this.currentBill?.lines.includes(line) || !this.billEditable(this.currentBill)) return;
+        const price = typeof badge?.price === "number" ? badge.price : Number(badge?.price);
+        if (!Number.isFinite(price) || badge?.price === null || badge?.price === undefined) return;
+        this.onAvailablePriceSelect(line, price);
+        if (!this._sameSalePrice(line.sell_price, price)) return;
+        if (badge.group) {
+            line.selected_group = {...badge.group};
+            line.group_selection_required = false;
+        }
+        this._recomputeBill(this.currentBill);
+    }
+
     onAvailablePriceSelect(line, priceValue) {
         if (!this.currentBill?.lines.includes(line)) {
             return;
@@ -4246,7 +4324,8 @@ class AbSalesPosAction extends Component {
         if (!this.billEditable(this.currentBill)) {
             return;
         }
-        const price = parseFloat(priceValue || "");
+        const price = typeof priceValue === "number" || typeof priceValue === "string"
+            ? Number(priceValue) : NaN;
         if (!Number.isFinite(price)) {
             return;
         }
@@ -4305,7 +4384,7 @@ class AbSalesPosAction extends Component {
             .filter((line) => line.product_id)
             .map((line) => ({
                 product_id: line.product_id,
-                qty_str: line.qty_str || DEFAULT_QTY,
+                qty_str: line.qty_str ?? DEFAULT_QTY,
                 sell_price: line.sell_price,
                 uom_id: line.uom_id || false,
             }));
@@ -4551,13 +4630,14 @@ class AbSalesPosAction extends Component {
             }
             this._syncAvailablePricesForUom(line);
             this._applyUnpricedSalePrice(line);
-            if (options.initializePrice && line.sell_price === initialPrice && line.available_prices?.length &&
+            if (!line.selected_group && options.initializePrice && line.sell_price === initialPrice && line.available_prices?.length &&
                 !line.available_prices.some(row => this._sameSalePrice(line.sell_price, row.price))) {
                 const preferred = line.available_prices.find(row => row.is_default) || line.available_prices.at(-1);
                 line.sell_price = preferred.price;
                 line.sell_price_str = String(preferred.price);
                 line.base_sell_price = preferred.price / this._saleUnitRatio(line);
             }
+            this._syncAvailablePricesForUom(line);
             this._recomputeLine(line);
             this._recomputeBill(this.currentBill);
             this.schedulePromoRefresh(this.currentBill);
@@ -4881,8 +4961,71 @@ class AbSalesPosAction extends Component {
 
     async submitCurrentBill() {
         const bill = this.currentBill;
-        if (!this.billEditable(bill) || document.body.classList.contains("modal-open")) return;
-        this._openSubmitDialog(bill);
+        if (!this.billEditable(bill) || this._distributionReview || document.body.classList.contains("modal-open")) return;
+        this._distributionReview = true;
+        try {
+            for (const product of new Set(bill.lines.filter(line=>!line.is_service).map(line=>line.product_id))) {
+                if (!await this.reviewStockDistribution(bill,product,false)) return;
+            }
+            if (this.currentBill===bill && this.billEditable(bill)) this._openSubmitDialog(bill);
+        } catch(error){this.notification.add(this._getRpcErrorMessage(error),{type:"warning"});}
+        finally {this._distributionReview = false;}
+    }
+
+    async reviewStockDistribution(bill, productId, force = false) {
+        if (!this.billEditable(bill)) return false;
+        const requestId = this._distributionRequest = (this._distributionRequest || 0) + 1;
+        const fingerprint = this._draftFingerprint(bill);
+        const storeId = bill.header.store_id;
+        const details = await this.orm.call("ab_sales_pos_api", "pos_product_details", [], {
+            store_id: storeId, product_id: productId,
+        });
+        const current = () => this._distributionRequest === requestId
+            && this.currentBill === bill && this.billEditable(bill)
+            && bill.header.store_id === storeId && this._draftFingerprint(bill) === fingerprint;
+        if (!current()) return false;
+        const lines = bill.lines.filter(line => line.product_id === productId);
+        if (!lines.length) return false;
+        const plan = distributionPlan(lines, details);
+        if (plan.valid && !force) return true;
+        return new Promise(resolve => {
+            let applied = false;
+            this.dialog.add(StockDistributionDialog, {
+                plan, name: lines[0].product_name, cancel: () => resolve(false),
+                apply: rows => {
+                    if (!current()) {
+                        this.notification.add(_t("Stock or pricing changed. Review the bill and submit again."), {type: "warning"});
+                        resolve(false);
+                        return;
+                    }
+                    const distributed = distributionLines(lines, rows, generateId);
+                    for (const line of distributed) {
+                        line.inventory_json = details.inventory_json;
+                        line.available_prices_base = details.available_prices;
+                        line.balance = details.balance;
+                        line.pos_balance = details.pos_balance ?? details.balance;
+                        line.stock_unknown = false;
+                        line.pos_balance_unavailable = false;
+                        this._syncAvailablePricesForUom(line);
+                    }
+                    const replacements = new Map(distributed.map(line => [line.id, line]));
+                    const originalIds = new Set(lines.map(line => line.id));
+                    const additions = distributed.filter(line => !originalIds.has(line.id));
+                    const lastId = lines.at(-1).id;
+                    const updated = [];
+                    for (const line of bill.lines) {
+                        if (line.product_id !== productId) updated.push(line);
+                        else if (replacements.has(line.id)) updated.push(replacements.get(line.id));
+                        if (line.id === lastId) updated.push(...additions);
+                    }
+                    bill.lines = updated;
+                    this._recomputeBill(bill);
+                    this.schedulePromoRefresh(bill);
+                    applied = true;
+                    resolve(true);
+                },
+            }, {onClose: () => { if (!applied) resolve(false); }});
+        });
     }
 
     async _submitBillInternal(bill) {
@@ -4893,7 +5036,9 @@ class AbSalesPosAction extends Component {
     _buildSubmitLine(line) {
         return {
             product_id: line.product_id,
-            qty_str: line.qty_str || DEFAULT_QTY,
+            ...(line.selected_group ? {selected_group: line.selected_group} : {}),
+            stock_mode:line.stock_mode || "stock", allocation_version:1,
+            qty_str: line.qty_str ?? DEFAULT_QTY,
             sell_price: line.sell_price,
             target_sell_price: line.target_sell_price,
             uom_id: line.uom_id || false,
@@ -4906,6 +5051,11 @@ class AbSalesPosAction extends Component {
         if (!this.billEditable(bill)) return;
         if (!bill.lines.length) {
             this.notification.add(_t("No lines to send."), {type: "warning"});
+            return;
+        }
+        if (bill.lines.some(line => !(parseQtyExpression(line.qty_str) > 0)
+            || (!line.is_service && line.available_prices?.some(row => row.group) && !line.selected_group))) {
+            this.notification.add(_t("Enter a positive quantity and select a stock group for every item."), {type: "warning"});
             return;
         }
         this._submissionRevision = (this._submissionRevision || 0) + 1;

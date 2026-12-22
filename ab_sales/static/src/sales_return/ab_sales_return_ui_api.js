@@ -126,12 +126,10 @@ class AbSalesReturnUiApiAction extends Component {
             const ratio = source.source_factor / unit.factor;
             const qtyStr = option ? (edit.qty_str ?? "0") : "0";
             const qty = parseQty(qtyStr);
-            const batches = source.return_batches;
-            const batch = batches.find((item) => item.id === edit.return_batch_id);
-            const batchId = batch?.id || (!source.unfulfilled && batches.length === 1 ? batches[0].id : false);
+            const batchId = source.fixed_batch_id ?? false;
             const price = source.source_price / ratio;
             return { ...source, uom_id: unit.id, uom_factor: unit.factor, qty_str: qtyStr, qty,
-                invalid_qty: !Number.isFinite(qty) || qty < 0,
+                invalid_qty: !Number.isFinite(qty) || qty < 0 || qty > source.source_max_qty * ratio + 1e-7,
                 qty_sold: source.source_qty_sold * ratio, max_returnable_qty: source.source_max_qty * ratio,
                 return_batch_id: batchId, sell_price: price, line_value: Number.isFinite(qty) ? qty * price : 0 };
         });
@@ -161,10 +159,6 @@ class AbSalesReturnUiApiAction extends Component {
 
     close() {
         return this.action.doAction({ type: "ir.actions.act_window_close" });
-    }
-
-    reloadLines() {
-        if (this.editable) return this.load();
     }
 
     clearLines() {
@@ -197,10 +191,6 @@ class AbSalesReturnUiApiAction extends Component {
         }
     }
 
-    onReturnBatchChange(lineId, ev) {
-        this._editLine(lineId, { return_batch_id: Number(ev.target.value) || false });
-    }
-
     onNotesInput(ev) {
         this._editDraft({ notes: ev.target.value });
     }
@@ -225,7 +215,7 @@ class AbSalesReturnUiApiAction extends Component {
     async setPending() {
         if (!this.canSubmit) return;
         const lines = this.lines.filter((line) => line.qty > 0).map((line) => ({
-            line_id: line.id, uom_id: line.uom_id, qty: line.qty, batch_id: line.return_batch_id,
+            line_id: line.original_line_id || line.id, uom_id: line.uom_id, qty: line.qty, batch_id: line.return_batch_id,
         }));
         const draft = this.state.draft;
         this.state.busy = true;

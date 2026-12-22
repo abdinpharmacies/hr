@@ -5,6 +5,8 @@ import {Component, onMounted, onWillStart, useRef, useState} from "@odoo/owl";
 import {useService} from "@web/core/utils/hooks";
 import {AbSalesBillWizardPrintDialog} from "./print_dialog";
 import {ABMany2many} from "@ab_widgets/ab_many2many";
+import {deserializeDateTime, formatDateTime} from "@web/core/l10n/dates";
+import {user} from "@web/core/user";
 
 const openBillWizardPrintWindow = (html, format = "a4", {focus = true} = {}) => {
     const specs = format === "pos_80mm" ? "width=360,height=900" : "width=900,height=720";
@@ -620,11 +622,16 @@ class AbSalesBillWizardAction extends Component {
         if (!value) {
             return "";
         }
-        const dt = new Date(value);
-        if (Number.isNaN(dt.getTime())) {
-            return String(value);
+        const text = String(value);
+        const date = value instanceof Date
+            ? luxon.DateTime.fromJSDate(value)
+            : text.includes("T")
+                ? luxon.DateTime.fromISO(text, {zone: "utc"})
+                : deserializeDateTime(text);
+        if (!date.isValid) {
+            return text;
         }
-        return dt.toLocaleString();
+        return formatDateTime(date, {tz: user.tz});
     }
 }
 

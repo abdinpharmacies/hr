@@ -443,6 +443,7 @@
                                                 t-att-data-product-id="line.product_id"
                                                 t-att-class="(line.balance or 0) &lt;= 0 ? 'o_ab_sales_pos_line--no-balance' : ''">
                                                 <td class="ab_pos_line_cell_product">
+                                                    <span t-if="line.stock_mode === 'shortage'" class="badge text-bg-warning">Sold Without Stock</span>
                                                     <div class="fw-semibold ab-smaller-text ab_pos_line_product_name"
                                                          t-esc="line.product_name"/>
                                                 </td>
@@ -480,14 +481,16 @@
                                                                t-key="p.badge_key || priceIdx">
                                                                 <button type="button"
                                                                         class="btn btn-outline-secondary o_ab_sales_pos_price_badge ab_pos_line_price_badge_btn"
-                                                                        t-att-class="{'active': _sameSalePrice(line.sell_price, p.price)}"
-                                                                        t-att-aria-pressed="_sameSalePrice(line.sell_price, p.price) ? 'true' : 'false'"
-                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => onAvailablePriceSelect(line, p.price)">
+                                                                        t-att-class="{'active': _priceGroupActive(line, p)}"
+                                                                        t-att-aria-pressed="_priceGroupActive(line, p) ? 'true' : 'false'"
+                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => selectStockGroup(line, p)">
                                                                     <span class="o_ab_sales_pos_badge_price ab_pos_line_price_badge_value"
                                                                           t-esc="_formatBadgePrice(p.price)"/>
-                                                                    <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep">:</span>
+                                                                    <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep"> · </span>
                                                                     <span class="o_ab_sales_pos_badge_qty ab_pos_line_price_badge_qty"
                                                                           t-esc="_formatCompactNumber(p.qty ? _availableSaleQty(line, p, currentBill) : 0, 8)"/>
+                                                                    <span t-esc="line.uom_name"/>
+                                                                    <span t-if="p.group and p.group.expiry" t-esc="' · ' + p.group.expiry.split('-').reverse().join('/')"/>
                                                                 </button>
                                                             </t>
                                                         </t>
@@ -499,12 +502,20 @@
                                                 <td class="ab_pos_line_cell_balance" t-esc="formatQty(line.balance)"/>
                                                 <td class="ab_pos_line_cell_net" t-esc="formatMoney2(line.net_amount)"/>
                                                 <td class="text-end ab_pos_line_cell_actions">
-                                                    <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
-                                                            type="button"
-                                                            t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">
-                                                        <i class="fa fa-trash ab_pos_line_btn_remove_icon"
-                                                           aria-hidden="true"/>
-                                                    </button>
+                                                    <div class="ab_pos_line_actions">
+                                                        <button t-if="billEditable(currentBill)"
+                                                                type="button" class="btn btn-sm ab_pos_line_btn_duplicate"
+                                                                title="Duplicate" aria-label="Duplicate"
+                                                                t-on-click="() => duplicateLine(line)">
+                                                            <i class="fa fa-clone" aria-hidden="true"/>
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
+                                                                type="button"
+                                                                t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">
+                                                            <i class="fa fa-trash ab_pos_line_btn_remove_icon"
+                                                               aria-hidden="true"/>
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </t>
@@ -519,6 +530,7 @@
                 <footer class="ab_pos_keyboard_shortcuts" role="note" aria-label="Keyboard shortcuts">
                     <span><kbd t-esc="'F2'"/><span>Find products</span></span>
                     <span><kbd t-esc="'F9'"/><span>Register barcode</span></span>
+                    <span><kbd t-esc="'F8'"/><span>Distribute stock</span></span>
                     <span><kbd t-esc="'F10'"/><span>Submit bill</span></span>
                     <span><kbd t-esc="'↑ / ↓'"/><span>Navigate products or bill lines</span></span>
                     <span><kbd t-esc="'Enter'"/><span>Add selected product</span></span>

@@ -2,8 +2,10 @@
 
 import math
 import textwrap
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from types import SimpleNamespace
+
+import pytz
 
 from odoo import api, fields, models
 from odoo.tools.translate import _
@@ -72,6 +74,16 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         return Product.search(list(product_domain), limit=400).ids
 
     @api.model
+    def _bill_wizard_utc_midnight(self, day):
+        timezone_name = self.env.context.get("tz") or self.env.user.tz or "UTC"
+        try:
+            timezone = pytz.timezone(timezone_name)
+        except pytz.UnknownTimeZoneError:
+            timezone = pytz.UTC
+        local_midnight = timezone.localize(datetime.combine(day, time.min))
+        return local_midnight.astimezone(pytz.UTC).replace(tzinfo=None)
+
+    @api.model
     def _bill_wizard_domain(self, product_query="", product_ids=None, customer_query="", date_start=False,
                             date_end=False, eplus_serial="", item_type="all"):
         domain = fields.Domain("status", "=", "saved") | (
@@ -132,9 +144,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         if start_date and end_date and end_date < start_date:
             start_date, end_date = end_date, start_date
         if start_date:
-            domain &= fields.Domain("create_date", ">=", datetime.combine(start_date, time.min))
+            domain &= fields.Domain("create_date", ">=", self._bill_wizard_utc_midnight(start_date))
         if end_date:
-            domain &= fields.Domain("create_date", "<=", datetime.combine(end_date, time.max))
+            domain &= fields.Domain("create_date", "<", self._bill_wizard_utc_midnight(end_date + timedelta(days=1)))
 
         if item_type != "all":
             is_search = True
@@ -1356,9 +1368,9 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         if start_date and end_date and end_date < start_date:
             start_date, end_date = end_date, start_date
         if start_date:
-            domain &= fields.Domain("create_date", ">=", datetime.combine(start_date, time.min))
+            domain &= fields.Domain("create_date", ">=", self._bill_wizard_utc_midnight(start_date))
         if end_date:
-            domain &= fields.Domain("create_date", "<=", datetime.combine(end_date, time.max))
+            domain &= fields.Domain("create_date", "<", self._bill_wizard_utc_midnight(end_date + timedelta(days=1)))
 
         if item_type != "all":
             is_search = True

@@ -31,8 +31,8 @@
     </t>
 
     <t t-name="ab_transfer_requests.Controls">
-        <button t-if="props.scope.permissions.allow_transfer_dispatch" type="button" class="btn ab_pos_stock_button"
-                t-on-pointerdown.stop="() => {}" t-on-click.stop="incoming">
+        <button type="button" class="btn ab_pos_stock_button"
+                t-on-pointerdown.stop="() => {}" t-on-click.stop="openRequests">
             <i class="fa fa-inbox" aria-hidden="true"/><span>Transfer Requests</span>
         </button>
         <button t-if="props.scope.permissions.allow_transfer_request" type="button" class="btn ab_pos_stock_button"
@@ -78,60 +78,89 @@
             </aside>
         </t>
         <t t-if="state.review" t-portal="'body'">
-            <TransferWindow storeId="props.scope.store.id" sessionToken="props.scope.token" prefill="state.review.prefill"
-                            close="() => state.review = null" onPosted="props.onPosted" savePrefill.bind="savePrefill"/>
+            <RequestTransferWindow storeId="props.scope.store.id" sessionToken="props.scope.token" prefill="state.review.prefill"
+                                   close="() => state.review = null" onPosted="props.onPosted" savePrefill.bind="savePrefill"/>
         </t>
     </t>
 
-    <t t-name="ab_transfer_requests.IncomingRequests">
+    <t t-name="ab_transfer_requests.TransferRequests">
         <Dialog title="title" size="'lg'">
-            <div class="o_ab_transfer_request_incoming">
+            <div class="o_ab_transfer_request_list">
+                <div class="nav nav-tabs mb-3">
+                    <button t-if="props.scope.permissions.allow_transfer_dispatch" type="button" class="nav-link"
+                            t-att-class="{active: incoming}" t-att-aria-current="incoming ? 'page' : undefined"
+                            t-att-disabled="state.busy" t-on-click="() => this.switchDirection('incoming')">Incoming Requests</button>
+                    <button t-if="props.scope.permissions.allow_transfer_request" type="button" class="nav-link"
+                            t-att-class="{active: !incoming}" t-att-aria-current="!incoming ? 'page' : undefined"
+                            t-att-disabled="state.busy" t-on-click="() => this.switchDirection('sent')">Sent Requests</button>
+                </div>
                 <p t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
                 <p t-if="state.busy" class="text-muted" role="status">Loading…</p>
                 <t t-if="!state.request">
                     <div t-if="state.rows.length" class="table-responsive">
                         <table class="table table-sm align-middle">
-                            <thead><tr><th>Requesting Branch</th><th>Requested By</th><th>Items</th><th/></tr></thead>
+                            <thead><tr>
+                                <th t-if="incoming">Requesting Branch</th><th t-else="">Supplying Branch</th>
+                                <th>Requested By</th><th>Items</th>
+                                <th t-if="!incoming">Status</th><th/>
+                            </tr></thead>
                             <tbody>
                                 <tr t-foreach="state.rows" t-as="row" t-key="row.key">
-                                    <td><strong t-esc="row.requester_name"/><br/><small class="text-muted" t-esc="row.created_at"/></td>
+                                    <td><strong t-esc="incoming ? row.requester_name : row.supplier_name"/><br/><small class="text-muted" t-esc="row.created_at"/></td>
                                     <td t-esc="row.requested_by"/>
                                     <td t-esc="row.lines.length"/>
+                                    <td t-if="!incoming">
+                                        <span class="badge" t-att-class="{'text-bg-success': row.state === 'accepted',
+                                            'text-bg-danger': row.state === 'rejected', 'text-bg-secondary': row.state === 'pending'}"
+                                            t-esc="statuses[row.state]"/>
+                                        <small t-if="row.rejection_reason" class="d-block mt-1" t-esc="reasons[row.rejection_reason]"/>
+                                    </td>
                                     <td><button class="btn btn-outline-primary btn-sm" type="button" t-att-disabled="state.busy"
                                                 t-on-click="() => this.open(row)">Review Request</button></td>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
-                    <p t-elif="!state.busy and !state.error" class="text-muted">No open transfer requests.</p>
+                    <t t-elif="!state.busy and !state.error">
+                        <p t-if="incoming" class="text-muted">No open transfer requests.</p>
+                        <p t-else="" class="text-muted">No sent transfer requests.</p>
+                    </t>
                     <button t-if="state.next" type="button" class="btn btn-link" t-att-disabled="state.busy"
                             t-on-click="() => this.load(true)">Load More</button>
                 </t>
                 <t t-else="">
-                    <h3 class="h6" t-esc="state.request.requester_name"/>
+                    <h3 class="h6" t-esc="incoming ? state.request.requester_name : state.request.supplier_name"/>
+                    <p t-if="!incoming" class="mb-2">
+                        <strong t-esc="statuses[state.request.state]"/>
+                        <span t-if="state.request.rejection_reason" class="d-block" t-esc="reasons[state.request.rejection_reason]"/>
+                    </p>
                     <div class="table-responsive">
                         <table class="table table-sm align-middle">
-                            <thead><tr><th>Product</th><th>Requested Pieces</th><th>Available Pieces</th><th>Pieces to Send</th></tr></thead>
+                            <thead><tr><th>Product</th><th>Requested Pieces</th><th t-if="incoming">Available Pieces</th></tr></thead>
                             <tbody>
                                 <tr t-foreach="state.request.lines" t-as="line" t-key="line.product">
                                     <td t-esc="line.name"/>
-                                    <td t-esc="line.pieces"/><td t-esc="line.available"/>
-                                    <td class="o_ab_transfer_request_pieces">
-                                        <input type="number" class="form-control form-control-sm" min="0" step="1"
-                                               aria-label="Pieces to Send" t-att-max="maximum(line)"
-                                               t-att-disabled="state.busy || !maximum(line)" t-model="state.quantities[line.product]"/>
-                                    </td>
+                                    <td t-esc="line.pieces"/><td t-if="incoming" t-esc="line.available"/>
                                 </tr>
                             </tbody>
                         </table>
                     </div>
+                    <label t-if="incoming" class="form-label">
+                        <span>Rejection Reason</span>
+                        <select class="form-select" t-model="state.reason" t-att-disabled="state.busy">
+                            <option value="">Select a reason</option>
+                            <option t-foreach="reasons" t-as="reason" t-key="reason" t-att-value="reason" t-esc="reason_value"/>
+                        </select>
+                    </label>
                 </t>
             </div>
             <t t-set-slot="footer">
-                <button t-if="state.request" type="button" class="btn btn-primary" t-att-disabled="state.busy || !canProceed"
+                <button t-if="state.request and incoming" type="button" class="btn btn-primary" t-att-disabled="state.busy"
                         t-on-click="proceed">Proceed to Send</button>
+                <button t-if="state.request and incoming" type="button" class="btn btn-outline-danger"
+                        t-att-disabled="state.busy || !state.reason" t-on-click="reject">Reject Request</button>
                 <button t-if="state.request" type="button" class="btn btn-secondary" t-att-disabled="state.busy"
-                        t-on-click="() => this.load()">Back to Requests</button>
+                        t-on-click="back">Back to Requests</button>
                 <button t-else="" type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
             </t>
         </Dialog>

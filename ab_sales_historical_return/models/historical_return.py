@@ -145,6 +145,7 @@ class HistoricalReturnUi(models.TransientModel):
             & fields.Domain('status', 'in', ['pending', 'saved', 'unknown', 'prepending']) & relevant,
         )
         quantities = defaultdict(Decimal)
+        financial = defaultdict(Decimal)
         refunded = Decimal(0)
         product_by_line = {line.id: line.product_id for line in sale.line_ids.sudo()}
         if records.filtered(lambda item: item.origin_header_id != sale.id) and sale.eplus_serial:
@@ -165,19 +166,38 @@ class HistoricalReturnUi(models.TransientModel):
                 if not factor or line.uom_id.category_id != line.product_id.uom_category_id or not line.qty:
                     raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
                 quantities[line.sale_line_id] += numeric(line.qty) * numeric(factor)
+                if line.itm_nexist:
+                    financial[line.sale_line_id] += numeric(line.qty) * numeric(factor)
         if any(qty > numeric(facts[key]['qty']) * numeric(facts[key]['factor']) for key, qty in quantities.items()):
             raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
-        return quantities, refunded
+        return quantities, refunded, financial
 
     @api.model
     def _historical_batches(self, store, products):
-        today = fields.Date.context_today(self)
         domain = (fields.Domain('store_id', '=', store.id) & fields.Domain('status', '=', 'saved')
-                  & fields.Domain('qty', '>', 0) & fields.Domain('source_id.product_id', 'in', products.ids)
+                  & fields.Domain('source_id.product_id', 'in', products.ids)
                   & fields.Domain('source_id.res_id', '>', 0))
         groups = self.env['ab_inventory'].sudo()._read_group(domain, ['source_id'])
-        return {source.id: source for source, in groups if source.sales_reference_per_piece > 0
-                and source.uom_id.factor > 0 and (not source.exp_date or source.exp_date >= today)}
+        return {source.id: source for source, in groups
+                if source.sales_reference_per_piece > 0 and source.uom_id.factor > 0}
+
+    @api.model
+    def _historical_target(self, sources, product):
+        choices = [source for source in sources.values() if source.product_id == product]
+        today = fields.Date.context_today(self)
+        eligible = [source for source in choices if not source.exp_date or source.exp_date >= today]
+        return max(eligible or choices, key=lambda source: (source.res_id, source.id), default=None)
+
+    @api.model
+    def _historical_unfulfilled(self, line, fact, financial):
+        if 'unfulfilled_qty' not in fact and (getattr(line, 'products_not_exist', False)
+                                              or getattr(line, 'itm_nexist', False)
+                                              or fact.get('sold_without_balance') or fact.get('unfulfilled')):
+            raise ValidationError(self.env._('The historical shortage quantity is not verified.'))
+        quantity = numeric(fact.get('unfulfilled_qty', 0))
+        if quantity > numeric(fact['qty']):
+            raise ValidationError(self.env._('The historical shortage quantity is not verified.'))
+        return max(Decimal(0), quantity * numeric(fact['factor']) - financial[line.id])
 
     @api.model
     def _historical_return_unit(self, line):
@@ -188,11 +208,7 @@ class HistoricalReturnUi(models.TransientModel):
         return unit
 
     @api.model
-    def _historical_preview_lines(self, sale, facts, prior):
-        sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
-        by_product = defaultdict(list)
-        for batch in sources.values():
-            by_product[batch.product_id.id].append(batch)
+    def _historical_preview_lines(self, sale, facts, prior, financial):
         result = []
         for line in sale.line_ids.sudo():
             facts_line = facts[line.id]
@@ -201,15 +217,14 @@ class HistoricalReturnUi(models.TransientModel):
             if not (source_factor and qty):
                 raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
             unit = self._historical_return_unit(line)
+            missing = self._historical_unfulfilled(line, facts_line, financial)
             result.append(dict(
                 id=line.id, product_name=line.product_id.display_name, item_id=line.product_id.code,
                 source_factor=float(source_factor), source_price=float(numeric(facts_line['net']) / qty),
                 source_qty_sold=float(qty), source_max_qty=float(qty - prior[line.id] / source_factor),
                 uom_id=unit.id, uom_options=[dict(id=unit.id, name=unit.display_name, factor=unit.factor)],
-                return_batches=[dict(id=batch.id, reference=batch.res_id, expiry=fields.Date.to_string(batch.exp_date),
-                                     stock_price=batch.price / batch.uom_id.factor * unit.factor)
-                                for batch in by_product[line.product_id.id]],
-                unfulfilled=False, sold_without_balance=False,
+                return_batches=[],
+                unfulfilled=bool(missing), sold_without_balance=bool(missing),
             ))
         return result
 
@@ -222,8 +237,8 @@ class HistoricalReturnUi(models.TransientModel):
         employee, can_submit = self._authorize_browser_return(sale, session_token)
         sale._check_historical_history()
         facts, paid = self._historical_paid_bill(sale)
-        prior, refunded = self._historical_returned(sale, facts)
-        lines = self._historical_preview_lines(sale, facts, prior)
+        prior, refunded, financial = self._historical_returned(sale, facts)
+        lines = self._historical_preview_lines(sale, facts, prior, financial)
         return dict(origin_header_id=sale.id, store_id=sale.store_id.id, store_name=sale.store_id.display_name,
                     draft_scope=f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}:historical',
                     status='draft', status_label=self.env._('Draft'), status_class='text-bg-info', historical=True,
@@ -263,8 +278,8 @@ class HistoricalReturnUi(models.TransientModel):
         store._sales_ledger_lock()
         store._pin_record_sync_destination()
         facts, paid = self._historical_paid_bill(sale)
-        prior, refunded = self._historical_returned(sale, facts)
-        values, refund = self._historical_return_lines(sale, lines, facts, prior)
+        prior, refunded, financial = self._historical_returned(sale, facts)
+        values, refund = self._historical_return_lines(sale, lines, facts, prior, financial)
         if refund <= 0 or refund > paid - refunded:
             raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
         auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
@@ -277,44 +292,56 @@ class HistoricalReturnUi(models.TransientModel):
         return {'state': 'found', 'return': self._serialize_header(header)}
 
     @api.model
-    def _historical_return_lines(self, sale, rows, facts, prior):
+    def _historical_return_lines(self, sale, rows, facts, prior, financial):
         sold = {line.id: line for line in sale.line_ids.sudo()}
         sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
         result, seen, refund = [], set(), Decimal(0)
         for row in rows:
             if (not isinstance(row, dict) or set(row) != {'line_id', 'uom_id', 'qty', 'batch_id'}
-                    or any(type(row[key]) is not int for key in ('line_id', 'uom_id', 'batch_id'))
+                    or any(type(row[key]) is not int for key in ('line_id', 'uom_id'))
+                    or row['batch_id'] is not False
                     or type(row['qty']) not in (int, float) or not isfinite(row['qty'])):
-                raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
-            original, source = sold.get(row['line_id']), sources.get(row['batch_id'])
-            if (not original or original.id in seen or not source or source.product_id != original.product_id):
-                raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
+                raise ValidationError(self.env._('Invalid return draft.'))
+            original = sold.get(row['line_id'])
+            if not original or original.id in seen:
+                raise ValidationError(self.env._('Invalid return draft.'))
             unit = self._historical_return_unit(original)
-            qty = numeric(row['qty'])
-            if row['uom_id'] != unit.id or qty != rounded(qty):
+            quantity = numeric(row['qty'])
+            if row['uom_id'] != unit.id or quantity != rounded(quantity):
                 raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
             fact = facts[original.id]
             factor = numeric(unit.factor)
-            source_factor, originally_sold = numeric(fact['factor']), numeric(fact['qty'])
-            sold_reference = originally_sold * source_factor
-            return_reference = qty * factor
+            source_factor = numeric(fact['factor'])
+            sold_reference = numeric(fact['qty']) * source_factor
+            requested = quantity * factor
             remaining = sold_reference - prior[original.id]
-            if not (qty and sold_reference) or return_reference > remaining:
+            if not quantity or not sold_reference or requested > remaining:
                 raise ValidationError(self.env._('Return quantity exceeds max returnable quantity.'))
+            financial_quantity = min(requested, self._historical_unfulfilled(original, fact, financial))
+            stock_quantity = requested - financial_quantity
+            source = self._historical_target(sources, original.product_id) if stock_quantity else None
+            if stock_quantity and not source:
+                raise ValidationError(self.env._('No registered batch is available for the historical stock return.'))
+            if stock_quantity:
+                self.env['ab_sales_return_header']._historical_pieces(stock_quantity / factor, factor, source)
             paid = numeric(fact['net'])
             price = paid * factor / sold_reference
-            self.env['ab_sales_return_header']._historical_pieces(qty, factor, source)
-            result.append(fields.Command.create(dict(
-                sale_line_id=original.id, product_id=original.product_id.id, uom_id=unit.id,
-                source_uom_factor=float(source_factor), qty_str=f'{qty:.4f}', qty_sold=float(sold_reference / factor),
-                qty_sold_source=float(originally_sold), max_returnable_qty=float(remaining / factor),
-                max_returnable_source=float(remaining / source_factor), sell_price=float(price),
-                sales_return_source_id=source.id, posted_unit=unit.with_context(lang='en_US').name,
-                posted_unit_factor=float(factor),
-                posted_product_code=fact['product'],
-            )))
+            for amount, batch in ((financial_quantity, None), (stock_quantity, source)):
+                if not amount:
+                    continue
+                if amount / factor != rounded(amount / factor):
+                    raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+                result.append(fields.Command.create(dict(
+                    sale_line_id=original.id, product_id=original.product_id.id, uom_id=unit.id,
+                    source_uom_factor=float(source_factor), qty_str=f'{amount / factor:.4f}',
+                    qty_sold=float(sold_reference / factor), qty_sold_source=float(numeric(fact['qty'])),
+                    max_returnable_qty=float(remaining / factor), max_returnable_source=float(remaining / source_factor),
+                    sell_price=float(price), sales_return_source_id=batch.id if batch else False,
+                    itm_nexist=not bool(batch), posted_unit=unit.with_context(lang='en_US').name,
+                    posted_unit_factor=float(factor), posted_product_code=fact['product'],
+                )))
             seen.add(original.id)
-            refund += rounded(paid * return_reference / sold_reference)
+            refund += rounded(paid * requested / sold_reference)
         return result, refund
 
 
@@ -335,13 +362,14 @@ class HistoricalStockReturn(models.Model):
 
     def _historical_refund_verified(self):
         self.ensure_one()
-        return self._is_historical_stock_return() and self.sync_state == 'received' and bool(
-            self.env['ab_inventory_header'].sudo().search_count(
-                fields.Domain('store_id', '=', self.store_id.id)
-                & fields.Domain('header_ref', '=', f'branch-stock/{self.return_client_token}'),
-                limit=1,
-            )
-        )
+        if not self._is_historical_stock_return() or self.sync_state != 'received' or not self.line_ids:
+            return False
+        if all(line.itm_nexist and not line.sales_return_source_id for line in self.line_ids):
+            return True
+        return bool(self.env['ab_inventory_header'].sudo().search_count(
+            fields.Domain('store_id', '=', self.store_id.id)
+            & fields.Domain('header_ref', '=', f'branch-stock/{self.return_client_token}'), limit=1,
+        ))
 
     def _can_settle_return_stock(self):
         ready = super()._can_settle_return_stock()
@@ -381,19 +409,24 @@ class HistoricalStockReturn(models.Model):
                 store._sales_ledger_lock()
                 rows, postings = [], []
                 for line in self.line_ids.sudo():
+                    if line.itm_nexist:
+                        if line.sales_return_source_id:
+                            raise ValidationError(self.env._('Invalid return draft.'))
+                        continue
                     batch = line.sales_return_source_id
                     if not batch or batch.product_id != line.product_id or not batch.res_id:
                         raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
                     qty = self._historical_pieces(numeric(line.qty), numeric(line.posted_unit_factor), batch)
                     rows.append(dict(line=line.id, source=batch.res_id, qty=stock_piece_payload(qty)))
                     postings.append((line._name, line.id, batch.id, qty))
-                ack = self.env['ab_sales_inventory']._sales_stock_rpc(
-                    'historical_return_stock_ack', store=store.code, return_id=self.id, rows=rows,
-                )
-                if ack != dict(state='confirmed', store=store.code, return_id=self.id):
-                    raise ValidationError(self.env._('Central could not verify this historical bill. Try again later.'))
-                self.env['ab_inventory_process']._post_sales_movements(store, self.return_client_token, postings)
-                store._schedule_record_inventory_delivery()
+                if postings:
+                    ack = self.env['ab_sales_inventory']._sales_stock_rpc(
+                        'historical_return_stock_ack', store=store.code, return_id=self.id, rows=rows,
+                    )
+                    if ack != dict(state='confirmed', store=store.code, return_id=self.id):
+                        raise ValidationError(self.env._('Central could not verify this historical bill. Try again later.'))
+                    self.env['ab_inventory_process']._post_sales_movements(store, self.return_client_token, postings)
+                    store._schedule_record_inventory_delivery()
             return 'done'
         except (requests.RequestException, UserError) as exc:
             if _record_retryable(exc):
