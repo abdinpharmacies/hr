@@ -9,6 +9,9 @@ from odoo.exceptions import ValidationError
 from odoo.addons.ab_sales.models.sales_metadata import is_sales_metadata_remap
 
 
+_SETTLEMENT_METADATA = '_cashier_settlement'
+
+
 def amount(value):
     try:
         value = Decimal(str(value))
@@ -123,8 +126,8 @@ class Header(models.Model):
     state = fields.Selection([('draft', 'Draft'), ('posted', 'Posted')], required=True, default='draft')
     payment_date = fields.Datetime(required=True, default=fields.Datetime.now)
     posted_at = fields.Datetime()
-    sale_id = fields.Many2one('ab_sales_header', ondelete='restrict')
-    return_id = fields.Many2one('ab_sales_return_header', ondelete='restrict')
+    sale_id = fields.Integer(compute='_compute_settlement_ids', store=True, aggregator=None)
+    return_id = fields.Integer(compute='_compute_settlement_ids', store=True, aggregator=None)
     previous_handover_ref = fields.Char()
     cutoff_entry_serial = fields.Integer()
     handover_id = fields.Many2one('ab_sales_cashier_header', readonly=True, index=True, ondelete='restrict')
@@ -144,14 +147,39 @@ class Header(models.Model):
     })
     _ref_unique = models.Constraint('UNIQUE(reference)', 'Duplicate cashier entry.')
     _serial_unique = models.UniqueIndex('(origin_uuid, store_id, entry_serial) WHERE entry_serial > 0')
-    _sale_unique = models.UniqueIndex("(sale_id) WHERE entry_type = 'payment'")
-    _refund_unique = models.UniqueIndex("(return_id) WHERE entry_type = 'refund'")
+    _sale_unique = models.UniqueIndex("(sale_id) WHERE entry_type = 'payment' AND sale_id > 0")
+    _refund_unique = models.UniqueIndex("(return_id) WHERE entry_type = 'refund' AND return_id > 0")
     _shift_unique = models.UniqueIndex("(origin_uuid, store_id, shift_serial) WHERE entry_type = 'handover'")
+
+    @api.depends('json_metadata')
+    def _compute_settlement_ids(self):
+        for entry in self:
+            document = (entry.json_metadata or {}).get(_SETTLEMENT_METADATA, {})
+            entry.sale_id = document.get('sale_id', 0)
+            entry.return_id = document.get('return_id', 0)
 
     def write(self, vals):
         if not is_sales_metadata_remap(self) and self.filtered(lambda h: h.state == 'posted'):
             raise ValidationError(_('Posted journal entries cannot be changed.'))
         return super().write(vals)
+
+    def _write_settlement_evidence(self, evidence, warning=False):
+        self.ensure_one()
+        if not self.env.su or not self.mirror_replica_id or self.entry_type not in ('payment', 'refund'):
+            raise ValidationError(_('Posted journal entries cannot be changed.'))
+        metadata = self.json_metadata or {}
+        values = {}
+        if metadata.get(_SETTLEMENT_METADATA) != evidence:
+            values['json_metadata'] = dict(metadata, **{_SETTLEMENT_METADATA: evidence})
+        if warning:
+            message = self.json_message or {}
+            issues = list(message.get('issues', []))
+            issue = {'field': 'settlement', 'code': warning}
+            if issue not in issues:
+                values['json_message'] = dict(message, state='accepted_with_warnings', issues=[*issues, issue])
+        if values:
+            return super().write(values)
+        return True
 
     def _write_close_report(self, state, report):
         self.ensure_one()
