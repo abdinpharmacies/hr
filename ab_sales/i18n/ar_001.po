@@ -7178,3 +7178,29 @@ msgstr "سعر البيع"
 #: code:addons/ab_sales/models/ab_sales_header.py:0
 msgid "The bill must contain active lines with positive quantities."
 msgstr "يجب أن تحتوي الفاتورة على بنود نشطة بكميات موجبة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Invalid stock group."
+msgstr "مجموعة المخزون غير صالحة."
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Select a stock group for every item."
+msgstr "اختر مجموعة مخزون لكل صنف."
+
+#. module: ab_sales
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Enter a positive quantity and select a stock group for every item."
+msgstr "أدخل كمية أكبر من صفر واختر مجموعة مخزون لكل صنف."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+msgid "Duplicate"
+msgstr "تكرار"

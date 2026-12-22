@@ -139,7 +139,10 @@ class AbdinSalesLines(models.Model):
         if not self.product_id:
             return []
 
-        return [row["price"] for row in self._price_options_in_sale_unit()]
+        prices = [row["price"] for row in self._price_options_in_sale_unit()]
+        if (self.inventory_json or {}).get('selected_group'):
+            prices.append(self.sell_price)
+        return prices
 
     def _price_options_in_sale_unit(self):
         self.ensure_one()

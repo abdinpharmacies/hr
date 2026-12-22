@@ -354,7 +354,9 @@ class AbSalesPosApi(models.TransientModel):
         products.check_access("read")
         payloads = inventory._sales_stock_payloads(store, products)
         for vals in lines:
-            vals["inventory_json"] = payloads[int(vals["product_id"])]
+            vals["inventory_json"] = dict(payloads[int(vals["product_id"])], **(
+                {"selected_group": vals["inventory_json"]["selected_group"]}
+                if "selected_group" in (vals.get("inventory_json") or {}) else {}))
             if vals["inventory_json"]["is_service"]:
                 vals.update(unavailable_reason=False, unavailable_reason_other=False)
 
@@ -597,7 +599,8 @@ class AbSalesPosApi(models.TransientModel):
             product_id = int(vals.get("product_id") or 0)
             if product_id not in by_id:
                 raise UserError(_("Invalid product."))
-            vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "1"})
+            vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "0"})
+            vals["inventory_json"] = {"selected_group": line["selected_group"]} if "selected_group" in line else {}
             vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"))
             vals_list.append(vals)
         if not vals_list:
@@ -812,7 +815,8 @@ class AbSalesPosApi(models.TransientModel):
             product_id = int(vals.get("product_id"))
             vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"))
             vals["header_id"] = header.id
-            vals["qty_str"] = vals.get("qty_str") or "1"
+            vals["qty_str"] = vals.get("qty_str") or "0"
+            vals["inventory_json"] = {"selected_group": line["selected_group"]} if "selected_group" in line else {}
             lines_to_create.append(vals)
 
         if lines_to_create:

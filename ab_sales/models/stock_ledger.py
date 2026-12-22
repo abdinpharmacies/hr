@@ -392,11 +392,35 @@ def _ledger_price_options(product, quantities):
     ]
 
 
+def _group_price_options(product, rows):
+    quantities = defaultdict(float)
+    grouped = defaultdict(float)
+    today = fields.Date.to_string(fields.Date.context_today(product))
+    for row in rows:
+        expiry = row.get('exp_date') or False
+        if row.get('qty', 0) > 0 and (not expiry or expiry >= today):
+            price = round(row['price'], 8)
+            quantities[price] += row['qty']
+            grouped[(price, expiry)] += row['qty']
+    options = _ledger_price_options(product, quantities)
+    result = []
+    for (price, expiry), qty in sorted(grouped.items(), key=lambda item: (item[0][0], item[0][1] or '')):
+        candidates = [option for option in options if option['stock_price'] == price]
+        if not product._pos_uses_batch_prices():
+            candidates = options
+        for option in candidates:
+            group = dict(stock_price=price, expiry=expiry)
+            result.append(dict(option, qty=qty, stock_qty=qty, stock_price=price, group=group,
+                               badge_key=f"{option['price']}:{price}:{expiry or ''}"))
+    return result or options
+
+
 def _line_event(line, batches, original_line=None):
     return {
         'line': line.id, 'product': line.product_id.code, 'unit': line.uom_id.with_context(lang='en_US').name,
         'qty': line.qty, 'factor': line.uom_id.factor, 'price': line.sell_price,
         'batches': batches, 'original_line': original_line,
+        'group': (line.inventory_json or {}).get('selected_group'),
     }
 
 
@@ -437,7 +461,7 @@ class StockSale(models.Model):
         if not self._submission_internal() and any(protected & vals.keys() for vals in vals_list):
             raise AccessError(_('Sales stock sync state cannot be changed manually.'))
 
-    def _allocate_sales_batches(self, lines):
+    def _allocate_sales_batches(self, lines, *, reconcile=False):
         """Allocate only the requested stock lines under the store lock."""
         inventory = self.env['ab_sales_inventory']
         stock_products = self.line_ids.browse([row['line'] for row in lines]).product_id
@@ -449,7 +473,7 @@ class StockSale(models.Model):
         products = {product.code: product for product in stock_products}
         by_product = defaultdict(list)
         quantities = defaultdict(lambda: defaultdict(float))
-        for batch in sorted(batches_available, key=lambda row: (not row['expiry'], row['expiry'] or '', row['source'])):
+        for batch in sorted(batches_available, key=lambda row: row['source']):
             ref, code = batch['source'], batch['product']
             by_product[code].append(ref)
             if ref not in local or code not in products:
@@ -472,6 +496,10 @@ class StockSale(models.Model):
             if (ref not in local or not batch or batch['product'] != row['product']
                     or stock_price != round(batch['reference_price'] * products[row['product']].uom_id.factor, 8)):
                 return None
+            group = row.get('group')
+            if group and ((batch.get('expiry') or False) != group['expiry']
+                          or (group['expiry'] and group['expiry'] < today)):
+                return None
             source = local[ref][0]
             rate = Decimal(str(source.sales_reference_per_piece))
             if (source.product_id.code != row['product'] or rate <= 0
@@ -480,13 +508,56 @@ class StockSale(models.Model):
             return rate
 
         remaining, stock_prices = {}, {}
+        today = fields.Date.to_string(fields.Date.context_today(self))
         for row in lines:
             code = row['product']
             product_factor = products[code].uom_id.factor
             billed = round(row['price'] * product_factor / row['factor'], 8)
             stock_price = options[code].get(billed)
+            group = row.get('group')
+            if group is None and not reconcile:
+                eligible = _group_price_options(products[code], [
+                    dict(price=batch['reference_price'] * product_factor,
+                         qty=batch['pieces'], exp_date=batch['expiry'])
+                    for batch in batches_available if batch['product'] == code])
+                matching = [option for option in eligible if 'group' in option and isclose(option['price'], billed, rel_tol=1e-12)]
+                unique = {tuple(option['group'].items()): option['group'] for option in matching}
+                if len(unique) > 1:
+                    raise ValidationError(_('Select a stock group for every item.'))
+                if unique:
+                    group = row['group'] = next(iter(unique.values()))
+            if group is not None:
+                if (not isinstance(group, dict) or set(group) != {'stock_price', 'expiry'}
+                        or type(group['stock_price']) not in (int, float) or not isfinite(group['stock_price'])
+                        or (group['expiry'] is not False and not isinstance(group['expiry'], str))):
+                    raise ValidationError(_('Invalid stock group.'))
+                if group['expiry']:
+                    try:
+                        if fields.Date.to_string(fields.Date.to_date(group['expiry'])) != group['expiry']:
+                            raise ValueError()
+                    except (ValueError, TypeError):
+                        raise ValidationError(_('Invalid stock group.'))
+                stock_price = round(group['stock_price'], 8)
+                if not any(source.product_id == products[code]
+                        and (fields.Date.to_string(source.exp_date) or False) == group['expiry']
+                        and source.uom_id.factor > 0 and isclose(
+                            source.price * product_factor / source.uom_id.factor, stock_price, rel_tol=1e-12)
+                        for source, _qty in local.values()):
+                    raise ValidationError(_('Invalid stock group.'))
+                highest = max(quantities[code], default=stock_price)
+                expected = stock_price if products[code]._pos_uses_batch_prices() else max(
+                    round(products[code].default_price or 0.0, 8), highest)
+                if products[code]._pos_uses_batch_prices() and billed != stock_price:
+                    expected = max(round(products[code].default_price or 0.0, 8), highest)
+                    if stock_price != highest:
+                        expected = stock_price
+                if not reconcile and billed != expected:
+                    raise ValidationError(_('The selected batch price has changed.'))
+
             factor = Decimal(str(row['factor']))
             quantity = Decimal(str(row['qty'])) * factor
+            if not quantity.is_finite() or quantity <= 0:
+                raise ValidationError(_('Enter a positive quantity and select a stock group for every item.'))
             reserved_price = None
             for reserved in row['batches']:
                 ref, count = reserved['source'], Decimal(str(reserved['pieces']))
@@ -498,6 +569,7 @@ class StockSale(models.Model):
                         batches[ref] = dict(
                             product=source.product_id.code, reference_price=source.price / source.uom_id.factor,
                             reference_per_piece=source.sales_reference_per_piece,
+                            expiry=fields.Date.to_string(source.exp_date),
                         )
                 source = local[ref][0] if ref in local else None
                 original_price = (round(source.price * product_factor / source.uom_id.factor, 8)
@@ -571,6 +643,8 @@ class StockSale(models.Model):
         for row in sale_rows:
             line = by_id[row['line']]
             facts = {key: row[key] for key in ('product', 'unit', 'factor', 'price')}
+            if row.get('group') is not None:
+                facts['group'] = row['group']
             line.write({'stock_evidence_json': dict(facts, net_amount=line.net_amount)})
         store._pin_record_sync_destination()
         if postings:
@@ -627,7 +701,7 @@ class StockSale(models.Model):
             if not data or data.get('product') != line.product_id.code:
                 raise ValidationError(_('The original sale has no verified stock history.'))
             rows.append(dict(data, line=line.id, price=short['price'], qty=short['qty'] / short['factor'], batches=[]))
-        _rows, postings, short = self._allocate_sales_batches(rows)
+        _rows, postings, short = self._allocate_sales_batches(rows, reconcile=True)
         if short:
             products = self.line_ids.filtered(lambda line: line.id in short).product_id
             raise ValidationError(_('Not enough verified stock at the billed price for: %(products)s.',
@@ -676,7 +750,9 @@ class StockSaleLine(models.Model):
             lines = self.filtered(lambda line: line.header_id.store_id == store and line.product_id)
             payloads = self.env['ab_sales_inventory']._sales_stock_payloads(store, lines.product_id)
             for line in lines:
-                line.inventory_json = payloads[line.product_id.id]
+                line.inventory_json = dict(payloads[line.product_id.id], **(
+                    {'selected_group': line.inventory_json['selected_group']}
+                    if 'selected_group' in (line.inventory_json or {}) else {}))
 
 
 class StockSalePOS(models.TransientModel):
@@ -786,11 +862,7 @@ class StockSalePOS(models.TransientModel):
     def _available_prices_from_inventory(self, product, inventory_json):
         if not (inventory_json or {}).get('sales_ledger'):
             return super()._available_prices_from_inventory(product, inventory_json)
-        prices = defaultdict(float)
-        for row in inventory_json['data']:
-            if row['qty'] > 0:
-                prices[round(row['price'], 8)] += row['qty']
-        return _ledger_price_options(product, prices)
+        return _group_price_options(product, inventory_json['data'])
 
     @api.model
     def pos_product_details(self, store_id, product_id):

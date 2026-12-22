@@ -480,14 +480,16 @@
                                                                t-key="p.badge_key || priceIdx">
                                                                 <button type="button"
                                                                         class="btn btn-outline-secondary o_ab_sales_pos_price_badge ab_pos_line_price_badge_btn"
-                                                                        t-att-class="{'active': _sameSalePrice(line.sell_price, p.price)}"
-                                                                        t-att-aria-pressed="_sameSalePrice(line.sell_price, p.price) ? 'true' : 'false'"
-                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => onAvailablePriceSelect(line, p.price)">
+                                                                        t-att-class="{'active': _priceGroupActive(line, p)}"
+                                                                        t-att-aria-pressed="_priceGroupActive(line, p) ? 'true' : 'false'"
+                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => onAvailablePriceSelect(line, p)">
                                                                     <span class="o_ab_sales_pos_badge_price ab_pos_line_price_badge_value"
                                                                           t-esc="_formatBadgePrice(p.price)"/>
-                                                                    <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep">:</span>
+                                                                    <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep"> · </span>
                                                                     <span class="o_ab_sales_pos_badge_qty ab_pos_line_price_badge_qty"
                                                                           t-esc="_formatCompactNumber(p.qty ? _availableSaleQty(line, p, currentBill) : 0, 8)"/>
+                                                                    <span t-esc="line.uom_name"/>
+                                                                    <span t-if="p.group and p.group.expiry" t-esc="' · ' + p.group.expiry.split('-').reverse().join('/')"/>
                                                                 </button>
                                                             </t>
                                                         </t>
@@ -499,6 +501,9 @@
                                                 <td class="ab_pos_line_cell_balance" t-esc="formatQty(line.balance)"/>
                                                 <td class="ab_pos_line_cell_net" t-esc="formatMoney2(line.net_amount)"/>
                                                 <td class="text-end ab_pos_line_cell_actions">
+                                                    <button t-if="billEditable(currentBill) and _duplicateGroups(line).length"
+                                                            type="button" class="btn btn-sm btn-outline-secondary"
+                                                            t-on-click="() => duplicateLine(line)">Duplicate</button>
                                                     <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
                                                             type="button"
                                                             t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">
