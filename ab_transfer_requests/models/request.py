@@ -8,6 +8,9 @@ from odoo.addons.ab_transfer.models.workflow import _invalid, _int, _uuid
 from odoo.exceptions import AccessError, ValidationError
 
 
+_REJECTION_REASONS = ('reserved_for_customer', 'unavailable_at_branch', 'phantom_stock')
+
+
 class TransferRequestHeader(models.Model):
     _name = 'ab_transfer_request_header'
     _description = 'Branch Transfer Request'
@@ -25,6 +28,15 @@ class TransferRequestHeader(models.Model):
 
     _uuid_unique = models.Constraint('UNIQUE(request_uuid)', 'The transfer request already exists.')
     _different_stores = models.Constraint('CHECK(requester_store_id != supplier_store_id)', 'Select two different stores.')
+
+    def _rejection_reason(self):
+        self.ensure_one()
+        return (self.json_message or {}).get('request_rejection_reason')
+
+    def _lock_request_decision(self):
+        if not self.try_lock_for_update(allow_referencing=True):
+            raise SerializationFailure()
+        self.invalidate_recordset(['shipment_id', 'json_message'])
 
     def _incoming_row(self):
         self.ensure_one()
@@ -53,7 +65,27 @@ class TransferRequestReceiver(models.Model):
 
     @api.model
     def _branch_sync_handlers(self):
-        return {**super()._branch_sync_handlers(), 'transfer_request.submit': self._sync_transfer_request}
+        return {
+            **super()._branch_sync_handlers(),
+            'transfer_request.submit': self._sync_transfer_request,
+            'transfer_request.reject': self._sync_reject_transfer_request,
+        }
+
+    @api.model
+    def _sync_reject_transfer_request(self, serial, origin, store, payload, optional):
+        if set(payload) != {'key', 'reason'} or optional or payload['reason'] not in _REJECTION_REASONS:
+            raise _invalid()
+        replica, supplier = self._transfer_scope(serial, origin, store, write=True)
+        request = self._supplier_transfer_request(replica, supplier, payload['key'])
+        request._lock_request_decision()
+        reason = payload['reason']
+        previous = request._rejection_reason()
+        if request.shipment_id or (previous and previous != reason):
+            return {'state': 'closed'}
+        if not previous:
+            # Keep import warnings alongside the supplier's decision.
+            request.json_message = dict(request.json_message or {}, request_rejection_reason=reason)
+        return {'state': 'rejected'}
 
     @api.model
     def _sync_transfer_request(self, serial, origin, store, payload, optional):
@@ -157,25 +189,56 @@ class TransferRequestReceiver(models.Model):
     @api.readonly
     def incoming_transfer_requests(self, serial, origin, store, after=0):
         supplier = self._transfer_scope(serial, origin, store)[1]
-        if type(after) is not int or after < 0:
-            raise _invalid()
         domain = fields.Domain('supplier_store_id', '=', supplier.id) & fields.Domain('shipment_id', '=', False)
-        if after:
-            domain &= fields.Domain('id', '<', after)
-        requests = self.env['ab_transfer_request_header'].sudo().search(domain, order='id desc', limit=51)
+        headers = self.env['ab_transfer_request_header'].sudo()
+        requests = headers.browse()
+        while len(requests) < 51:
+            page = self._transfer_request_page(domain, after)
+            requests += page.filtered(lambda request: not request._rejection_reason())
+            if len(page) < 51:
+                break
+            after = page[-1].id
         return {'rows': [row._incoming_row() for row in requests[:50]],
                 'next': requests[49].id if len(requests) > 50 else 0}
 
     @api.model
     @api.readonly
+    def outgoing_transfer_requests(self, serial, origin, store, after=0):
+        requester = self._transfer_scope(serial, origin, store)[1]
+        requests = self._transfer_request_page(fields.Domain('requester_store_id', '=', requester.id), after)
+        rows = []
+        for request in requests[:50]:
+            reason = request._rejection_reason()
+            state = 'accepted' if request.shipment_id else 'rejected' if reason else 'pending'
+            rows.append(dict(request._incoming_row(), supplier_name=request.supplier_store_id.name,
+                             state=state, rejection_reason=reason if state == 'rejected' else False))
+        return {'rows': rows, 'next': requests[49].id if len(requests) > 50 else 0}
+
+    @api.model
+    def _transfer_request_page(self, domain, after):
+        if type(after) is not int or after < 0:
+            raise _invalid()
+        if after:
+            domain &= fields.Domain('id', '<', after)
+        return self.env['ab_transfer_request_header'].sudo().search(domain, order='id desc', limit=51)
+
+    @api.model
+    @api.readonly
     def incoming_transfer_request(self, serial, origin, store, key):
         replica, supplier = self._transfer_scope(serial, origin, store)
+        request = self._supplier_transfer_request(replica, supplier, key)
+        if request.shipment_id or request._rejection_reason():
+            raise AccessError(_('This transfer request is unavailable.'))
+        return request._incoming_row()
+
+    @api.model
+    def _supplier_transfer_request(self, replica, supplier, key):
         request = self.env['ab_transfer_request_header'].sudo().search([
-            ('request_uuid', '=', _uuid(key)), ('supplier_store_id', '=', supplier.id), ('shipment_id', '=', False),
+            ('request_uuid', '=', _uuid(key)), ('supplier_store_id', '=', supplier.id),
         ], limit=1)
         if not request or request.requester_store_id not in self._transfer_routes(replica, supplier):
             raise AccessError(_('This transfer request is unavailable.'))
-        return request._incoming_row()
+        return request
 
     @api.model
     def _transfer_dispatch(self, replica, sender, destination, key, event):
@@ -186,6 +249,9 @@ class TransferRequestReceiver(models.Model):
             ('requester_store_id', '=', destination.id), ('shipment_id', '=', False),
         ], limit=1)
         if not request or event.get('receipt_return'):
+            return {'state': 'refused'}
+        request._lock_request_decision()
+        if request.shipment_id or request._rejection_reason():
             return {'state': 'refused'}
         requested = {line.product_id.code: line.pieces for line in request.line_ids}
         sent = defaultdict(int)
