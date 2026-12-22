@@ -43,14 +43,18 @@ class AbdinPurchaseDetails(models.Model):
     def _onchange_product(self):
         self.purchase_uom_id = self.product_id.uom_pur_id or self.product_id.uom_id
         self.uom_id = False
+        self.price = self.purchase_price = 0.0
+        self.taxes_ids = False
         if self.purchase_uom_id:
             try:
                 self.uom_id = self.product_id._purchase_stock_unit(self.purchase_uom_id)
             except ValidationError as error:
                 self.purchase_uom_id = False
-                self.price = self.purchase_price = 0.0
                 return {'warning': {'title': _('Purchase Unit'), 'message': str(error)}}
             return self._on_change_product_id()
+        if self.product_id:
+            return {'warning': {'title': _('Purchase Unit'), 'message': _(
+                "Select an active unit from the product unit category.")}}
 
     @api.onchange('purchase_uom_id')
     def _onchange_purchase_unit(self):
@@ -138,31 +142,49 @@ class AbdinPurchaseDetails(models.Model):
         box = self.source_id._batch_box_unit(self.product_id)
         return (unit.factor / box.factor) * (self.basis_box_factor / self.basis_unit_factor)
 
+    def _last_priced_purchase(self):
+        self.ensure_one()
+        domain = fields.Domain('product_id', '=', self.product_id.id)
+        # Filter before LIMIT. PostgreSQL also sorts NaN and +Infinity above
+        # finite numbers, so a positive-factor check alone would admit them.
+        for name in ('basis_box_factor', 'basis_unit_factor', 'price', 'purchase_price'):
+            precision, scale = self._fields[name].get_digits(self.env)
+            minimum = 10 ** -scale if name.startswith('basis_') else 0
+            domain &= fields.Domain(name, '>=', minimum) & fields.Domain(name, '<', 10 ** (precision - scale))
+        order = 'create_date desc, id desc'
+        if self.supplier_id:
+            match = self.search(domain & fields.Domain('supplier_id', '=', self.supplier_id.id), order=order, limit=1)
+            if match:
+                return match
+        return self.search(domain, order=order, limit=1)
+
     @api.onchange("supplier_id")
     def _on_change_product_id(self):
-        if self.product_id and self.purchase_uom_id:
-            self.uom_id = self.product_id._purchase_stock_unit(self.purchase_uom_id)
-            domain = [
-                ("product_id", "=", self.product_id.id),
-                ("supplier_id", "=", self.supplier_id.id),
-            ]
-            product_last_purchase = self.search(domain, order="create_date desc", limit=1)
-            if not product_last_purchase:
-                domain = [("product_id", "=", self.product_id.id)]
-                product_last_purchase = self.search(domain, order="create_date desc", limit=1)
-            if product_last_purchase:
-                self.taxes_ids = product_last_purchase.taxes_ids or self.env.ref("ab_taxes.ab_tax_exempt")
-                try:
-                    ratio = product_last_purchase._price_ratio_to_purchase_unit(self.uom_id)
-                except ValidationError as error:
-                    self.price = self.purchase_price = 0.0
-                    return {'warning': {'title': _('Purchase Unit'), 'message': _(
-                        "%(reason)s Enter the selling and purchase prices for the selected unit.",
-                        reason=str(error))}}
-                self.price = product_last_purchase.price * ratio
-                self.purchase_price = product_last_purchase.purchase_price * ratio
-            else:
-                self.purchase_price = self.product_id.default_cost
+        product = self.product_id
+        if not product or not self.purchase_uom_id:
+            return
+        self.uom_id = product._purchase_stock_unit(self.purchase_uom_id)
+        previous = self._last_priced_purchase()
+        if previous:
+            ratio = previous._price_ratio_to_purchase_unit(self.uom_id)
+            self.price = previous.price * ratio
+            self.purchase_price = previous.purchase_price * ratio
+            self.taxes_ids = previous.taxes_ids or self.env.ref("ab_taxes.ab_tax_exempt")
+            return
+
+        self.taxes_ids = False
+        self.price = self.purchase_price = 0.0
+        card_unit = product.uom_id
+        if card_unit in product.uom_ids and isfinite(card_unit.factor) and card_unit.factor > 0:
+            ratio = self.uom_id.factor / card_unit.factor
+            if isfinite(product.default_price) and product.default_price > 0:
+                self.price = product.default_price * ratio
+            if isfinite(product.default_cost) and product.default_cost > 0:
+                self.purchase_price = product.default_cost * ratio
+        if not self.price or not self.purchase_price:
+            return {'warning': {'title': _('Purchase Unit'), 'message': _(
+                "No usable purchase history was found for %(product)s. "
+                "Enter any missing prices for the selected unit.", product=product.display_name)}}
 
     def _purchase_unit_values(self, values):
         source = self.env['ab_product_source'].browse(values.get('source_id')) if values.get('source_id') else self.source_id
