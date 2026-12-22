@@ -1,0 +1,5 @@
+@include media-breakpoint-up(md) {
+    .o_dialog > .modal:not(.o_modal_full) > .modal-dialog:has(> .modal-content > .modal-body .o_ab_sales_return_ui_action) {
+        max-width: 90vw;
+    }
+}
