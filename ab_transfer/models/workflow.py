@@ -352,11 +352,13 @@ class SalesReceiver(models.Model):
         ))}
 
     @api.model
-    def transfer_status(self, serial, origin, store, key):
+    def transfer_status(self, serial, origin, store, key, include_slip=False):
         """Read the latest state of a transfer touching the caller's store."""
         _, selected = self._transfer_scope(serial, origin, store)
         header = self._transfer_document(key, selected)
         row = header._transfer_view(header, selected)
+        if include_slip:
+            row['slip'] = header._transfer_slip_values()
         if header.from_store_id.id == selected.id:
             row['document_state'] = header.status
             row['sender_debited'] = self._transfer_sender_debited(header)

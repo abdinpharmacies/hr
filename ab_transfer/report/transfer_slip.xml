@@ -1,0 +1,72 @@
+<odoo>
+    <template id="transfer_slip_content">
+        <div class="page" t-att-dir="slip['direction']" style="font-family: DejaVu Sans, sans-serif; font-size: 12px;">
+            <h2 style="text-align: center;">Stock Transfer Slip</h2>
+            <table style="width: 100%; margin-bottom: 18px; border-collapse: collapse;">
+                <tr>
+                    <td style="padding: 5px;"><strong>Transfer Number:</strong> <span t-out="slip['number']"/></td>
+                    <td style="padding: 5px;"><strong>Date:</strong> <span t-out="slip['date']"/></td>
+                </tr>
+                <tr>
+                    <td style="padding: 5px;"><strong>Sending Store:</strong> <span t-out="slip['sender']"/></td>
+                    <td style="padding: 5px;"><strong>Receiving Store:</strong> <span t-out="slip['destination']"/></td>
+                </tr>
+                <tr>
+                    <td style="padding: 5px;"><strong>Status:</strong> <span t-out="slip['status']"/></td>
+                    <td style="padding: 5px;"><strong>Received On:</strong> <span t-out="slip['received']"/></td>
+                </tr>
+            </table>
+            <table class="table table-sm table-bordered" style="width: 100%; border-collapse: collapse;">
+                <thead style="display: table-header-group;">
+                    <tr>
+                        <th style="border: 1px solid #777; padding: 5px;">Product Code</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Product</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Batch</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Expiry</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Pieces</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Quantity</th>
+                        <th style="border: 1px solid #777; padding: 5px;">Transfer Unit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="slip['lines']" t-as="line" style="page-break-inside: avoid;">
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['code']"/></td>
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['product']"/></td>
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['batch']"/></td>
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['expiry']"/></td>
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['pieces']"/></td>
+                        <td style="border: 1px solid #777; padding: 5px;">
+                            <span t-out="line['quantity']" t-options="{'widget': 'float', 'precision': 6}"/>
+                        </td>
+                        <td style="border: 1px solid #777; padding: 5px;"><span t-out="line['unit']"/></td>
+                    </tr>
+                </tbody>
+            </table>
+            <p style="margin-top: 14px;"><strong>Total Pieces:</strong> <span t-out="slip['total_pieces']"/></p>
+            <p t-if="slip['description']" style="white-space: pre-wrap;"><strong>Notes:</strong> <span t-out="slip['description']"/></p>
+            <table style="width: 100%; margin-top: 35px;">
+                <tr><td>Sender Signature: __________________</td><td>Receiver Signature: __________________</td></tr>
+            </table>
+        </div>
+    </template>
+    <template id="report_transfer_slip">
+        <t t-call="web.html_container">
+            <t t-foreach="docs" t-as="doc">
+                <t t-set="slip" t-value="doc._transfer_slip_values()"/>
+                <t t-call="web.external_layout">
+                    <t t-call="ab_transfer.transfer_slip_content"/>
+                </t>
+            </t>
+        </t>
+    </template>
+    <record id="action_report_transfer_slip" model="ir.actions.report">
+        <field name="name">Stock Transfer Slip</field>
+        <field name="model">ab_transfer_header</field>
+        <field name="report_type">qweb-pdf</field>
+        <field name="report_name">ab_transfer.report_transfer_slip</field>
+        <field name="report_file">ab_transfer.report_transfer_slip</field>
+        <field name="binding_model_id" ref="model_ab_transfer_header"/>
+        <field name="binding_type">report</field>
+        <field name="print_report_name">'Transfer - %s' % object.name</field>
+    </record>
+</odoo>

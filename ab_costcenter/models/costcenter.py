@@ -7,6 +7,7 @@ from odoo.exceptions import ValidationError
 class ClsCostCenters(models.Model):
     _name = 'ab_costcenter'
     _description = 'Abdin Cost Centers'
+    _order = 'id desc'
 
     name = fields.Char(required=True, index=True)
     costcenter_type = fields.Integer()
@@ -56,9 +57,6 @@ class ClsCostCenters(models.Model):
         for rec in self:
             if ' ' in rec.code:
                 raise ValidationError(_("Code must not have spaces"))
-            if not rec.bc_id:
-                if not (rec.code.startswith('0-') or rec.code.startswith('1-')):
-                    raise ValidationError(_("Code must starts with 0- or 1-"))
 
     @api.model
     def _name_search(self, name='', args=None, operator='ilike', limit=100, name_get_uid=None):

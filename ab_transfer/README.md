@@ -97,3 +97,12 @@ movements together. Historical notice debits are used only when the receipt
 can be identified safely; negative or ambiguous balances require review.
 
 The Branch backend and POS use the same pending inventory projection. A header may appear again for a later pending batch. The standalone receipt validates only its own current movements; purchase, transfer and reservation movements retain their original receipt paths.
+
+## Printing transfer slips
+
+Open **Stock Transfers → Branch Transfers**, open a document, and choose
+**Print → Stock Transfer Slip**. The PDF includes the document number, date,
+sending and receiving stores, status, products, batches, expiry dates, quantities,
+transfer units, and signature spaces. Quantities use the recorded batch conversion;
+when a verified conversion is unavailable, the report explicitly uses pieces.
+Printing does not dispatch, receive, or change inventory.

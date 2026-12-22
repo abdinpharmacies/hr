@@ -285,6 +285,7 @@ msgstr "اسم الوحدة المسجلة"
 
 #. module: ab_purchase
 #. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
 #: code:addons/ab_purchase/models/purchase_unit.py:0
 msgid "Select an active unit from the product unit category."
 msgstr "اختر وحدة نشطة من فئة وحدات قياس الصنف."
@@ -305,6 +306,16 @@ msgstr ""
 msgid ""
 "%(reason)s Enter the selling and purchase prices for the selected unit."
 msgstr "%(reason)s أدخل سعر البيع وسعر الشراء للوحدة المحددة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid ""
+"No usable purchase history was found for %(product)s. Enter any missing "
+"prices for the selected unit."
+msgstr ""
+"لم يُعثر على سطر شراء سابق صالح لتحديد أسعار الصنف %(product)s. "
+"أدخل الأسعار الناقصة للوحدة المحددة."
 
 #. module: ab_purchase
 #. odoo-python
