@@ -482,7 +482,7 @@
                                                                         class="btn btn-outline-secondary o_ab_sales_pos_price_badge ab_pos_line_price_badge_btn"
                                                                         t-att-class="{'active': _priceGroupActive(line, p)}"
                                                                         t-att-aria-pressed="_priceGroupActive(line, p) ? 'true' : 'false'"
-                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => onAvailablePriceSelect(line, p)">
+                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => selectStockGroup(line, p)">
                                                                     <span class="o_ab_sales_pos_badge_price ab_pos_line_price_badge_value"
                                                                           t-esc="_formatBadgePrice(p.price)"/>
                                                                     <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep"> · </span>
@@ -501,15 +501,20 @@
                                                 <td class="ab_pos_line_cell_balance" t-esc="formatQty(line.balance)"/>
                                                 <td class="ab_pos_line_cell_net" t-esc="formatMoney2(line.net_amount)"/>
                                                 <td class="text-end ab_pos_line_cell_actions">
-                                                    <button t-if="billEditable(currentBill) and _duplicateGroups(line).length"
-                                                            type="button" class="btn btn-sm btn-outline-secondary"
-                                                            t-on-click="() => duplicateLine(line)">Duplicate</button>
-                                                    <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
-                                                            type="button"
-                                                            t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">
-                                                        <i class="fa fa-trash ab_pos_line_btn_remove_icon"
-                                                           aria-hidden="true"/>
-                                                    </button>
+                                                    <div class="ab_pos_line_actions">
+                                                        <button t-if="billEditable(currentBill) and _duplicateGroups(line).length"
+                                                                type="button" class="btn btn-sm ab_pos_line_btn_duplicate"
+                                                                title="Duplicate" aria-label="Duplicate"
+                                                                t-on-click="() => duplicateLine(line)">
+                                                            <i class="fa fa-clone" aria-hidden="true"/>
+                                                        </button>
+                                                        <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
+                                                                type="button"
+                                                                t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">
+                                                            <i class="fa fa-trash ab_pos_line_btn_remove_icon"
+                                                               aria-hidden="true"/>
+                                                        </button>
+                                                    </div>
                                                 </td>
                                             </tr>
                                         </t>

@@ -1069,6 +1069,8 @@ class AbSalesPosAction extends Component {
         this.updateLineTargetPrice = this.updateLineTargetPrice.bind(this);
         this.loadLineDetails = this.loadLineDetails.bind(this);
         this.removeLine = this.removeLine.bind(this);
+        this.duplicateLine = this.duplicateLine.bind(this);
+        this.selectStockGroup = this.selectStockGroup.bind(this);
         this.submitCurrentBill = this.submitCurrentBill.bind(this);
         this.checkCurrentBill = this.checkCurrentBill.bind(this);
         this.openBillWizard = this.openBillWizard.bind(this);
@@ -2386,8 +2388,9 @@ class AbSalesPosAction extends Component {
             line.qty_str = line.qty_str ?? DEFAULT_QTY;
             line.sell_price = Number.isFinite(line.sell_price) ? line.sell_price : parseFloat(line.sell_price || 0) || 0;
             line.sell_price_str = line.sell_price_str !== undefined && line.sell_price_str !== null
+                && typeof line.sell_price_str !== "object" && line.sell_price_str !== "[object Object]"
                 ? String(line.sell_price_str)
-                : String(line.sell_price || 0);
+                : String(line.sell_price);
             line.cost = Number.isFinite(line.cost) ? line.cost : parseFloat(line.cost || 0) || 0;
             line.target_sell_price =
                 Number.isFinite(line.target_sell_price) ? line.target_sell_price : parseFloat(line.target_sell_price || 0) || 0;
@@ -4010,7 +4013,7 @@ class AbSalesPosAction extends Component {
             if (lineId) {
                 row = root.querySelector(`tr[data-line-id="${lineId}"]`);
             }
-            if (!row && productId) {
+            if (!row && !lineId && productId) {
                 row = root.querySelector(`tr[data-product-id="${productId}"]`);
             }
             return row?.querySelector?.('input[data-field="qty_str"]') || null;
@@ -4276,16 +4279,32 @@ class AbSalesPosAction extends Component {
     }
 
     duplicateLine(line) {
-        if (!this.billEditable(this.currentBill)) return;
+        if (!this.billEditable(this.currentBill) || !this.currentBill.lines.includes(line)) return;
         const alternatives = this._duplicateGroups(line);
         if (!alternatives.length) return;
         const copy = JSON.parse(JSON.stringify(line));
         Object.assign(copy, {id: generateId("line"), qty_str: "", qty: 0, net_amount: 0,
             selected_group: null, group_selection_required: true});
-        this.currentBill.lines.splice(this.currentBill.lines.indexOf(line) + 1, 0, copy);
-        if (alternatives.length === 1) this.onAvailablePriceSelect(copy, alternatives[0]);
+        const index = this.currentBill.lines.indexOf(line) + 1;
+        this.currentBill.lines.splice(index, 0, copy);
+        const addedLine = this.currentBill.lines[index];
+        if (alternatives.length === 1) this.selectStockGroup(addedLine, alternatives[0]);
         this._recomputeBill(this.currentBill);
         this.persistCache();
+        if (alternatives.length === 1) this._focusLineQty(addedLine);
+    }
+
+    selectStockGroup(line, badge) {
+        if (!this.currentBill?.lines.includes(line) || !this.billEditable(this.currentBill)) return;
+        const price = typeof badge?.price === "number" ? badge.price : Number(badge?.price);
+        if (!Number.isFinite(price) || badge?.price === null || badge?.price === undefined) return;
+        this.onAvailablePriceSelect(line, price);
+        if (!this._sameSalePrice(line.sell_price, price)) return;
+        if (badge.group) {
+            line.selected_group = {...badge.group};
+            line.group_selection_required = false;
+        }
+        this._recomputeBill(this.currentBill);
     }
 
     onAvailablePriceSelect(line, priceValue) {
@@ -4295,12 +4314,8 @@ class AbSalesPosAction extends Component {
         if (!this.billEditable(this.currentBill)) {
             return;
         }
-        const badge = typeof priceValue === "object" ? priceValue : null;
-        const price = parseFloat(badge ? badge.price : priceValue);
-        if (badge?.group) {
-            line.selected_group = {...badge.group};
-            line.group_selection_required = false;
-        }
+        const price = typeof priceValue === "number" || typeof priceValue === "string"
+            ? Number(priceValue) : NaN;
         if (!Number.isFinite(price)) {
             return;
         }

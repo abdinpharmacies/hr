@@ -41,7 +41,7 @@ if (PosAction) {
 
         _lineStockShortfall(line, bill) {
             if (line.is_service) return 0;
-            const badge = !line.stock_unknown && line.available_prices?.find(row => this._sameSalePrice(line.sell_price, row.price));
+            const badge = !line.stock_unknown && line.available_prices?.find(row => this._priceGroupActive(line, row));
             const available = badge ? this._availableSaleQty(line, badge, bill) : 0;
             // Inventory is posted to eight decimal places in the reference unit.
             return Math.max(0, Math.round((line.qty - available) * (line.uom_factor || 1) * 1e8) / 1e8);
