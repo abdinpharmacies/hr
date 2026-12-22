@@ -47,6 +47,11 @@ def _lock_cashier_journal(store):
     store.sales_stock_revision += 1
 
 
+def _latest_working_cashier_employee(employees, code):
+    matches = employees.search(fields.Domain('accid', '=', code), order='id desc')
+    return matches.filtered('is_working')[:1]
+
+
 class CashierSync(models.Model):
     _inherit = 'ab_sales_sync_request'
 
@@ -117,10 +122,8 @@ class CashierSync(models.Model):
         destination = accounts.filtered(lambda account: account.reference == central and account.account_type == 'central')
         if not source or not destination:
             return dict(state='invalid_accounts', reference=reference)
-        employee = self.env['ab_hr_employee'].sudo().search(
-            fields.Domain('accid', '=', employee_code), limit=2,
-        )
-        if len(employee) != 1:
+        employee = _latest_working_cashier_employee(self.env['ab_hr_employee'].sudo(), employee_code)
+        if not employee:
             raise _invalid()
         if source._posted_balances(selected)[source] < value:
             return dict(state='insufficient', reference=reference)
@@ -225,8 +228,8 @@ class CashierEntry(models.Model):
             raise ValueError
         employee = self.env['ab_hr_employee'].with_context(active_test=False)
         if body['employee']:
-            employee = employee.search(fields.Domain('accid', '=', body['employee']), limit=2)
-            if len(employee) != 1:
+            employee = _latest_working_cashier_employee(employee, body['employee'])
+            if not employee:
                 raise ValueError
         elif kind != 'opening':
             raise ValueError
