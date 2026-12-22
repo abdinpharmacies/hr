@@ -3296,3 +3296,8 @@ msgstr "بيانات تسجيل العميل غير صالحة."
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_stock_operator
+msgid "Sales Stock Operator"
+msgstr "مشغّل مخزون المبيعات"
