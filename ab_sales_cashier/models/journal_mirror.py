@@ -298,8 +298,10 @@ class CashierEntry(models.Model):
             # Preserve the Branch retry to link the document, not to post the journal again.
             return dict(received, state='waiting_document')
         evidence = {'source_id': settlement}
+        currency = self.store_id.sales_company_id.currency_id
         try:
-            matching_amount = sum(amount(line.amount) for line in self.line_ids) == amount(doc.amount) * (-1 if refund else 1)
+            total = sum(amount(line.amount) for line in self.line_ids) * (-1 if refund else 1)
+            matching_amount = bool(currency) and currency.compare_amounts(float(total), doc.amount) == 0
         except ValidationError:
             matching_amount = False
         if (not matching_amount or (doc.receipt_id.snapshot or {}).get('schema') != 'branch-record-1'
