@@ -123,3 +123,24 @@ msgid ""
 "Verify the physical batch before submitting. Historical returns require "
 "Central confirmation before restocking and refunding."
 msgstr "تحقق من التشغيلة الفعلية قبل الإرسال. تتطلب المرتجعات التاريخية تأكيد المركز قبل إعادة التخزين ورد المبلغ."
+
+#. module: ab_sales_historical_return
+#. odoo-javascript
+#: code:addons/ab_sales_historical_return/static/src/historical_return.xml:0
+msgid ""
+"Historical returns require Central confirmation before restocking and "
+"refunding."
+msgstr ""
+"تتطلب المرتجعات التاريخية تأكيد السنترال قبل إضافة المخزون وصرف المبلغ."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "No registered batch is available for the historical stock return."
+msgstr "لا يوجد باتش مسجل لإضافة مخزون المرتجع التاريخي."
+
+#. module: ab_sales_historical_return
+#. odoo-python
+#: code:addons/ab_sales_historical_return/models/historical_return.py:0
+msgid "The historical shortage quantity is not verified."
+msgstr "كمية النقص التاريخية غير مثبتة."
