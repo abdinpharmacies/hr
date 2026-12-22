@@ -12,7 +12,7 @@ from odoo.addons.ab_sales.models.received_documents import _RECEIVING
 from odoo.addons.ab_sales.models.receiver import _invalid
 from odoo.addons.ab_sales.models.sales_metadata import sales_metadata, sync_header_values, with_sync_metadata
 
-from .journal import amount
+from .journal import _SETTLEMENT_METADATA, amount
 
 
 _JOURNAL_FIELDS = {
@@ -187,17 +187,35 @@ class CashierEntry(models.Model):
             raise ValueError
         ref = _reference(body['reference'])
         serial, shift = _integer(body['entry_serial']), _integer(body['shift_serial'])
+        settlement = _integer(body['settlement']) if record_sync else False
+        if not record_sync and body['settlement']:
+            raise ValueError
         received = dict(state='received', reference=ref, shift_serial=shift)
         _payload, digest = _snapshot(body)
         store = store.sudo()
         _lock_cashier_journal(store)
         current = self.search(fields.Domain('reference', '=', ref), limit=1)
         if current:
-            if ((current.state != 'posted' and not (current.close_report or {}).get('staged_lines'))
-                    or current.mirror_replica_id != binding.replica_id or current.store_id != store
+            if (current.mirror_replica_id != binding.replica_id or current.store_id != store
                     or current.origin_uuid != binding.origin or current.mirror_fingerprint != digest):
                 raise AccessError('conflicting journal entry')
-            return received
+            if kind == 'handover' and (current.close_report or {}).get('staged_lines'):
+                return received
+            linked = current.return_id if kind == 'refund' else current.sale_id
+            if current.state == 'posted' and (not record_sync or linked):
+                return received
+            if record_sync and current.state in ('draft', 'posted') and current.line_ids:
+                evidence = (current.json_metadata or {}).get(_SETTLEMENT_METADATA, {})
+                if not evidence:
+                    self._check_settlement_source(binding.replica_id, store, kind, settlement)
+                    current._write_settlement_evidence({'source_id': settlement})
+                elif evidence.get('source_id') != settlement:
+                    raise AccessError('conflicting journal entry')
+                if current.state == 'draft':
+                    current.write({'state': 'posted'})
+                    self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
+                return current._link_received_settlement(settlement, received)
+            raise AccessError('conflicting journal entry')
         if self.search_count(self._mirrored_entries(binding.replica_id, store, posted=False)
                              & fields.Domain('entry_serial', '=', serial), limit=1):
             raise AccessError('conflicting journal sequence')
@@ -224,23 +242,9 @@ class CashierEntry(models.Model):
             raise ValueError
         source_id = _integer(body['res_id']) if 'res_id' in body else 0
         lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
-        staged = kind == 'handover' and bool(lines)
-        sale = refund = False
-        if record_sync:
-            document_kind = 'return' if kind == 'refund' else 'sale'
-            doc = self.env['ab_sales_sync_request']._record_sync_document(
-                binding.replica_id, store, document_kind, _integer(body['settlement']),
-            )
-            if doc and (doc.receipt_id.snapshot.get('schema') != 'branch-record-1' or doc.status != 'pending'):
-                raise ValueError
-            if not doc:
-                return dict(received, state='waiting_document')
-            if sum(amount(row['amount']) for row in lines) != amount(doc.amount) * (-1 if kind == 'refund' else 1):
-                raise ValueError
-            sale, refund = (doc.sale_id.id, doc.id) if kind == 'refund' else (doc.id, False)
-        elif body['settlement']:
-            raise ValueError
         optional = sales_metadata(body, _JOURNAL_FIELDS) or {}
+        if _SETTLEMENT_METADATA in optional:
+            raise ValueError
         notes = body.get('notes') or False
         if notes and not isinstance(notes, str):
             optional = dict(optional, notes=notes)
@@ -248,6 +252,10 @@ class CashierEntry(models.Model):
         model = self.with_user(binding.user_id)
         allowed = self.env['ab_sales_sync_request']._branch_sync_optional_fields(self._name)
         metadata = sync_header_values(model, store, optional, allowed=allowed)
+        if record_sync:
+            self._check_settlement_source(binding.replica_id, store, kind, settlement)
+            metadata['json_metadata'] = dict(metadata.get('json_metadata') or {},
+                                             **{_SETTLEMENT_METADATA: {'source_id': settlement}})
         mirror = dict(metadata, mirror_replica_id=binding.replica_id.id, mirror_fingerprint=digest,
                       mirror_operator=body['operator'] or False, res_id=source_id,
                       db_serial=binding.replica_id.db_serial)
@@ -255,16 +263,52 @@ class CashierEntry(models.Model):
         current = self.create(dict(
             mirror, reference=ref, origin_uuid=binding.origin, store_id=store.id, entry_serial=serial,
             shift_serial=shift, entry_type=kind, employee_id=employee.id, posted_by=binding.user_id.id,
-            payment_date=date, sale_id=sale, return_id=refund, previous_handover_ref=previous,
+            payment_date=date, previous_handover_ref=previous,
             cutoff_entry_serial=cutoff, posted_at=posted,
-            close_report={'staged_lines': [dict(row, amount=str(row['amount'])) for row in lines]} if staged else False,
-            line_ids=[] if staged else [fields.Command.create(row) for row in lines],
+            line_ids=[fields.Command.create(row) for row in lines],
         ))
-        if not staged:
-            current.write({'state': 'posted'})
-        if record_sync:
-            doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
+        current.write({'state': 'posted'})
         self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
+        if record_sync:
+            return current._link_received_settlement(settlement, received)
+        return received
+
+    @api.model
+    def _check_settlement_source(self, replica, store, kind, source_id):
+        # The store revision lock serializes receipt for the same scope.
+        # The source ID remains available even before the Central document exists.
+        self.flush_model(['json_metadata', 'mirror_replica_id', 'store_id', 'entry_type'])
+        self.env.cr.execute("""
+            SELECT 1
+              FROM ab_sales_cashier_header
+             WHERE mirror_replica_id = %s AND store_id = %s AND entry_type = %s
+               AND json_metadata -> %s ->> 'source_id' = %s
+             LIMIT 1
+        """, (replica.id, store.id, kind, _SETTLEMENT_METADATA, str(source_id)))
+        if self.env.cr.fetchone():
+            raise AccessError('conflicting journal entry')
+
+    def _link_received_settlement(self, settlement, received):
+        self.ensure_one()
+        refund = self.entry_type == 'refund'
+        doc = self.env['ab_sales_sync_request']._record_sync_document(
+            self.mirror_replica_id, self.store_id, 'return' if refund else 'sale', settlement,
+        )
+        if not doc:
+            # Preserve the Branch retry to link the document, not to post the journal again.
+            return dict(received, state='waiting_document')
+        evidence = {'source_id': settlement}
+        try:
+            matching_amount = sum(amount(line.amount) for line in self.line_ids) == amount(doc.amount) * (-1 if refund else 1)
+        except ValidationError:
+            matching_amount = False
+        if (not matching_amount or (doc.receipt_id.snapshot or {}).get('schema') != 'branch-record-1'
+                or doc.status != 'pending'):
+            self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
+            return received
+        self._write_settlement_evidence(dict(evidence, sale_id=doc.sale_id.id if refund else doc.id,
+                                             return_id=doc.id if refund else 0))
+        doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
         return received
 
     @api.model
@@ -400,10 +444,10 @@ class CashierEntry(models.Model):
             cutoff = close.cutoff_entry_serial
             scope = self._mirrored_entries(close.mirror_replica_id, close.store_id)
             before = scope & fields.Domain('entry_serial', '>', 0) & fields.Domain('entry_serial', '<=', cutoff)
-            # A highest-seen number is not a watermark: every serial must be present.
-            if self.search_count(before) != cutoff:
-                continue
             last = self.search(before & fields.Domain('entry_serial', '=', cutoff), limit=1)
+            # Verify the cutoff itself, then reconcile against posted balances rather than counting serials.
+            if cutoff and not last:
+                continue
             if (last.reference or False) != body['cutoff_reference']:
                 close._write_close_report('needs_review', dict(report, review_reason='journal'))
                 continue
@@ -421,7 +465,7 @@ class CashierEntry(models.Model):
                 close.write({'state': 'posted'})
                 report.pop('staged_lines')
             close._write_close_report('needs_review' if issues else 'received', report)
-            if close.state != 'posted':
+            if issues or close.state != 'posted':
                 continue
             members = self.search(before & fields.Domain('shift_serial', '=', close.shift_serial)
                                   & fields.Domain('handover_id', '=', False)
