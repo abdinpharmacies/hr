@@ -18,8 +18,5 @@
         <xpath expr="//t[@t-esc='state.record.origin_header_id']" position="attributes">
             <attribute name="t-esc">state.record.external_serial || state.record.origin_header_id</attribute>
         </xpath>
-        <xpath expr="//div[@t-elif='state.record']" position="inside">
-            <p t-if="state.record.historical &amp;&amp; isDraft" class="text-muted small mb-0">Historical returns require Central confirmation before restocking and refunding.</p>
-        </xpath>
     </t>
 </templates>

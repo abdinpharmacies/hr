@@ -1,5 +1,5 @@
 from collections import defaultdict
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from math import isfinite
 from uuid import UUID, uuid5
 
@@ -12,7 +12,6 @@ from odoo.addons.ab_sales.models.record_sync import _record_retryable
 
 
 MONEY = Decimal('0.0001')
-PRICE_STEP = Decimal('0.00000001')
 HISTORICAL_NAMESPACE = UUID('255052e4-a44e-44f0-9692-20bdb24c8769')
 
 
@@ -28,17 +27,6 @@ def numeric(value):
 
 def rounded(value):
     return value.quantize(MONEY, rounding=ROUND_HALF_UP)
-
-
-def matching_historical_price(qty, saved_price, central_price):
-    saved, central = numeric(saved_price), numeric(central_price)
-    if saved == central:
-        return True
-    if saved.quantize(PRICE_STEP, rounding=ROUND_HALF_UP) != central:
-        return False
-    with localcontext() as context:
-        context.prec = 50
-        return rounded(qty * saved) == rounded(qty * central)
 
 
 class BillWizard(models.TransientModel):
@@ -100,35 +88,20 @@ class HistoricalReturnUi(models.TransientModel):
 
     @api.model
     def _historical_paid_bill(self, sale):
-        try:
-            result = self.env['ab_sales_inventory']._sales_stock_rpc(
-                'historical_return_reference', store=sale.store_id.code, sale_id=sale.id,
-            )
-        except requests.RequestException:
-            raise UserError(self.env._('Central could not verify this historical bill. Try again later.')) from None
-        if result.get('state') == 'missing':
-            raise UserError(self.env._('Import this paid historical bill and its original lines on Central first.'))
-        if result.get('state') == 'cashier_unavailable':
-            raise UserError(self.env._('Central is not configured to receive refunds from this Branch.'))
-        if (result.get('state') != 'paid' or result.get('sale_id') != sale.id or result.get('store') != sale.store_id.code
-                or result.get('occurred_at') != fields.Datetime.to_string(sale.create_date)
-                or not isinstance(result.get('lines'), list)):
-            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
-        facts = {line['id']: line for line in result['lines']}
-        lines = sale.with_context(active_test=False).line_ids.sudo()
-        if len(facts) != len(lines) or len(facts) != len(result['lines']):
-            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
-        for line in lines:
-            found = facts.get(line.id)
-            if (not line.active or not found or line.product_id.code != found.get('product')
-                    or not line.uom_id or line.uom_id.with_context(lang='en_US').name != found.get('unit')
-                    or numeric(line.qty) != numeric(found['qty'])
-                    or numeric(line.uom_id.factor) != numeric(found['factor'])
-                    or not matching_historical_price(numeric(line.qty), line.sell_price, found['price'])):
-                raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
-        amount = numeric(result['amount'])
-        if sum(numeric(line['net']) for line in facts.values()) != amount:
-            raise ValidationError(self.env._('The historical bill does not match the verified Central copy.'))
+        sale = sale.sudo().with_context(active_test=False)
+        amount = rounded(numeric(sale.total_net_amount))
+        contract = getattr(sale, 'contract_id', False)
+        facts = {}
+        for line in sale.line_ids:
+            qty = numeric(line.qty)
+            factor = numeric(line.uom_id.factor)
+            if (not line.active or not line.product_id.code or not qty or not factor
+                    or line.uom_id.category_id != line.product_id.uom_category_id):
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+            net = line.ab_customer_amount if contract else line.net_amount
+            facts[line.id] = dict(product=line.product_id.code, qty=qty, factor=factor, net=rounded(numeric(net)))
+        if not facts or sum(line['net'] for line in facts.values()) != amount:
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
         return facts, amount
 
     @api.model
@@ -284,11 +257,16 @@ class HistoricalReturnUi(models.TransientModel):
             raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
         auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
         Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
-        header = Return.create(dict(origin_header_id=sale.id, store_id=store.id, status='pending',
-                                    return_client_token=token, notes=notes.strip(), line_ids=values,
-                                    total_sales_net=float(paid), posted_at=fields.Datetime.now(),
-                                    posted_refund_amount=float(refund), sync_state='queued'))
-        header._schedule_record_delivery()
+        with self.env.cr.savepoint():
+            header = Return.create(dict(origin_header_id=sale.id, store_id=store.id, status='pending',
+                                        return_client_token=token, notes=notes.strip(), line_ids=values,
+                                        total_sales_net=float(paid), posted_at=fields.Datetime.now(),
+                                        posted_refund_amount=float(refund), sync_state='queued'))
+            postings = header._historical_stock_postings()
+            if postings:
+                self.env['ab_inventory_process'].with_context(**auth)._post_sales_movements(store, token, postings)
+                store._schedule_record_inventory_delivery()
+            header._schedule_record_delivery()
         return {'state': 'found', 'return': self._serialize_header(header)}
 
     @api.model
@@ -317,13 +295,12 @@ class HistoricalReturnUi(models.TransientModel):
             remaining = sold_reference - prior[original.id]
             if not quantity or not sold_reference or requested > remaining:
                 raise ValidationError(self.env._('Return quantity exceeds max returnable quantity.'))
-            financial_quantity = min(requested, self._historical_unfulfilled(original, fact, financial))
+            financial_quantity = requested if original.product_id.is_service else min(
+                requested, self._historical_unfulfilled(original, fact, financial))
             stock_quantity = requested - financial_quantity
             source = self._historical_target(sources, original.product_id) if stock_quantity else None
             if stock_quantity and not source:
                 raise ValidationError(self.env._('No registered batch is available for the historical stock return.'))
-            if stock_quantity:
-                self.env['ab_sales_return_header']._historical_pieces(stock_quantity / factor, factor, source)
             paid = numeric(fact['net'])
             price = paid * factor / sold_reference
             for amount, batch in ((financial_quantity, None), (stock_quantity, source)):
@@ -392,6 +369,42 @@ class HistoricalStockReturn(models.Model):
             raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
         return pieces
 
+    def _historical_stock_postings(self):
+        self.ensure_one()
+        postings = []
+        for line in self.line_ids.sudo():
+            batch = line.sales_return_source_id
+            if line.itm_nexist and not batch:
+                continue
+            if line.itm_nexist or not batch or batch.product_id != line.product_id or not batch.res_id:
+                raise ValidationError(self.env._('No registered batch is available for the historical stock return.'))
+            qty = self._historical_pieces(numeric(line.qty), numeric(line.posted_unit_factor), batch)
+            postings.append((line._name, line.id, batch.id, qty))
+        return postings
+
+    def _historical_stock_receipt_payload(self, serial):
+        self.ensure_one()
+        store = self.store_id
+        record = self.env['ab_inventory_header'].sudo().search(
+            fields.Domain('store_id', '=', store.id)
+            & fields.Domain('sales_operation_id', '=', self.return_client_token), limit=1)
+        expected = {line: (batch, qty) for _, line, batch, qty in self._historical_stock_postings()}
+        moves = self.env['ab_inventory'].sudo().search(
+            fields.Domain('store_id', '=', store.id) & fields.Domain('header_id', '=', record.id)
+            & fields.Domain('status', '=', 'saved') & fields.Domain('model_ref', '=', 'ab_sales_return_line'),
+            order='id',
+        ) if record else self.env['ab_inventory']
+        if (len(moves) != len(expected) or len({move.res_id for move in moves}) != len(expected)
+                or any(expected.get(move.res_id) != (move.source_id.id, numeric(move.qty)) for move in moves)):
+            raise ValidationError(self.env._('The original sale has no verified stock history.'))
+        lines = {line.id: line for line in self.line_ids.sudo()}
+        rows = [dict(res_id=move.id, line=move.res_id, source=move.source_id.res_id,
+                     product=lines[move.res_id].posted_product_code, qty=stock_piece_payload(move.qty),
+                     reference_qty=str(numeric(lines[move.res_id].qty) * numeric(lines[move.res_id].posted_unit_factor)))
+                for move in moves]
+        return dict(db_serial=serial, res_id=self.id, original=self.origin_header_id,
+                    amount=self.posted_refund_amount, rows=rows)
+
     def _deliver_record_document(self):
         self.ensure_one()
         if not self._is_historical_stock_return():
@@ -401,35 +414,17 @@ class HistoricalStockReturn(models.Model):
         if self.sync_state != 'queued':
             return 'done'
         try:
-            with self.env.cr.savepoint():
-                state = super()._deliver_record_document()
-                if state != 'done' or self.sync_state != 'received':
-                    return state
-                store = self.store_id
-                store._sales_ledger_lock()
-                rows, postings = [], []
-                for line in self.line_ids.sudo():
-                    if line.itm_nexist:
-                        if line.sales_return_source_id:
-                            raise ValidationError(self.env._('Invalid return draft.'))
-                        continue
-                    batch = line.sales_return_source_id
-                    if not batch or batch.product_id != line.product_id or not batch.res_id:
-                        raise ValidationError(self.env._('Select a verified, unexpired batch for each item being returned.'))
-                    qty = self._historical_pieces(numeric(line.qty), numeric(line.posted_unit_factor), batch)
-                    rows.append(dict(line=line.id, source=batch.res_id, qty=stock_piece_payload(qty)))
-                    postings.append((line._name, line.id, batch.id, qty))
-                if postings:
-                    ack = self.env['ab_sales_inventory']._sales_stock_rpc(
-                        'historical_return_stock_ack', store=store.code, return_id=self.id, rows=rows,
-                    )
-                    if ack != dict(state='confirmed', store=store.code, return_id=self.id):
-                        raise ValidationError(self.env._('Central could not verify this historical bill. Try again later.'))
-                    self.env['ab_inventory_process']._post_sales_movements(store, self.return_client_token, postings)
-                    store._schedule_record_inventory_delivery()
-            return 'done'
+            serial = self.store_id._record_sync_replica().db_serial
+            body = self._historical_stock_receipt_payload(serial)
+            result = self.env['ab_sales_inventory']._branch_sync_rpc(
+                'historical_return.submit', self.store_id.code, body,
+            )
+            if result != dict(kind='return', state='received', db_serial=serial, res_id=self.id):
+                raise ValidationError(self.env._('Invalid Central sales stock response.'))
         except (requests.RequestException, UserError) as exc:
             if _record_retryable(exc):
                 return 'retry'
             self._offline_write({'sync_state': 'attention'})
             return 'attention'
+        self._offline_write({'sync_state': 'received', 'sync_next_retry_at': False})
+        return 'done'
