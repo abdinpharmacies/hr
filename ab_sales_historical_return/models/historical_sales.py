@@ -9,11 +9,12 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
 from odoo.addons.ab_sales.models.received_documents import _RECEIVING
-from odoo.addons.ab_sales.models.receiver import _sales_origin
+from odoo.addons.ab_sales.models.receiver import _invalid, _number, _sales_origin
 
 
 SCHEMA = 'branch-historical-sale-1'
 REVIEW_SCHEMA = 'branch-historical-sale-review-1'
+RETURN_RECEIPT_SCHEMA = 'branch-historical-return-1'
 MONEY = Decimal('0.0001')
 
 
@@ -86,6 +87,137 @@ def review_evidence(review):
 
 class HistoricalSalesImport(models.Model):
     _inherit = 'ab_sales_sync_request'
+
+    @api.model
+    def _branch_sync_handlers(self):
+        return {**super()._branch_sync_handlers(), 'historical_return.submit': self._receive_historical_return}
+
+    @api.model
+    def _historical_return_receipt(self, replica, store, number):
+        receipt = self.sudo().search([
+            ('replica_id', '=', replica.id), ('source_reference', '=', f'{store.code}:return:{number}'),
+        ], limit=1)
+        return receipt.filtered(lambda entry: entry.snapshot.get('schema') == RETURN_RECEIPT_SCHEMA)
+
+    @api.model
+    def _historical_line_reference(self, store, line):
+        return f'{store.code}:historical-return-line:{line}'
+
+    @api.model
+    def _receive_historical_return(self, serial, origin, store, payload, optional):
+        if optional or set(payload) != {'db_serial', 'res_id', 'original', 'amount', 'rows'}:
+            raise _invalid()
+        try:
+            if record_id(payload['db_serial']) != serial:
+                raise ValueError()
+            return_id, original_id = record_id(payload['res_id']), record_id(payload['original'])
+            decimal_number(payload['amount'], positive=True, step=MONEY)
+            rows = payload['rows']
+            if not isinstance(rows, list) or len(rows) > 250:
+                raise ValueError()
+            proofs, movements = {}, set()
+            for row in rows:
+                if not isinstance(row, dict) or set(row) != {
+                        'res_id', 'line', 'source', 'product', 'qty', 'reference_qty'}:
+                    raise ValueError()
+                line, move, source = (record_id(row[key]) for key in ('line', 'res_id', 'source'))
+                pieces = stock_piece_quantity(row['qty'])
+                if line in proofs or move in movements or pieces <= 0:
+                    raise ValueError()
+                proofs[line] = (dict(res_id=move, line=line, source=source, qty=stock_piece_payload(pieces),
+                                     model_ref='ab_sales_return_line'),
+                                text(row['product'], 128), decimal_number(row['reference_qty'], positive=True))
+                movements.add(move)
+        except ValueError:
+            raise _invalid() from None
+        replica, selected = self._record_sync_scope(serial, origin, store)
+        if not self._historical_cashier_ready(selected):
+            raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+        key = f'{selected.code}:return:{return_id}'
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        snapshot = dict(payload, schema=RETURN_RECEIPT_SCHEMA)
+        fingerprint = sha256(json.dumps(snapshot, sort_keys=True, allow_nan=False).encode()).hexdigest()
+        result = dict(state='received', kind='return', db_serial=serial, res_id=return_id)
+        prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', key)], limit=1)
+        if prior:
+            if prior.payload_hash != fingerprint or prior.result != result:
+                raise _invalid()
+            return prior.result
+        original = self._record_sync_document(replica, selected, 'sale', original_id)
+        if original and original.receipt_id.snapshot.get('schema') not in (SCHEMA, REVIEW_SCHEMA):
+            raise _invalid()
+        refs = {line: self._historical_line_reference(selected, line) for line in proofs}
+        if refs and (
+                journal.search_count([('replica_id', '=', replica.id),
+                                      ('source_reference', 'in', list(refs.values()))], limit=1)
+                or self.env['ab_sales_return_line'].sudo().search_count(
+                    [('db_serial', '=', serial), ('res_id', 'in', list(proofs))], limit=1)):
+            raise _invalid()
+        sources = {source.id: source for source, in self.env['ab_inventory'].sudo()._read_group([
+            ('store_id', '=', selected.id), ('status', '=', 'saved'),
+            ('source_id', 'in', list({row['source'] for row, _, _ in proofs.values()})),
+        ], ['source_id'])} if proofs else {}
+        for row, product, reference_qty in proofs.values():
+            source = sources.get(row['source'])
+            if not source or source.product_id.code != product:
+                raise _invalid()
+            rate = _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+            if abs(stock_piece_quantity(row['qty']) * rate - reference_qty) > Decimal('0.000001'):
+                raise _invalid()
+        receipt = journal.create({
+            'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint,
+            'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{serial}/{key}')),
+            'snapshot': snapshot, 'result': result,
+        })
+        if refs:
+            journal.create([{
+                'replica_id': replica.id, 'source_reference': refs[line], 'payload_hash': fingerprint,
+                'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{serial}/{refs[line]}')),
+                'snapshot': {'schema': RETURN_RECEIPT_SCHEMA, 'receipt': receipt.id, 'return_id': return_id, 'row': row},
+            } for line, (row, _, _) in proofs.items()])
+        return result
+
+    @api.model
+    def _sync_historical_inventory(self, serial, origin, db_serial, store, rows, proofs, json_metadata):
+        if type(db_serial) is not int or db_serial != serial:
+            raise _invalid()
+        replica, selected = self._record_sync_scope(serial, origin, store)
+        historical, native = [], []
+        seen = set()
+        for row in rows:
+            if not isinstance(row, dict) or type(row.get('res_id')) is not int or row['res_id'] in seen:
+                raise _invalid()
+            seen.add(row['res_id'])
+            proof = proofs.get(row.get('line')) if row.get('model_ref') == 'ab_sales_return_line' else None
+            if not proof:
+                native.append(row)
+                continue
+            if (row != proof.snapshot['row'] or proof.replica_id != replica
+                    or type(row['source']) is not int or type(row['qty']) not in (int, float)):
+                raise _invalid()
+            historical.append((row, proof.snapshot['return_id'], proof.snapshot['receipt']))
+        if native:
+            result = self.sync_branch_inventory(serial, origin, db_serial, store, native, json_metadata=json_metadata)
+            if result['state'] != 'received':
+                return result
+        header_model = self.env['ab_inventory_header'].sudo()
+        references = {return_id: f'branch-return/historical/{serial}/{return_id}' for _, return_id, _ in historical}
+        receipt_ids = {return_id: receipt for _, return_id, receipt in historical}
+        headers = {header.header_ref: header for header in header_model.search([
+            ('store_id', '=', selected.id), ('header_ref', 'in', list(references.values())),
+        ])}
+        for return_id, ref in references.items():
+            if ref not in headers:
+                headers[ref] = header_model.create(dict(store_id=selected.id, header_ref=ref,
+                                                        model_ref='ab_sales_sync_request', res_id=receipt_ids[return_id]))
+        vals = [dict(res_id=row['res_id'], model_ref=row['model_ref'], qty=row['qty'], store_id=selected.id,
+                     source_id=row['source'], header_id=headers[references[return_id]].id,
+                     header_ref=references[return_id]) for row, return_id, _ in historical]
+        moves = self.env['ab_inventory'].sudo()._mirror_branch_movements(serial, vals)
+        expected = {val['res_id']: val['header_id'] for val in vals}
+        if any(move.header_id != expected[move.res_id] for move in moves):
+            raise _invalid()
+        return dict(state='received', db_serial=serial, res_ids=sorted(seen))
 
     @api.model
     def _historical_import_replica(self, serial, origin):
@@ -333,11 +465,18 @@ class HistoricalSalesImport(models.Model):
                 selected = stores.filtered(lambda candidate: candidate.code == store)
                 if len(selected) != 1:
                     raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+                line_ids = [record_id(row.get('line')) for row in return_rows]
+                refs = {self._historical_line_reference(selected, line): line for line in line_ids}
+                proofs = {refs[receipt.source_reference]: receipt for receipt in self.sudo().search([
+                    ('replica_id', '=', replica.id), ('source_reference', 'in', list(refs)),
+                ]) if receipt.snapshot.get('schema') == RETURN_RECEIPT_SCHEMA}
+                if proofs:
+                    return self._sync_historical_inventory(serial, origin, db_serial, store, rows, proofs, json_metadata)
                 lines = self.env['ab_sales_return_line'].sudo().search(
                     fields.Domain('db_serial', '=', replica.db_serial)
                     & fields.Domain('header_id.replica_id', '=', replica.id)
                     & fields.Domain('header_id.store_id', '=', selected.id)
-                    & fields.Domain('res_id', 'in', [record_id(row.get('line')) for row in return_rows]),
+                    & fields.Domain('res_id', 'in', line_ids),
                 )
                 headers = {line.header_id.res_id: line.header_id for line in lines}
                 acknowledgments = {record.source_reference: record for record in self.sudo().search(

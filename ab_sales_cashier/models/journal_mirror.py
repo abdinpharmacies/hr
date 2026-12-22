@@ -297,16 +297,25 @@ class CashierEntry(models.Model):
         doc = self.env['ab_sales_sync_request']._record_sync_document(
             self.mirror_replica_id, self.store_id, 'return' if refund else 'sale', settlement,
         )
-        if not doc:
+        lookup = getattr(self.env['ab_sales_sync_request'], '_historical_return_receipt', None)
+        historical = lookup(self.mirror_replica_id, self.store_id, settlement) if refund and not doc and lookup else False
+        if not doc and not historical:
             # Preserve the Branch retry to link the document, not to post the journal again.
             return dict(received, state='waiting_document')
         evidence = {'source_id': settlement}
         currency = self.store_id.sales_company_id.currency_id
         try:
+            due = historical.snapshot['amount'] if historical else doc.amount
             total = sum(amount(line.amount) for line in self.line_ids) * (-1 if refund else 1)
-            matching_amount = bool(currency) and currency.compare_amounts(float(total), doc.amount) == 0
+            matching_amount = bool(currency) and currency.compare_amounts(float(total), float(due)) == 0
         except ValidationError:
             matching_amount = False
+        if historical:
+            if matching_amount:
+                self._write_settlement_evidence(dict(evidence, historical_receipt_id=historical.id))
+            else:
+                self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
+            return received
         if (not matching_amount or (doc.receipt_id.snapshot or {}).get('schema') != 'branch-record-1'
                 or doc.status != 'pending'):
             self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
