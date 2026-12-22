@@ -18,11 +18,13 @@ connection or per-store activation is required to reconcile against verified
 Branch saved stock.
 
 Reconciliation considers only available, unexpired quantities backed by
-saved entries in that store's Branch ledger, with verified batch mappings
-and the bill's existing price and unit rules. It reserves only what the bill
-still needs. Insufficient stock leaves the bill and stock unchanged. Central
-is not queried to authorize the employee or allocate stock. The existing
-queue dispatches the result after Branch commits it.
+saved entries in that store's Branch ledger, with verified batch mappings.
+The batch must match the original sold price after unit conversion, but its
+expiry date does not have to match. Reconciliation deducts only what the bill
+still needs and keeps any unfilled quantity outstanding. If nothing qualifies,
+the bill and stock are unchanged. Central is not queried to authorize the
+employee or allocate stock. The existing queue dispatches the result after
+Branch commits it.
 
 Branch queues the full bill when submitted even without a stock deduction.
 The shortage is independent of the bill's delivery state. Reconciliation

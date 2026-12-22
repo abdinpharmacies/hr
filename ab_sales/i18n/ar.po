@@ -4035,6 +4035,12 @@ msgid "Not enough verified stock in the original group."
 msgstr "لا يوجد مخزون مثبت كافٍ في المجموعة الأصلية."
 
 #. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/stock_ledger.py:0
+msgid "Not enough verified stock at the original sold price."
+msgstr "لا يوجد مخزون مثبت كافٍ بسعر البيع الأصلي."
+
+#. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
 msgid "Allocated quantity"

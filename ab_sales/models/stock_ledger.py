@@ -498,8 +498,8 @@ class StockSale(models.Model):
                     or stock_price != round(batch['reference_price'] * products[row['product']].uom_id.factor, 8)):
                 return None
             group = row.get('group')
-            if group and ((batch.get('expiry') or False) != group['expiry']
-                          or (group['expiry'] and group['expiry'] < today)):
+            if not reconcile and group and ((batch.get('expiry') or False) != group['expiry']
+                                            or (group['expiry'] and group['expiry'] < today)):
                 return None
             source = local[ref][0]
             rate = Decimal(str(source.sales_reference_per_piece))
@@ -514,9 +514,10 @@ class StockSale(models.Model):
             code = row['product']
             product_factor = products[code].uom_id.factor
             billed = round(row['price'] * product_factor / row['factor'], 8)
-            stock_price = options[code].get(billed)
-            group = row.get('group')
-            if group is None and not reconcile:
+            # A shortage can use any available, unexpired batch at the original billed price.
+            stock_price = billed if reconcile else options[code].get(billed)
+            group = None if reconcile else row.get('group')
+            if group is None and not reconcile and row.get('stock_mode') != 'shortage':
                 eligible = _group_price_options(products[code], [
                     dict(price=batch['reference_price'] * product_factor,
                          qty=batch['pieces'], exp_date=batch['expiry'])
@@ -552,7 +553,7 @@ class StockSale(models.Model):
                     expected = max(round(products[code].default_price or 0.0, 8), highest)
                     if stock_price != highest:
                         expected = stock_price
-                if not reconcile and billed != expected:
+                if billed != expected:
                     raise ValidationError(_('The selected batch price has changed.'))
 
             factor = Decimal(str(row['factor']))
@@ -583,7 +584,7 @@ class StockSale(models.Model):
                 # Previously reserved pieces already reduce the Branch balance.
                 quantity -= count * rate
             remaining[row['line']] = quantity
-            # Reconciliation must finish the allocation from the original price group.
+            # Keep the price of any pieces already reserved on this allocation.
             stock_prices[row['line']] = reserved_price if row['batches'] else stock_price
 
         postings, rows, short = [], [], set()
@@ -717,7 +718,7 @@ class StockSale(models.Model):
             rows.append(dict(data, line=line.id, price=short['price'], qty=short['qty'] / short['factor'], batches=[]))
         allocated, postings, short = self._allocate_sales_batches(rows, reconcile=True)
         if not postings:
-            raise ValidationError(_('Not enough verified stock in the original group.'))
+            raise ValidationError(_('Not enough verified stock at the original sold price.'))
         self.env['ab_inventory_process']._post_sales_movements(store, str(uuid4()), postings)
         self.sudo()._write_submission_state({'without_stock_json': self._outstanding_stock(allocated) or False})
         store._schedule_record_inventory_delivery()

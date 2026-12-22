@@ -3513,7 +3513,7 @@ class AbSalesPosAction extends Component {
             prices = [{price: Math.max(...prices.map(row => row.price)),
                 qty: prices.reduce((qty, row) => qty + row.qty, 0), is_default: true, badge_key: "default"}];
         }
-        if (!line.selected_group && !line.group_selection_required) {
+        if (line.stock_mode !== "shortage" && !line.selected_group && !line.group_selection_required) {
             const matching = prices.filter(row => row.group && this._sameSalePrice(
                 row.price, line.base_sell_price ?? line.sell_price / ratio));
             if (matching.length === 1) line.selected_group = {...matching[0].group};
@@ -4988,6 +4988,28 @@ class AbSalesPosAction extends Component {
         if (!lines.length) return false;
         const plan = distributionPlan(lines, details);
         if (plan.valid && !force) return true;
+        const updateStockDetails = line => {
+            line.inventory_json = details.inventory_json;
+            line.available_prices_base = details.available_prices;
+            line.balance = details.balance;
+            line.pos_balance = details.pos_balance ?? details.balance;
+            line.stock_unknown = false;
+            line.pos_balance_unavailable = false;
+            this._syncAvailablePricesForUom(line);
+        };
+        const inventory = details.inventory_json;
+        if (!force && details.is_service === false && details.balance === 0
+            && inventory?.sales_ledger === true && Array.isArray(inventory.data) && !inventory.data.length) {
+            // With no sellable batches there is nothing to distribute. Keep the draft lines and their reasons.
+            for (const line of lines) {
+                line.stock_mode = "shortage";
+                line.selected_group = null;
+                line.allocation_version = 1;
+                updateStockDetails(line);
+            }
+            this._recomputeBill(bill);
+            return true;
+        }
         return new Promise(resolve => {
             let applied = false;
             this.dialog.add(StockDistributionDialog, {
@@ -5000,13 +5022,7 @@ class AbSalesPosAction extends Component {
                     }
                     const distributed = distributionLines(lines, rows, generateId);
                     for (const line of distributed) {
-                        line.inventory_json = details.inventory_json;
-                        line.available_prices_base = details.available_prices;
-                        line.balance = details.balance;
-                        line.pos_balance = details.pos_balance ?? details.balance;
-                        line.stock_unknown = false;
-                        line.pos_balance_unavailable = false;
-                        this._syncAvailablePricesForUom(line);
+                        updateStockDetails(line);
                     }
                     const replacements = new Map(distributed.map(line => [line.id, line]));
                     const originalIds = new Set(lines.map(line => line.id));
@@ -5036,7 +5052,7 @@ class AbSalesPosAction extends Component {
     _buildSubmitLine(line) {
         return {
             product_id: line.product_id,
-            ...(line.selected_group ? {selected_group: line.selected_group} : {}),
+            ...(line.stock_mode !== "shortage" && line.selected_group ? {selected_group: line.selected_group} : {}),
             stock_mode:line.stock_mode || "stock", allocation_version:1,
             qty_str: line.qty_str ?? DEFAULT_QTY,
             sell_price: line.sell_price,
@@ -5054,7 +5070,8 @@ class AbSalesPosAction extends Component {
             return;
         }
         if (bill.lines.some(line => !(parseQtyExpression(line.qty_str) > 0)
-            || (!line.is_service && line.available_prices?.some(row => row.group) && !line.selected_group))) {
+            || (!line.is_service && line.stock_mode !== "shortage"
+                && line.available_prices?.some(row => row.group) && !line.selected_group))) {
             this.notification.add(_t("Enter a positive quantity and select a stock group for every item."), {type: "warning"});
             return;
         }

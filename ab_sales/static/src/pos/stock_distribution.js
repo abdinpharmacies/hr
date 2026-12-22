@@ -60,7 +60,7 @@ export function distributionPlan(lines, details) {
     const anchor = lines.find(line => line.stock_mode === "shortage")
         || lines.find(line => line.selected_group) || lines[0];
     rows.push({key: "shortage", price: anchor.sell_price / unitRatio(anchor), qty: deficit,
-        allocated: valid ? requestedShortage : excess, group: anchor.selected_group, shortage: true});
+        allocated: valid ? requestedShortage : excess, shortage: true});
     return {rows, total, valid, lines: JSON.parse(JSON.stringify(lines)),
         unit: lines[0].default_uom_name || lines[0].uom_name};
 }
@@ -78,7 +78,7 @@ export function distributionLines(lines, rows, generateId) {
         Object.assign(line, {id: keepId ? original.id : generateId("line"), qty: amount / ratio,
             qty_str: keepId && Math.abs(amount / ratio - original.qty) < EPSILON
                 ? original.qty_str : String(amount / ratio),
-            selected_group: row.group, stock_mode: row.shortage ? "shortage" : "stock",
+            selected_group: row.shortage ? null : row.group, stock_mode: row.shortage ? "shortage" : "stock",
             allocation_version: 1, sell_price: price * ratio,
             sell_price_str: String(price * ratio), base_sell_price: price,
             net_amount: amount * price});
@@ -129,11 +129,6 @@ export class StockDistributionDialog extends Component {
             || Number(row.allocated) > row.qty + EPSILON)
             || Math.abs(this.total - this.props.plan.total) > EPSILON) {
             this.state.error = _t("Distribute the requested quantity within the available group balances.");
-            return;
-        }
-        const shortage = this.state.rows.find(row => row.shortage);
-        if (shortage.allocated > 0 && !shortage.group) {
-            this.state.error = _t("Select a verified original stock group for the shortage.");
             return;
         }
         this.props.apply(this.state.rows);
