@@ -2,7 +2,7 @@
 <templates xml:space="preserve">
     <t t-name="ab_sales.StockDistributionDialog">
         <Dialog title.translate="Stock Distribution" size="'lg'">
-            <div t-on-keydown="keydown">
+            <div>
                 <strong t-esc="props.name"/>
                 <p class="text-muted mt-1">Requested quantity: <t t-esc="props.plan.total"/> <t t-esc="props.plan.unit"/></p>
                 <div t-if="state.error" class="alert alert-warning" role="alert" t-esc="state.error"/>
@@ -33,8 +33,8 @@
                 <p class="text-end mb-0">Total: <strong t-esc="amount.toFixed(2)"/></p>
             </div>
             <t t-set-slot="footer">
-                <button class="btn btn-primary" t-on-click="confirm">Distribute</button>
-                <button class="btn btn-secondary" t-on-click="cancel">Cancel</button>
+                <button type="button" class="btn btn-primary" t-ref="distributeButton" t-on-click="confirm">Distribute</button>
+                <button type="button" class="btn btn-secondary" t-on-click="cancel">Cancel</button>
             </t>
         </Dialog>
     </t>

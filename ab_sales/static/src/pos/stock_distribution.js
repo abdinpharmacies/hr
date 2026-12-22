@@ -1,5 +1,6 @@
 /** @odoo-module **/
-import {Component, useState} from "@odoo/owl";
+import {Component, useRef, useState} from "@odoo/owl";
+import {useHotkey} from "@web/core/hotkeys/hotkey_hook";
 import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 
@@ -110,6 +111,8 @@ export class StockDistributionDialog extends Component {
     static props = ["plan", "name", "apply", "cancel", "close"];
     setup() {
         this.state = useState({rows: JSON.parse(JSON.stringify(this.props.plan.rows)), error: ""});
+        this.distributeButton = useRef("distributeButton");
+        useHotkey("enter", () => this.distributeButton.el?.click(), {bypassEditableProtection: true});
     }
     get total() {
         return this.state.rows.reduce((sum, row) => sum + Number(row.allocated || 0), 0);
@@ -139,12 +142,5 @@ export class StockDistributionDialog extends Component {
     cancel() {
         this.props.cancel();
         this.props.close();
-    }
-    keydown(event) {
-        if (event.key === "Enter") {
-            event.preventDefault();
-            event.stopPropagation();
-            this.confirm();
-        }
     }
 }
