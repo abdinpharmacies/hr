@@ -1623,3 +1623,8 @@ msgstr "المركز"
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__treasury_to_central
 msgid "Treasury to Central"
 msgstr "من الخزينة إلى المركز"
+
+#. module: ab_sales_cashier
+#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__collect_to_ids
+msgid "Transfer Destinations"
+msgstr "وجهات التحويل"
