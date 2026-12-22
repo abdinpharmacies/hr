@@ -76,18 +76,80 @@ class CentralBalance(models.AbstractModel):
         basis = '\n'.join((settings[0], settings[1], str(settings[2]), settings[3], origin, *codes))
         return hashlib.sha256(basis.encode()).hexdigest(), origin, codes
 
+    def _tls_verification(self):
+        return self.env['ir.config_parameter'].sudo().get_param('ab_sales.central_ca_bundle') or True
+
     def _request(self, settings, origin, codes):
         try:
             response = requests.post(
                 settings[0] + '/json/2/ab_sales_sync_request/store_totals',
                 json={'serial': settings[2], 'origin': origin, 'codes': codes},
                 headers={'Authorization': 'bearer ' + settings[3], 'X-Odoo-Database': settings[1]},
-                timeout=15, allow_redirects=False, verify=True)
+                timeout=15, allow_redirects=False, verify=self._tls_verification())
             if not response.ok or response.is_redirect:
                 raise UserError(self.env._('Central balance is unavailable.'))
             return response.json()
         except (requests.RequestException, ValueError):
             raise UserError(self.env._('Central balance is unavailable.')) from None
+
+    def popup_rows(self, product, store):
+        product.ensure_one()
+        product.check_access('read')
+        settings = self._settings()
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid') or ''
+        if not settings or not origin or not product.code or not store.code:
+            raise UserError(self.env._('Central balance is unavailable.'))
+        try:
+            response = requests.post(
+                settings[0] + '/json/2/ab_sales_sync_request/store_totals_all_branches',
+                json={'serial': settings[2], 'origin': origin, 'store': store.code, 'codes': [product.code]},
+                headers={'Authorization': 'bearer ' + settings[3], 'X-Odoo-Database': settings[1]},
+                timeout=15, allow_redirects=False, verify=self._tls_verification())
+            if not response.ok or response.is_redirect:
+                raise UserError(self.env._('Central balance is unavailable.'))
+            data = response.json()
+        except (requests.RequestException, ValueError):
+            raise UserError(self.env._('Central balance is unavailable.')) from None
+        return self._validated_popup_rows(data, product, store.code)
+
+    def _validated_popup_rows(self, data, product, selected_code):
+        invalid = self.env._('Central returned invalid balance data.')
+        if not isinstance(data, dict) or not isinstance(data.get('at'), str) or not isinstance(data.get('stores'), list) or not isinstance(data.get('products'), list):
+            raise UserError(invalid)
+        try:
+            stamp = fields.Datetime.to_datetime(data['at'])
+        except (TypeError, ValueError, OverflowError):
+            raise UserError(invalid) from None
+        if not stamp or stamp > datetime.utcnow() + timedelta(minutes=5) or stamp < datetime.utcnow() - timedelta(days=7):
+            raise UserError(invalid)
+        stores = data['stores']
+        if not stores or len(stores) > 1000 or any(
+                not isinstance(row, dict) or not isinstance(row.get('code'), str) or not row['code']
+                or not isinstance(row.get('name'), str) or not row['name'] for row in stores):
+            raise UserError(invalid)
+        codes = [row['code'] for row in stores]
+        if len(codes) != len(set(codes)) or selected_code not in codes:
+            raise UserError(invalid)
+        products = data['products']
+        if len(products) > 1:
+            raise UserError(invalid)
+        quantities = None
+        if products:
+            entry = products[0]
+            if not isinstance(entry, dict) or entry.get('code') != product.code or entry.get('unit') != product.uom_id.with_context(lang='en_US').name:
+                raise UserError(invalid)
+            quantities = entry.get('quantities')
+            if not isinstance(quantities, list) or len(quantities) != len(stores) or any(
+                    type(qty) not in (int, float) or qty < 0 or qty > 10**12 or not math.isfinite(qty)
+                    for qty in quantities):
+                raise UserError(invalid)
+        return [dict(store_id=row['code'], store_code=row['code'], store_name=row['name'],
+                     balance=float(quantities[index]) if quantities is not None else False,
+                     source='central' if quantities is not None else 'unavailable',
+                     refreshed_at=fields.Datetime.to_string(stamp) if quantities is not None else False,
+                     can_refresh=False, cached_fallback=False,
+                     unavailable_reason=False if quantities is not None else self.env._('Central balance is unavailable.'))
+                for index, row in enumerate(stores)]
 
     def _validated(self, response, codes, products):
         invalid = self.env._('Central returned invalid balance data.')

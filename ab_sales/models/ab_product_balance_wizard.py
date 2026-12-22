@@ -27,28 +27,39 @@ class AbProductBalanceWizard(models.TransientModel):
     @api.depends('product_id')
     def _compute_balance_data(self):
         reader = self.env['ab_sales_all_store_balance']
+        central = self.env['ab_sales_central_balance']
         for wizard in self:
             rows = []
             product = wizard.product_id
-            snapshot = reader._read_live(product) if product else {}
+            initial_error = False
             if product:
-                for store in reader._central_stores():
-                    pair = (store.id, product.id)
-                    live_reason = snapshot['unavailable_reasons'].get(store.id)
-                    available = pair in snapshot['balances']
-                    rows.append({
-                        'store_id': store.id,
-                        'store_name': store.display_name,
-                        'store_code': store.code or '',
-                        'balance': snapshot['balances'][pair] if available else False,
-                        'cached_fallback': snapshot.get('cached_fallback', False) and available,
-                        'source': snapshot['metadata'].get((store.id, product.id), {}).get('source', 'unavailable'),
-                        'refreshed_at': snapshot['metadata'].get((store.id, product.id), {}).get('refreshed_at', False),
-                        'can_refresh': False,
-                        'unavailable_reason': live_reason,
-                    })
+                store_id = self.env.context.get('balance_store_id') or self.env['ab_sales_header']._get_default_store_id()
+                store = self.env['ab_store'].search(
+                    fields.Domain('id', '=', store_id) & self.env['ab_sales_header']._get_allowed_store_domain(),
+                    limit=1) if store_id else self.env['ab_store']
+                try:
+                    rows = central.popup_rows(product, store) if store else []
+                    if not store:
+                        raise UserError(_('Central balance is unavailable.'))
+                except (AccessError, UserError):
+                    initial_error = _('Central balance refresh failed. Saved balances may be stale.')
+                    cached = reader._read_products(product)
+                    for cached_store in reader._central_stores():
+                        pair = (cached_store.id, product.id)
+                        available = pair in cached['balances']
+                        rows.append({
+                            'store_id': cached_store.code,
+                            'store_name': cached_store.display_name,
+                            'store_code': cached_store.code or '',
+                            'balance': cached['balances'][pair] if available else False,
+                            'cached_fallback': available,
+                            'source': cached['metadata'].get(pair, {}).get('source', 'unavailable'),
+                            'refreshed_at': cached['metadata'].get(pair, {}).get('refreshed_at', False),
+                            'can_refresh': False,
+                            'unavailable_reason': False if available else _('Central balance is unavailable.'),
+                        })
             wizard.balance_data = {'product_id': product.id or False, 'rows': rows,
-                                   'initial_error': snapshot.get('initial_error', False)}
+                                   'initial_error': initial_error}
 
     @api.model
     def refresh_branch_balance(self, product_id, store_id):

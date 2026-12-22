@@ -4628,6 +4628,7 @@ class AbSalesPosAction extends Component {
             title: _t("Store Balances"),
             context: {
                 default_product_id: product.id,
+                balance_store_id: storeId,
             },
             readonly: true,
             size: "lg",
