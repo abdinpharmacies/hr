@@ -4,9 +4,11 @@ import { registry } from "@web/core/registry";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
-import { Component, useState } from "@odoo/owl";
+import { Component, onWillDestroy, useState } from "@odoo/owl";
 
 const imageExtensions = new Set(["jpg", "jpeg", "png", "webp", "gif", "bmp"]);
+
+class ImageUploadError extends Error {}
 
 class StorefrontImageUpload extends Component {
     static template = "ab_ecommerce_storefront.ImageSyncUpload";
@@ -15,6 +17,12 @@ class StorefrontImageUpload extends Component {
     setup() {
         this.action = useService("action");
         this.state = useState({ uploading: false, progress: 0, error: "" });
+        this.disposed = false;
+        this.uploadRequest = null;
+        onWillDestroy(() => {
+            this.disposed = true;
+            this.uploadRequest?.abort();
+        });
     }
 
     get mode() {
@@ -44,7 +52,7 @@ class StorefrontImageUpload extends Component {
     }
 
     async uploadSelection(files) {
-        if (!files.length) {
+        if (this.disposed || this.state.uploading || !files.length) {
             return;
         }
         const images = this.mode === "folder"
@@ -59,13 +67,15 @@ class StorefrontImageUpload extends Component {
         this.state.error = "";
         try {
             if (!(await this.props.record.save())) {
-                throw new Error(_t("Save the image source before uploading."));
+                throw new ImageUploadError(_t("Save the image source before uploading."));
+            }
+            if (this.disposed) {
+                return;
             }
             const name = this.mode === "folder"
                 ? images[0].webkitRelativePath.split("/")[0]
                 : images[0].name;
             await this.send("start", { source_mode: this.mode, upload_name: name });
-            await this.props.record.load();
             if (this.mode === "zip") {
                 await this.send("zip", {}, [images[0]], images[0].size, 0, images[0].size);
             } else {
@@ -88,20 +98,32 @@ class StorefrontImageUpload extends Component {
                 }
             }
             const result = await this.send("finish");
+            if (this.disposed) {
+                return;
+            }
             this.state.progress = 100;
-            await this.props.record.load();
             if (result.batch_action) {
                 await this.action.doAction(result.batch_action);
+            } else {
+                await this.props.record.load();
             }
         } catch (error) {
-            this.state.error = error.message || _t("Image upload failed.");
-            await this.props.record.load();
+            if (!this.disposed) {
+                this.state.error = error instanceof ImageUploadError
+                    ? error.message
+                    : _t("Image upload failed.");
+            }
         } finally {
-            this.state.uploading = false;
+            if (!this.disposed) {
+                this.state.uploading = false;
+            }
         }
     }
 
     send(operation, values = {}, files = [], total = 0, sent = 0, batchBytes = 0) {
+        if (this.disposed) {
+            return Promise.reject(new DOMException("", "AbortError"));
+        }
         const data = new FormData();
         data.append("csrf_token", odoo.csrf_token);
         data.append("wizard_id", this.props.record.resId);
@@ -117,21 +139,28 @@ class StorefrontImageUpload extends Component {
         }
         return new Promise((resolve, reject) => {
             const xhr = new XMLHttpRequest();
+            this.uploadRequest = xhr;
             xhr.open("POST", "/ab_storefront/image_sync/upload");
             xhr.responseType = "json";
             xhr.upload.onprogress = (event) => {
-                if (event.lengthComputable && total) {
+                if (!this.disposed && event.lengthComputable && total) {
                     this.state.progress = Math.min(99, Math.round(100 * (sent + batchBytes * event.loaded / event.total) / total));
+                }
+            };
+            xhr.onabort = () => reject(new DOMException("", "AbortError"));
+            xhr.onloadend = () => {
+                if (this.uploadRequest === xhr) {
+                    this.uploadRequest = null;
                 }
             };
             xhr.onload = () => {
                 if (xhr.status >= 200 && xhr.status < 300 && !xhr.response?.error) {
                     resolve(xhr.response);
                 } else {
-                    reject(new Error(xhr.response?.error || _t("Image upload failed.")));
+                    reject(new ImageUploadError(xhr.response?.error || _t("Image upload failed.")));
                 }
             };
-            xhr.onerror = () => reject(new Error(_t("Image upload failed. Check your connection and try again.")));
+            xhr.onerror = () => reject(new ImageUploadError(_t("Image upload failed. Check your connection and try again.")));
             xhr.send(data);
         });
     }
