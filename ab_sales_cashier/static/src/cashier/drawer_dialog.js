@@ -88,8 +88,16 @@ export class HandoverDialog extends Component {
     setup() {
         const p = this.props.prepared;
         this.nextId = 1;
-        this.state = useState({rows: p.lines.map(w => ({...w, amount:String(w.amount ?? ''),
-            transfers:(w.transfers || []).map(t => ({...t,id:this.nextId++}))})), notes:p.notes || '',
+        const rows = p.lines.map(line => {
+            const row = {...line, amount: String(line.amount ?? ''), destinations: line.destinations || []};
+            row.transfers = line.transfers?.length
+                ? line.transfers.map(transfer => ({
+                    ...transfer, id: this.nextId++, wallet: transfer.wallet || this.defaultDestination(row),
+                }))
+                : [this.newTransfer(row)];
+            return row;
+        });
+        this.state = useState({rows, notes:p.notes || '',
             result: p.state === 'closed' ? p : null, previousResult:false, busy:false, error:'',
             pending:p.pending_delivery || p.delivery === 'pending', delivering:false, deliveryError:'', printing:false });
         this.form = useRef('handoverForm');
@@ -114,21 +122,32 @@ export class HandoverDialog extends Component {
         const text = String(row.amount).trim();
         const negative = text.startsWith('-') && !row.cash;
         const counted = (negative ? -1 : 1) * cents(negative ? text.slice(1) || '?' : text);
-        const amounts = row.transfers.map(t => cents(String(t.amount)));
+        const automatic = this.defaultDestination(row);
+        const transfers = row.transfers.filter(t =>
+            String(t.amount).trim() || t.purpose.trim() || (t.wallet && t.wallet !== automatic));
+        const amounts = transfers.map(t => cents(String(t.amount)));
         const transferred = amounts.reduce((a,b) => a+b, 0);
         const entered = text !== '' && Number.isSafeInteger(counted);
         let error = '';
         if (text && !entered) error = _t('Enter a valid amount with at most two decimal places.');
-        else if (row.transfers.some((t,i) => !t.wallet || !(amounts[i] > 0)) || !Number.isSafeInteger(transferred))
+        else if (transfers.some(t => t.wallet && !row.destinations.some(destination => destination.wallet === t.wallet)))
+            error = _t('The selected treasury account is no longer available. Choose another account or remove the transfer.');
+        else if (transfers.some((t,i) => !t.wallet || !(amounts[i] > 0)) || !Number.isSafeInteger(transferred))
             error = _t('Choose a treasury account and enter a positive transfer amount.');
-        const excess = entered && row.transfers.length > 0 && transferred > counted;
-        return {entered, counted, transferred, amounts, error, excess};
+        const excess = entered && transfers.length > 0 && transferred > counted;
+        return {entered, counted, transferred, amounts, transfers, error, excess};
     }
     get countedRows() { return this.state.rows.filter(r => this.rowInfo(r).entered).length; }
+    defaultDestination(row) {
+        return row.destinations.length === 1 ? row.destinations[0].wallet : '';
+    }
+    newTransfer(row) {
+        return {id: this.nextId++, wallet: this.defaultDestination(row), amount: '', purpose: ''};
+    }
     add(row) {
-        const id = this.nextId++;
-        row.transfers.push({ id, wallet:'', amount:'', purpose:'' });
-        this.state.focusTransfer = id;
+        const transfer = this.newTransfer(row);
+        row.transfers.push(transfer);
+        this.state.focusTransfer = transfer.id;
     }
     async previous() {
         this.state.busy = true;
@@ -136,7 +155,10 @@ export class HandoverDialog extends Component {
         catch (err) { this.state.error = err?.data?.message || _t('Failed to open handover.'); }
         finally { this.state.busy = false; }
     }
-    remove(row, t) { row.transfers.splice(row.transfers.indexOf(t), 1); }
+    remove(row, transfer) {
+        row.transfers.splice(row.transfers.indexOf(transfer), 1);
+        if (!row.transfers.length) row.transfers.push(this.newTransfer(row));
+    }
     resume() {
         this.state.result = null;
         this.state.previousResult = false;
@@ -178,8 +200,12 @@ export class HandoverDialog extends Component {
         const data = {};
         for (const r of this.state.rows) {
             const i = this.rowInfo(r);
+            if (!draft && i.error) {
+                this.state.error = i.error;
+                return;
+            }
             data[r.wallet] = {amount:i.entered ? (i.counted/100).toFixed(2) : r.amount,
-                transfers:r.transfers.map((t,n) => ({wallet:t.wallet,
+                transfers:i.transfers.map((t,n) => ({wallet:t.wallet,
                     amount:Number.isSafeInteger(i.amounts[n]) && String(t.amount).trim()
                         ? (i.amounts[n]/100).toFixed(2) : t.amount, purpose:t.purpose.trim()}))};
         }

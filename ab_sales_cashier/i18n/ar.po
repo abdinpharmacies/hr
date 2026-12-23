@@ -2393,3 +2393,25 @@ msgstr "تخصيص كامل المبلغ لحساب %s"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__collect_to_ids
 msgid "Transfer Destinations"
 msgstr "وجهات التحويل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "No treasury destinations available."
+msgstr "لا توجد خزائن متاحة للتحويل."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
+msgid "Unavailable treasury account"
+msgstr "حساب الخزينة غير متاح"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/journal_workflow.py:0
+#: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.js:0
+msgid ""
+"The selected treasury account is no longer available. Choose another account"
+" or remove the transfer."
+msgstr "حساب الخزينة المحدد لم يعد متاحًا. اختر حسابًا آخر أو أزل التحويل."

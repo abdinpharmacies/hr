@@ -197,6 +197,13 @@ class JournalHandover(models.TransientModel):
         return (wallets, active.filtered(lambda a: a.account_type == 'treasury'),
                 active.filtered(lambda a: a.account_type == 'short_over'))
 
+    def _handover_destinations(self, wallets, relays):
+        destinations = {}
+        for wallet in wallets.with_context(active_test=False):
+            configured = wallet.collect_to_ids
+            destinations[wallet.reference] = relays & configured if configured else relays
+        return destinations
+
     @api.model
     def cashier_prepare_handover(self, store_id, session_token):
         store = self._coerce_store(store_id=store_id, required=True)
@@ -204,11 +211,13 @@ class JournalHandover(models.TransientModel):
         drawer = self.env['ab_sales_cashier_header']._journal_drawer(store)
         balances = self._balances(store)
         wallets, relays, _short_over = self._count_accounts(store, balances)
+        destinations = self._handover_destinations(wallets, relays)
         return dict(
             reference=drawer.reference, cutoff=str(drawer.cutoff), state='prepared', notes='',
             previous=(drawer.previous.reference
                       if drawer.previous.close_report and drawer.previous.employee_id == emp else False),
             lines=[dict(wallet=w.reference, name=w.name, cash=w.is_cash, amount='', transfers=[],
+                        destinations=[dict(wallet=t.reference, name=t.name) for t in destinations[w.reference]],
                         **({'balance': float(balances.get(w, 0))} if w.show_balance_to_cashier else {}))
                    for w in wallets],
             relays=[dict(wallet=r.reference, name=r.name) for r in relays],
@@ -257,7 +266,7 @@ class JournalHandover(models.TransientModel):
             raise ValidationError(_('Invalid wallet allocation.'))
         if not wallets or len(declarations) != len(wallets):
             raise ValidationError(_('Enter a counted amount for each wallet.'))
-        treasury_by_ref = {account.reference: account for account in relays}
+        destinations = self._handover_destinations(wallets, relays)
         counts, lines = [], []
         for wallet in wallets:
             row = declarations[wallet.reference]
@@ -274,10 +283,12 @@ class JournalHandover(models.TransientModel):
             transfers = row.get('transfers', [])
             if not isinstance(transfers, list):
                 raise ValidationError(_('Invalid wallet allocation.'))
+            treasury_by_ref = {account.reference: account for account in destinations[wallet.reference]}
             for transfer in transfers:
-                if (not isinstance(transfer, dict) or not isinstance(transfer.get('wallet'), str)
-                        or transfer['wallet'] not in treasury_by_ref):
+                if not isinstance(transfer, dict) or not isinstance(transfer.get('wallet'), str) or not transfer['wallet']:
                     raise ValidationError(_('Choose a treasury account and enter a positive transfer amount.'))
+                if transfer['wallet'] not in treasury_by_ref:
+                    raise ValidationError(_('The selected treasury account is no longer available. Choose another account or remove the transfer.'))
                 value = amount(transfer.get('amount'))
                 if value <= 0:
                     raise ValidationError(_('Choose a treasury account and enter a positive transfer amount.'))
