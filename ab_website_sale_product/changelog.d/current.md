@@ -2,6 +2,28 @@
 
 ## Current changes before commit:
 
+- Let authorized inventory staff open Eplus Stock from the inventory sync screen without administrative access to window-action definitions.
+- Check normal-user read access to the selected sync job and stock snapshot model before returning Odoo's web-safe action dictionary. Preserve the action XML ID, record rules and stock data.
+
+Files changed:
+
+- `ab_website_sale_product/models/eplus_inventory_sync_job.py`
+- `ab_website_sale_product/changelog.d/current.md`
+
+Validation:
+
+- Five focused checks pass on `scratch_staff_offers_password_20261217`: reproduce the original denial, open the stock action as inventory staff in English/Arabic, deny barcode-only direct/empty-recordset calls, deny another company's job and retain administrator access. All test records rolled back; no synchronization or external SQL executed.
+- Python syntax, both existing Arabic catalogs with `msgfmt --check-format` and `git diff --check` pass. No new or changed user-facing strings; no live database upgrade or service restart. Evidence: `outputs/validation/eplus-open-stock-20261221/RESULTS.md`.
+
+## Recent commits
+
+Commit: `992116f5`
+Author: Mohamed Fawzy
+Date: 2026-11-23
+Original subject: `ab_website_sale_product/FIX: exclude archived codes in full sync`
+
+User-facing changes:
+
 - Ignore archived source duplicates explicitly even when the full sync runs with archived products visible.
 - Exercise the archived-product context in the regression test.
 
@@ -10,12 +32,6 @@ Files changed:
 - `ab_website_sale_product/models/ab_product.py`
 - `ab_website_sale_product/tests/test_website_product_sync.py`
 - `ab_website_sale_product/changelog.d/current.md`
-
-Validation:
-
-- The equivalent focused replica test passed on `codex_eplus_sync_20261104` with archived products visible; `/tmp/ecommerce_archived_context_replica_validation.log`. The base module test class cannot start on that replica database because its setup creates an `ab_product_group` blocked by replica policy.
-
-## Recent commits
 
 Commit: `75378e8d`
 Author: Mohamed Fawzy

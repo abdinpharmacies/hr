@@ -228,7 +228,11 @@ class EplusInventorySyncJob(models.Model):
         return {"type": "ir.actions.client", "tag": "reload"}
 
     def action_open_eplus_stock(self):
-        return self.env.ref("ab_website_sale_product.action_ab_eplus_stock_snapshot").read()[0]
+        self.check_access("read")
+        self.env["ab_eplus_stock_snapshot"].check_access("read")
+        return self.env["ir.actions.actions"]._for_xml_id(
+            "ab_website_sale_product.action_ab_eplus_stock_snapshot"
+        )
 
     def action_cancel(self):
         self.filtered(lambda job: job.state in ("draft", "running")).write({
