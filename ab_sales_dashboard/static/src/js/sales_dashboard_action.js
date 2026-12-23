@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "./browser_storage";
+
 
 import { Component, onWillStart, onWillUnmount, useState, xml } from "@odoo/owl";
 import { registry } from "@web/core/registry";
@@ -126,7 +128,7 @@ class SalesDashboardAction extends Component {
             store_id: 0,
         };
         try {
-            const rawValue = window.localStorage && window.localStorage.getItem(FILTER_STORAGE_KEY);
+            const rawValue = browserStorage && browserStorage.getItem(FILTER_STORAGE_KEY);
             const saved = rawValue ? JSON.parse(rawValue) : {};
             return {
                 date_from: this.clampIsoToLatestReportDate(saved.date_from || defaults.date_from),
@@ -140,8 +142,8 @@ class SalesDashboardAction extends Component {
 
     persistFilters() {
         try {
-            if (window.localStorage) {
-                window.localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(this.state.filters));
+            if (browserStorage) {
+                browserStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(this.state.filters));
             }
         } catch {
             // Browser storage is optional; the dashboard still works without it.
