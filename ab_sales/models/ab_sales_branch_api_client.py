@@ -407,6 +407,7 @@ class BranchReturn(models.Model):
         config = self.env['ab_sales_branch_client']._config(self.store_id)
         response = config._native_call('prepare_stock_return', branch_sale_id=sale.branch_header_id)
         self._branch_snapshot(response)
+        self.write({'total_sales_net': sale.total_net_amount})
         return {'type': 'ir.actions.act_window', 'res_model': self._name, 'res_id': self.id,
                 'view_mode': 'form', 'target': self.env.context.get('curr_target', 'current')}
 

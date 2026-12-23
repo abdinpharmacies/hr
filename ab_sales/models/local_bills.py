@@ -268,7 +268,11 @@ class LocalSales(models.Model):
         records = self.search(domain & (fields.Domain('status', 'in', ('prepending', 'unknown', 'rejected', 'pending'))
                                | (fields.Domain('status', '=', 'saved')
                                   & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention'))))
-                              & fields.Domain('branch_submission_started', '=', True))
+                              & fields.Domain('branch_submission_started', '=', True)
+                              & fields.Domain('is_callcenter_order', '=', True))
+        native_ids = records.sudo().filtered(lambda bill:
+            (bill.branch_submission_payload or {}).get('_branch_contract_version') == 2).ids
+        records = records.browse(native_ids)
         return {'unavailable_branches': records._refresh_local_bill_statuses()}
 
     def _refresh_local_bill_statuses(self):
@@ -339,12 +343,16 @@ class LocalSales(models.Model):
                             if row.get('state') == 'not_found':
                                 continue
                             bill = by_token[row['token']]
-                            bill.sudo()._lock_branch_bill()
+                            try:
+                                bill.sudo()._lock_branch_bill()
+                            except UserError:
+                                continue
                             if row.get('request_revision') != bill.branch_request_revision:
                                 continue  # Older observations cannot unlock a corrected attempt.
                             bill._apply_branch_response(row, config)
             except Exception:
-                _logger.warning('Bill status refresh failed for store %s; local bills retained.', store.id)
+                _logger.warning('Bill status refresh failed for store %s; local bills retained.', store.id,
+                                exc_info=True)
                 errors.append(_('%s: status refresh unavailable; showing local bills.') % store.display_name)
         return errors
 
@@ -579,6 +587,16 @@ class LocalReturns(models.Model):
     _inherit = 'ab_sales_return_header'
 
     active = fields.Boolean(default=True)
+
+    def _abandon_unsubmitted_return(self):
+        self.ensure_one()
+        self.lock_for_update()
+        self.invalidate_recordset()
+        if (not self.is_callcenter_order or self.status != 'prepending'
+                or self.sudo().branch_submission_payload or self.branch_return_id
+                or self.branch_cashier_entry_id or self.sales_return_id or self.f_transaction_id):
+            return False
+        return super().unlink()
 
     def unlink(self):
         raise UserError(_('Archive callcenter bills instead of deleting them.'))

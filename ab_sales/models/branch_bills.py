@@ -33,12 +33,6 @@ class LocalBills(models.TransientModel):
             sale_domain &= fields.Domain('store_id', '=', int(store_id))
             return_domain &= fields.Domain('store_id', '=', int(store_id))
         Header, Return = self.env['ab_sales_header'], self.env['ab_sales_return_header']
-        errors = []
-        if refresh_status:
-            if document_type != 'return':
-                errors = Header.refresh_bill_statuses(list(sale_domain))['unavailable_branches']
-            if document_type != 'sale':
-                errors += Return.refresh_return_statuses(list(return_domain))['unavailable_branches']
         if status:
             sale_domain &= fields.Domain('status', '=', status)
             return_domain &= fields.Domain('status', '=', status)
@@ -55,11 +49,33 @@ class LocalBills(models.TransientModel):
         returns = Return.search(return_domain, order='create_date desc, id desc', limit=offset + per_page)
         rows = [('sale', r) for r in sales] + [('return', r) for r in returns]
         rows.sort(key=lambda pair: (pair[1].create_date, pair[1].id, pair[0]), reverse=True)
+        visible = rows[offset:offset + per_page]
+        errors = []
+        if refresh_status:
+            sale_ids = [record.id for kind, record in visible
+                        if kind == 'sale' and record.is_callcenter_order]
+            return_ids = [record.id for kind, record in visible
+                          if kind == 'return' and record.is_callcenter_order
+                          and record.branch_contract_version == 2]
+            if sale_ids:
+                errors.extend(Header.refresh_bill_statuses([('id', 'in', sale_ids)])['unavailable_branches'])
+            if return_ids:
+                errors.extend(Return.refresh_return_statuses([('id', 'in', return_ids)])['unavailable_branches'])
+            if status:
+                count = Header.search_count(sale_domain) + Return.search_count(return_domain)
+                pages = max(1, (count + per_page - 1) // per_page)
+                page = min(page, pages)
+                offset = (page - 1) * per_page
+                sales = Header.search(sale_domain, order='create_date desc, id desc', limit=offset + per_page)
+                returns = Return.search(return_domain, order='create_date desc, id desc', limit=offset + per_page)
+                rows = [('sale', r) for r in sales] + [('return', r) for r in returns]
+                rows.sort(key=lambda pair: (pair[1].create_date, pair[1].id, pair[0]), reverse=True)
+                visible = rows[offset:offset + per_page]
         domain = self.env.user._ab_sales_bill_domain()
         grouped = Header._read_group(domain, ['store_id']) + Return._read_group(domain, ['store_id'])
         store_ids = self.env['ab_store'].browse(sorted({row[0].id for row in grouped if row[0]}))
         return {'items': [self._bill_wizard_header_payload(r, record_type=kind)
-                          for kind, r in rows[offset:offset + per_page]],
+                          for kind, r in visible],
                 'is_search': True, 'local_bills': True,
                 'branches': [{'id': s.id, 'name': s.display_name} for s in store_ids.sorted('name')],
                 'unavailable_branches': errors,

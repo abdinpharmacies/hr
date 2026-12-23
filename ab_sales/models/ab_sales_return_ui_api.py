@@ -265,7 +265,5 @@ class AbSalesReturnUiApi(models.TransientModel):
         header = self.env["ab_sales_return_header"].browse(int(return_header_id or 0)).exists()
         if not header:
             return {"deleted": False}
-        if header.status != "prepending":
-            return {"deleted": False, "status": header.status}
-        header.unlink()
-        return {"deleted": True}
+        deleted = header._abandon_unsubmitted_return()
+        return {"deleted": bool(deleted), "status": header.status if not deleted else False}

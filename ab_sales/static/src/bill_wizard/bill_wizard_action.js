@@ -148,8 +148,8 @@ class AbSalesBillWizardAction extends Component {
             this._detailsRequest = (this._detailsRequest || 0) + 1;
         });
         onWillStart(async () => {
-            await this.loadPrintOptions({silent: true});
-            await this.loadBills({refreshStatus: true});
+            void this.loadPrintOptions({silent: true});
+            await this.loadBills();
         });
         onMounted(() => {
             const input = this.productSearchInputRef.el?.querySelector?.("input");
@@ -400,7 +400,7 @@ class AbSalesBillWizardAction extends Component {
         this.state.filters.dateStart = "";
         this.state.filters.dateEnd = "";
         this.state.filters.itemType = "all";
-        await this.loadBills({page: 1, refreshStatus: true});
+        await this.loadBills({page: 1});
     }
 
     async goToPreviousPage() {
@@ -493,7 +493,7 @@ class AbSalesBillWizardAction extends Component {
                         this._returnDialogOpen = false;
                         if (!this._destroyed) {
                             // Do not delay closing the popup while the parent reloads.
-                            void this.loadBills({refreshStatus: true, preserveOnError: true});
+                            void this.loadBills({preserveOnError: true});
                         }
                     },
                 });
