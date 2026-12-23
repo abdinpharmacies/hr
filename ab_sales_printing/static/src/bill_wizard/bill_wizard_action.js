@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import "@ab_sales/bill_wizard/bill_wizard_action";
 import {_t} from "@web/core/l10n/translation";
@@ -21,7 +23,7 @@ export class AbSalesPrintingBillWizard extends SalesBillWizard {
             return this._printingPreference;
         }
         try {
-            const value = JSON.parse(window.localStorage.getItem(this.printingPreferenceKey));
+            const value = JSON.parse(browserStorage.getItem(this.printingPreferenceKey));
             this._printingPreference = value && typeof value === "object" ? value : {};
         } catch {
             this._printingPreference = {};
@@ -71,7 +73,7 @@ export class AbSalesPrintingBillWizard extends SalesBillWizard {
         this.state.printerName = this._printingPreference.printerName;
         this.state.defaultPrintFormat = this._printingPreference.printFormat;
         try {
-            window.localStorage.setItem(this.printingPreferenceKey, JSON.stringify(this._printingPreference));
+            browserStorage.setItem(this.printingPreferenceKey, JSON.stringify(this._printingPreference));
         } catch {
             this.notification.add(_t("Print preferences could not be saved in this browser."), {type: "warning"});
         }
