@@ -1,6 +1,8 @@
+from collections import defaultdict
+import re
+from unicodedata import normalize
 
 from odoo import api, fields, models, _
-import re
 
 
 class AbdinProduct(models.Model):
@@ -40,7 +42,7 @@ class AbdinProduct(models.Model):
     allow_sale = fields.Boolean(default=True)
     allow_purchase = fields.Boolean(default=True)
     active = fields.Boolean(default=True)
-    code = fields.Char(index=True)
+    code = fields.Char(index=True, copy=False)
     allow_sell_fraction = fields.Boolean(default=False)
 
     @api.depends('uom_category_id', 'uom_category_id.uom_ids.active')
@@ -113,6 +115,83 @@ class AbdinProduct(models.Model):
                     old = product.tag_ids.filtered(lambda item: item.tag_type == 'unit') - tag
                     product.write({'tag_ids': [fields.Command.unlink(t.id) for t in old] + [fields.Command.link(tag.id)]})
 
+    def copy_data(self, default=None):
+        default = dict(default or {})
+        if {"product_card_id", "product_card_name"}.intersection(default):
+            return super().copy_data(default)
+        # Share the original card when copying one of its products.
+        vals_list = []
+        for product in self:
+            vals_list.extend(super(AbdinProduct, product).copy_data(
+                dict(default, product_card_id=product.product_card_id.id)
+            ))
+        return vals_list
+
+    def _assign_product_codes(self, vals_list, default_card_id):
+        missing = [
+            (index, vals.get("product_card_id", default_card_id))
+            for index, vals in enumerate(vals_list)
+            if not str(vals.get("code") or "").strip()
+        ]
+        if not missing:
+            return vals_list
+
+        self.browse().check_access("create")
+        cards = self.env["ab_product_card"].browse([card_id for _, card_id in missing if card_id])
+        prefixes = {}
+        for card in cards:
+            letters = re.sub(r"[^A-Z]", "", normalize("NFKD", card.name or "").upper())
+            prefixes[card.id] = (letters[:3] or "PRD").ljust(3, "X")
+
+        by_prefix = defaultdict(list)
+        for index, card_id in missing:
+            if card_id:
+                by_prefix[prefixes[card_id]].append(index)
+        if not by_prefix:
+            return vals_list
+
+        # Serialize allocation and first-time sequence setup under Odoo's transaction isolation.
+        self.env.ref("ab_product.sequence_product_code_allocator").sudo().with_context({}).next_by_id()
+        codes = self.sudo().with_context({}, active_test=False).search_fetch(
+            fields.Domain.OR(fields.Domain("code", "=ilike", f"{prefix}%") for prefix in by_prefix),
+            ["code"],
+        )
+        occupied = {code.upper() for code in codes.mapped("code")}
+        occupied.update(str(vals["code"]).upper() for vals in vals_list if vals.get("code"))
+
+        next_numbers = defaultdict(lambda: 1)
+        for code in occupied:
+            match = re.fullmatch(r"([A-Z]{3})([0-9]{1,9})", code)
+            if match:
+                prefix, serial = match.groups()
+                next_numbers[prefix] = max(next_numbers[prefix], int(serial) + 1)
+
+        sequence_model = self.env["ir.sequence"].sudo().with_context({})
+        sequence_codes = {prefix: f"ab_product.product_code.{prefix}" for prefix in by_prefix}
+        sequence_records = sequence_model.search(
+            fields.Domain("company_id", "=", False) & fields.Domain("code", "in", list(sequence_codes.values()))
+        )
+        sequences = {sequence.code: sequence for sequence in sequence_records}
+        prepared = list(vals_list)
+        for prefix, indexes in by_prefix.items():
+            sequence_code = sequence_codes[prefix]
+            sequence = sequences.get(sequence_code) or sequence_model.create({
+                "name": sequence_code,
+                "code": sequence_code,
+                "implementation": "no_gap",
+                "prefix": prefix,
+                "padding": 3,
+                "number_next": next_numbers[prefix],
+                "company_id": False,
+            })
+            for index in indexes:
+                code = sequence.next_by_id()
+                while code.upper() in occupied:
+                    code = sequence.next_by_id()
+                occupied.add(code.upper())
+                prepared[index] = dict(prepared[index], code=code)
+        return prepared
+
     @api.model_create_multi
     def create(self, vals_list):
         defaults = self.default_get(['product_card_id', 'product_card_name'])
@@ -129,6 +208,7 @@ class AbdinProduct(models.Model):
             vals_list = list(vals_list)
             for (index, _name), card in zip(cards_to_create, cards):
                 vals_list[index] = dict(vals_list[index], product_card_id=card.id)
+        vals_list = self._assign_product_codes(vals_list, defaults.get("product_card_id"))
         products = super().create(vals_list)
         products._update_unit_tag()
         return products

@@ -1,5 +1,26 @@
 Current changes before commit:
 
+- Assign new products a Latin name prefix and a separate serial per prefix. Use PRD when the name has no Latin letters.
+- Allocate codes through Odoo sequences, accounting for existing and archived codes. Preserve existing codes and codes supplied by integrations.
+- Assign duplicate products a new code on the same product card. Offer automatic codes when saving a product from either creation screen.
+
+Files changed:
+
+- ab_product/__manifest__.py
+- ab_product/changelog.d
+- ab_product/data/product_code_sequence.xml
+- ab_product/models/ab_product.py
+- ab_product/views/ab_product.xml
+- ab_product/views/ab_product_card.xml
+
+Verification:
+
+- Installed ab_product in a disposable database on Central's Odoo 19 server.
+- Verified standalone and nested creation, per-prefix numbering, Latin normalization, fallback, archived codes, serials over 999, explicit codes, copying and code lookup.
+- Two simultaneous first uses of the QZX prefix committed distinct codes with a single prefix sequence.
+
+8aa86eeb | Hossam Elsheikh | 2026-12-17 | ab_product: Fix product form creation and automatic unit tags
+
 - Allow authorized product editors to create products from the standalone product form and generate unit tags when saving a unit category.
 
 Files changed:
@@ -111,3 +132,8 @@ Files changed:
 - ab_product/security/ir.model.access.csv
 - ab_product/views/ab_product_card.xml
 - ab_product/views/ab_uom.xml
+
+Central deployment:
+
+- The targeted ab_product upgrade succeeded. Verified lookup by exact code under an ordinary Purchase Data Entry account.
+- Removed the disposable validation database after testing. No test products were created in the live catalog.
