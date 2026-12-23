@@ -70,3 +70,27 @@ Files changed:
 - `static/src/cashier/cashier_patch.js`, `static/src/cashier/cashier_templates.xml`
 - `static/src/cashier/treasury_transfer_dialog.js`, `static/src/cashier/treasury_transfer_dialog.xml`
 - `i18n/ar.po`, `i18n/ar_001.po`
+
+
+67ebaa20 | emadco88 | 2026-12-19 | ab_employee_access_sales_cashier/ UPD move permission from employee to role
+
+Current changes before commit:
+
+- Persist pending Treasury-to-Central transfer references in IndexedDB, including migration of existing ab.cashier.treasury.v1 keys.
+- Commit or recover the existing reference before sending; keep the original reference after lost replies.
+- Preserve the review step when another tab has a different pending transfer and avoid sending an unseen transfer automatically.
+- Remove only the acknowledged reference, preserving newer transfers created by another tab.
+- Retain existing server APIs, role/store checks and translated messages. No schema, dependency, security or hook changes.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js
+- ab_employee_access_sales_cashier/changelog.d
+
+Validation:
+
+- Targeted ab_widgets and ab_employee_access_sales_cashier upgrades passed in isolated database codex_cashier_timezone_20261222 after the earlier eight-module validation.
+- Firefox 156 on Linux Mint 22.3 and Chrome each passed 26 native browser checks, including treasury migration, durable pre-send reference, lost-reply retry, cross-tab review, failed-persistence blocking and safe acknowledgement cleanup.
+- Actual English/Arabic Odoo assets and all storage services loaded without failed modules. Existing cashier-handover save/read/cleanup passed.
+- JavaScript syntax and Git whitespace checks passed. No localStorage writes remain in the custom modules; legacy reads/removals remain only for migration.
+- Logs and tests are under /tmp/all-browser-storage/. No production deployment or commit.

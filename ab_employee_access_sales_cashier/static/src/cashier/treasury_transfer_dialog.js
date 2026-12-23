@@ -1,6 +1,8 @@
 /** @odoo-module **/
 
-import {Component, useState} from "@odoo/owl";
+import {browserStorage} from "@ab_widgets/browser_storage";
+
+import {Component, onWillStart, useState} from "@odoo/owl";
 import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 
@@ -21,14 +23,16 @@ export class TreasuryTransferDialog extends Component {
             busy: false,
             error: "",
         });
-        try {
-            const pending = JSON.parse(localStorage.getItem(this.props.cacheKey));
-            if (pending) {
-                Object.assign(this.state, {pending, treasury: pending.treasury, central: pending.central, value: pending.value});
+        onWillStart(async () => {
+            try {
+                const pending = JSON.parse(browserStorage.getItem(this.props.cacheKey));
+                if (pending) {
+                    Object.assign(this.state, {pending, treasury: pending.treasury, central: pending.central, value: pending.value});
+                }
+            } catch {
+                this.state.error = _t("The transfer reference cannot be read on this device.");
             }
-        } catch {
-            this.state.error = _t("The transfer reference cannot be read on this device.");
-        }
+        });
     }
 
     async submit() {
@@ -44,21 +48,21 @@ export class TreasuryTransferDialog extends Component {
         this.state.error = "";
         try {
             // The existing reference always wins, including after a lost reply.
-            const stored = JSON.parse(localStorage.getItem(this.props.cacheKey));
-            if (stored && stored.reference !== this.state.pending?.reference) {
-                Object.assign(this.state, {pending: stored, treasury: stored.treasury, central: stored.central, value: stored.value});
-                return;
-            }
-            const pending = this.state.pending || {reference: crypto.randomUUID(), treasury, central, value};
-            localStorage.setItem(this.props.cacheKey, JSON.stringify(pending));
+            const candidate = this.state.pending || {reference: crypto.randomUUID(), treasury, central, value};
+            const raw = await browserStorage.update(this.props.cacheKey,
+                current => current || JSON.stringify(candidate));
+            const pending = JSON.parse(raw);
             Object.assign(this.state, {pending, treasury: pending.treasury, central: pending.central, value: pending.value});
+            if (pending.reference !== candidate.reference) return;
             const result = await this.props.send(pending);
             if (result.state === "received" && result.reference === pending.reference) {
-                localStorage.removeItem(this.props.cacheKey);
+                await browserStorage.update(this.props.cacheKey, current =>
+                    JSON.parse(current || "null")?.reference === pending.reference ? null : current);
                 this.props.notify();
                 this.props.close();
             } else if (["insufficient", "invalid_accounts"].includes(result.state)) {
-                localStorage.removeItem(this.props.cacheKey);
+                await browserStorage.update(this.props.cacheKey, current =>
+                    JSON.parse(current || "null")?.reference === pending.reference ? null : current);
                 this.state.pending = false;
                 this.state.error = result.state === "insufficient"
                     ? _t("Central has insufficient posted treasury balance. Check the synced handovers before retrying.")
