@@ -14541,6 +14541,8 @@ msgstr "تحتاج مراجعة"
 
 #. module: ab_ecommerce_storefront
 #: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_image_file__reason
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_batch_form
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.image_file_list
 msgid "Next Step"
 msgstr "الخطوة التالية"
 

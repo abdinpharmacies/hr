@@ -2,6 +2,25 @@
 
 ## Current changes before commit:
 
+- Make Next Step sortable in both image-file tables using the stored issue selection and its existing translated label.
+- Preserve issue messages in English and Arabic; update view references in both Arabic catalogs and the POT.
+- Prior scratch validation passed three sorting, web-read and bilingual-view checks; evidence: `outputs/validation/image-next-step-20261221/RESULTS.md`.
+
+Files changed:
+
+- `ab_ecommerce_storefront/views/image_sync_batch_views.xml`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+
+## Recent commit
+
+Commit: `695f551d`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_ecommerce_storefront/IMP: restore scoped staff operation permissions`
+
 - Restore staff operation checkboxes, administrator-managed accounts/passwords and scoped Homepage previews while preserving independent operation permissions.
 - Add independent Sales Reports access and enforce product, barcode, offer, image and inventory permissions server-side with allowed-company isolation.
 - Preserve manager-only product identifiers and immutable price history; keep image publication and pricing unchanged during uploads.

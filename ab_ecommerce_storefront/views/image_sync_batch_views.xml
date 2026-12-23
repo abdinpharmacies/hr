@@ -40,7 +40,7 @@
                 <field name="before_image" widget="image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
                 <field name="image" widget="image" string="After / Proposed Image" options="{'size': [72, 72]}" class="ab-image-batch-thumb"/>
                 <field name="state" widget="badge"/>
-                <field name="reason"/>
+                <field name="issue" string="Next Step"/>
                 <field name="batch_id" optional="hide"/>
                 <field name="company_id" groups="base.group_multi_company" optional="hide"/>
                 <button name="action_retry" type="object" string="Retry" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
@@ -212,7 +212,7 @@
                             <field name="template_id" column_invisible="True"/>
                             <button name="action_open_product_page" type="object" string="View Product Page" invisible="state not in ['updated', 'unchanged'] or not template_id"/>
                             <field name="state" widget="badge"/>
-                            <field name="reason"/>
+                            <field name="issue" string="Next Step"/>
                             <button name="action_open" type="object" string="Review Image"/>
                             <button name="action_retry" type="object" string="Retry" invisible="state not in ['needs_match', 'choose', 'connection_error', 'invalid', 'changed', 'error']"/>
                         </list>
