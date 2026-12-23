@@ -881,3 +881,34 @@ msgstr "تحتاج إلى مراجعة"
 #: code:addons/ab_transfer/static/src/pending_inventory_list.js:0
 msgid "Pending status unavailable"
 msgstr "حالة المخزون المعلّق غير متاحة"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/standalone_receipt.py:0
+msgid ""
+"Select an opening balance with verified zero-quantity lines for one Branch "
+"store."
+msgstr "اختر رصيدًا افتتاحيًا يحتوي على سطور مؤكدة بكمية صفر لمخزن فرع واحد."
+
+#. module: ab_transfer
+#: model:ir.actions.server,name:ab_transfer.action_send_zero_opening_to_store
+msgid "Send Zero-Qty Batches to Store"
+msgstr "إرسال التشغيلات ذات الكمية الصفرية إلى المخزن"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/standalone_receipt.py:0
+msgid "The zero-quantity opening batches have already been sent."
+msgstr "تم إرسال تشغيلات الرصيد الافتتاحي ذات الكمية الصفرية بالفعل."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/standalone_receipt.py:0
+msgid "You are not allowed to send zero-quantity opening batches."
+msgstr "ليس لديك صلاحية إرسال تشغيلات الرصيد الافتتاحي ذات الكمية الصفرية."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/standalone_receipt.py:0
+msgid "Zero-quantity opening batches sent for Branch confirmation."
+msgstr "تم إرسال تشغيلات الرصيد الافتتاحي ذات الكمية الصفرية ليؤكدها الفرع."
