@@ -2,6 +2,7 @@ import hashlib
 import json
 import logging
 import math
+import requests
 from datetime import datetime, time, timedelta
 from decimal import Decimal
 from zoneinfo import ZoneInfo
@@ -10,6 +11,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .routing import api_request, current_request, request_store
+from odoo.addons.ab_sales.models.offline_sales import central_unreachable
 
 
 _logger = logging.getLogger(__name__)
@@ -243,7 +245,7 @@ class BranchNativeApi(models.AbstractModel):
         matches.check_access('read')
         return {**self._identity(store, db_serial), 'contract_version': 2,
                 'customer': {'branch_customer_id': matches.id, 'code': matches.code,
-                             'name': matches.name, 'phone': matches.mobile_phone or '',
+                             'name': matches.name, 'phone': matches.mobile_phone or matches.work_phone or matches.delivery_phone or '',
                              'address': matches.address or ''} if matches else False}
 
     @api.model
@@ -276,6 +278,108 @@ class BranchNativeApi(models.AbstractModel):
                                       'default_store_id': store.id})
         return {**self._identity(store, db_serial), 'contract_version': 2,
                 'branch_customer_id': record.id, 'code': record.code}
+
+    def _import_central_customer(self, central_id, code, phone, store):
+        if 'ab_odoo_replication' not in self.env.registry:
+            raise UserError(_('Install the Branch replication service before selecting this customer.'))
+        params = self.env['ir.config_parameter'].sudo()
+        if (params.get_param('ab_sales.central_url', '').strip().rstrip('/')
+                != params.get_param('ab_odoo_replication.central_url', '').strip().rstrip('/')
+                or params.get_param('ab_sales.central_db', '').strip()
+                != params.get_param('ab_odoo_replication.central_db', '').strip()):
+            raise UserError(_('Branch Central sales and replication connections must use the same database.'))
+        from odoo.addons.ab_odoo_replication.models.replication_connection import ReplicationJSON2Connection
+        replication = self.env['ab_odoo_replication'].sudo()
+        connection = ReplicationJSON2Connection(replication.env)
+        rows = connection.execute_kw('ab_customer', 'read', [[central_id]], {
+            'fields': ['id', 'code', 'active', 'default_store_id', 'mobile_phone', 'work_phone', 'delivery_phone'],
+            'context': {'active_test': False},
+        })
+        if len(rows) != 1 or rows[0].get('id') != central_id or rows[0].get('code') != code:
+            raise UserError(_('Central customer reference changed.'))
+        source = rows[0]
+        assigned_store = source.get('default_store_id')
+        if (not source.get('active') or (assigned_store and assigned_store[0] != store.id)
+                or phone not in {source.get('mobile_phone'), source.get('work_phone'), source.get('delivery_phone')}):
+            raise UserError(_('Central customer is inactive or belongs to another store.'))
+        Customer = replication.env['ab_customer'].with_context(active_test=False)
+        occupied = Customer.browse(central_id).exists()
+        if occupied and occupied.code != code:
+            raise UserError(_('Central customer ID is occupied by another customer.'))
+        same_code = Customer.search(fields.Domain('code', '=', code), limit=2)
+        if same_code and (len(same_code) != 1 or same_code.id != central_id):
+            raise UserError(_('Central customer code is occupied by another customer.'))
+        Cursor = replication.env['ab_odoo_replication_log']
+        cursor = Cursor.search(fields.Domain('model_name', '=', 'ab_customer'), limit=1)
+        if cursor:
+            cursor.lock_for_update()
+            previous = {name: cursor[name] for name in ('last_write_date', 'last_id', 'last_run')}
+        with self.env.cr.savepoint():
+            replication.replicate_model('ab_customer', commit=False, replicate_all=True,
+                                        extra_domain=[('id', '=', central_id)])
+            imported = Customer.browse(central_id).exists()
+            if (not imported or not imported.active or imported.code != code
+                    or phone not in {imported.mobile_phone, imported.work_phone, imported.delivery_phone}
+                    or (imported.default_store_id and imported.default_store_id != store)):
+                raise UserError(_('Central customer import could not be verified.'))
+            if cursor:
+                cursor.write(previous)
+            else:
+                Cursor.search(fields.Domain('model_name', '=', 'ab_customer')).unlink()
+        return imported
+
+    @api.model
+    @api_request
+    def register_customer_v2(self, db_serial, token, customer, *, store_code=None):
+        store = self._native_store()
+        if not (self.env.user.has_group('ab_sales.group_call_center')
+                or self.env.user.has_group('ab_sales.group_sales_stock_operator')
+                or self.env.user.has_group('base.group_system')):
+            raise AccessError(_('Branch API access is required.'))
+        self.env['ab_customer'].check_access('read')
+        if (not isinstance(token, str) or not 16 <= len(token) <= 128
+                or not isinstance(customer, dict) or set(customer) != {'name', 'phone', 'address'}):
+            raise UserError(_('Invalid customer request.'))
+        details = self.env['ab_sales_pos_api']._validate_new_customer_payload(**customer)
+        operation = self._operation(store, token, 'customer')
+        self._retain_operation_locks()
+        if operation.request_payload and operation.request_payload != details:
+            raise UserError(_('The customer request token was already used with different data.'))
+        if not operation.request_payload:
+            operation.request_payload = details
+        prior = operation.result or {}
+        if prior.get('branch_customer_id') and prior.get('code'):
+            imported = self.env['ab_customer'].browse(prior['branch_customer_id']).exists()
+            if (imported and imported.active and imported.code == prior['code']
+                    and details['phone'] in {imported.mobile_phone, imported.work_phone, imported.delivery_phone}
+                    and (not imported.default_store_id or imported.default_store_id == store)):
+                return prior
+        try:
+            result = self.env['ab_sales_inventory']._sales_stock_rpc(
+                'register_customer', store=store.code, **details,
+            )
+        except requests.RequestException as error:
+            if isinstance(error, requests.HTTPError) and error.response is not None:
+                if error.response.status_code == 401:
+                    raise UserError(_('Central authentication failed. Check the Branch Central database and API key.')) from error
+                if error.response.status_code == 403:
+                    raise UserError(_('Central denied customer registration. Check Branch enrollment and API user permissions.')) from error
+            if not central_unreachable(error):
+                raise UserError(_('Central rejected the customer registration request.')) from error
+            return {**self._identity(store, db_serial), 'contract_version': 2,
+                    'status': 'central_unavailable'}
+        if result.get('status') == 'conflict':
+            raise UserError(_('Central has archived or multiple customers with this phone number. Ask an administrator to review them.'))
+        central_id, code = result.get('id'), result.get('code')
+        if (result.get('status') not in ('created', 'found') or type(central_id) is not int
+                or central_id <= 0 or not isinstance(code, str) or not code):
+            raise UserError(_('Central returned an invalid customer registration response.'))
+        imported = self._import_central_customer(central_id, code, details['phone'], store)
+        response = {**self._identity(store, db_serial), 'contract_version': 2,
+                    'status': result['status'], 'central_customer_id': central_id,
+                    'branch_customer_id': imported.id, 'code': imported.code}
+        operation.write({'state': 'done', 'result': response})
+        return response
 
     @api.model
     @api.readonly
