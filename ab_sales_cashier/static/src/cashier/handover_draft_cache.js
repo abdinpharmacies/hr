@@ -20,16 +20,16 @@ export class HandoverDraftCache {
         return null;
     }
 
-    save(prepared, declarations, notes, submitting) {
+    async save(prepared, declarations, notes, submitting) {
         const draft = {reference: prepared.reference, cutoff: prepared.cutoff, declarations, notes, submitting};
-        this.storage.setItem(this.key, JSON.stringify(draft));
+        await this.storage.setItem(this.key, JSON.stringify(draft));
         return draft;
     }
 
-    remove(draft) {
+    async remove(draft) {
         try {
-            if (draft && this.storage.getItem(this.key) === JSON.stringify(draft)) {
-                this.storage.removeItem(this.key);
+            if (draft) {
+                await this.storage.update(this.key, current => current === JSON.stringify(draft) ? null : current);
             }
         } catch {
             // Do not hide a committed receipt because browser cleanup failed.

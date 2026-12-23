@@ -1,4 +1,6 @@
-﻿/** @odoo-module **/
+/** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import { AllocationDialog, HandoverDialog } from "./drawer_dialog";
 import { HandoverDraftCache } from "./handover_draft_cache";
@@ -318,6 +320,14 @@ class AbSalesCashierAction extends Component {
         }
 
         onWillStart(async () => {
+            try {
+                this._cashierDeviceUid = await browserStorage.getOrCreate("ab_sales_cashier_device_uid_v1",
+                    () => `cashier_${Math.random().toString(36).slice(2, 12)}`);
+            } catch (error) {
+                this.notification.add(this._rpcError(error, _t("Error happened.")), {type: "warning"});
+                this.state.loadingInitial = false;
+                return;
+            }
             const ok = await this.loadBootstrap();
             if (!ok) {
                 this.state.loadingInitial = false;
@@ -402,7 +412,7 @@ class AbSalesCashierAction extends Component {
 
     _restoreSortMode() {
         try {
-            const saved = window.localStorage.getItem(SORT_STORAGE_KEY) || "";
+            const saved = browserStorage.getItem(SORT_STORAGE_KEY) || "";
             if (ALLOWED_SORT_MODES.has(saved)) {
                 return saved;
             }
@@ -414,7 +424,7 @@ class AbSalesCashierAction extends Component {
 
     _persistSortMode(mode) {
         try {
-            window.localStorage.setItem(SORT_STORAGE_KEY, mode || DEFAULT_SORT_MODE);
+            browserStorage.setItem(SORT_STORAGE_KEY, mode || DEFAULT_SORT_MODE);
         } catch {
             // Ignore storage errors.
         }
@@ -429,23 +439,13 @@ class AbSalesCashierAction extends Component {
     }
 
     _deviceUid() {
-        const storageKey = "ab_sales_cashier_device_uid_v1";
-        try {
-            const existing = String(window.localStorage.getItem(storageKey) || "").trim();
-            if (existing) {
-                return existing;
-            }
-            const generated = `cashier_${Math.random().toString(36).slice(2, 12)}`;
-            window.localStorage.setItem(storageKey, generated);
-            return generated;
-        } catch {
-            return `cashier_${Math.random().toString(36).slice(2, 12)}`;
-        }
+        if (!this._cashierDeviceUid) throw new DOMException("", "InvalidStateError");
+        return this._cashierDeviceUid;
     }
 
     _restoreCachedSessionToken() {
         try {
-            const raw = String(window.localStorage.getItem(CASHIER_SESSION_STORAGE_KEY) || "").trim();
+            const raw = String(browserStorage.getItem(CASHIER_SESSION_STORAGE_KEY) || "").trim();
             return raw;
         } catch {
             return "";
@@ -456,9 +456,9 @@ class AbSalesCashierAction extends Component {
         const value = String(token || "").trim();
         try {
             if (value) {
-                window.localStorage.setItem(CASHIER_SESSION_STORAGE_KEY, value);
+                browserStorage.setItem(CASHIER_SESSION_STORAGE_KEY, value);
             } else {
-                window.localStorage.removeItem(CASHIER_SESSION_STORAGE_KEY);
+                browserStorage.removeItem(CASHIER_SESSION_STORAGE_KEY);
             }
         } catch {
             // Ignore local storage failures.
@@ -695,7 +695,7 @@ class AbSalesCashierAction extends Component {
         try {
             let cache;
             try {
-                cache = new HandoverDraftCache(window.localStorage, scope);
+                cache = new HandoverDraftCache(browserStorage, scope);
             } catch {
                 // A restricted browser can still submit directly to the journal.
             }
@@ -710,9 +710,9 @@ class AbSalesCashierAction extends Component {
                         throw err;
                     }
                 }
-                cache.remove(cached);
+                await cache.remove(cached);
             } else if (prepared.state === "closed" && cached?.reference === prepared.reference) {
-                cache.remove(cached);
+                await cache.remove(cached);
             } else if (cache) {
                 prepared = cache.restore(prepared, cached);
             }
@@ -725,7 +725,7 @@ class AbSalesCashierAction extends Component {
                 confirm: async (declarations, notes, draft) => {
                     let pending;
                     try {
-                        pending = cache?.save(prepared, declarations, notes, !draft);
+                        pending = await cache?.save(prepared, declarations, notes, !draft);
                     } catch (err) {
                         if (draft) throw err;
                     }
@@ -735,7 +735,7 @@ class AbSalesCashierAction extends Component {
                     }
                     const result = await this.orm.call("ab_sales_cashier_api", "cashier_stage_handover", [],
                         {...context, reference:prepared.reference, cutoff:prepared.cutoff, declarations, notes});
-                    cache?.remove(pending);
+                    await cache?.remove(pending);
                     return result;
                 },
                 deliver: () => this.orm.call("ab_sales_cashier_api", "cashier_retry_handovers", [], context),
