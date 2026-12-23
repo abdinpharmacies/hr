@@ -252,15 +252,18 @@ class AbdinProduct(models.Model):
         return category, reference, box
 
     @api.model
-    def _cron_sync_uom_category(self):
-        products = self.sudo().with_context(active_test=False).search([
+    def _get_uom_sync_products(self):
+        return self.sudo().with_context(active_test=False).search([
             ('u_s_name', '!=', False),
             ('u_s_num', '>', 0),
             '|',
             ('uom_category_id', '=', False),
             ('uom_id', '=', False),
         ])
-        for product in products:
+
+    @api.model
+    def _cron_sync_uom_category(self):
+        for product in self._get_uom_sync_products():
             u_s_name = (product.u_s_name or '').strip()
             if not u_s_name:
                 continue

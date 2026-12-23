@@ -58,3 +58,16 @@ msgstr "فئة وحدات القياس"
 #: model_terms:ir.ui.view,arch_db:ab_product_source.ab_product_source_view_form
 msgid "Physical Units per Pack"
 msgstr "عدد وحدات المخزون الفعلية لكل عبوة"
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product__has_product_source
+msgid "Has Product Source"
+msgstr "له سجل مصدر"
+
+#. module: ab_product_source
+#. odoo-python
+#: code:addons/ab_product_source/models/ab_product_inherit.py:0
+msgid ""
+"Units of measure cannot be changed because this product has a product "
+"source."
+msgstr "لا يمكن تغيير وحدات القياس لأن لهذا المنتج سجل مصدر."

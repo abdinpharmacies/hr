@@ -1,5 +1,14 @@
 Current changes before commit:
 
+- Skip products with a source line when the automatic unit setup runs, so it respects the unit lock without blocking setup for other products.
+
+Files changed:
+
+- ab_product/changelog.d
+- ab_product/models/ab_product.py
+
+5c16d5a7 | demo-erp19 | 2026-12-23 | ab_product: Generate sequential product codes by name prefix
+
 - Assign new products a Latin name prefix and a separate serial per prefix. Use PRD when the name has no Latin letters.
 - Allocate codes through Odoo sequences, accounting for existing and archived codes. Preserve existing codes and codes supplied by integrations.
 - Assign duplicate products a new code on the same product card. Offer automatic codes when saving a product from either creation screen.

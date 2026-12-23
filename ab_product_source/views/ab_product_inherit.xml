@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_product_view_form_product_source" model="ir.ui.view">
+        <field name="name">ab_product.form.product_source</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_product.ab_product_view_form"/>
+        <field name="arch" type="xml">
+            <field name="uom_category_id" position="before">
+                <field name="has_product_source" invisible="1"/>
+            </field>
+            <field name="uom_category_id" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </field>
+            <field name="uom_id" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </field>
+            <field name="uom_pur_id" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </field>
+            <field name="u_s_num" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </field>
+            <field name="u_s_name" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </field>
+        </field>
+    </record>
+    <record id="ab_product_card_view_form_product_source" model="ir.ui.view">
+        <field name="name">ab_product_card.form.product_source</field>
+        <field name="model">ab_product_card</field>
+        <field name="inherit_id" ref="ab_product.ab_product_card_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='product_ids']/list/field[@name='uom_category_id']" position="before">
+                <field name="has_product_source" column_invisible="True"/>
+            </xpath>
+            <xpath expr="//field[@name='product_ids']/list/field[@name='uom_category_id']" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </xpath>
+            <xpath expr="//field[@name='product_ids']/list/field[@name='uom_id']" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </xpath>
+            <xpath expr="//field[@name='product_ids']/list/field[@name='uom_pur_id']" position="attributes">
+                <attribute name="readonly" add="has_product_source" separator=" or "/>
+            </xpath>
+        </field>
+    </record>
+</odoo>
