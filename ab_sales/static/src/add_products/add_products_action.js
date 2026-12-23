@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
@@ -99,7 +101,7 @@ class AbSalesAddProductsAction extends Component {
 
     _loadSavedHasPosBalanceOnly() {
         try {
-            const raw = localStorage.getItem(ADD_PRODUCTS_FILTER_PREFS_KEY);
+            const raw = browserStorage.getItem(ADD_PRODUCTS_FILTER_PREFS_KEY);
             if (!raw) {
                 return true;
             }
@@ -118,7 +120,7 @@ class AbSalesAddProductsAction extends Component {
             const payload = {
                 hasPosBalanceOnly: !!value,
             };
-            localStorage.setItem(ADD_PRODUCTS_FILTER_PREFS_KEY, JSON.stringify(payload));
+            browserStorage.setItem(ADD_PRODUCTS_FILTER_PREFS_KEY, JSON.stringify(payload));
         } catch {
             // Ignore localStorage write failures.
         }

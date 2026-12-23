@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
@@ -1180,7 +1182,7 @@ class AbSalesPosAction extends Component {
             this._storeStatusRequestId += 1;
             this.state.storeConnection = {branch: "disconnected", central: "unknown"};
         });
-        useExternalListener(window, "storage", (ev) => {
+        useExternalListener(window, "ab-browser-storage", (ev) => {
             if (ev.key === `${this._localCacheKey()}_removed`) {
                 try {
                     const ids = new Set(JSON.parse(ev.newValue || "[]"));
@@ -1346,14 +1348,16 @@ class AbSalesPosAction extends Component {
             sessionStorage.setItem(`${key}_workspace`, JSON.stringify(this.state.bills || []));
             sessionStorage.setItem(`${key}_selection`, this.state.selectedId || "");
             // Shared fallback doubles as a safety signal, not a workspace source.
-            const previous = localStorage.getItem(key);
-            const shared = JSON.parse(previous || "[]");
-            const bills = this._mergeBillCaches(Array.isArray(shared) ? shared : [], this.state.bills)
-                .filter((bill) => !this._removedDraftIds.has(bill.id));
-            const text = JSON.stringify(bills);
-            if (text !== previous) localStorage.setItem(key, text);
-            const removed = JSON.stringify([...this._removedDraftIds].sort());
-            if (removed !== localStorage.getItem(`${key}_removed`)) localStorage.setItem(`${key}_removed`, removed);
+            const local = JSON.parse(JSON.stringify(this.state.bills || []));
+            const removedIds = new Set(this._removedDraftIds);
+            browserStorage.update(key, previous => {
+                const shared = JSON.parse(previous || "[]");
+                return JSON.stringify(this._mergeBillCaches(Array.isArray(shared) ? shared : [], local)
+                    .filter(bill => !removedIds.has(bill.id)));
+            }).catch(() => {});
+            browserStorage.update(`${key}_removed`, previous => JSON.stringify([...new Set([
+                ...JSON.parse(previous || "[]"), ...removedIds,
+            ])].sort())).catch(() => {});
         } catch {
             // Server persistence still works when browser storage is unavailable.
         }
@@ -1784,7 +1788,7 @@ class AbSalesPosAction extends Component {
 
     _loadPosUiSettingsLocal() {
         try {
-            const raw = localStorage.getItem(this.posUiSettingsKey);
+            const raw = browserStorage.getItem(this.posUiSettingsKey);
             if (!raw) {
                 return this._defaultPosUiSettings();
             }
@@ -1797,7 +1801,7 @@ class AbSalesPosAction extends Component {
     _savePosUiSettingsLocal(payload) {
         try {
             const settings = this._normalizePosUiSettings(payload);
-            localStorage.setItem(this.posUiSettingsKey, JSON.stringify(settings));
+            browserStorage.setItem(this.posUiSettingsKey, JSON.stringify(settings));
         } catch {
             // Ignore localStorage write failures.
         }
