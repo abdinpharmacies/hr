@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo noupdate="1">
+    <record id="sequence_product_code_allocator" model="ir.sequence">
+        <field name="name">ab_product.product_code_allocator</field>
+        <field name="code">ab_product.product_code_allocator</field>
+        <field name="implementation">no_gap</field>
+        <field name="company_id" eval="False"/>
+    </record>
+</odoo>

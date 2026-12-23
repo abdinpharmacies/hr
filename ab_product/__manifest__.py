@@ -5,6 +5,7 @@
     'category': 'AbdinSupplyChain',
     'depends': ['base'],
     'data': ['security/ir.model.access.csv',
+             'data/product_code_sequence.xml',
              'data/cron_product_uom.xml',
              'views/ab_product_tag.xml',
              'views/ab_product_card.xml',

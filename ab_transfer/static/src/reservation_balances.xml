@@ -36,7 +36,7 @@
                     </tr>
                 </tbody>
             </table>
-            <p t-else="" class="text-muted">No stock remains pending for this document.</p>
+            <p t-elif="!s.error" class="text-muted">No stock remains pending for this document.</p>
             <div t-if="s.selected" class="alert alert-info">
                 <p><strong t-esc="label(s.selected.action)"/></p>
                 <ul class="mb-2">

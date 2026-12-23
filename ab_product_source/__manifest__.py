@@ -8,5 +8,6 @@
         'security/ir.model.access.csv',
         'views/menus.xml',
         'views/ab_product_source.xml',
+        'views/ab_product_inherit.xml',
     ],
 }

@@ -513,6 +513,8 @@ msgid ""
 msgstr "اختر الفاتورة الأصلية أو راجع مخزن الحجز والمورّد."
 
 #. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_inventory_list.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_reservation_batches
 msgid "Pending by Batch"
 msgstr "المعلّق حسب التشغيلة"
@@ -849,3 +851,33 @@ msgstr "إذن تحويل مخزني"
 #: model_terms:ir.ui.view,arch_db:ab_transfer.transfer_slip_content
 msgid "Transfer Unit"
 msgstr "وحدة التحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_inventory_list.js:0
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory_header__pending_batch_status__empty
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_pending_batch_filters
+msgid "No stock pending"
+msgstr "لا يوجد مخزون معلّق"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_inventory_list.js:0
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory_header__pending_batch_status__pending
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_pending_batch_filters
+msgid "Stock pending"
+msgstr "يوجد مخزون معلّق"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_inventory_list.js:0
+#: model:ir.model.fields.selection,name:ab_transfer.selection__ab_inventory_header__pending_batch_status__review
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_pending_batch_filters
+msgid "Review needed"
+msgstr "تحتاج إلى مراجعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_inventory_list.js:0
+msgid "Pending status unavailable"
+msgstr "حالة المخزون المعلّق غير متاحة"

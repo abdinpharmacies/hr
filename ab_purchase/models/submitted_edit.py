@@ -197,6 +197,9 @@ class PurchaseSource(models.Model):
         submitted = lines.filtered(lambda line: line.header_id.status != 'prepending').with_env(self.env)
         if submitted and not submitted._submitted_edit_active():
             raise ValidationError(_('Save submitted line changes together from the purchase invoice.'))
+        if vals.get('product_id') and any(line.product_id.id != vals['product_id'] for line in lines):
+            self.check_access('write')
+            self.env['ab_product'].browse(vals['product_id'])._check_purchase_allowed()
         return super().write(vals)
 
 

@@ -55,7 +55,7 @@
                             <field name="allow_purchase" widget="boolean_toggle"/>
                             <field name="tag_ids" widget="many2many_tags"/>
                             <field name="barcode_ids" widget="many2many_tags"/>
-                            <field name="code"/>
+                            <field name="code" readonly="not id"/>
                         </group>
                     </sheet>
                 </form>

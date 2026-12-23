@@ -40,7 +40,7 @@ class PurchaseHeader(models.Model):
                 conflicts.append(product.display_name)
                 continue
             price = candidates.pop()
-            if price != float_round(product.default_price, precision_digits=2):
+            if price > float_round(product.default_price, precision_digits=2):
                 rows.append({'product_id': product.id, 'name': product.display_name,
                              'unit': product.uom_id.display_name,
                              'old_price': product.default_price, 'new_price': price})
@@ -48,9 +48,12 @@ class PurchaseHeader(models.Model):
         return {'snapshot': hashlib.sha256(payload.encode()).hexdigest(),
                 'rows': rows, 'conflicts': conflicts}
 
-    def apply_card_prices(self, snapshot):
+    def apply_card_prices(self, snapshot, product_ids=()):
         self.ensure_one()
         self.check_access('write')
+        selected = set(product_ids)
+        if not selected:
+            return {'stale': False}
         self._lock_submission_rows(self)
         lines = self.line_ids
         products = lines.product_id
@@ -66,8 +69,12 @@ class PurchaseHeader(models.Model):
         preview = self.preview_card_prices()
         if preview['snapshot'] != snapshot:
             return {'stale': True}
-        changed = self.env['ab_product'].browse([row['product_id'] for row in preview['rows']])
+        rows = [row for row in preview['rows'] if row['product_id'] in selected]
+        changed = self.env['ab_product'].browse([row['product_id'] for row in rows])
+        if not changed.has_access('write') and self.env.user.has_group('ab_purchase.group_ab_purchase_data_entry'):
+            # Only the invoice's selected, revalidated price increases may use elevated access.
+            changed = changed.sudo()
         changed.check_access('write')
-        for row in preview['rows']:
-            self.env['ab_product'].browse(row['product_id']).write({'default_price': row['new_price']})
+        for product, row in zip(changed, rows):
+            product.write({'default_price': row['new_price']})
         return {'stale': False}
