@@ -7,6 +7,11 @@ from odoo.exceptions import ValidationError
 class PurchaseProduct(models.Model):
     _inherit = 'ab_product'
 
+    def _check_purchase_allowed(self):
+        blocked = self.filtered(lambda product: not product.allow_purchase or not product.product_card_id.allow_purchase)
+        if blocked:
+            raise ValidationError(_("Purchasing is disabled for %(product)s.", product=blocked[0].display_name))
+
     def _purchase_stock_unit(self, unit):
         self.ensure_one()
         units = self.uom_category_id.uom_ids.filtered('active')

@@ -1,6 +1,6 @@
 /** @odoo-module **/
 
-import { Component } from "@odoo/owl";
+import { Component, useState } from "@odoo/owl";
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
 import { Dialog } from "@web/core/dialog/dialog";
@@ -14,6 +14,7 @@ export class PurchasePriceDialog extends Component {
     static props = { close: Function, preview: Object, resolve: Function };
 
     setup() {
+        this.state = useState({ selected: [] });
         this.env.dialogData.dismiss = () => this.choose(false);
     }
 
@@ -25,8 +26,14 @@ export class PurchasePriceDialog extends Component {
         return formatFloat(value, { digits: [16, 2] });
     }
 
+    toggle(productId, checked) {
+        this.state.selected = checked
+            ? [...this.state.selected, productId]
+            : this.state.selected.filter((selectedId) => selectedId !== productId);
+    }
+
     choose(update) {
-        this.props.resolve(update);
+        this.props.resolve(update ? [...this.state.selected] : []);
         this.props.close();
     }
 }
@@ -53,20 +60,20 @@ export class PurchasePriceController extends FormController {
         const options = { context: record.context };
         while (true) {
             const preview = await this.orm.call("ab_purchase_header", "preview_card_prices", args, options);
-            if ((!preview.rows.length && !preview.conflicts.length) || this.priceDecision === preview.snapshot) {
+            if (!preview.rows.length || this.priceDecision === preview.snapshot) {
                 return;
             }
-            const update = await new Promise((resolve) => {
+            const selected = await new Promise((resolve) => {
                 this.dialogService.add(PurchasePriceDialog, { preview, resolve }, {
-                    onClose: () => resolve(false),
+                    onClose: () => resolve([]),
                 });
             });
-            if (!update) {
+            if (!selected.length) {
                 this.priceDecision = preview.snapshot;
                 return;
             }
             const result = await this.orm.call(
-                "ab_purchase_header", "apply_card_prices", [...args, preview.snapshot], options
+                "ab_purchase_header", "apply_card_prices", [...args, preview.snapshot, selected], options
             );
             if (!result.stale) {
                 const current = await this.orm.call("ab_purchase_header", "preview_card_prices", args, options);

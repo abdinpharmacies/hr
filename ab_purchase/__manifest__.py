@@ -11,6 +11,7 @@
         'web.assets_backend': [
             'ab_purchase/static/src/price_confirmation.js',
             'ab_purchase/static/src/price_confirmation.xml',
+            'ab_purchase/static/src/draft_line_navigation.js',
         ],
     },
     'data': [

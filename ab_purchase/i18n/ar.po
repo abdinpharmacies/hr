@@ -697,3 +697,39 @@ msgstr "مدير إدخال البيانات"
 #: model:ir.ui.menu,name:ab_purchase.managed_products_menu
 msgid "Products"
 msgstr "الأصناف"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "This document code is already used for this supplier."
+msgstr "رمز المستند هذا مستخدم بالفعل لهذا المورد."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "Update"
+msgstr "تحديث"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "Update selected"
+msgstr "تحديث الأصناف المحددة"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid "Purchase Not Allowed"
+msgstr "الشراء غير مسموح"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "Purchasing is disabled for %(product)s."
+msgstr "الشراء غير مسموح للصنف %(product)s."

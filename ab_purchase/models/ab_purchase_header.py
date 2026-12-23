@@ -3,7 +3,7 @@ from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import UserError, ValidationError
 from odoo.tools.float_utils import float_compare
-from odoo.tools import plaintext2html
+from odoo.tools import SQL, plaintext2html
 import re
 import uuid
 
@@ -43,6 +43,18 @@ class AbdinPurchaseHeader(models.Model):
     branch_receipt_confirmation = fields.Json(readonly=True, copy=False, groups='base.group_system,ab_purchase.group_ab_purchase_manager')
     _branch_receipt_key_unique = models.Constraint("UNIQUE(branch_receipt_key)", "Receipt reference must be unique.")
 
+    def copy_data(self, default=None):
+        # Suppress delegated accounting values so create initializes a new draft journal.
+        default = dict(default or {}, je_header_id=False, is_posted=False, status="prepending", active=True)
+        vals_list = super().copy_data(default)
+        if "doc_code" not in default:
+            for invoice, values in zip(self, vals_list):
+                if values is not None:
+                    code = re.sub(r"[^A-Za-z0-9-]", "-", invoice.doc_code or "").strip("-")
+                    suffix = uuid.uuid4().hex
+                    values["doc_code"] = f"{code}-{suffix}" if code else suffix
+        return vals_list
+
     def _uses_store_ledger(self, store):
         return bool(store and 'native_ledger_origin' in store._fields and store.sudo().native_ledger_origin)
 
@@ -51,6 +63,17 @@ class AbdinPurchaseHeader(models.Model):
         if any(v.get('branch_receipt_confirmation') or v.get('branch_receipt_key') or (v.get('status', 'prepending') != 'prepending' and
                self._uses_store_ledger(self.env['ab_store'].browse(v.get('store_id')))) for v in vals_list):
             raise ValidationError(_("Confirm physical receipt in the branch Purchase Receipts window."))
+        self.browse().check_access("create")
+        missing = [
+            key for key in ("supplier_id", "doc_code") if any(key not in vals for vals in vals_list)
+        ]
+        defaults = self.default_get(missing) if missing else {}
+        candidates = [
+            (vals.get("supplier_id", defaults.get("supplier_id")),
+             vals.get("doc_code", defaults.get("doc_code")), 0)
+            for vals in vals_list
+        ]
+        self._lock_and_check_supplier_doc_codes(candidates)
         return super().create(vals_list)
 
     def _check_store_receipt_editable(self):
@@ -74,6 +97,15 @@ class AbdinPurchaseHeader(models.Model):
                 (('status' in vals or 'store_id' in vals) and any(r.branch_receipt_key for r in self)) or
                 ('status' in vals and any(self._uses_store_ledger(r.store_id) for r in self))):
             raise ValidationError(_("Confirm physical receipt in the branch Purchase Receipts window."))
+        if {"supplier_id", "doc_code"}.intersection(vals):
+            self.check_access("write")
+            candidates = []
+            for invoice in self:
+                supplier_id = vals.get("supplier_id", invoice.supplier_id.id)
+                doc_code = vals.get("doc_code", invoice.doc_code)
+                if (supplier_id, doc_code) != (invoice.supplier_id.id, invoice.doc_code):
+                    candidates.append((supplier_id, doc_code, invoice.id))
+            self._lock_and_check_supplier_doc_codes(candidates)
         return super().write(vals)
 
     def _branch_receipt_details(self):
@@ -112,14 +144,14 @@ class AbdinPurchaseHeader(models.Model):
 
     invoice_type = fields.Selection(selection=[("medical", "Medical"), ("cosmetics", "Cosmetics"), ("bonus", "Bonus")],
                                     default="medical", required=True)
-    line_ids = fields.One2many(comodel_name="ab_purchase_line", inverse_name="header_id", required=True)
+    line_ids = fields.One2many(comodel_name="ab_purchase_line", inverse_name="header_id", required=True, copy=True)
 
     # eplus fields
-    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True, copy=False)
 
     eplus_total_disc_on_inv = fields.Float(string="External Invoice Discount Total", digits=(10, 2), default=0, readonly=True)
 
-    last_update_date = fields.Datetime(index=True, readonly=True)
+    last_update_date = fields.Datetime(index=True, readonly=True, copy=False)
 
     total_extra_discount = fields.Float(digits=(16, 3),
                                         store=True,
@@ -185,25 +217,55 @@ class AbdinPurchaseHeader(models.Model):
         is_matched = re.match(r"^[a-zA-Z0-9-]+$", doc_code)
         return is_matched
 
+    def _lock_and_check_supplier_doc_codes(self, candidates):
+        # The row version forces concurrent saves with older snapshots to retry.
+        supplier_ids = sorted({supplier_id for supplier_id, _, _ in candidates if supplier_id})
+        self._lock_submission_rows(self.env["ab_supplier"].browse(supplier_ids))
+        self._check_supplier_doc_codes(candidates)
+
+    def _check_supplier_doc_codes(self, candidates):
+        keys = [
+            SQL("(%s, %s, %s)", supplier_id, str(doc_code), invoice_id)
+            for supplier_id, doc_code, invoice_id in candidates
+            if supplier_id and doc_code is not None and doc_code is not False
+        ]
+        if not keys:
+            return
+        # Use the same comparison for drafts, imports, and existing invoices.
+        # Only return the presence of a match, including records outside the user's view.
+        conflict = self.env.execute_query(SQL(
+            """
+            WITH candidate(supplier_id, doc_code, invoice_id) AS (VALUES %s),
+                 normalized AS (
+                     SELECT supplier_id, upper(btrim(doc_code)) AS code, invoice_id FROM candidate
+                 )
+            SELECT 1
+              FROM normalized
+             GROUP BY supplier_id, code
+            HAVING count(*) > 1
+            UNION ALL
+            SELECT 1
+              FROM normalized AS candidate
+              JOIN %s AS invoice ON invoice.supplier_id = candidate.supplier_id
+                                AND upper(btrim(invoice.doc_code)) = candidate.code
+                                AND invoice.id != candidate.invoice_id
+             LIMIT 1
+            """,
+            SQL(", ").join(keys),
+            SQL.identifier(self._table),
+            to_flush=[self._fields["supplier_id"], self._fields["doc_code"]],
+        ))
+        if conflict:
+            raise ValidationError(_("This document code is already used for this supplier."))
+
     @api.onchange("doc_code", "supplier_id")
     def _onchange_doc_code_supplier_id(self):
         for rec in self:
-            if rec.doc_code and rec.supplier_id:
-                exists = self.search(
-                    [
-                        ("doc_code", "=", rec.doc_code),
-                        ("supplier_id", "=", rec.supplier_id.id),
-                    ],
-                    limit=1,
-                )
-                if exists:
-                    msg = f"This invoice entered before by: {exists.create_uid.name}" \
-                          f"\nSupplier: {exists.supplier_id.name}"
-
-                    raise UserError(_(msg))
-                if not self.validate_doc_code(rec.doc_code):
-                    msg = "The invoice number can contain numbers, letters, or dashes"
-                    raise UserError(_(msg))
+            if not rec.doc_code:
+                continue
+            rec._check_supplier_doc_codes([(rec.supplier_id.id, rec.doc_code, rec._origin.id or 0)])
+            if not rec.validate_doc_code(rec.doc_code):
+                raise ValidationError(_("The invoice number can contain numbers, letters, or dashes"))
 
     # def distribution_extra_discount(self):
     #     for line in self.line_ids:

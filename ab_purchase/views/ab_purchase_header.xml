@@ -113,7 +113,7 @@
                         </group>
                         <notebook>
                             <page string="Purchase Detail">
-                                <field name="line_ids" id="draft_invoice_lines"
+                                <field name="line_ids" id="draft_invoice_lines" widget="ab_purchase_draft_lines"
 
                                        readonly="(not (status == 'prepending'))" invisible="((((net_invoice == 0 and invoice_type != 'bonus') or store_id == False) or supplier_id == False) or doc_code in ['', False])">
                                     <list editable="bottom">

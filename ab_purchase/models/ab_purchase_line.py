@@ -21,7 +21,7 @@ class AbdinPurchaseDetails(models.Model):
     line_cost = fields.Float(digits=(16, 3), compute='_compute_line_cost',
                              inverse='_inverse_line_cost')
 
-    confirm = fields.Boolean(default=False)
+    confirm = fields.Boolean(default=False, copy=False)
     notice_qty = fields.Char(compute='_compute_qty')
     line_taxes_value = fields.Float(digits=(10, 3), compute='_compute_line_taxes_value')
     net_qty = fields.Float(compute='_compute_qty')
@@ -29,10 +29,10 @@ class AbdinPurchaseDetails(models.Model):
     header_status = fields.Selection(related='header_id.status')
 
     # eplus fields
-    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True)
+    eplus_serial = fields.Integer(string="External Reference", index=True, readonly=True, copy=False)
     eplus_serial_header = fields.Integer(related='header_id.eplus_serial', string='External Header Reference')
 
-    last_update_date = fields.Datetime(index=True, readonly=True)
+    last_update_date = fields.Datetime(index=True, readonly=True, copy=False)
 
     disc_tax_no_effect_value = fields.Float(default=0.0)
     _ab_purchase_line_eplus_serial_unique = models.Constraint('unique(eplus_serial)', 'The external reference must be unique.')
@@ -41,10 +41,15 @@ class AbdinPurchaseDetails(models.Model):
 
     @api.onchange('product_id')
     def _onchange_product(self):
-        self.purchase_uom_id = self.product_id.uom_pur_id or self.product_id.uom_id
-        self.uom_id = False
+        self.purchase_uom_id = self.uom_id = False
         self.price = self.purchase_price = 0.0
         self.taxes_ids = False
+        try:
+            self.product_id._check_purchase_allowed()
+        except ValidationError as error:
+            self.product_id = False
+            return {'warning': {'title': _('Purchase Not Allowed'), 'message': str(error)}}
+        self.purchase_uom_id = self.product_id.uom_pur_id or self.product_id.uom_id
         if self.purchase_uom_id:
             try:
                 self.uom_id = self.product_id._purchase_stock_unit(self.purchase_uom_id)
@@ -198,8 +203,32 @@ class AbdinPurchaseDetails(models.Model):
         product._purchase_stock_unit(unit)
         return dict(values, purchase_uom_id=unit.id, uom_id=unit.id)
 
+    def _check_new_line_products(self, vals_list):
+        defaults = self.default_get([
+            field for field in ('product_id', 'source_id', 'header_id')
+            if any(field not in vals for vals in vals_list)
+        ])
+        sources = self.env['ab_product_source'].browse([
+            source_id for vals in vals_list if (source_id := vals.get('source_id', defaults.get('source_id')))
+        ])
+        product_by_source = {source.id: source.product_id.id for source in sources}
+        product_ids = set()
+        for vals in vals_list:
+            header_id = vals.get('header_id', defaults.get('header_id'))
+            if (self.env.su and vals.get('eplus_serial') and header_id
+                    and self.env['ab_purchase_header'].browse(header_id).eplus_serial):
+                # Preserve the external invoice as originally recorded by EPlus.
+                continue
+            source_id = vals.get('source_id', defaults.get('source_id'))
+            product_id = vals.get('product_id', product_by_source.get(source_id) or defaults.get('product_id'))
+            if product_id:
+                product_ids.add(product_id)
+        self.env['ab_product'].browse(sorted(product_ids))._check_purchase_allowed()
+
     @api.model_create_multi
     def create(self, vals_list):
+        self.browse().check_access('create')
+        self._check_new_line_products(vals_list)
         default_header = self.env.context.get('default_header_id')
         ids = {v.get('header_id', default_header) for v in vals_list} - {False, None}
         self.env['ab_purchase_header'].browse(ids)._check_store_receipt_editable()
@@ -221,6 +250,19 @@ class AbdinPurchaseDetails(models.Model):
         self.header_id._check_store_receipt_editable()
 
     def write(self, vals):
+        if {'product_id', 'source_id', 'header_id'}.intersection(vals):
+            self.check_access('write')
+            product_model = self.env['ab_product']
+            if 'product_id' in vals:
+                replacement = product_model.browse(vals['product_id'])
+            else:
+                replacement = self.env['ab_product_source'].browse(vals.get('source_id')).product_id
+            products = product_model.browse([
+                (replacement or line.product_id).id for line in self
+                if (replacement and replacement != line.product_id)
+                or (vals.get('header_id') and vals['header_id'] != line.header_id.id)
+            ])
+            products._check_purchase_allowed()
         headers = self.header_id
         if vals.get('header_id'):
             headers |= self.env['ab_purchase_header'].browse(vals['header_id'])
