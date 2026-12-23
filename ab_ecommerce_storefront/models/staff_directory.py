@@ -100,11 +100,12 @@ class StaffDirectory(models.Model):
         return {
             "type": "ir.actions.act_window",
             "name": _("Edit Staff User"),
-            "res_model": "ab_ecommerce_staff_user_wizard",
+            "res_model": "res.users",
+            "res_id": self.id,
             "view_mode": "form",
-            "view_id": self.env.ref("ab_ecommerce_storefront.view_staff_user_wizard_form").id,
-            "target": "new",
-            "context": {"default_user_id": self.id},
+            "view_id": self.env.ref("base.view_users_form").id,
+            "target": "current",
+            "context": dict(self.env.context, is_action_res_users=True),
         }
 
     def action_storefront_change_staff_password(self):

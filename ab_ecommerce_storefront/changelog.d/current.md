@@ -2,6 +2,22 @@
 
 ## Current changes before commit:
 
+- Open the selected employee in Odoo's native full-page user form when an administrator clicks Edit Staff User or Edit in the staff directory.
+- Preserve administrator-only access, target-user write checks and allowed-company scope. Keep the existing English button/action label and both Arabic translations.
+- Pass four rollback-only scratch checks for bilingual native-form rendering, ordinary-user denial, public-account denial and company isolation; Python syntax, both Arabic catalogs and Git whitespace checks pass.
+
+Files changed:
+
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+
+## Recent commit
+
+Commit: `cc7bbb61`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_ecommerce_storefront/IMP: make image review next steps sortable`
+
 - Make Next Step sortable in both image-file tables using the stored issue selection and its existing translated label.
 - Preserve issue messages in English and Arabic; update view references in both Arabic catalogs and the POT.
 - Prior scratch validation passed three sorting, web-read and bilingual-view checks; evidence: `outputs/validation/image-next-step-20261221/RESULTS.md`.
