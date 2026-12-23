@@ -616,7 +616,11 @@ class BranchNativeApi(models.AbstractModel):
                 for source in batches_by_line.get(line.id, ())
             ]
             without_stock = outstanding.get(str(line.id), {}).get('qty', 0)
-            if without_stock:
+            if facts.get('group'):
+                available = sum(batch['remaining_qty'] for batch in batches) + without_stock / factor
+                batches = [{'branch_batch_source_id': 0, 'remaining_qty': available,
+                            'expires_on': False, 'automatic_allocation': True}] if available else []
+            elif without_stock:
                 batches.append({'branch_batch_source_id': 0, 'remaining_qty': without_stock / factor,
                                 'expires_on': False})
             lines.append({'branch_sale_line_id': line.id, 'product_code': facts['product'],
