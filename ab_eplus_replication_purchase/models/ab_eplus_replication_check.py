@@ -60,10 +60,6 @@ class EplusReplicationCheck(models.AbstractModel):
         self.replicate_ab_purchase_header(where_extra_and=" and main.sec_insert_date>'2024-01-01' and pth_paid=0 ")
         self.replicate_ab_purchase_line(where_extra_and=" and h.sec_insert_date>'2024-01-01' and pth_paid=0 ")
 
-        self.submit_purchases_in_inventory()
-
         self.replicate_purchase_returns(where_extra_and=" and h.sec_insert_date>'2024-01-01' and pth_paid=0 ")
 
         self.replicate_purchase_g_returns(where_extra_and=" and h.sec_insert_date>'2024-05-30' ", replicate_all=True)
-
-        self.submit_purchase_returns_in_inventory()

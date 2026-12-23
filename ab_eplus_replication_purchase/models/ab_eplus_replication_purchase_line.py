@@ -1,10 +1,9 @@
-from contextlib import nullcontext
-from datetime import datetime
+import logging
 
-from odoo import models
-from odoo.tools import ormcache
+from odoo import fields, models
+from odoo.tools import ormcache, split_every
 
-PARAM_STR = "%s"
+_logger = logging.getLogger(__name__)
 
 
 def _get_item_discount(eplus_pur_price, eplus_tax_value, exact_tax_ratio):
@@ -17,34 +16,32 @@ class ReplicationPurchaseLine(models.AbstractModel):
 
     def replicate_ab_purchase_line(self, replicate_all=False, update_target=None, xrows=10000, commit=False,
                                    where_extra_and="", eplus_serials=None, **kw):
-
-        if eplus_serials:
-            replicate_all = True
-
-        if replicate_all:
-            last_update_date = None
-        else:
-            last_update_date = self._get_last_update_date(model_name='ab_purchase_line')
-
+        if update_target:
+            return
+        last_update_date = None if replicate_all or eplus_serials else self._get_last_update_date(
+            model_name='ab_purchase_line')
         purchase_line = self._get_purchase_line_from_bconnect(last_update_date, xrows, where_extra_and,
                                                               eplus_serials=eplus_serials)
 
-        for i, chunk_of_purchase_line in enumerate(purchase_line, 1):
-            msg = f"Replicating purchase line Part {i}"
-            self._start_purchase_line_replication(chunk_of_purchase_line, msg=msg, update_target=update_target,
-                                                  replicate_all=replicate_all)
-            if commit:
-                self.env.cr.commit()
+        # Lines can discover a missing bill, but never amend a bill already in
+        # Odoo. In particular a rerun must not re-add a user's deleted line.
+        missing_headers = set()
+        for chunk in purchase_line:
+            headers = {item['header_eplus_serial'] for item in chunk}
+            missing_headers.update(headers - self._purchase_import_lookup('ab_purchase_header', headers).keys())
+        for header_serials in split_every(500, sorted(missing_headers)):
+            self.replicate_ab_purchase_header(eplus_serials=header_serials, commit=commit, xrows=xrows)
 
-        # always commit at last
-        self.env.cr.commit()
-
-    def _get_purchase_line_from_bconnect(self, last_update_date, xrows, where_extra_and="", eplus_serials=None):
+    def _get_purchase_line_from_bconnect(self, last_update_date, xrows, where_extra_and="", eplus_serials=None,
+                                        header_serials=None):
         where_condition = self._get_where_condition(last_update_date)
         where_condition += (" and h.bill_status='0' " + where_extra_and)
         if eplus_serials:
-            serials_str = ','.join(map(str, eplus_serials))
+            serials_str = ','.join(str(int(serial)) for serial in eplus_serials)
             where_condition += f" and main.serial in ({serials_str}) "
+        if header_serials:
+            serials_str = ','.join(str(int(serial)) for serial in header_serials)
+            where_condition += f" and main.pth_id in ({serials_str}) "
 
         sql = f"""
         SET TRANSACTION ISOLATION LEVEL SNAPSHOT;
@@ -61,7 +58,7 @@ class ReplicationPurchaseLine(models.AbstractModel):
                         ,((itm_pur_price*(100-itm_extra_dis)/100) +itm_tax_price) * qnty as eplus_line_cost
                         ,((itm_pur_price*(100-itm_extra_dis)/100)+itm_tax_price) *qnty 
                             + bonus * itm_tax_price as eplus_final_cost
-                        ,main.sec_update_date as last_update_date
+                        ,COALESCE(main.sec_update_date, main.sec_insert_date) as last_update_date
                        FROM pur_trans_d main
                        join pur_trans_h h on h.pth_id = main.pth_id 
                        {where_condition}
@@ -69,43 +66,24 @@ class ReplicationPurchaseLine(models.AbstractModel):
                        """
         yield from self._fetch_eplus_data(sql, last_update_date, xrows)
 
-    def _start_purchase_line_replication(self, invoices, msg="Replicating purchase lines", replicate_all=False, **kw):
-        invoices.sort(key=lambda x: x['header_eplus_serial'])
-        header_eplus_serial = 0
-        purchase_header = None
-        with nullcontext():  # Odoo 15 norecompute was already a no-op.
-            for item in self.web_progress_iter(invoices, msg=msg):
-                if header_eplus_serial != int(item['header_eplus_serial']):
-                    purchase_header = self.get_purchase_header(eplus_serial=item['header_eplus_serial'])
-
-                product = self.get_product(eplus_serial=item['product_eplus_serial'])
-
-                item['disc_tax_no_effect_value'] = 0
-                taxes = self.env.ref("ab_taxes.ab_tax_exempt")
-                item['taxes_ids'] = [(6, 0, taxes.ids)]
-
-                # self._update_item_dict(item)  # check other taxes and set it
-                self._update_item_dict_taxes(item)  # update taxes
-
-                purchase_line_dict = {
-                    "eplus_serial": item['eplus_serial'],
-                    "header_id": purchase_header.id,
-                    "product_id": product.id,
-                    "uom_id": product.unit_l_id.id,
-                    "exp_date": item['exp_date'] and datetime.date(item['exp_date']),
-                    "qty": item['qty'],
-                    "disc_tax_no_effect_value": item['disc_tax_no_effect_value'],
-                    "bonus": item['bonus'],
-                    "purchase_price": round(item['eplus_pur_price'], 3),
-                    "price": item['price'],
-                    "extra_discount_percentage": item['eplus_extra_disc_percent'] * 100,
-                    "taxes_ids": item['taxes_ids'],
-                    "last_update_date": item['last_update_date'],
-                }
-                if replicate_all:
-                    purchase_line_dict.pop('last_update_date', None)
-
-                self._get_or_create_record(purchase_line_dict, model_name='ab_purchase_line', **kw)
+    def _purchase_import_line_values(self, item, product):
+        item = dict(item, disc_tax_no_effect_value=0, taxes_ids=[
+            fields.Command.set(self.env.ref("ab_taxes.ab_tax_exempt").ids)])
+        self._update_item_dict_taxes(item)
+        return {
+            "eplus_serial": item['eplus_serial'],
+            "product_id": product.id,
+            "uom_id": product.unit_l_id.id,
+            "exp_date": fields.Date.to_date(item['exp_date']),
+            "qty": item['qty'],
+            "disc_tax_no_effect_value": item['disc_tax_no_effect_value'],
+            "bonus": item['bonus'],
+            "purchase_price": round(item['eplus_pur_price'], 3),
+            "price": item['price'],
+            "extra_discount_percentage": item['eplus_extra_disc_percent'] * 100,
+            "taxes_ids": item['taxes_ids'],
+            "last_update_date": item['last_update_date'],
+        }
 
     def _update_item_dict_taxes(self, item):
         eplus_pur_price = float(item['eplus_pur_price'])
@@ -127,7 +105,7 @@ class ReplicationPurchaseLine(models.AbstractModel):
 
             item['eplus_extra_disc_percent'] = discount
             item['disc_tax_no_effect_value'] = odoo_cost - eplus_line_cost
-            item['taxes_ids'] = [(6, 0, taxes.ids)]
+            item['taxes_ids'] = [fields.Command.set(taxes.ids)]
 
     def get_purchase_line(self, eplus_serial):
         return self._get_or_replicate_record(model_name='ab_purchase_line', eplus_serial=eplus_serial)
@@ -157,21 +135,10 @@ class ReplicationPurchaseLine(models.AbstractModel):
 
     def _get_wrong_purchase_headers(self):
         pur_mo = self.env['ab_purchase_header'].sudo()
-        # pur_line_mo = self.env['ab_purchase_line'].sudo()
-        pur_h_eplus_serials = []
-        for pur in self.web_progress_iter(pur_mo.search([('net_invoice_eq_total_cost', '=', False)]),
-                                          msg='Looping Purchases ...'):
-            if abs(pur.total_cost - pur.net_invoice) >= 2:
-                pur_h_eplus_serials.append(pur.eplus_serial)
-            else:
-                pur_mo.search([('eplus_serial', '=', pur.eplus_serial)]).write({'net_invoice_eq_total_cost': True})
-        return ','.join(map(str, pur_h_eplus_serials))
+        drafts = pur_mo.search(fields.Domain('status', '=', 'prepending') & fields.Domain('eplus_serial', '>', 0))
+        return ','.join(str(pur.eplus_serial) for pur in drafts if abs(pur.total_cost - pur.net_invoice) >= 2)
 
     def replicate_ab_purchase_line_missing(self):
         eplus_serials_str = self._get_wrong_purchase_headers()
         if eplus_serials_str:
-            extra_where = f" and main.pth_id in ({eplus_serials_str})"
-            self.replicate_ab_purchase_line(replicate_all=True, where_extra_and=extra_where, xrows=100, commit=True)
-            self.replicate_ab_purchase_header(replicate_all=True, where_extra_and=extra_where, xrows=100, commit=True)
-
-    # ab_purchase_header has two taxes 14+8  id=6068
+            _logger.warning("ePlus purchase drafts with a total mismatch need manual review: %s", eplus_serials_str)
