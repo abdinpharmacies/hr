@@ -317,6 +317,22 @@ Files changed:
 
 ## Current changes before commit:
 
+- Apply saved header search and delivery background colors to both desktop and mobile controls, so changing the preview width does not reveal the original colors.
+- Preserve explicitly different colors on responsive controls, unrelated elements, published snapshots and theme isolation.
+- No user-facing strings changed; both Arabic catalogs retain their existing entries.
+
+Files changed:
+
+- `ab_ecommerce_editor/models/site_page_render.py`
+- `ab_ecommerce_editor/changelog.d/current.md`
+
+## Recent commit
+
+Commit: `94825b34`
+Author: Mohamed Fawzy
+Date: 2026-12-20
+Original subject: `ab_ecommerce_editor/IMP: give each theme independent headers and footers`
+
 - Deployment preflight: targeted upgrade and 19 shared-region/seasonal tests passed on scratch_ab_editor_usage_20261213; 16 JavaScript lifecycle/navigation/activation checks passed. Evidence remains in outputs/validation/deploy-20261220.
 
 - Add independent Header/Footer Studio documents for each homepage theme, including Standard, with authenticated site-map previews and bilingual native-section editing.

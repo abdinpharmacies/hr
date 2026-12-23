@@ -94,6 +94,30 @@ def editable_text_fields(wrap):
     return fields
 
 
+def header_background_values(element, values):
+    values = dict(values or {})
+    if not values:
+        return values
+    apply_backgrounds(element)
+    search = './/*[contains(concat(" ", normalize-space(@class), " "), " ab-storefront-search ")]'
+    roles = (
+        search,
+        search + '//*[contains(concat(" ", normalize-space(@class), " "), " input-group ")]',
+        search + '//*[contains(concat(" ", normalize-space(@class), " "), " oe_search_button ")]',
+        './/*[contains(concat(" ", normalize-space(@class), " "), " ab-storefront-main-nav ")]//*[contains(concat(" ", normalize-space(@class), " "), " ab-storefront-location-trigger ")]',
+    )
+    for selector in roles:
+        nodes = element.xpath(selector)
+        keys = [node.get('data-ae-background') for node in nodes]
+        colors = {values[key] for key in keys if key in values}
+        if len(colors) == 1:
+            color = colors.pop()
+            for key in keys:
+                if key:
+                    values.setdefault(key, color)
+    return values
+
+
 def render_site_page(markup, snapshot, language, render_block, preview=False, section_only=False, path=None, document_id=None):
     tree = html.document_fromstring(markup)
     region = SHARED_REGIONS.get(path)
@@ -130,7 +154,10 @@ def render_site_page(markup, snapshot, language, render_block, preview=False, se
         wrap.set('class', (wrap.get('class') or '') + ' ab-editor-native-layout')
         def apply_part(element, block, part):
             element.set('data-ae-section-layout', block.get('style', {}).get('section_layout', 'standard'))
-            apply_backgrounds(element, block.get('style', {}).get('backgrounds'), block.get('style', {}).get('icons'), block.get('style', {}).get('icon_colors'), block.get('style', {}).get('section_sizes'), block.get('style', {}).get('section_images'), block.get('style', {}).get('section_galleries'), block.get('style', {}).get('background_images'))
+            backgrounds = block.get('style', {}).get('backgrounds')
+            if region == 'header':
+                backgrounds = header_background_values(element, backgrounds)
+            apply_backgrounds(element, backgrounds, block.get('style', {}).get('icons'), block.get('style', {}).get('icon_colors'), block.get('style', {}).get('section_sizes'), block.get('style', {}).get('section_images'), block.get('style', {}).get('section_galleries'), block.get('style', {}).get('background_images'))
             for node in element.iter():
                 key = node.get('data-ae-field')
                 if key and key in block.get('content', {}):
