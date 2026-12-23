@@ -37,6 +37,9 @@
                     </div>
                 </div>
 
+                <span t-if="isDraft" role="status" t-esc="saveLabel"/>
+                <div t-if="isDraft &amp;&amp; state.storageError" class="alert alert-warning" role="alert" t-esc="state.storageError"/>
+
                 <div t-if="state.record.push_message" class="alert alert-warning" role="status" t-esc="state.record.push_message"/>
                 <div t-if="state.draft?.checking" class="alert alert-warning" role="status">
                     Branch has not confirmed this return. Use Check Return before editing or discarding the draft.
