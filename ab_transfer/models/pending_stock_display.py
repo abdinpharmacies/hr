@@ -84,6 +84,7 @@ class PendingStockDisplay(models.Model):
                 key = str(row['header_id'])
                 snapshot = self._transfer_rpc(
                     'standalone_pending_receipt_snapshot', store, header_id=row['header_id'], revision=row['revision'],
+                    **({'registration': True} if row.get('registration') else {}),
                 )
                 if snapshot.get('state') != 'pending' or snapshot.get('revision') != row['revision']:
                     return {}

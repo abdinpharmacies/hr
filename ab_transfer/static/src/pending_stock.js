@@ -2,6 +2,7 @@
 
 import {Component, onMounted, onPatched, onWillDestroy, useState} from "@odoo/owl";
 import {InventoryPendingStock} from "@ab_inventory/pending_stock";
+import {pendingStockCards} from "@ab_inventory/pending_stock_cards";
 import {Many2One} from "@web/views/fields/many2one/many2one";
 import {Dialog} from "@web/core/dialog/dialog";
 import {registry} from "@web/core/registry";
@@ -192,12 +193,45 @@ class PendingStock extends InventoryPendingStock {
     }
 
     submitInventory(store, header) {
-        return this.call("receive_standalone_pending_stock", [store.id, header.header_id, header.revision]);
+        return this.call("receive_standalone_pending_stock", [store.id, header.header_id, header.revision],
+            header.registration ? {registration: true} : {});
+    }
+
+    receiveInventory(store, header) {
+        if (!header.registration) {
+            return super.receiveInventory(store, header);
+        }
+        return this.run(async () => {
+            const {state} = await this.submitInventory(store, header);
+            this.notification.add({
+                saved: _t("Batch registered."),
+                changed: _t("The receipt changed. Review the refreshed document."),
+                queued: _t("Batch registration queued for Central confirmation."),
+            }[state], {type: state === "saved" ? "success" : "warning"});
+            await this.refresh();
+            if (state === "saved") {
+                await this.props.onPosted?.();
+            }
+        });
+    }
+
+    cardTitle(card) {
+        return card.receipts[0]?.row?.registration ? _t("Batch Registration") : super.cardTitle(card);
     }
 
     cards(group) {
         if (!this.cardCache.has(group)) {
-            this.cardCache.set(group, super.cards(group));
+            const inventory = group.pages.inventory;
+            const rows = inventory?.rows || [];
+            const registrations = rows.filter((row) => row.registration);
+            const ordinary = registrations.length ? {...group, pages: {...group.pages, inventory: {
+                ...inventory, rows: rows.filter((row) => !row.registration),
+            }}} : group;
+            const registrationCards = pendingStockCards([], registrations.map((row) => ({
+                kind: "standalone", key: row.header_id, headerId: row.header_id, references: [],
+                reference: row.reference, lines: row.lines, row, allowed: !!inventory.rights.receive,
+            }))).map((card) => ({...card, key: `${card.key}:registration`}));
+            this.cardCache.set(group, [...super.cards(ordinary), ...registrationCards]);
         }
         return this.cardCache.get(group);
     }
