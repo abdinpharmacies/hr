@@ -245,7 +245,7 @@ class AbSalesBranchRpcConfig(models.Model):
         if method not in {
             'get_capabilities', 'get_connection_status', 'get_stock_snapshot_v2',
             'get_sale_options_v2', 'get_document_statuses_v2', 'lookup_customer_v2',
-            'ensure_customer_v2', 'prepare_stock_return', 'submit_stock_sale',
+            'ensure_customer_v2', 'register_customer_v2', 'prepare_stock_return', 'submit_stock_sale',
             'submit_stock_return', 'get_sales_day_v2',
         }:
             raise UserError(_('Unsupported branch API operation.'))
@@ -286,7 +286,7 @@ class AbSalesBranchRpcConfig(models.Model):
                 or not result.get('user_id')):
             raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
         required = {'get_stock_snapshot_v2', 'get_sale_options_v2', 'get_document_statuses_v2',
-                    'lookup_customer_v2', 'ensure_customer_v2', 'prepare_stock_return',
+                    'lookup_customer_v2', 'ensure_customer_v2', 'register_customer_v2', 'prepare_stock_return',
                     'submit_stock_sale', 'submit_stock_return', 'get_sales_day_v2'}
         if result.get('bill_scope') != 'callcenter_only':
             raise UserError(_('Upgrade the branch API to support call-center-only bills, then retest the connection.'))

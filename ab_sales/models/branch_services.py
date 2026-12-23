@@ -403,14 +403,14 @@ class ApiPosServices(models.TransientModel):
             raise UserError(_('The customer reference is ambiguous.'))
         if matches:
             record = matches
-            if record.mobile_phone and customer.get('phone') and record.mobile_phone != customer['phone']:
+            if (record.default_store_id and record.default_store_id != store
+                    or record.mobile_phone and customer.get('phone') and record.mobile_phone != customer['phone']):
                 raise UserError(_('The customer reference is ambiguous.'))
         else:
-            Customer.check_access('create')
-            record = Customer.create({'code': code, 'name': customer['name'],
-                                      'mobile_phone': customer.get('phone') or False,
-                                      'address': customer.get('address') or False,
-                                      'default_store_id': store.id})
+            record = Customer.sudo().create({'code': code, 'name': customer['name'],
+                                             'mobile_phone': customer.get('phone') or False,
+                                             'address': customer.get('address') or False,
+                                             'default_store_id': store.id})
         return {'status': 'found', 'customer': self._customer_payload(record),
                 'branch_customer_id': branch_id}
 
@@ -431,15 +431,22 @@ class ApiPosServices(models.TransientModel):
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
         config = self.env['ab_sales_branch_client']._config(store)
         validated = self._validate_new_customer_payload(phone=phone, name=name, address=address)
-        found = config._native_call('lookup_customer_v2', phone=validated['phone'])
-        if found.get('customer'):
-            return self._api_customer(store, found)
         digest = hashlib.sha256(json.dumps([self.env.cr.dbname, self.env.uid, store.code, validated],
                                           sort_keys=True).encode()).hexdigest()
         token = 'customer-' + digest
-        result = config._native_call('ensure_customer_v2', token=token, customer=validated)
-        customer = config._native_call('lookup_customer_v2', code=result['code'])
-        return self._api_customer(store, customer)
+        result = config._native_call('register_customer_v2', token=token, customer=validated)
+        if result.get('status') == 'central_unavailable':
+            return {'status': 'central_unavailable', 'details': validated}
+        if result.get('status') == 'replication_pending':
+            return {'status': 'replication_pending', 'message': _('Central customer import is pending. Retry customer selection.')}
+        if result.get('status') not in ('created', 'found'):
+            raise UserError(_('The branch returned an invalid customer registration response.'))
+        customer = config._native_call('lookup_customer_v2', code=result.get('code'))
+        if (not customer.get('customer') or customer['customer'].get('branch_customer_id') != result.get('branch_customer_id')):
+            raise UserError(_('The branch returned an invalid customer.'))
+        selected = self._api_customer(store, customer)
+        selected['status'] = result['status']
+        return selected
 
 
 class ApiProductBalances(models.Model):

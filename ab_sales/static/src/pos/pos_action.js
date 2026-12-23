@@ -241,6 +241,7 @@ class AbSalesPosSubmitDialog extends Component {
         onSubmit: Function,
         onDraft: {type: Function, optional: true},
         onCustomerApply: {type: Function, optional: true},
+        onCustomerDetails: Function,
         close: Function,
     };
 
@@ -399,6 +400,15 @@ class AbSalesPosSubmitDialog extends Component {
                 this.state.new_customer_address = "";
                 this.state.message = _t("Customer selected.");
             },
+            onUseDetails: (details) => {
+                this.props.onCustomerDetails(details);
+                Object.assign(this.state, {
+                    hasCustomer: false,
+                    new_customer_name: details.name,
+                    new_customer_phone: details.phone,
+                    new_customer_address: details.address,
+                });
+            },
         });
     }
 
@@ -506,11 +516,15 @@ class AbSalesPosSubmitDialog extends Component {
         const header = this.props.bill?.header || {};
         const hasCustomer = this.state.hasCustomer || !!header.customer_id;
         const newPhone = (this.state.new_customer_phone || "").trim();
+        const offlineDetailsConfirmed = !!header.offline_customer
+            && (this.state.new_customer_name || "").trim() === (header.new_customer_name || "").trim()
+            && newPhone === (header.new_customer_phone || "").trim()
+            && (this.state.new_customer_address || "").trim() === (header.new_customer_address || "").trim();
         if (this.state.is_delivery && !hasCustomer) {
             this.openCustomerLookup();
             return;
         }
-        if (!hasCustomer && newPhone) {
+        if (!hasCustomer && newPhone && !offlineDetailsConfirmed) {
             this.openCustomerLookup();
             return;
         }
@@ -569,6 +583,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
         defaultName: {type: String, optional: true},
         defaultAddress: {type: String, optional: true},
         onSelect: {type: Function, optional: true},
+        onUseDetails: Function,
         close: Function,
     };
 
@@ -598,6 +613,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.search = this.search.bind(this);
         this.create = this.create.bind(this);
         this.useCustomer = this.useCustomer.bind(this);
+        this.useDetails = this.useDetails.bind(this);
         this.close = this.close.bind(this);
 
         onMounted(() => {
@@ -778,8 +794,12 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
                 this.state.message = result?.status === "created"
-                    ? _t("Customer created on the branch.")
-                    : _t("Customer already exists on the branch.");
+                    ? _t("Customer created on Central and imported to the branch.")
+                    : _t("Customer found on Central and imported to the branch.");
+            } else if (result?.status === "central_unavailable") {
+                this._details = result.details;
+                this.state.mode = "central_unavailable";
+                this.state.message = _t("Central is unavailable. Customer details will be saved on the bill.");
             } else {
                 this.state.message = result?.message || _t("Customer creation failed.");
             }
@@ -793,6 +813,13 @@ class AbSalesPosCustomerLookupDialog extends Component {
     useCustomer() {
         if (this.props.onSelect && this.state.customer) {
             this.props.onSelect(this.state.customer);
+        }
+        this.close();
+    }
+
+    useDetails() {
+        if (this._details && this.props.onUseDetails) {
+            this.props.onUseDetails(this._details);
         }
         this.close();
     }
@@ -2156,6 +2183,7 @@ class AbSalesPosAction extends Component {
             defaultPhone,
             domain: this.storeDomain(),
             onSelect: (customer) => this.applyCustomerLookup(customer),
+            onUseDetails: (details) => this._applyCustomerDetails(this.currentBill, details),
         });
     }
 
@@ -2171,6 +2199,29 @@ class AbSalesPosAction extends Component {
             id: customer.id,
             display_name: customer.name || customer.code || "",
         });
+    }
+
+    _applyCustomerDetails(bill, details) {
+        Object.assign(bill.header, {
+            customer_id: null,
+            customer_name: "",
+            customer_address: "",
+            customer_mobile: "",
+            customer_phone: "",
+            customer_code: "",
+            customer_mode: "new",
+            offline_customer: true,
+            new_customer_name: details.name,
+            new_customer_phone: details.phone,
+            new_customer_address: details.address,
+            bill_customer_name: details.name,
+            bill_customer_phone: details.phone,
+            bill_customer_address: details.address,
+            invoice_address: details.address,
+        });
+        bill.updated_at = new Date().toISOString();
+        this.persistCache();
+        this.refreshCustomerInsights(bill);
     }
 
     onCustomerInput(ev) {
@@ -2726,6 +2777,7 @@ class AbSalesPosAction extends Component {
                 this._applySubmitDialog(bill, payload);
             },
             onCustomerApply: (customer) => this.applyCustomerLookup(customer),
+            onCustomerDetails: (details) => this._applyCustomerDetails(bill, details),
         });
     }
 
@@ -2823,9 +2875,9 @@ class AbSalesPosAction extends Component {
             description: bill.header.description,
             customer_id: bill.header.customer_id,
             invoice_address: bill.header.invoice_address,
-            new_customer_name: bill.header.new_customer_name,
-            new_customer_phone: bill.header.new_customer_phone,
-            new_customer_address: bill.header.new_customer_address,
+            new_customer_name: bill.header.offline_customer ? false : bill.header.new_customer_name,
+            new_customer_phone: bill.header.offline_customer ? false : bill.header.new_customer_phone,
+            new_customer_address: bill.header.offline_customer ? false : bill.header.new_customer_address,
             bill_customer_name: bill.header.bill_customer_name,
             bill_customer_phone: bill.header.bill_customer_phone,
             bill_customer_address: bill.header.bill_customer_address,
@@ -3009,6 +3061,7 @@ class AbSalesPosAction extends Component {
         }
         if (!value || !value.id) {
             bill.header.customer_id = null;
+            bill.header.offline_customer = false;
             bill.header.customer_name = "";
             bill.header.customer_address = "";
             bill.header.customer_mobile = "";
@@ -3035,6 +3088,7 @@ class AbSalesPosAction extends Component {
                 "address",
             ]);
             bill.header.customer_id = value.id;
+            bill.header.offline_customer = false;
             bill.header.customer_name = cust?.name || value.display_name || "";
             bill.header.customer_address = cust?.address || "";
             bill.header.customer_mobile = cust?.mobile_phone || "";
@@ -3155,6 +3209,7 @@ class AbSalesPosAction extends Component {
         this.state.lastCustomerInput = "";
         this.state.lastCustomerInputFallback = "";
         bill.header.customer_id = cust.id;
+        bill.header.offline_customer = false;
         bill.header.customer_name = cust.name || "";
         bill.header.customer_address = cust.address || "";
         bill.header.customer_mobile = cust.mobile_phone || "";

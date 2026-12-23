@@ -730,6 +730,12 @@
                         </button>
                     </div>
                 </t>
+                <t t-elif="state.mode == 'central_unavailable'">
+                    <div class="d-flex justify-content-end gap-2">
+                        <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
+                        <button class="btn btn-primary" type="button" t-on-click="useDetails">Use</button>
+                    </div>
+                </t>
                 <t t-else="">
                     <div class="d-flex justify-content-end gap-2">
                         <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>

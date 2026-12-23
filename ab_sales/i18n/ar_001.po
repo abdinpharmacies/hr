@@ -8510,3 +8510,50 @@ msgstr "الطبيب"
 #: code:addons/ab_sales/models/bill_corrections.py:0
 msgid "promotion"
 msgstr "العرض الترويجي"
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/branch_services.py:0
+msgid "Central customer import is pending. Retry customer selection."
+msgstr "استيراد العميل من المركز قيد الانتظار. أعد محاولة اختيار العميل."
+
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Central is unavailable. Customer details will be saved on the bill."
+msgstr "المركز غير متاح. سيتم حفظ بيانات العميل على الفاتورة."
+
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer created on Central and imported to the branch."
+msgstr "تم إنشاء العميل في المركز واستيراده إلى الفرع."
+
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer found on Central and imported to the branch."
+msgstr "تم العثور على العميل في المركز واستيراده إلى الفرع."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/branch_services.py:0
+msgid "The branch returned an invalid customer registration response."
+msgstr "أعاد الفرع استجابة غير صالحة لتسجيل العميل."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "The selected branch customer changed. Select the customer again."
+msgstr "تغير العميل المحدد في الفرع. اختر العميل مرة أخرى."
+
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_branch_api_client.py:0
+msgid "The selected branch customer is invalid."
+msgstr "العميل المحدد في الفرع غير صالح."
