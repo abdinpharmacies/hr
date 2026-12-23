@@ -133,6 +133,7 @@
                                         <field name="purchase_unit_name" string="Unit" width="65px"
                                                column_invisible="parent.status == 'prepending'"/>
                                         <field name="price" string="Price" width="75px"/>
+                                        <field name="price_discount" digits="[16, 3]"/>
                                         <field name="purchase_price"/>
                                         <field name="line_purchase_price" string="∑ Purchase Price"
                                                sum="∑ Purchase"/>

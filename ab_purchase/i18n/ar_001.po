@@ -733,3 +733,38 @@ msgstr "الشراء غير مسموح"
 #: code:addons/ab_purchase/models/purchase_unit.py:0
 msgid "Purchasing is disabled for %(product)s."
 msgstr "الشراء غير مسموح للصنف %(product)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+msgid ""
+"Enter a quantity or bonus on at least one notice line before submitting."
+msgstr "أدخل كمية أو بونص في بند واحد على الأقل قبل اعتماد الإشعار."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+msgid "Notice quantities and bonuses must be nonnegative."
+msgstr "يجب ألا تكون كميات الإشعار والبونص سالبة."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__price_discount
+msgid "Price Discount (%)"
+msgstr "خصم السعر (%)"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_line__price_discount
+msgid "Percentage deducted from Price to calculate Purchase Price."
+msgstr "النسبة المخصومة من السعر لحساب سعر الشراء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid "Enter a positive Price before applying a Price Discount."
+msgstr "أدخل سعراً أكبر من صفر قبل تطبيق خصم السعر."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_line.py:0
+msgid "Price Discount must be between 0 and 100 percent."
+msgstr "يجب أن تكون نسبة خصم السعر بين 0 و100 بالمئة."

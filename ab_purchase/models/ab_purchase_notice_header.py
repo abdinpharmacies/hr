@@ -80,9 +80,21 @@ class PurchaseNoticeHeader(models.Model):
         if self.purchase_header_id:
             self.supplier_id = self.purchase_header_id.supplier_id.id
 
-    @api.depends('line_ids', 'line_ids.line_cost')
+    def _notice_lines_to_post(self):
+        return self.line_ids.filtered(lambda line: line.qty or line.bonus)
+
+    @api.depends('status', 'line_ids.qty', 'line_ids.bonus', 'line_ids.line_cost', 'line_ids.line_taxes_value')
     def compute_totals(self):
         pur_line_mo = self.env['ab_purchase_line'].sudo()
+        saved = self.filtered(lambda notice: notice.status == 'saved')
+        saved_placeholders = saved.line_ids - saved._notice_lines_to_post()
+        historical_line_ids = set()
+        if saved_placeholders:
+            # Retain the totals of historical notices that posted these rows.
+            historical_line_ids = set(self.env['ab_inventory'].sudo().search(
+                fields.Domain('model_ref', '=', 'ab_purchase_notice_line')
+                & fields.Domain('res_id', 'in', saved_placeholders.ids)
+            ).mapped('res_id'))
 
         def _get_pur_line_disc_diff_tax(line):
             pur_line = pur_line_mo.search([('source_id', '=', line.source_id.id)])
@@ -93,14 +105,17 @@ class PurchaseNoticeHeader(models.Model):
             #     return pur_line.disc_tax_no_effect_value * -1
 
         for rec in self:
+            lines = rec._notice_lines_to_post()
+            if historical_line_ids:
+                lines |= rec.line_ids.filtered(lambda line: line.id in historical_line_ids)
             total_inv_qty = sum(line.qty + line.bonus for line in rec.purchase_header_id.line_ids)
-            total_notice_qty = sum(line.qty + line.bonus for line in rec.line_ids)
-            if total_inv_qty == total_notice_qty:
+            total_notice_qty = sum(line.qty + line.bonus for line in lines)
+            if lines and total_inv_qty == total_notice_qty:
                 rec.total_cost = rec.purchase_header_id.net_invoice
                 rec.total_taxes_value = rec.purchase_header_id.net_tax
             else:
-                rec.total_cost = sum(line.line_cost + _get_pur_line_disc_diff_tax(line) for line in rec.line_ids)
-                rec.total_taxes_value = sum(line.line_taxes_value for line in rec.line_ids)
+                rec.total_cost = sum(line.line_cost + _get_pur_line_disc_diff_tax(line) for line in lines)
+                rec.total_taxes_value = sum(line.line_taxes_value for line in lines)
 
             rec.lines_count = len(rec.line_ids)
 
@@ -148,14 +163,15 @@ class PurchaseNoticeHeader(models.Model):
 
     def _validate_notice(self):
         self.ensure_one()
-        if not self.line_ids:
-            raise ValidationError(_("Add at least one notice line before submitting."))
+        lines = self._notice_lines_to_post()
+        if not lines:
+            raise ValidationError(_("Enter a quantity or bonus on at least one notice line before submitting."))
         grouped = {}
-        for line in self.line_ids:
+        for line in lines:
             if not line.source_id or not line.product_id or not line.uom_id:
                 raise ValidationError(_("Every notice line must have a valid purchase source and unit."))
-            if line.qty < 0 or line.bonus < 0 or line.qty + line.bonus <= 0:
-                raise ValidationError(_("Notice quantities and bonuses must be nonnegative, with a positive total on every line."))
+            if line.qty < 0 or line.bonus < 0:
+                raise ValidationError(_("Notice quantities and bonuses must be nonnegative."))
             line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
             inventory = line.last_inventory_id
             if not inventory or not inventory.store_id:
@@ -169,7 +185,7 @@ class PurchaseNoticeHeader(models.Model):
         if len({store for source, store in grouped}) != 1:
             raise ValidationError(_("All notice lines must belong to the same store."))
         if self.notice_type != 'credit_notice':
-            return
+            return lines
         for (source_id, store_id), bucket in grouped.items():
             line = bucket['line']
             # Read fresh, store-scoped balances after locking the source rows.
@@ -194,16 +210,17 @@ class PurchaseNoticeHeader(models.Model):
                     or float_compare(bucket['qty'], line.source_id.qty - returned_qty, precision_digits=6) > 0
                     or float_compare(bucket['bonus'], line.source_id.bonus - returned_bonus, precision_digits=6) > 0):
                 raise ValidationError(_("Notice quantities exceed the available purchase quantity or bonus."))
+        return lines
 
     def btn_submit_inventory(self):
         self.ensure_one()
         self.check_access('write')
         if self.status != 'pending':
             raise UserError(_("Only an unsubmitted purchase notice can be submitted."))
-        self._validate_notice()
+        lines = self._validate_notice()
         inventory = self.env['ab_inventory']
         sign = -1 if self.notice_type == 'credit_notice' else 1
-        for line in self.line_ids:
+        for line in lines:
             if inventory.search_count([('model_ref', '=', line._name), ('res_id', '=', line.id)]):
                 raise ValidationError(_("Product is returned before."))
             self.inventory_write(line, line.qty + line.bonus,

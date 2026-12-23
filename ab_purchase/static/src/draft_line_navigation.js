@@ -6,7 +6,7 @@ import { X2ManyField, x2ManyField } from "@web/views/fields/x2many/x2many_field"
 import { ListRenderer } from "@web/views/list/list_renderer";
 
 const purchaseNumberFields = new Set([
-    "qty", "bonus", "price", "purchase_price", "line_purchase_price", "line_cost",
+    "qty", "bonus", "price", "price_discount", "purchase_price", "line_purchase_price", "line_cost",
 ]);
 
 class DraftPurchaseLineRenderer extends ListRenderer {

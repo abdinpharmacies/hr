@@ -34,13 +34,11 @@ class PurchaseNoticeHeader(models.Model):
         if journal.is_posted or journal.line_ids:
             raise UserError(_("This document already has journal entries. Review them before submitting."))
         res = super().btn_submit_inventory()
-        if not self.line_ids:
-            return res
 
         sudo_self = self.sudo()
         # today = datetime.date.today()
 
-        store_id = self.line_ids[0].last_inventory_id.store_id.id
+        store_id = self._notice_lines_to_post()[0].last_inventory_id.store_id.id
 
         costcenter_id = self.supplier_id.costcenter_id.id
         supplier_account_id = sudo_self.env.ref('ab_accounting_base.ab_accounting_account_guide_suppliers').id

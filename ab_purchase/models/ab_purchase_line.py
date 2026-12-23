@@ -15,6 +15,13 @@ class AbdinPurchaseDetails(models.Model):
         'ab_product_source', required=True, delegate=True, index=True, ondelete='cascade', bypass_search_access=True)
 
     header_id = fields.Many2one('ab_purchase_header', required=True, index=True, ondelete='cascade', bypass_search_access=True)
+    price_discount = fields.Float(
+        string="Price Discount (%)",
+        compute="_compute_price_discount",
+        inverse="_inverse_price_discount",
+        store=False,
+        help="Percentage deducted from Price to calculate Purchase Price.",
+    )
     line_purchase_price = fields.Float(digits=(16, 3), compute="_compute_line_purchase_price",
                                        inverse="_inverse_line_purchase_price")
     line_price = fields.Float(digits=(16, 3), compute='_compute_line_price')
@@ -115,6 +122,30 @@ class AbdinPurchaseDetails(models.Model):
                 net_purchase_price = p / (1 - d / 100)
 
                 rec.purchase_price = net_purchase_price
+
+    def _price_discount_percentage(self):
+        self.ensure_one()
+        if not self.price or not isfinite(self.price) or not isfinite(self.purchase_price):
+            return 0.0
+        return 100 * (self.price - self.purchase_price) / self.price
+
+    @api.depends("price", "purchase_price")
+    def _compute_price_discount(self):
+        for line in self:
+            line.price_discount = line._price_discount_percentage()
+
+    @api.onchange("price_discount")
+    def _inverse_price_discount(self):
+        for line in self:
+            discount = line.price_discount
+            if discount == line._price_discount_percentage():
+                # A price change can also trigger this onchange through the computed field.
+                continue
+            if not 0 <= discount <= 100:
+                raise ValidationError(_("Price Discount must be between 0 and 100 percent."))
+            if not isfinite(line.price) or line.price <= 0:
+                raise ValidationError(_("Enter a positive Price before applying a Price Discount."))
+            line.purchase_price = line.price * (1 - discount / 100)
 
     @api.depends("source_id.price", "source_id.qty")
     def _compute_line_price(self):
