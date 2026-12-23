@@ -124,7 +124,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             "target": "new",
             "context": {
                 **self.env.context,
-                "dialog_size": "large",
+                "dialog_size": "extra-large",
             },
             "params": {},
         }

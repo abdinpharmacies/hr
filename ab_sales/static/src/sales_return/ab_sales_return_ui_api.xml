@@ -33,7 +33,7 @@
                 </div>
 
                 <div class="row g-3">
-                    <div class="col-12 col-xl-8">
+                    <div class="col-12 col-xl-9" style="min-width: 0;">
                         <div class="card shadow-sm h-100">
                             <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <strong>Return Lines</strong>
@@ -58,11 +58,11 @@
                                     </button>
                                 </div>
                             </div>
-                            <div class="card-body p-0">
+                            <div class="card-body p-0" style="min-width: 0;">
                                 <div t-if="!lines.length" class="p-4 text-center text-muted">
                                     No lines loaded.
                                 </div>
-                                <div t-else="" class="table-responsive">
+                                <div t-else="" class="table-responsive" style="width: 100%; max-width: 100%; overflow-x: auto;">
                                     <table class="table table-sm table-hover align-middle mb-0">
                                         <thead class="table-light">
                                             <tr>
@@ -87,7 +87,7 @@
                                                         </t>
                                                     </div>
                                                 </td>
-                                                <td style="min-width: 11rem;">
+                                                <td style="min-width: 9rem;">
                                                     <select class="form-select form-select-sm"
                                                             t-att-value="line.uom_id || ''"
                                                             t-att-disabled="state.busy || !['prepending', 'rejected'].includes(state.record.status)"
@@ -99,7 +99,7 @@
                                                         </option>
                                                     </select>
                                                 </td>
-                                                <td style="min-width: 11rem;">
+                                                <td style="min-width: 9rem;">
                                                     <select class="form-select form-select-sm"
                                                             t-att-value="line.branch_batch_source_id || (line.branch_batch_options.some((batch) => batch.branch_batch_source_id === 0) ? '0' : '')"
                                                             t-att-disabled="state.busy || !['prepending', 'rejected'].includes(state.record.status)"
@@ -108,7 +108,7 @@
                                                         <option t-foreach="line.branch_batch_options" t-as="batch"
                                                                 t-key="batch.branch_batch_source_id"
                                                                 t-att-value="batch.branch_batch_source_id">
-                                                            <t t-if="batch.branch_batch_source_id" t-esc="batch.branch_batch_source_id"/><t t-else="">No Stock Receipt</t> ·
+                                                            <t t-if="batch.automatic_allocation">Automatic Return Allocation</t><t t-elif="batch.branch_batch_source_id" t-esc="batch.branch_batch_source_id"/><t t-else="">No Stock Receipt</t> ·
                                                             <t t-esc="formatNumber(batch.remaining_qty, 4)"/>
                                                             <t t-if="batch.expires_on"> · <t t-esc="batch.expires_on"/></t>
                                                         </option>
@@ -116,7 +116,7 @@
                                                 </td>
                                                 <td class="text-end" t-esc="formatNumber(line.qty_sold, 4)"/>
                                                 <td class="text-end" t-esc="formatNumber(line.max_returnable_qty, 4)"/>
-                                                <td style="min-width: 8rem;">
+                                                <td style="min-width: 6rem;">
                                                     <input class="form-control form-control-sm text-end"
                                                            type="text"
                                                            t-att-value="line.qty_str"
@@ -135,7 +135,7 @@
                         </div>
                     </div>
 
-                    <div class="col-12 col-xl-4">
+                    <div class="col-12 col-xl-3">
                         <div class="card shadow-sm mb-3">
                             <div class="card-header bg-white">
                                 <strong>Summary</strong>

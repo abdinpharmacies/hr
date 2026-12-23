@@ -3,13 +3,17 @@
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { _t } from "@web/core/l10n/translation";
-import { Component, onWillDestroy, onWillStart, useState } from "@odoo/owl";
+import { Component, onMounted, onWillDestroy, onWillStart, useState } from "@odoo/owl";
 
 class AbSalesReturnUiApiAction extends Component {
     static template = "ab_sales.AbSalesReturnUiApiAction";
     static target = "new";
 
     setup() {
+        const dialogData = useState(this.env.dialogData);
+        onMounted(() => {
+            dialogData.size = "fs";
+        });
         // Keep the guard local to this popup, including employee-access cleanup
         // extensions that call abandon_return directly during destruction.
         this.orm = Object.create(useService("orm"));
