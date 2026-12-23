@@ -3,7 +3,6 @@ from odoo.exceptions import AccessError
 
 from .sales_metadata import is_sales_metadata_remap
 
-
 # Not serializable from RPC. A reporting document can only be built by the
 # receiver, including when other integrations run generic ORM calls with sudo.
 _RECEIVING = object()
@@ -72,6 +71,7 @@ class SalesHeader(models.Model):
     db_serial = fields.Integer(string='Branch Database Serial', related='replica_id.db_serial',
                                depends=['replica_id'], store=True, readonly=True)
     _branch_record_unique = models.Constraint('UNIQUE(db_serial, res_id)', 'Duplicate branch record.')
+    is_delivery = fields.Boolean()
 
     status = fields.Selection([('pending', 'Pending'), ('saved', 'Paid'), ('cancelled', 'Cancelled')],
                               required=True, default='pending', readonly=True)
@@ -86,7 +86,8 @@ class SalesLine(models.Model):
     _sales_metadata_protected = frozenset({'product_code', 'qty', 'unit', 'factor', 'sell_price'})
 
     res_id = fields.Integer(string='Branch Record ID', required=True, readonly=True, copy=False)
-    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True, readonly=True)
+    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True,
+                               readonly=True)
     _source_unique = models.Constraint('UNIQUE(header_id, res_id)', 'Duplicate branch line number.')
     _branch_record_unique = models.Constraint('UNIQUE(db_serial, res_id)', 'Duplicate branch record.')
 
@@ -123,7 +124,8 @@ class ReturnLine(models.Model):
     source_line = fields.Integer(string='Branch line number', required=True, readonly=True)
     _source_unique = models.Constraint('UNIQUE(header_id, source_line)', 'Duplicate branch line number.')
     res_id = fields.Integer(string='Branch Record ID', related='source_line', store=True, readonly=True)
-    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True, readonly=True)
+    db_serial = fields.Integer(string='Branch Database Serial', related='header_id.db_serial', store=True,
+                               readonly=True)
     _branch_record_unique = models.Constraint('UNIQUE(db_serial, res_id)', 'Duplicate branch record.')
 
     header_id = fields.Many2one('ab_sales_return_header', required=True, index=True, readonly=True, ondelete='restrict')

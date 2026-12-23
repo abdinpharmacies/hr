@@ -3,7 +3,6 @@ import re
 from odoo import _, api, fields, models
 from odoo.exceptions import ValidationError
 
-
 _DOCTOR_CODE = re.compile(r'[A-Za-z0-9]+')
 
 
@@ -15,10 +14,10 @@ class Doctor(models.Model):
     name = fields.Char(required=True, index=True)
     code = fields.Char(required=True, index=True)
     phone = fields.Char(index=True)
-    specialty = fields.Char(required=True)
+    specialty = fields.Char()
     active = fields.Boolean(default=True)
 
-    _code_unique = models.UniqueIndex('(lower(code))', 'Doctor code must be unique.')
+    # _code_unique = models.UniqueIndex('(lower(code))', 'Doctor code must be unique.')
 
     @api.model
     def _normalize_doctor_values(self, values):
