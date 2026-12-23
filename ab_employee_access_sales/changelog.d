@@ -330,3 +330,25 @@ Files changed:
 - ab_employee_access_sales/changelog.d
 - ab_employee_access_sales/models/ab_sales_return_ui_api_inherit.py
 - ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js
+
+
+79874cd5 | emadco88 | 2026-12-12 | ab_employee_access_sales/ UPD use default store instead of first POS employee
+
+Current changes before commit:
+
+- Restore POS/return session caches from IndexedDB and atomically retain existing device identities before bootstrap.
+- Keep existing employee/store authorization and server login endpoints unchanged.
+- Copy legacy values without overwriting newer IndexedDB data; remove legacy keys only after confirmed migration. No Odoo schema, security, hook or dependency changes.
+
+Files changed:
+
+- ab_employee_access_sales/changelog.d
+- ab_employee_access_sales/static/src/pos/ab_employee_access_sales_pos_patch.js
+- ab_employee_access_sales/static/src/sales_return/ab_employee_access_sales_return_patch.js
+
+Validation:
+
+- All nine affected modules installed/upgraded successfully in isolated database codex_cashier_timezone_20261222 (eight initially, then the treasury module).
+- Firefox 156 on Linux Mint 22.3 and Chrome each passed 26 native browser checks: migration, concurrent device identity, ordered writes, atomic updates, cross-tab signals, session clearing, quota failures, migration recovery and treasury reference/retry/cleanup safety.
+- Actual English/Arabic Odoo assets loaded without failed modules, all storage services initialized and cashier handover save/read/cleanup passed.
+- No new user-facing labels. Existing translations and permissions retained. Browser test artifacts are under /tmp/all-browser-storage/.

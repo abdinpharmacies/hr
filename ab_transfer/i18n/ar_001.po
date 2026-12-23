@@ -2354,3 +2354,21 @@ msgstr "وحدة التحويل"
 #: code:addons/ab_transfer/models/printing.py:0
 msgid "Upgrade the Central transfer module to print this incoming transfer."
 msgstr "حدّث موديول التحويلات في المركز لطباعة هذا التحويل الوارد."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Batch Registration"
+msgstr "تسجيل التشغيلة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Batch registered."
+msgstr "تم تسجيل التشغيلة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/pending_stock.js:0
+msgid "Batch registration queued for Central confirmation."
+msgstr "تسجيل التشغيلة في انتظار تأكيد المركز."

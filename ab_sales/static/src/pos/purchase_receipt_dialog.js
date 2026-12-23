@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {Component, onMounted, onWillDestroy, useEffect, useRef, useState} from "@odoo/owl";
 import {browser} from "@web/core/browser/browser";
@@ -81,7 +83,7 @@ export class PurchaseReceiptTag extends PendingCountTag {
             const previous = lastCount;
             lastCount = count;
             if (count <= (previous ?? 0)) return;
-            if (previous !== null && !document.hidden && browser.localStorage.getItem(RECEIPT_SOUND_KEY) === "on") {
+            if (previous !== null && !document.hidden && browserStorage.getItem(RECEIPT_SOUND_KEY) === "on") {
                 sound.play("new-message", {volume: 0.15});
             }
             if (previous > 0) {
@@ -172,11 +174,11 @@ export class PurchaseReceiptDialog extends Component {
     }
 
     get soundEnabled() {
-        return browser.localStorage.getItem(RECEIPT_SOUND_KEY) === "on";
+        return browserStorage.getItem(RECEIPT_SOUND_KEY) === "on";
     }
 
     toggleSound(event) {
-        browser.localStorage.setItem(RECEIPT_SOUND_KEY, event.target.checked ? "on" : "off");
+        browserStorage.setItem(RECEIPT_SOUND_KEY, event.target.checked ? "on" : "off");
     }
 
     get receipt() {

@@ -13,7 +13,7 @@ _ODOO_READ_METHODS = _STORE_OPTIONAL | {
 }
 _NATIVE_V2_METHODS = {
     'get_stock_snapshot_v2', 'get_sale_options_v2', 'get_document_statuses_v2',
-    'lookup_customer_v2', 'ensure_customer_v2', 'prepare_stock_return',
+    'lookup_customer_v2', 'ensure_customer_v2', 'register_customer_v2', 'prepare_stock_return',
     'submit_stock_sale', 'submit_stock_return', 'get_sales_day_v2',
 }
 

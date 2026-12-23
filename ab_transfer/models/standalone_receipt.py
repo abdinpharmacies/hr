@@ -22,25 +22,28 @@ class StandalonePendingReceipt(models.Model):
     def _pending_inventory_rows(self, store, rights):
         queued = self._standalone_receipts(store) if rights.get('receive') else self.env['ab_inventory_header']
         try:
-            result = self._transfer_rpc('pending_store_inventory', store, receipt_view=True)
+            result = self._transfer_rpc('pending_store_inventory', store, receipt_view=True,
+                                        include_registrations=True)
         except (AccessError, UserError):
             if not queued:
                 raise
             result = {'rows': []}
-        rows = {(row['header_id'], bool(row.get('revision'))): row for row in result['rows']}
+        rows = {(row['header_id'], bool(row.get('revision')), bool(row.get('registration'))): row
+                for row in result['rows']}
         for header in queued:
             row = header.transfer_outbox['display']
-            rows[row['header_id'], True] = row
+            rows[row['header_id'], True, bool(row.get('registration'))] = row
         return sorted(rows.values(), key=lambda row: (
-            not row['header_id'], row['header_id'], bool(row.get('revision')),
+            not row['header_id'], row['header_id'], bool(row.get('revision')), bool(row.get('registration')),
         ))
 
     @api.model
-    def receive_standalone_pending_stock(self, store_id, header_id, revision, session_token=False):
+    def receive_standalone_pending_stock(self, store_id, header_id, revision, session_token=False, registration=False):
         store, rights = self._transfer_scope(store_id, session_token)
         if not rights.get('receive'):
             raise AccessError(self.env._('This transfer action is not permitted.'))
-        if (not _positive(header_id) or not isinstance(revision, str) or len(revision) != 64
+        if (type(registration) is not bool or not _positive(header_id)
+                or not isinstance(revision, str) or len(revision) != 64
                 or any(char not in '0123456789abcdef' for char in revision)):
             raise ValidationError(self.env._('Invalid pending stock request.'))
         cache = self.env['ab_sales_inventory']
@@ -48,14 +51,20 @@ class StandalonePendingReceipt(models.Model):
         destination = cache._offline_destination()
         key = str(uuid5(NAMESPACE_URL, f'ab-standalone-pending:{destination}:{store.code}:{header_id}:{revision}'))
         expected = dict(store=store.code, header_id=header_id, revision=revision)
+        mode = {'registration': True} if registration else {}
+        expected.update(mode)
         store._sales_ledger_lock()
         header = self._transfer_local_header(store, key)
+        if header and bool(header.transfer_outbox['display'].get('registration')) != registration:
+            raise self._standalone_ack_error()
         if not header:
-            if self._standalone_receipts(store).filtered(lambda row: row.res_id == header_id):
+            if self._standalone_receipts(store).filtered(lambda row: row.res_id == header_id
+                    and bool(row.transfer_outbox['display'].get('registration')) == registration):
                 return {'state': 'queued'}
             snapshot = self._transfer_rpc('standalone_pending_receipt_snapshot', store,
-                                          header_id=header_id, revision=revision)
-            if any(snapshot.get(name) != value for name, value in expected.items()):
+                                          header_id=header_id, revision=revision, **mode)
+            if (any(snapshot.get(name) != value for name, value in expected.items())
+                    or bool(snapshot.get('registration')) != registration):
                 raise self._standalone_ack_error()
             if snapshot.get('state') == 'changed':
                 return {'state': 'changed'}
@@ -74,7 +83,8 @@ class StandalonePendingReceipt(models.Model):
                     pieces = stock_piece_quantity(line.get('pieces'))
                 except ValueError:
                     raise self._standalone_ack_error() from None
-                if pieces <= 0 or (pieces != pieces.to_integral_value() and not ledger._fractional_quantity_reports_ready()):
+                if ((pieces != 0 if registration else pieces <= 0)
+                        or (pieces != pieces.to_integral_value() and not ledger._fractional_quantity_reports_ready())):
                     raise ValidationError(self.env._('Invalid pending stock request.'))
                 moves[line['movement']] = dict(batch=line['batch'], pieces=stock_piece_payload(pieces))
                 # The shared batch importer validates metadata, not movement quantities.
@@ -86,12 +96,12 @@ class StandalonePendingReceipt(models.Model):
             if (reference is not False and not isinstance(reference, str)) or not isinstance(display_lines, list):
                 raise self._standalone_ack_error()
             display = dict(header_id=header_id, revision=revision, reference=reference,
-                           queued=True, lines=display_lines)
+                           queued=True, lines=display_lines, **mode)
             header = self._transfer_local('ab_inventory_header').create(dict(
                 store_id=store.id, res_id=header_id, transfer_key=key, sales_operation_id=key,
                 header_ref=STANDALONE_RECEIPT_PREFIX + key, transfer_queued=True,
                 transfer_outbox=dict(destination=destination, event=dict(header_id=header_id, revision=revision,
-                                     operator=rights.get('receiver') or self.env.user.display_name), display=display,
+                                      operator=rights.get('receiver') or self.env.user.display_name, **mode), display=display,
                                      lines=[dict(move, movement=movement, source=sources[move['batch']].id)
                                             for movement, move in moves.items()]),
             ))
@@ -119,7 +129,8 @@ class StandalonePendingReceipt(models.Model):
             return {'state': queue['state']}
         result = self._transfer_rpc('receive_standalone_pending_stock', store, **queue['event'])
         state = result.get('state')
-        if state not in ('changed', 'saved') or any(result.get(k) != v for k, v in expected.items()):
+        if (state not in ('changed', 'saved') or any(result.get(k) != v for k, v in expected.items())
+                or bool(result.get('registration')) != bool(queue['display'].get('registration'))):
             raise self._standalone_ack_error()
         if state == 'saved':
             self._transfer_local('ab_inventory').create([

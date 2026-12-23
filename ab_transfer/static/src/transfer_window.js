@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {Component, onWillDestroy, onWillStart, useExternalListener, useState} from "@odoo/owl";
 import {browser} from "@web/core/browser/browser";
@@ -782,7 +784,7 @@ export class TransferWindow extends Component {
 
     loadLayout() {
         try {
-            const layout = JSON.parse(browser.localStorage.getItem(SETTINGS));
+            const layout = JSON.parse(browserStorage.getItem(SETTINGS));
             for (const field of ["x", "y", "w", "h"]) {
                 if (Number.isFinite(layout?.[field])) {
                     this.s[field] = layout[field];
@@ -799,7 +801,7 @@ export class TransferWindow extends Component {
     saveLayout() {
         try {
             const {x, y, w, h, collapsed, maximized} = this.s;
-            browser.localStorage.setItem(SETTINGS, JSON.stringify({x, y, w, h, collapsed, maximized}));
+            browserStorage.setItem(SETTINGS, JSON.stringify({x, y, w, h, collapsed, maximized}));
             this.notification.add(_t("Transfer window layout saved."), {type: "success"});
         } catch {
             this.notification.add(_t("Could not save the transfer window layout."), {type: "warning"});

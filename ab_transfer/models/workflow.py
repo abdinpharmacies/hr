@@ -342,7 +342,8 @@ class BranchTransfer(models.Model):
             except (AccessError, UserError):
                 pass
             try:
-                inventory = self._transfer_rpc('pending_store_inventory', store, count_only=True)
+                inventory = self._transfer_rpc('pending_store_inventory', store, count_only=True,
+                                               include_registrations=True)
                 ids = inventory.get('standalone_header_ids', [])
             except (AccessError, UserError):
                 ids = []

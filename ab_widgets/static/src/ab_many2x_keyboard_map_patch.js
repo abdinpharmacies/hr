@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {session} from "@web/session";
 import {patch} from "@web/core/utils/patch";
@@ -134,7 +136,7 @@ function hasAbWidgetSearchFlag(component) {
 function isMany2oneMappingEnabled() {
     try {
         const key = `${POS_UI_SETTINGS_PREFIX}_${session.user_id || 0}`;
-        const raw = localStorage.getItem(key);
+        const raw = browserStorage.getItem(key);
         if (!raw) {
             return true;
         }

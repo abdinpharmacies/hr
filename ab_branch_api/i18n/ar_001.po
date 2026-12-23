@@ -1605,3 +1605,93 @@ msgstr "هذا الفرع لا يدعم إشعارات التوصيل."
 #: code:addons/ab_branch_api/models/native_v2.py:0
 msgid "Native branch stock and cashier must be ready before posting."
 msgstr "يجب أن يكون مخزون الفرع ونظام الصندوق جاهزين قبل الترحيل."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid ""
+"Central has archived or multiple customers with this phone number. Ask an "
+"administrator to review them."
+msgstr ""
+"يوجد في المركز عميل مؤرشف أو عدة عملاء بهذا الرقم. اطلب من المسؤول مراجعتهم."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central rejected the customer registration request."
+msgstr "رفض المركز طلب تسجيل العميل."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central returned an invalid customer registration response."
+msgstr "أعاد المركز استجابة غير صالحة لتسجيل العميل."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Install the Branch replication service before selecting this customer."
+msgstr "ثبّت خدمة نسخ بيانات الفرع قبل اختيار هذا العميل."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid ""
+"Central authentication failed. Check the Branch Central database and API "
+"key."
+msgstr "فشلت مصادقة المركز. تحقق من قاعدة بيانات المركز ومفتاح واجهة البرمجة للفرع."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid ""
+"Central denied customer registration. Check Branch enrollment and API user "
+"permissions."
+msgstr "رفض المركز تسجيل العميل. تحقق من تسجيل الفرع وصلاحيات مستخدم واجهة البرمجة."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Branch Central sales and replication connections must use the same database."
+msgstr "يجب أن يستخدم اتصال المبيعات واتصال نسخ البيانات في الفرع قاعدة بيانات المركز نفسها."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central customer ID is occupied by another customer."
+msgstr "معرّف العميل المركزي مستخدم لعميل آخر."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central customer code is occupied by another customer."
+msgstr "رمز العميل المركزي مستخدم لعميل آخر."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central customer import could not be verified."
+msgstr "تعذر التحقق من استيراد العميل من المركز."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central customer is inactive or belongs to another store."
+msgstr "العميل المركزي غير نشط أو يتبع متجراً آخر."
+
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid "Central customer reference changed."
+msgstr "تغير مرجع العميل المركزي."

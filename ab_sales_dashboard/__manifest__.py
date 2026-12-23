@@ -21,6 +21,7 @@
     ],
     "assets": {
         "web.assets_backend": [
+            'ab_sales_dashboard/static/src/js/browser_storage.js',
             "ab_sales_dashboard/static/src/scss/sales_dashboard.scss",
             "ab_sales_dashboard/static/src/js/sales_dashboard_action.js",
         ],

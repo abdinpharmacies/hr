@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {onWillDestroy, onWillStart} from "@odoo/owl";
 import {registry} from "@web/core/registry";
@@ -13,17 +15,8 @@ const RETURN_SESSION_KEY = `ab_employee_access_sales_return_session_${session.us
 const RETURN_DEVICE_KEY = `ab_employee_access_sales_return_device_${session.user_id || 0}`;
 
 function makeDeviceUid() {
-    try {
-        const raw = localStorage.getItem(RETURN_DEVICE_KEY);
-        if (raw) {
-            return raw;
-        }
-        const generated = `return_device_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-        localStorage.setItem(RETURN_DEVICE_KEY, generated);
-        return generated;
-    } catch {
-        return `return_device_${session.user_id || 0}`;
-    }
+    return browserStorage.getOrCreate(RETURN_DEVICE_KEY,
+        () => `return_device_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
 }
 
 function makeDeviceName() {
@@ -45,7 +38,7 @@ if (ReturnAction) {
             super.setup(...arguments);
 
             this._abReturnStoreId = this.props.action.params?.store_id;
-            this._abReturnDeviceUid = makeDeviceUid();
+            this._abReturnDeviceUid = null;
             this._abReturnDeviceName = makeDeviceName();
             this._abReturnLogoutStarted = false;
             this._abReturnDestroyCleanupStarted = false;
@@ -89,7 +82,7 @@ if (ReturnAction) {
 
         _abReturnLoadCachedSession() {
             try {
-                const raw = localStorage.getItem(RETURN_SESSION_KEY);
+                const raw = browserStorage.getItem(RETURN_SESSION_KEY);
                 return raw ? JSON.parse(raw) : {};
             } catch {
                 return {};
@@ -98,7 +91,7 @@ if (ReturnAction) {
 
         _abReturnSaveCachedSession(payload) {
             try {
-                localStorage.setItem(RETURN_SESSION_KEY, JSON.stringify(payload || {}));
+                browserStorage.setItem(RETURN_SESSION_KEY, JSON.stringify(payload || {}));
             } catch {
                 // Ignore local storage failures.
             }
@@ -106,7 +99,7 @@ if (ReturnAction) {
 
         _abReturnClearCachedSession() {
             try {
-                localStorage.removeItem(RETURN_SESSION_KEY);
+                browserStorage.removeItem(RETURN_SESSION_KEY);
             } catch {
                 // Ignore local storage failures.
             }
@@ -148,6 +141,7 @@ if (ReturnAction) {
             const cached = this._abReturnLoadCachedSession();
             const cachedToken = String(cached?.session_token || "").trim();
             try {
+                this._abReturnDeviceUid = await makeDeviceUid();
                 const payload = await this.orm.call("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
                     session_token: cachedToken,
                     device_uid: this._abReturnDeviceUid,

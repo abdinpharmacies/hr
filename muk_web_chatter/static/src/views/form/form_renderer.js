@@ -1,3 +1,4 @@
+import {browserStorage} from "@muk_web_chatter/core/browser_storage";
 import { useState, useRef } from '@odoo/owl';
 import { patch } from '@web/core/utils/patch';
 import { browser } from "@web/core/browser/browser";
@@ -8,7 +9,7 @@ patch(FormRenderer.prototype, {
     setup() {
         super.setup();
         this.chatterState = useState({
-            width: browser.localStorage.getItem('muk_web_chatter.width'),
+            width: browserStorage.getItem('muk_web_chatter.width'),
         });
         this.chatterContainer = useRef('chatterContainer');
     },
@@ -30,7 +31,7 @@ patch(FormRenderer.prototype, {
                 Math.max(50, initialWidth - (ev.pageX - initialX)),
                 Math.max(chatterElement.parentElement.offsetWidth - 250, 250)
             );
-            browser.localStorage.setItem('muk_web_chatter.width', newWidth);
+            browserStorage.setItem('muk_web_chatter.width', newWidth);
             this.chatterState.width = newWidth;
         };
         const stopResize = (ev) => {
@@ -51,7 +52,7 @@ patch(FormRenderer.prototype, {
         });
     },
     onDoubleClickChatterResize(ev) {
-    	browser.localStorage.removeItem('muk_web_chatter.width');
+        browserStorage.removeItem('muk_web_chatter.width');
         this.chatterState.width = false;
     },
 });
