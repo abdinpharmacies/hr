@@ -1,4 +1,6 @@
 /** @odoo-module **/
+import {browserStorage} from "@ab_widgets/browser_storage";
+
 
 import {onMounted, onWillStart, onWillUnmount} from "@odoo/owl";
 import {registry} from "@web/core/registry";
@@ -12,17 +14,8 @@ const POS_HR_SESSION_KEY = `ab_employee_access_sales_pos_session_${session.user_
 const POS_HR_DEVICE_KEY = `ab_employee_access_sales_pos_device_${session.user_id || 0}`;
 
 function makeDeviceUid() {
-    try {
-        const raw = localStorage.getItem(POS_HR_DEVICE_KEY);
-        if (raw) {
-            return raw;
-        }
-        const generated = `pos_device_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
-        localStorage.setItem(POS_HR_DEVICE_KEY, generated);
-        return generated;
-    } catch {
-        return `pos_device_${session.user_id || 0}`;
-    }
+    return browserStorage.getOrCreate(POS_HR_DEVICE_KEY,
+        () => `pos_device_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`);
 }
 
 function makeDeviceName() {
@@ -43,7 +36,7 @@ if (PosAction) {
         setup() {
             super.setup(...arguments);
 
-            this._abSalesHrDeviceUid = makeDeviceUid();
+            this._abSalesHrDeviceUid = null;
             this._abSalesHrHeartbeatTimer = null;
             this._abSalesHrDeviceName = makeDeviceName();
 
@@ -135,7 +128,7 @@ if (PosAction) {
 
         _abSalesHrLoadCachedSession() {
             try {
-                const raw = localStorage.getItem(POS_HR_SESSION_KEY);
+                const raw = browserStorage.getItem(POS_HR_SESSION_KEY);
                 return raw ? JSON.parse(raw) : {};
             } catch {
                 return {};
@@ -144,7 +137,7 @@ if (PosAction) {
 
         _abSalesHrSaveCachedSession(payload) {
             try {
-                localStorage.setItem(POS_HR_SESSION_KEY, JSON.stringify(payload || {}));
+                browserStorage.setItem(POS_HR_SESSION_KEY, JSON.stringify(payload || {}));
             } catch {
                 // Ignore local storage failures.
             }
@@ -152,7 +145,7 @@ if (PosAction) {
 
         _abSalesHrClearCachedSession() {
             try {
-                localStorage.removeItem(POS_HR_SESSION_KEY);
+                browserStorage.removeItem(POS_HR_SESSION_KEY);
             } catch {
                 // Ignore local storage failures.
             }
@@ -278,6 +271,7 @@ if (PosAction) {
             this.state.abSalesHr.error = "";
             const cached = this._abSalesHrLoadCachedSession();
             try {
+                this._abSalesHrDeviceUid = await makeDeviceUid();
                 const result = await this.orm.call("ab_employee_access_sales_pos_api", "pos_bootstrap", [], {
                     session_token: cached?.token || "",
                     device_uid: this._abSalesHrDeviceUid,
