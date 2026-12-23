@@ -2,6 +2,23 @@
 
 ## Current changes before commit:
 
+- Fix the order Preview QWeb syntax error caused by website-editing XPath markers on native loyalty/gift-card template calls.
+- Disable inline-editing markers only for the dynamic transactional order-content call through the existing module-owned portal inheritance. Preserve loyalty/gift-card logic, the surrounding page editor and normal portal rendering.
+- No user-facing strings or dependencies changed; both Arabic catalogs retain their existing translations.
+- Reproduce the original compiler error in both languages, then pass four full order Preview renders with website branding enabled/disabled; all validation changes roll back. XML, both Arabic catalogs and Git whitespace checks pass.
+
+Files changed:
+
+- `ab_ecommerce_storefront/views/portal.xml`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+
+## Recent commit
+
+Commit: `d0451179`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_ecommerce_storefront/FIX: open native user form from staff edit`
+
 - Open the selected employee in Odoo's native full-page user form when an administrator clicks Edit Staff User or Edit in the staff directory.
 - Preserve administrator-only access, target-user write checks and allowed-company scope. Keep the existing English button/action label and both Arabic translations.
 - Pass four rollback-only scratch checks for bilingual native-form rendering, ordinary-user denial, public-account denial and company isolation; Python syntax, both Arabic catalogs and Git whitespace checks pass.
