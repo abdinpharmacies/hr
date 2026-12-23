@@ -313,24 +313,34 @@ class SalesReceiver(models.Model):
 
     @api.model
     @api.readonly
-    def pending_store_inventory(self, serial, origin, store, receipt_view=False, count_only=False):
+    def pending_store_inventory(self, serial, origin, store, receipt_view=False, count_only=False,
+                                include_registrations=False):
         """Project pending stock after checking the destination's Branch scope."""
-        _replica, stores = self._scope(serial, origin)
+        replica, stores = self._scope(serial, origin)
         selected = stores.filtered(lambda record: record.code == store)
         if len(selected) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
+        include_registrations = include_registrations and self._standalone_pending_enrollments(selected) == replica.sudo()
         inventory = self.env['ab_inventory_header']
         moves = inventory._pending_store_movements(selected)
         groups = moves.grouped('header_id')
         headers = inventory.sudo().browse(sorted(header_id for header_id in groups if header_id)).exists()
         standalone = {}
+        registrations = {}
         for header in headers:
             eligible = self._standalone_pending_selection(header, groups[header.id], selected)
             revision = self._standalone_pending_revision(header, eligible, selected)
             if revision:
                 standalone[header.id] = (eligible, revision)
+            if include_registrations:
+                zero_moves = self._zero_opening_pending(header, groups[header.id], selected)
+                stamp = self._standalone_pending_revision(header, zero_moves, selected, registration=True)
+                if stamp:
+                    registrations[header.id] = dict(header_id=header.id, reference=header.header_ref,
+                                                    lines=self._zero_opening_display(zero_moves),
+                                                    revision=stamp, registration=True)
         if count_only:
-            return {'standalone_header_ids': list(standalone)}
+            return {'standalone_header_ids': sorted(standalone.keys() | registrations.keys())}
         if not receipt_view:
             rows = inventory._pending_store_inventory_rows(moves)
             # Older Branch versions show one row per header. Give them a Receive
@@ -338,7 +348,7 @@ class SalesReceiver(models.Model):
             for row in rows:
                 header_id = row['header_id']
                 receipt = standalone.get(header_id)
-                if receipt and receipt[0] == groups[header_id]:
+                if receipt and receipt[0] == groups[header_id].filtered('qty'):
                     row['revision'] = receipt[1]
             return {'rows': rows}
 
@@ -347,8 +357,8 @@ class SalesReceiver(models.Model):
         eligible = inventory._pending_store_inventory_rows(moves.filtered(lambda move: move.id in claimed))
         for row in eligible:
             row['revision'] = standalone[row['header_id']][1]
-        return {'rows': sorted(overview + eligible, key=lambda row: (
-            not row['header_id'], row['header_id'], bool(row.get('revision')),
+        return {'rows': sorted(overview + eligible + list(registrations.values()), key=lambda row: (
+            not row['header_id'], row['header_id'], bool(row.get('revision')), bool(row.get('registration')),
         ))}
 
     @api.model

@@ -1,4 +1,13 @@
 <odoo>
+    <record id="action_send_zero_opening_to_store" model="ir.actions.server">
+        <field name="name">Send Zero-Qty Batches to Store</field>
+        <field name="model_id" ref="ab_inventory.model_ab_inventory_header"/>
+        <field name="binding_model_id" ref="ab_inventory.model_ab_inventory_header"/>
+        <field name="binding_view_types">form</field>
+        <field name="group_ids" eval="[Command.link(ref('ab_purchase.group_ab_purchase_data_entry'))]"/>
+        <field name="state">code</field>
+        <field name="code">action = (records or record).action_send_zero_opening_to_store()</field>
+    </record>
     <record id="view_inventory_header_pending_batch_badges" model="ir.ui.view">
         <field name="name">ab_inventory_header.pending_batch_badges</field>
         <field name="model">ab_inventory_header</field>
