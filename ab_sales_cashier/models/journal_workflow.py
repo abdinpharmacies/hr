@@ -8,7 +8,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tools import format_datetime
 
-from .journal import amount
+from .journal import UNRESOLVED_COLLECT_TO_ACCOUNTS, amount
 
 
 class Drawer(NamedTuple):
@@ -198,10 +198,14 @@ class JournalHandover(models.TransientModel):
                 active.filtered(lambda a: a.account_type == 'short_over'))
 
     def _handover_destinations(self, wallets, relays):
+        params = self.env['ir.config_parameter'].sudo()
+        unresolved = set(json.loads(params.get_param(UNRESOLVED_COLLECT_TO_ACCOUNTS, '[]')))
         destinations = {}
         for wallet in wallets.with_context(active_test=False):
             configured = wallet.collect_to_ids
-            destinations[wallet.reference] = relays & configured if configured else relays
+            destinations[wallet.reference] = (
+                relays & configured if configured or wallet.reference in unresolved else relays
+            )
         return destinations
 
     @api.model
