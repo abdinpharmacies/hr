@@ -1,4 +1,6 @@
 from odoo import api, models
+from odoo.exceptions import UserError
+from odoo.tools import is_html_empty
 from odoo.tools.mimetypes import guess_mimetype
 
 
@@ -36,3 +38,16 @@ class AccountMoveSend(models.AbstractModel):
                     "mail.compose.message"
                 ]._ab_filter_pdf_attachment_commands(kwargs["attachment_ids"])
         return super()._send_mail(move, mail_template, **kwargs)
+
+
+class AccountMoveSendWizard(models.TransientModel):
+    _inherit = "account.move.send.wizard"
+
+    def _get_sending_settings(self):
+        settings = super()._get_sending_settings()
+        if self.move_id.website_id:
+            if "email" in settings["sending_methods"] and is_html_empty(self.body):
+                raise UserError(self.env._("Enter a message before sending the invoice."))
+            if "mail_attachments_widget" in settings:
+                settings["mail_attachments_widget"] = settings["mail_attachments_widget"] or []
+        return settings

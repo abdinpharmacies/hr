@@ -2,6 +2,26 @@
 
 ## Current changes before commit:
 
+- Normalize empty website-invoice attachment settings to an empty list so preparing an email without attachments does not raise a boolean iteration error.
+- Reject empty email messages with a clear English/Arabic prompt; keep non-email and non-website invoice behavior unchanged.
+- Preserve existing attachments and the website-invoice PDF exclusion policy.
+- Pass six rollback-only checks on scratch, including native report preparation with no attachments, preserved attachments, empty-body rejection and runtime English/Arabic warnings. No email sent.
+
+Files changed:
+
+- `ab_ecommerce_storefront/models/account_move_send.py`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+
+## Recent commit
+
+Commit: `c819bfd4`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_ecommerce_storefront/FIX: render order previews without editing markers`
+
 - Fix the order Preview QWeb syntax error caused by website-editing XPath markers on native loyalty/gift-card template calls.
 - Disable inline-editing markers only for the dynamic transactional order-content call through the existing module-owned portal inheritance. Preserve loyalty/gift-card logic, the surrounding page editor and normal portal rendering.
 - No user-facing strings or dependencies changed; both Arabic catalogs retain their existing translations.

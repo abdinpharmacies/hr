@@ -24824,3 +24824,9 @@ msgstr "عرض الصفحة الرئيسية للموقع"
 #: code:addons/ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml:0
 msgid "Website homepage"
 msgstr "الصفحة الرئيسية للموقع"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/account_move_send.py:0
+msgid "Enter a message before sending the invoice."
+msgstr "اكتب نص الرسالة قبل إرسال الفاتورة."
