@@ -60,6 +60,26 @@ class StoreTotalsPOS(models.TransientModel):
     _inherit = 'ab_sales_pos_api'
 
     @api.model
+    @api.readonly
+    def pos_local_store_totals(self, product_ids, store_id):
+        """Display stored per-store balances without fetching Central stock."""
+        if (not isinstance(product_ids, list) or not 0 < len(product_ids) <= 200
+                or any(type(product_id) is not int or product_id <= 0 for product_id in product_ids)):
+            return {}
+        self._online_stock_store(self._get_store_record(store_id).id)
+        products = self.env['ab_product'].browse(list(dict.fromkeys(product_ids))).exists()
+        products.check_access('read')
+        stores = self.env['ab_store'].search(
+            fields.Domain('active', '=', True) & fields.Domain('allow_sale', '=', True)
+            & fields.Domain('company_id', 'in', self.env.companies.ids)
+        )
+        balances = self.env['ab_sales_inventory']._read_group(
+            fields.Domain('product_id', 'in', products.ids) & fields.Domain('store_id', 'in', stores.ids),
+            ['product_id'], ['balance:sum'],
+        )
+        return {product.id: balance for product, balance in balances}
+
+    @api.model
     def pos_all_branch_totals(self, product_ids, store_id, include_rows=False):
         if (not isinstance(product_ids, list) or not 0 < len(product_ids) <= 200
                 or any(type(product_id) is not int or product_id <= 0 for product_id in product_ids)

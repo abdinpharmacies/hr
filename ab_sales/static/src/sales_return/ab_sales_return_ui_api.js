@@ -4,9 +4,9 @@ import { _t } from "@web/core/l10n/translation";
 import { evaluateExpr } from "@web/core/py_js/py";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
-import { Component, onWillStart, useExternalListener, useState } from "@odoo/owl";
+import { Component, onWillDestroy, onWillStart, useExternalListener, useState } from "@odoo/owl";
 
-const DRAFT_PREFIX = "ab_sales_return_draft_v1:";
+import { ReturnDraftStorage } from "./return_draft_storage";
 
 function parseQty(text) {
     const value = String(text || "0").trim() || "0";
@@ -33,9 +33,20 @@ class AbSalesReturnUiApiAction extends Component {
         const params = this.props.action?.params || {};
         this.saleHeaderId = params.sale_header_id || null;
         this.returnHeaderId = this.saleHeaderId ? null : params.return_header_id || this.props.action?.context?.active_id;
-        this.state = useState({ loading: true, busy: false, record: null, draft: null });
+        this.state = useState({ loading: true, busy: false, record: null, draft: null, saveStatus: "", storageError: "" });
         useExternalListener(window, "focus", () => {
-            if (!this.state.busy && !this.state.loading && this.state.record) this.load();
+            if (!this.state.busy && !this.state.loading && this.state.record && !this.dirty && !this.savePromise) this.load();
+        });
+        useExternalListener(window, "beforeunload", (event) => {
+            if (this.dirty || this.savePromise) { event.preventDefault(); event.returnValue = ""; }
+        });
+        useExternalListener(window, "online", () => {
+            if (this.dirty && !this.state.busy && !this.state.loading) this.retrySave();
+        });
+        this.saveQueue = Promise.resolve();
+        onWillDestroy(() => {
+            clearTimeout(this.saveTimer);
+            this.flushDraft().catch(() => {}).finally(() => this.storage?.close());
         });
         onWillStart(() => this.load());
     }
@@ -45,6 +56,7 @@ class AbSalesReturnUiApiAction extends Component {
     }
 
     _messageFromError(error, fallback) {
+        if (error instanceof DOMException) return fallback;
         const args = error?.data?.arguments;
         return [error?.data?.message, Array.isArray(args) ? args[0] : null, error?.message].find(
             (value) => typeof value === "string" && value.trim()
@@ -67,10 +79,16 @@ class AbSalesReturnUiApiAction extends Component {
                 this.state.record = await this._callReturn("get_state", { return_header_id: this.returnHeaderId });
             } else {
                 const record = await this._callReturn("draft_preview", { sale_header_id: this.saleHeaderId });
-                this.draftKey = DRAFT_PREFIX + record.draft_scope;
-                this.draftRaw = localStorage.getItem(this.draftKey);
-                this.state.draft = this.draftRaw ? JSON.parse(this.draftRaw) : this._emptyDraft();
                 this.state.record = record;
+                if (!this.storage) this.storage = new ReturnDraftStorage(record.draft_scope);
+                try {
+                    this.state.draft = await this.storage.load() || this._emptyDraft();
+                    this.state.saveStatus = "saved";
+                    this.state.storageError = "";
+                } catch (error) {
+                    this.state.draft ||= this._emptyDraft();
+                    this.storageFailure(error);
+                }
             }
             this.loadError = "";
             return true;
@@ -85,25 +103,70 @@ class AbSalesReturnUiApiAction extends Component {
         return { token: globalThis.crypto.randomUUID(), lines: {}, notes: "", checking: false };
     }
 
+    storageFailure(error) {
+        this.state.saveStatus = "failed";
+        this.state.storageError = (error?.name === "ReturnDraftError" ? error.message + " " : "") + _t("Changes are not saved. Keep this window open and try editing again. Submission requires a saved recovery token.");
+    }
+
     _storeDraft(draft) {
-        if (localStorage.getItem(this.draftKey) !== this.draftRaw) {
-            throw new Error(_t("This draft changed in another tab. Reopen the return."));
-        }
-        const raw = draft ? JSON.stringify(draft) : null;
-        if (draft) localStorage.setItem(this.draftKey, raw);
-        else localStorage.removeItem(this.draftKey);
-        this.draftRaw = raw;
-        this.state.draft = draft;
+        const snapshot = draft ? JSON.parse(JSON.stringify(draft)) : null;
+        const task = this.saveQueue.then(() => this.storage.save(snapshot)).catch(error => {
+            this.storageFailure(error);
+            throw error;
+        });
+        this.saveQueue = task.catch(() => {});
+        return task;
     }
 
     _editDraft(changes) {
         if (!this.editable) return;
+        this.state.draft = {...this.state.draft, ...changes};
+        this.dirty = true;
+        this.state.saveStatus = "saving";
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => this.flushDraft().catch(() => {}), 500);
+    }
+
+    async flushDraft() {
+        clearTimeout(this.saveTimer);
+        if (this.savePromise) await this.savePromise;
+        if (!this.dirty) return;
+        const draft = this.state.draft;
+        this.savePromise = this._storeDraft(draft);
         try {
-            this._storeDraft({ ...this.state.draft, ...changes });
+            await this.savePromise;
+            if (draft === this.state.draft) this.dirty = false;
+            this.state.saveStatus = this.dirty ? "saving" : "saved";
+            this.state.storageError = "";
         } catch (error) {
-            this.notification.add(this._messageFromError(error, _t("The return draft could not be saved in this browser.")),
-                { type: "warning" });
-        }
+            this.storageFailure(error);
+            throw error;
+        } finally { this.savePromise = null; }
+        if (this.dirty) await this.flushDraft();
+    }
+
+    async retrySave() {
+        if (this.state.busy) return;
+        this.state.busy = true;
+        try {
+            if (!this.storage.ready) {
+                const saved = await this.storage.load();
+                if (saved) {
+                    if (this.dirty && saved.token !== this.state.draft.token) {
+                        throw new Error(_t("This draft changed in another tab. Reopen the return."));
+                    }
+                    if (!this.dirty) this.state.draft = saved;
+                }
+            }
+            this.dirty = true;
+            await this.flushDraft();
+        } catch (error) { this.storageFailure(error); }
+        finally { this.state.busy = false; }
+    }
+
+    get saveLabel() {
+        return this.state.saveStatus === "saved" ? _t("Saved on this device")
+            : this.state.saveStatus === "saving" ? _t("Saving...") : _t("Not saved");
     }
 
     get isDraft() {
@@ -157,7 +220,11 @@ class AbSalesReturnUiApiAction extends Component {
         return Number(value || 0).toFixed(digits);
     }
 
-    close() {
+    async close() {
+        try { await this.flushDraft(); }
+        catch {
+            if (!window.confirm(_t("Your changes are not saved. Close without saving?"))) return;
+        }
         return this.action.doAction({ type: "ir.actions.act_window_close" });
     }
 
@@ -195,21 +262,19 @@ class AbSalesReturnUiApiAction extends Component {
         this._editDraft({ notes: ev.target.value });
     }
 
-    _lockDraftStorage(callback) {
-        return globalThis.navigator?.locks ? navigator.locks.request(this.draftKey, callback) : callback();
-    }
-
     async discardDraft() {
-        if (!this.editable || !this.draftRaw) return;
+        if (!this.editable) return;
+        this.state.busy = true;
+        clearTimeout(this.saveTimer);
         try {
-            await this._lockDraftStorage(() => {
-                this._storeDraft(null);
-                this.state.draft = this._emptyDraft();
-            });
-        } catch (error) {
-            this.notification.add(this._messageFromError(error, _t("The return draft could not be saved in this browser.")),
-                { type: "warning" });
-        }
+            if (this.savePromise) await this.savePromise.catch(() => {});
+            await this._storeDraft(null);
+            this.state.draft = this._emptyDraft();
+            this.dirty = false;
+            this.state.saveStatus = "saved";
+            this.state.storageError = "";
+        } catch (error) { this.storageFailure(error); }
+        finally { this.state.busy = false; }
     }
 
     async setPending() {
@@ -221,12 +286,15 @@ class AbSalesReturnUiApiAction extends Component {
         this.state.busy = true;
         try {
             // Persist the exact token and lock the local draft before sending.
-            await this._lockDraftStorage(() => this._storeDraft({ ...draft, checking: true }));
+            await this.flushDraft();
+            const checking = {...draft, checking: true};
+            await this._storeDraft(checking);
+            this.state.draft = checking;
             const result = await this._callReturn("submit_return", {
                 sale_header_id: this.saleHeaderId, token: draft.token, lines, notes: draft.notes || "",
             });
             if (result.state === "found") {
-                this._acceptReturn(result.return);
+                await this._acceptReturn(result.return);
                 this.notification.add(_t("Return moved to pending."), { type: "success" });
             }
         } catch (error) {
@@ -236,9 +304,9 @@ class AbSalesReturnUiApiAction extends Component {
         }
     }
 
-    _acceptReturn(record) {
+    async _acceptReturn(record) {
         try {
-            this._storeDraft(null);
+            await this._storeDraft(null);
         } catch {
             // If cleanup failed, the stored token can still recover this return.
         }
@@ -254,9 +322,12 @@ class AbSalesReturnUiApiAction extends Component {
         try {
             const result = await this._callReturn("check_return", { sale_header_id: this.saleHeaderId, token: draft.token });
             if (result.state === "found") {
-                this._acceptReturn(result.return);
+                await this._acceptReturn(result.return);
             } else if (result.state === "missing") {
-                await this._lockDraftStorage(() => this._storeDraft({ ...draft, checking: false }));
+                const editable = {...draft, checking: false};
+                await this._storeDraft(editable);
+                this.state.draft = editable;
+                this.dirty = false;
                 this.notification.add(_t("No return was found. You can edit the draft."), { type: "info" });
             }
         } catch (error) {

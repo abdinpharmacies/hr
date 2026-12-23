@@ -8,6 +8,8 @@
                 <field name="code"/>
                 <field name="name"/>
                 <field name="account_type"/>
+                <field name="collect_to_ids" widget="many2many_tags" optional="show"
+                       invisible="account_type not in ('cash', 'wallet')"/>
                 <field name="is_cash"/>
                 <field name="allow_collection"/>
                 <field name="allow_refund"/>

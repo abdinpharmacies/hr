@@ -143,14 +143,15 @@ unavailable quote is left blank. No purchase cost is shown.
 
 ## Printing transfer slips
 
-Open **Transfers → Transfer History**, open a document, and choose
-**Print → Stock Transfer Slip** to download its PDF.
+In the Transfer screen, select a document in **Outgoing** or **Transfer History**
+and use the compact **Print PDF** button to print its slip. Reservations do not
+show this button. The backend **Print → Stock Transfer Slip** action is also available.
 
 In Pending Stock, including the Sales POS popup, use **Print PDF** above the
 stock table. It prints all document lines with the existing eight columns on
 A4 landscape. Transfers include a centered title, document references, both
-stores and signature spaces. The duplicate **Print Transfer Slip** buttons in
-incoming and outgoing/history details have been removed.
+stores and signature spaces. The duplicate **Print Transfer Slip** button in
+incoming Pending Stock receipt details remains removed.
 
 The slip includes the document number, date, both stores, status, products,
 batches, expiry dates, quantities, transfer units, and signature spaces. Missing

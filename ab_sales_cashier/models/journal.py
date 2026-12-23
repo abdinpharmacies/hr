@@ -8,6 +8,9 @@ from odoo.exceptions import ValidationError
 from odoo.addons.ab_sales.models.offline_sales import SYNC_STATES
 
 
+UNRESOLVED_COLLECT_TO_ACCOUNTS = 'ab_sales_cashier.unresolved_collect_to_accounts'
+
+
 def amount(value):
     try:
         value = Decimal(str(value))

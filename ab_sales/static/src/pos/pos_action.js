@@ -3292,29 +3292,29 @@ class AbSalesPosAction extends Component {
             if (!results.some(row => row.local_catalog)) {
                 this._refreshPosBalancesForResults(results, storeId, requestId);
             }
-            this._refreshAllBranchTotals(results, storeId, requestId, searchId);
+            this._refreshLocalStoreTotals(results, storeId, requestId, searchId);
         }, 400);
     }
 
-    async _refreshAllBranchTotals(results, storeId, requestId, searchId) {
+    async _refreshLocalStoreTotals(results, storeId, requestId, searchId) {
         const bill = this.currentBill;
         const isCurrent = () => !this._balanceRefreshUnmounted && requestId === this._posBalanceRequestId &&
             searchId === this._productSearchRequestId && this.currentBill === bill &&
             bill?.header?.store_id === storeId && this.state.productResults === results;
         if (!isCurrent()) return;
-        let reports;
+        let totals;
         try {
-            reports = await this.orm.call("ab_sales_pos_api", "pos_all_branch_totals", [], {
+            totals = await this.orm.call("ab_sales_pos_api", "pos_local_store_totals", [], {
                 product_ids: results.map(product => product.id), store_id: storeId,
             });
         } catch {
-            reports = {};
+            totals = {};
         }
         if (!isCurrent()) return;
         for (const product of results) {
-            const report = reports[product.id];
-            product.all_branch_balance = report?.total ?? null;
-            product.all_branch_balance_cached = report?.state === "cached";
+            const total = totals[product.id] ?? null;
+            product.all_branch_balance = total;
+            product.all_branch_balance_cached = total !== null;
         }
     }
 

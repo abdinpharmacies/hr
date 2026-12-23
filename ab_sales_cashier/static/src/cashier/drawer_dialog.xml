@@ -90,15 +90,28 @@
                         <label>Declared amount<input class="form-control ab_count_input" dir="ltr" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" t-model="r.amount" t-on-focus="ev => ev.target.select()" t-on-keydown="countKey"/></label>
                     </div>
                     <div t-foreach="r.transfers" t-as="t" t-key="t.id" class="ab_ho_transfer">
-                        <label>Treasury<select class="form-select" t-att-data-transfer="t.id" t-model="t.wallet"><option value="">Transfer to wallet</option>
-                            <option t-foreach="props.prepared.relays" t-as="w" t-key="w.wallet" t-att-value="w.wallet" t-esc="w.name"/></select></label>
-                        <label>Amount<input class="form-control" dir="ltr" type="text" inputmode="decimal" placeholder="0.00" t-model="t.amount"/></label>
-                        <label>Notes (optional)<input class="form-control" maxlength="250" t-model="t.purpose"/></label>
-                        <button class="btn btn-link" t-on-click="() => this.remove(r,t)">Remove</button>
+                        <t t-set="selected" t-value="r.destinations.find(destination => destination.wallet === t.wallet)"/>
+                        <label t-if="r.destinations.length > 1">Treasury
+                            <select class="form-select" t-att-data-transfer="t.id" t-model="t.wallet">
+                                <option value="">Transfer to wallet</option>
+                                <option t-if="t.wallet &amp;&amp; !selected" t-att-value="t.wallet" disabled="disabled">Unavailable treasury account</option>
+                                <option t-foreach="r.destinations" t-as="w" t-key="w.wallet" t-att-value="w.wallet" t-esc="w.name"/>
+                            </select>
+                        </label>
+                        <div t-else="">
+                            <span>Treasury</span>
+                            <bdi t-if="selected" class="d-block text-break" t-esc="selected.name"/>
+                            <span t-elif="t.wallet" class="d-block text-danger">Unavailable treasury account</span>
+                            <span t-else="" class="d-block text-muted">No treasury destinations available.</span>
+                        </div>
+                        <label>Amount<input class="form-control" dir="ltr" type="text" inputmode="decimal" placeholder="0.00"
+                            t-att-data-transfer="r.destinations.length === 1 ? t.id : undefined" t-att-disabled="!r.destinations.length" t-model="t.amount"/></label>
+                        <label>Notes (optional)<input class="form-control" maxlength="250" t-att-disabled="!r.destinations.length" t-model="t.purpose"/></label>
+                        <button t-if="r.transfers.length > 1 || i.transfers.includes(t)" type="button" class="btn btn-link" t-on-click="() => this.remove(r,t)">Remove</button>
                     </div>
                     <div class="ab_ho_tools">
-                        <button t-if="props.prepared.relays.length" class="btn btn-sm btn-outline-secondary" t-on-click="() => this.add(r)"><i class="fa fa-plus" aria-hidden="true"/> Add transfer</button>
-                        <span t-if="r.transfers.length &amp;&amp; i.entered &amp;&amp; !i.error">After transfers: <bdi dir="ltr" t-esc="((i.counted-i.transferred)/100).toFixed(2)"/></span>
+                        <button t-if="r.destinations.length" type="button" class="btn btn-sm btn-outline-secondary" t-on-click="() => this.add(r)"><i class="fa fa-plus" aria-hidden="true"/> Add transfer</button>
+                        <span t-if="i.transfers.length &amp;&amp; i.entered &amp;&amp; !i.error">After transfers: <bdi dir="ltr" t-esc="((i.counted-i.transferred)/100).toFixed(2)"/></span>
                     </div>
                     <small t-if="i.error" class="text-danger" t-esc="i.error"/><small t-elif="i.excess" class="text-danger">Transfers exceed the declared amount.</small>
                 </section>
