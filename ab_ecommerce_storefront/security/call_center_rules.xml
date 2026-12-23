@@ -4,13 +4,13 @@
         <field name="name">Call center: website orders</field>
         <field name="model_id" ref="sale.model_sale_order"/>
         <field name="domain_force">[('website_id', '!=', False)]</field>
-        <field name="groups" eval="[Command.link(ref('group_call_center'))]"/>
+        <field name="groups" eval="[Command.link(ref('group_call_center')), Command.link(ref('group_staff_orders'))]"/>
     </record>
     <record id="rule_call_center_website_order_lines" model="ir.rule">
         <field name="name">Call center: website order lines</field>
         <field name="model_id" ref="sale.model_sale_order_line"/>
         <field name="domain_force">[('order_id.website_id', '!=', False)]</field>
-        <field name="groups" eval="[Command.link(ref('group_call_center'))]"/>
+        <field name="groups" eval="[Command.link(ref('group_call_center')), Command.link(ref('group_staff_orders'))]"/>
     </record>
     <record id="rule_call_center_carousel_company" model="ir.rule">
         <field name="name">Call center: carousel websites in allowed companies</field>

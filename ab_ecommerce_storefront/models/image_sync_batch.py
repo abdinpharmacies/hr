@@ -44,8 +44,8 @@ ISSUES = [
     ("connection", "E-Plus is unavailable. The current product image has been kept. Retry later."),
     ("invalid", "This file could not be validated as a supported image."),
     ("changed", "The product image changed after review. Scan again before replacing it."),
-    ("updated", "The image was applied and the product was published."),
-    ("unchanged", "This image is already applied. The product was published."),
+    ("updated", "The image was applied."),
+    ("unchanged", "This image is already applied."),
     ("ignored", "Another image was chosen for this product."),
     ("error", "The image could not be applied. The previous image and publication state were kept."),
     ("scope", "The matched product belongs to another company or website."),
@@ -135,19 +135,30 @@ class StorefrontImageBatch(models.Model):
             )
 
     @api.depends("job_uuid", "phase")
+    @api.depends_context("uid", "company")
     def _compute_job_state(self):
         jobs = self.env["queue.job"]
-        if self.env.user.has_group("base.group_system"):
-            allowed = self.filtered(lambda batch: batch.company_id in self.env.companies)
-            jobs_sudo = jobs.sudo().search(fields.Domain("uuid", "in", allowed.mapped("job_uuid")))
+        self.check_access("read")
+        if (self.env.user.has_group("base.group_system")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_images")):
+            allowed = self.filtered(lambda batch: batch.company_id in self.env.companies
+                                    and batch.website_id.company_id == batch.company_id)
+            references = {batch.id: batch.sudo().job_uuid for batch in allowed}
+            jobs_sudo = jobs.sudo().search(
+                fields.Domain("uuid", "in", [uuid for uuid in references.values() if uuid])
+                & fields.Domain("company_id", "in", self.env.companies.ids)
+                & fields.Domain("model_name", "=", self._name)
+                & fields.Domain("method_name", "=", "_process_files")
+            )
             states = {
                 job.uuid: "interrupted" if job.state == "started" and not _job_worker_is_alive(job) else job.state
                 for job in jobs_sudo
             }
         else:
+            references = {}
             states = {}
         for batch in self:
-            batch.job_state = states.get(batch.job_uuid, "")
+            batch.job_state = states.get(references.get(batch.id), "")
 
     @api.depends("phase", "line_ids.state", "job_state")
     @api.depends_context("lang")
@@ -217,7 +228,8 @@ class StorefrontImageBatch(models.Model):
         raise UserError(_("Archive image batches to preserve their files and history."))
 
     def _check_scope(self):
-        if not self.env.user.has_group("base.group_system"):
+        if not (self.env.user.has_group("base.group_system")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_images")):
             raise AccessError(_("Only administrators can synchronize product images."))
         self.check_access("write")
         for batch in self:
@@ -231,12 +243,17 @@ class StorefrontImageBatch(models.Model):
             raise UserError(_("This batch is being processed. Refresh and try again shortly."))
         self.invalidate_recordset()
 
+    def _set_job_uuid(self, uuid):
+        self._check_scope()
+        _internal(self.sudo()).write({"job_uuid": uuid})
+
     def _queue(self, phase):
+        self._check_scope()
         job = self.with_company(self.company_id).with_context(allowed_company_ids=self.company_id.ids).with_delay(
             channel="root.storefront_images", max_retries=3,
             description=_("Process product image batch: %s") % self.name,
         )._process_files(self.generation, phase)
-        _internal(self).write({"job_uuid": job.uuid})
+        self._set_job_uuid(job.uuid)
 
     def _start(self, phase):
         _internal(self).write({"phase": phase, "resume_phase": phase, "generation": self.generation + 1})
@@ -304,7 +321,7 @@ class StorefrontImageBatch(models.Model):
         self.invalidate_recordset(["job_state"])
         if self.phase in BUSY_PHASES and self.job_state in ("pending", "enqueued", "started", "wait_dependencies"):
             raise UserError(_("The background task is still active. Refresh to see its progress."))
-        job_sudo = self.env["queue.job"].sudo().search(fields.Domain("uuid", "=", self.job_uuid)
+        job_sudo = self.env["queue.job"].sudo().search(fields.Domain("uuid", "=", self.sudo().job_uuid)
             & fields.Domain("company_id", "=", self.company_id.id)
             & fields.Domain("model_name", "=", self._name), limit=1)
         if job_sudo and job_sudo.state == "started" and not _job_worker_is_alive(job_sudo):
@@ -316,7 +333,7 @@ class StorefrontImageBatch(models.Model):
         if not self.active or self.phase not in (*BUSY_PHASES, "paused"):
             raise UserError(_("Only interrupted or paused processing can be cancelled."))
         job_sudo = self.env["queue.job"].sudo().search(
-            fields.Domain("uuid", "=", self.job_uuid)
+            fields.Domain("uuid", "=", self.sudo().job_uuid)
             & fields.Domain("company_id", "=", self.company_id.id)
             & fields.Domain("model_name", "=", self._name)
             & fields.Domain("method_name", "=", "_process_files"), limit=1,
@@ -331,7 +348,7 @@ class StorefrontImageBatch(models.Model):
             "model_name", "method_name", "records",
         ])
         if (
-            job_sudo.uuid != self.job_uuid or job_sudo.company_id != self.company_id
+            job_sudo.uuid != self.sudo().job_uuid or job_sudo.company_id != self.company_id
             or job_sudo.model_name != self._name or job_sudo.method_name != "_process_files"
             or job_sudo.records._name != self._name or job_sudo.records.ids != self.ids
         ):
@@ -419,7 +436,8 @@ class StorefrontImageBatch(models.Model):
             self._log_event("scan_progress" if phase == "scanning" else "apply_progress")
             self._queue(phase)
         else:
-            _internal(self).write({"phase": "review" if phase == "scanning" else "done", "job_uuid": False})
+            _internal(self).write({"phase": "review" if phase == "scanning" else "done"})
+            self._set_job_uuid(False)
             self._log_event("scan_completed" if phase == "scanning" else "apply_completed")
 
 
@@ -693,6 +711,16 @@ class StorefrontImageFile(models.Model):
                 or (resolved.get("template_id") or False) != (self.template_id.id or False)
                 or resolved.get("current_checksum", "") != (self.current_checksum or "")):
             self._result("changed", "changed", "apply")
+            return
+        from .staff_permissions import _managed_staff
+
+        if _managed_staff(self.env):
+            if not template:
+                raise AccessError(_("Create the website product before applying its image."))
+            self._check_template(template)
+            template.check_access("write")
+            template.write({"image_1920": self.with_context(bin_size=False).image})
+            self._result("updated", "updated", "apply", template_id=template.id)
             return
         with tempfile.TemporaryDirectory(prefix="ab_image_batch_apply_") as root:
             entry = self._entry(root, os.path.basename(self.name))

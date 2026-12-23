@@ -15110,6 +15110,24 @@ msgstr ""
 "تعذر تحديث تقدم المعالجة. افتح هذه الدفعة مجددًا للاطلاع على نتائجها "
 "المحفوظة."
 
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_sales_reports
+msgid "Sales Reports"
+msgstr "تقارير المبيعات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "The order must belong to an allowed company, website and warehouse."
+msgstr "يجب أن يكون الطلب تابعًا لشركة مسموح بها، وموقع إلكتروني ومستودع تابعين لها."
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
+msgid "Only Sales Administrators, Call Center or Order Followup users handling website orders can mark orders as delivered."
+msgstr "يمكن فقط لمديري المبيعات أو مستخدمي مركز الاتصال أو متابعة الطلبات الذين يتعاملون مع طلبات الموقع تحديد الطلبات كمُسلَّمة."
+
 #~ msgid ""
 #~ "<span data-ab-cart-hold-active=\"\">Website hold remaining:</span>\n"
 #~ "                <strong data-ab-cart-hold-countdown=\"\"/>\n"

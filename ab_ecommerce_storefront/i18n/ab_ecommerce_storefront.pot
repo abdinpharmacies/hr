@@ -14471,6 +14471,24 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_sales_reports
+msgid "Sales Reports"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_permissions.py:0
+msgid "The order must belong to an allowed company, website and warehouse."
+msgstr ""
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
+msgid "Only Sales Administrators, Call Center or Order Followup users handling website orders can mark orders as delivered."
+msgstr ""
+
 #~ msgid "Maximum %(count)s applications per order."
 #~ msgstr ""
 
@@ -22694,4 +22712,10 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/storefront_offer.py:0
 msgid "Select the offer's company before checking available stock."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/staff_homepage_preview.xml:0
+msgid "Website homepage"
 msgstr ""

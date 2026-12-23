@@ -6,12 +6,15 @@
         <field name="inherit_id" ref="ab_product.ab_product_view_form"/>
         <field name="arch" type="xml">
             <xpath expr="//div[hasclass('oe_title')]" position="before">
+                <field name="ab_staff_can_edit_images" invisible="1"/>
                 <field name="ab_pending_image_1920" widget="image" class="oe_avatar"
                        invisible="website_product_tmpl_id"
-                       options="{'zoom': True}"/>
+                       options="{'zoom': True}"
+                       readonly="not ab_staff_can_edit_images"/>
                 <field name="ab_image_1920" widget="image" class="oe_avatar"
                        invisible="not website_product_tmpl_id"
-                       options="{'zoom': True}"/>
+                       options="{'zoom': True}"
+                       readonly="not ab_staff_can_edit_images"/>
             </xpath>
         </field>
     </record>

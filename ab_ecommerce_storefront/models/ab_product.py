@@ -4,6 +4,19 @@ from odoo import api, fields, models
 class AbProduct(models.Model):
     _inherit = "ab_product"
 
+    website_image_file_found = fields.Boolean(groups="base.group_system")
+    website_image_file_path = fields.Char(groups="base.group_system")
+
+    ab_staff_can_edit_images = fields.Boolean(string="Can Edit Product Images", compute="_compute_staff_can_edit_images")
+
+    @api.depends_context("uid")
+    def _compute_staff_can_edit_images(self):
+        allowed = self.env.user.has_group("base.group_system") or self.env.user.has_group(
+            "ab_ecommerce_storefront.group_staff_images"
+        )
+        for product in self:
+            product.ab_staff_can_edit_images = allowed
+
     ab_image_1920 = fields.Image(
         string="Product Image",
         related="website_product_tmpl_id.image_1920",
