@@ -19,6 +19,8 @@
             'ab_transfer/static/src/stock_move_reason.js',
             'ab_transfer/static/src/reservation_balances.js',
             'ab_transfer/static/src/reservation_balances.xml',
+            'ab_transfer/static/src/pending_inventory_list.js',
+            'ab_transfer/static/src/pending_inventory_list.xml',
         ],
     },
     'installable': True,

@@ -73,6 +73,7 @@ class ReservationBatchBalances extends Component {
             await this.orm.call("ab_inventory_header", "move_pending_batches", [
                 [id], action, rows.map(({store, batch, stamp}) => ({store, batch, stamp})),
             ]);
+            this.env.bus.trigger("AB_TRANSFER:PENDING_BATCHES_CHANGED");
             this.notification.add(_t("Pending batch balances updated."), {type: "success"});
             await this.refresh(id);
             await this.props.record.load();

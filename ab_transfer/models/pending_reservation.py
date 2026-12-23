@@ -5,6 +5,7 @@ import json
 from odoo import api, fields, models, _
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools import SQL
 
 from .inventory import RESERVATION_PREFIX
 from .workflow import _int, _invalid
@@ -156,14 +157,226 @@ class NoticeInventory(models.AbstractModel):
 class PendingHeader(models.Model):
     _inherit = 'ab_inventory_header'
 
-    def _batch_stage_rows(self):
+    pending_batch_status = fields.Selection(
+        [('empty', 'No stock pending'), ('pending', 'Stock pending'), ('review', 'Review needed')],
+        compute='_compute_pending_batch_status', search='_search_pending_batch_status',
+    )
+
+    def _compute_pending_batch_status(self):
+        statuses = self.pending_batch_statuses()
+        for header in self:
+            header.pending_batch_status = statuses.get(header.id, 'empty')
+
+    def _batch_stage_domain(self):
+        return (
+            fields.Domain('source_id', '!=', False)
+            & fields.Domain('model_ref', '!=', 'ab_transfer_line')
+            & fields.Domain('status', 'in', ('pending_main', 'pending_store'))
+        )
+
+    def _batch_stage_movements(self):
+        return self.env['ab_inventory'].search(
+            self._batch_stage_domain() & fields.Domain('header_id', 'in', self.ids)
+        )
+
+    def _search_pending_batch_status(self, operator, value):
+        if operator not in ('in', 'not in'):
+            return NotImplemented
+
+        codes = {'empty': 0, 'pending': 1, 'review': 2}
+        requested = {status for status in value if status in codes}
+        if operator == 'not in':
+            requested = codes.keys() - requested
+        if not requested:
+            return fields.Domain.FALSE
+        if len(requested) == len(codes):
+            return fields.Domain.TRUE
+
+        # A pending status requires a positive movement with a usable conversion.
+        inventory = self.env['ab_inventory']
+        valid_credits = self._batch_stage_domain() & fields.Domain('qty', '>', 0)
+        for field in ('basis_box_factor', 'basis_physical_per_box', 'basis_unit_factor'):
+            valid_credits &= fields.Domain(f'source_id.{field}', '>', 0)
+        candidate_limit = 1001
+        candidates = inventory.search_fetch(valid_credits, ['header_id'], limit=candidate_limit)
+        pending = None
+        if len(candidates) < candidate_limit:
+            possible = self.browse(candidates.mapped('header_id'))._filtered_access('read').exists()
+            pending = [header_id for header_id, status in possible.pending_batch_statuses().items()
+                       if status == 'pending']
+            if requested == {'pending'}:
+                return fields.Domain('id', 'in', pending)
+            if requested == {'empty', 'review'}:
+                return fields.Domain('id', 'not in', pending)
+
+        # Reservation credits use FIFO reconciliation. Keep those headers on the
+        # existing projection, while PostgreSQL filters ordinary headers in place.
+        reservations = self.env['ab_inventory'].search_fetch(
+            self._batch_stage_domain() & fields.Domain('header_ref', '=like', RESERVATION_PREFIX + '%'),
+            ['header_id'],
+        )
+        exceptional = self.browse(reservations.mapped('header_id'))._filtered_access('read').exists()
+        exceptions = exceptional.pending_batch_statuses()
+        matching = [header_id for header_id, status in exceptions.items() if status in requested]
+        wanted = tuple(codes[status] for status in sorted(requested))
+
+        def to_sql(model, alias, query):
+            status_alias = query.make_alias(alias, 'pending_batch_status')
+            header_id = SQL.identifier(alias, 'id')
+            query.add_join(
+                'LEFT JOIN', status_alias, model._ordinary_pending_batch_status_sql(include_review=pending is None),
+                SQL("%s = %s", SQL.identifier(status_alias, 'header_id'), header_id),
+            )
+            status = SQL.identifier(status_alias, 'status')
+            if pending is not None:
+                status = SQL("CASE WHEN %s = ANY(%s) THEN 1 WHEN %s IS NOT NULL THEN 2 END",
+                             header_id, pending, status)
+            ordinary = SQL("COALESCE(%s, 0) IN %s", status, wanted)
+            if not exceptions:
+                return ordinary
+            return SQL(
+                "CASE WHEN %s IN %s THEN %s = ANY(%s) ELSE %s END",
+                header_id, tuple(exceptions), header_id, matching, ordinary,
+            )
+
+        return fields.Domain.custom(to_sql=to_sql)
+
+    @api.model
+    @api.readonly
+    def web_search_read(self, domain, specification, offset=0, limit=None, order=None, count_limit=None):
+        if not any(leaf.field_expr == 'pending_batch_status' for leaf in fields.Domain(domain).iter_conditions()):
+            return super().web_search_read(
+                domain, specification, offset=offset, limit=limit, order=order, count_limit=count_limit,
+            )
+
+        # Collect the pager count with the same stock aggregation as the page.
+        query = self._search(domain, offset=offset, limit=limit, order=order or self._order)
+        found = self.env.execute_query(
+            query.select(SQL.identifier(query.table, 'id'), SQL("COUNT(*) OVER ()"))
+        )
+        if not found:
+            return {'length': 0, 'records': []}
+        ids, _counts = zip(*found)
+        current_length = offset + len(ids)
+        total = found[0][1]
+        if count_limit:
+            total = max(current_length, min(total, count_limit))
+        return {'length': total, 'records': self.browse(ids).web_read(specification)}
+
+    def _ordinary_pending_batch_status_sql(self, *, include_review=True):
+        """Project ordinary movements by header and batch for the inventory search."""
+        inventory = self.env['ab_inventory']
+        stage = fields.Domain('status', 'in', ('pending_main', 'pending_store'))
+
+        def movement_sql(domain, *columns):
+            query = inventory._search(domain)
+            return query.select(*(SQL.identifier(query.table, column) for column in columns))
+
+        movements = movement_sql(
+            self._batch_stage_domain() & fields.Domain('qty', '!=', 0),
+            'header_id', 'store_id', 'source_id', 'status', 'qty', 'model_ref',
+        )
+        origins = movement_sql(
+            stage & fields.Domain('source_id', '!=', False) & fields.Domain('qty', '>', 0)
+            & fields.Domain('header_ref', 'not like', RESERVATION_PREFIX + '%'),
+            'header_id', 'store_id', 'source_id',
+        )
+        status_query = SQL("""
+            SELECT balance.header_id, MAX(CASE
+                WHEN balance.review OR LEAST(COALESCE(source.basis_box_factor, 0),
+                    COALESCE(source.basis_physical_per_box, 0), COALESCE(source.basis_unit_factor, 0)) <= 0 THEN 2
+                ELSE 1
+            END) AS status
+              FROM nonzero_balances AS balance
+              JOIN ab_product_source AS source ON source.id = balance.source_id
+             GROUP BY balance.header_id
+        """) if include_review else SQL("SELECT DISTINCT header_id, 1 AS status FROM nonzero_balances")
+        return SQL("""
+            (WITH movements AS MATERIALIZED (%(movements)s),
+            signed_batches AS (
+                SELECT DISTINCT COALESCE(store_id, 0) AS store_id, source_id
+                  FROM movements WHERE qty < 0
+            ),
+            legacy_by_header AS (
+                SELECT notice.header_id, COALESCE(notice.store_id, 0) AS store_id, notice.source_id,
+                       SUM(notice.qty) FILTER (WHERE notice.status = 'pending_main') AS main_qty,
+                       SUM(notice.qty) FILTER (WHERE notice.status = 'pending_store') AS store_qty
+                  FROM movements AS notice
+                  JOIN ab_inventory_header AS header ON header.id = notice.header_id
+                 WHERE notice.model_ref = 'ab_purchase_notice_line' AND notice.qty < 0
+                   AND header.model_ref = 'ab_purchase_notice_header'
+                 GROUP BY notice.header_id, COALESCE(notice.store_id, 0), notice.source_id
+            ),
+            legacy_by_batch AS (
+                SELECT store_id, source_id, SUM(main_qty) AS main_qty, SUM(store_qty) AS store_qty
+                  FROM legacy_by_header
+                 GROUP BY store_id, source_id
+            ),
+            ownership AS (
+                SELECT COALESCE(origin.store_id, 0) AS store_id, origin.source_id,
+                       CASE WHEN COUNT(origin.header_id) = COUNT(*)
+                                 AND MIN(origin.header_id) = MAX(origin.header_id)
+                            THEN MIN(origin.header_id) END AS header_id
+                  FROM (%(origins)s) AS origin
+                  JOIN legacy_by_batch AS legacy ON legacy.source_id = origin.source_id
+                       AND legacy.store_id = COALESCE(origin.store_id, 0)
+                 GROUP BY COALESCE(origin.store_id, 0), origin.source_id
+            ),
+            batches AS (
+                SELECT movement.header_id, signed.store_id, movement.source_id,
+                       COALESCE(SUM(movement.qty) FILTER (WHERE movement.status = 'pending_main'), 0) AS main_qty,
+                       COALESCE(SUM(movement.qty) FILTER (WHERE movement.status = 'pending_store'), 0) AS store_qty,
+                       BOOL_OR(movement.status = 'pending_main' AND movement.qty > 0) AS main_positive,
+                       BOOL_OR(movement.status = 'pending_store' AND movement.qty > 0) AS store_positive
+                  FROM movements AS movement
+                  JOIN signed_batches AS signed ON signed.source_id = movement.source_id
+                       AND signed.store_id = COALESCE(movement.store_id, 0)
+                 WHERE movement.header_id IS NOT NULL
+                 GROUP BY movement.header_id, signed.store_id, movement.source_id
+            ),
+            balances AS (
+                SELECT batch.header_id, batch.source_id,
+                       batch.main_qty + CASE WHEN batch.main_positive AND owner.header_id = batch.header_id
+                           THEN COALESCE(legacy.main_qty, 0) - COALESCE(own_legacy.main_qty, 0)
+                           ELSE 0 END AS main_net,
+                       batch.store_qty + CASE WHEN batch.store_positive AND owner.header_id = batch.header_id
+                           THEN COALESCE(legacy.store_qty, 0) - COALESCE(own_legacy.store_qty, 0)
+                           ELSE 0 END AS store_net,
+                       owner.header_id IS DISTINCT FROM batch.header_id AND (
+                           (batch.main_positive AND legacy.main_qty IS NOT NULL)
+                           OR (batch.store_positive AND legacy.store_qty IS NOT NULL)
+                       ) AS conflict
+                  FROM batches AS batch
+                  LEFT JOIN legacy_by_batch AS legacy ON legacy.source_id = batch.source_id
+                       AND legacy.store_id = batch.store_id
+                  LEFT JOIN legacy_by_header AS own_legacy ON own_legacy.source_id = batch.source_id
+                       AND own_legacy.store_id = batch.store_id AND own_legacy.header_id = batch.header_id
+                  LEFT JOIN ownership AS owner ON owner.source_id = batch.source_id
+                       AND owner.store_id = batch.store_id
+            ),
+            nonzero_balances AS (
+                SELECT balance.header_id, balance.source_id,
+                       balance.main_net < 0 OR balance.store_net < 0 OR balance.conflict AS review
+                  FROM balances AS balance
+                 WHERE balance.main_net != 0 OR balance.store_net != 0 OR balance.conflict
+                UNION ALL
+                SELECT movement.header_id, movement.source_id, FALSE
+                  FROM movements AS movement
+                 WHERE movement.header_id IS NOT NULL AND movement.qty > 0
+                   AND NOT EXISTS (
+                       SELECT 1 FROM signed_batches AS signed
+                        WHERE signed.source_id = movement.source_id
+                          AND signed.store_id = COALESCE(movement.store_id, 0)
+                   )
+            )
+            %(status_query)s)
+            """, movements=movements, origins=origins, status_query=status_query)
+
+    def _batch_stage_rows(self, selected=None, *, include_branch_receipt=True):
         self.ensure_one()
         inventory = self.env['ab_inventory']
-        selected = inventory.search([
-            ('header_id', '=', self.id), ('source_id', '!=', False),
-            ('model_ref', '!=', 'ab_transfer_line'),
-            ('status', 'in', ('pending_main', 'pending_store')),
-        ])
+        if selected is None:
+            selected = self._batch_stage_movements()
         rows = {}
         for store, movements in selected.grouped('store_id').items():
             sources = movements.source_id
@@ -222,7 +435,9 @@ class PendingHeader(models.Model):
                 primary = normal_store.filtered(lambda move: move.qty > 0 and move.model_ref == 'ab_purchase_line')
                 # A released ordinary invoice keeps its existing Branch
                 # receive action. Do not locally Save one and strand Branch.
-                purchase = self.env['ab_purchase_header'].sudo().browse(self.res_id) if self.model_ref == 'ab_purchase_header' else False
+                purchase = False
+                if include_branch_receipt and primary and self.model_ref == 'ab_purchase_header':
+                    purchase = self.env['ab_purchase_header'].sudo().browse(self.res_id)
                 branch_receipt = bool(primary and purchase and purchase.status == 'pending' and
                                       self.env['ab_replica_db'].sudo().search_count([
                                           ('active', '=', True), ('receive_branch_sales', '=', True),
@@ -253,6 +468,27 @@ class PendingHeader(models.Model):
     def _batch_can_send(self, row, system, approve):
         return approve and (system or all(move.model_ref in ('ab_purchase_line', 'ab_purchase_notice_line')
                                           for move in row['main']))
+
+    def pending_batch_statuses(self):
+        headers = self.exists()
+        headers.check_access('read')
+        inventory = self.env['ab_inventory']
+        movements_by_header = headers._batch_stage_movements().grouped('header_id')
+        statuses = {}
+        for header in headers:
+            rows = header._batch_stage_rows(
+                movements_by_header.get(header.id, inventory), include_branch_receipt=False,
+            )
+            status = 'pending' if rows else 'empty'
+            for row in rows.values():
+                source = row['source']
+                if (row['main_conflict'] or row['store_conflict']
+                        or min(source.basis_box_factor, source.basis_physical_per_box,
+                               source.basis_unit_factor) <= 0):
+                    status = 'review'
+                    break
+            statuses[header.id] = status
+        return statuses
 
     def reservation_batch_balances(self):
         self.ensure_one()

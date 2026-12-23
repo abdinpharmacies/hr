@@ -1,4 +1,27 @@
 <odoo>
+    <record id="view_inventory_header_pending_batch_badges" model="ir.ui.view">
+        <field name="name">ab_inventory_header.pending_batch_badges</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_tree"/>
+        <field name="arch" type="xml">
+            <xpath expr="//list" position="attributes">
+                <attribute name="js_class">ab_transfer_pending_inventory</attribute>
+            </xpath>
+        </field>
+    </record>
+    <record id="view_inventory_header_pending_batch_filters" model="ir.ui.view">
+        <field name="name">ab_inventory_header.pending_batch_filters</field>
+        <field name="model">ab_inventory_header</field>
+        <field name="inherit_id" ref="ab_inventory.ab_inventory_header_view_search"/>
+        <field name="arch" type="xml">
+            <xpath expr="//search" position="inside">
+                <separator/>
+                <filter name="pending_batch_empty" string="No stock pending" domain="[('pending_batch_status', '=', 'empty')]"/>
+                <filter name="pending_batch_pending" string="Stock pending" domain="[('pending_batch_status', '=', 'pending')]"/>
+                <filter name="pending_batch_review" string="Review needed" domain="[('pending_batch_status', '=', 'review')]"/>
+            </xpath>
+        </field>
+    </record>
     <record id="view_inventory_header_stock_move_reason" model="ir.ui.view">
         <field name="name">ab_inventory_header.stock_move_reason</field>
         <field name="model">ab_inventory_header</field>

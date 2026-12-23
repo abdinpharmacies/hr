@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_transfer.PendingInventoryRecordRow" t-inherit="web.ListRenderer.RecordRow" t-inherit-mode="primary">
+        <xpath expr="//Field[@name='column.name']" position="after">
+            <t t-if="column.name === 'header_ref'">
+                <t t-set="badge" t-value="pendingBatchBadge(record.resId)"/>
+                <span t-if="badge" class="badge rounded-pill ms-2" t-att-class="badge.color"
+                      title="Pending by Batch" t-esc="badge.label"/>
+            </t>
+        </xpath>
+    </t>
+</templates>
