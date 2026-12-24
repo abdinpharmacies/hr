@@ -140,6 +140,9 @@ class RunJobController(http.Controller):
             # traceback in the logs we should have the traceback when all
             # retries are exhausted
             env.cr.rollback()
+            # Only completed jobs can release dependents. The retry's
+            # temporary storage cursor has already closed.
+            return
 
         except (FailedJobError, Exception) as orig_exception:
             buff = StringIO()
