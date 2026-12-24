@@ -47,12 +47,14 @@ class Website(models.Model):
         )
         if not products_sudo:
             return
+        snapshots_sudo = self.env["ab_eplus_stock_snapshot"].sudo()
         for product in products_sudo:
-            self.env.cr.cache[self._ab_live_stock_key(product)] = None
+            self.env.cr.cache[self._ab_live_stock_key(product)] = (
+                0.0 if snapshots_sudo._uses_replica_stock() else None
+            )
         store_ids = self._ab_live_stock_store_ids()
         if not store_ids:
             return
-        snapshots_sudo = self.env["ab_eplus_stock_snapshot"].sudo()
         rows_sudo = snapshots_sudo.search(
             fields.Domain("product_id", "in", products_sudo.ab_product_id.ids)
             & fields.Domain("active", "=", True)
@@ -83,26 +85,6 @@ class Website(models.Model):
             self.env.cr.cache[self._ab_live_stock_key(product)] = quantity or 0.0
 
     def _ab_fetch_product_stock(self, item_ids, store_ids):
-        item_placeholders = ",".join(["%s"] * len(item_ids))
-        store_placeholders = ",".join(["%s"] * len(store_ids))
-        connector_sudo = self.env["ab_eplus_stock_snapshot"].sudo()
-        with connector_sudo.connect_eplus(
-            propagate_error=True, connect_timeout=2, validation_timeout=2, port_timeout=0.5,
-        ) as connection:
-            driver = connection._cn
-            driver = getattr(driver, "_conn", driver)
-            timeout_attribute = "query_timeout" if hasattr(driver, "query_timeout") else "timeout"
-            previous_timeout = getattr(driver, timeout_attribute)
-            setattr(driver, timeout_attribute, 2)
-            try:
-                with connection.cursor() as cursor:
-                    cursor.execute(
-                        "SELECT ics.itm_id, SUM(CAST(ics.itm_qty AS decimal(28,6))) "
-                        "FROM dbo.Item_Class_Store ics WITH (READCOMMITTED) "
-                        "WHERE ics.itm_id IN (" + item_placeholders + ") "
-                        "AND ics.sto_id IN (" + store_placeholders + ") GROUP BY ics.itm_id",
-                        tuple(item_ids) + tuple(store_ids),
-                    )
-                    return {int(item_id): float(quantity or 0.0) for item_id, quantity in cursor.fetchall()}
-            finally:
-                setattr(driver, timeout_attribute, previous_timeout)
+        return self.env["ab_eplus_stock_snapshot"].sudo()._fetch_live_stock_quantities(
+            item_ids, store_ids,
+        )

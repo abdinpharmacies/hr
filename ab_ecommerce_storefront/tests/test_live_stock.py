@@ -17,6 +17,11 @@ class TestStorefrontLiveStock(TransactionCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
+        if "ab_odoo_replication_override" in cls.env:
+            cls.env["ab_odoo_replication_override"].search([
+                ("model_name", "in", ["ab_product", "ab_product_card", "ab_store", "ab_uom"]),
+                ("active", "=", True),
+            ]).write({"active": False})
         cls.website = cls.env.ref("website.default_website")
         cls.company = cls.website.company_id
         cls.warehouse = cls.env["stock.warehouse"].create({
@@ -104,6 +109,20 @@ class TestStorefrontLiveStock(TransactionCase):
             website._ab_refresh_product_stock(product)
             website._ab_refresh_product_stock(product)
             self.assertEqual(website._get_product_available_qty(product), 2)
+        fetch.assert_called_once()
+
+    def test_replica_failure_shows_zero_without_reusing_eplus_snapshot(self):
+        website = self.public_website()
+        product = self.product.with_env(website.env)
+        with (
+            MockRequest(product.env, website=website),
+            patch.object(type(self.snapshot), "_uses_replica_stock", return_value=True),
+            patch.object(type(website), "_ab_fetch_product_stock", side_effect=UserError("offline")) as fetch,
+        ):
+            website._ab_refresh_product_stock(product)
+            website._ab_refresh_product_stock(product)
+            self.assertEqual(website._get_product_available_qty(product), 0)
+            self.assertEqual(self.snapshot.itm_qty, 4)
         fetch.assert_called_once()
 
     def test_checkout_rechecks_live_stock_after_successful_partial_sync(self):
