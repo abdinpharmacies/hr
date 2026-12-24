@@ -1,0 +1,92 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-23 18:25+0000\n"
+"PO-Revision-Date: 2026-12-23 18:25+0000\n"
+"Last-Translator: Abdin Pharmacies\n"
+"Language-Team: Arabic\n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_employee_access_sales
+#. odoo-python
+#: code:addons/ab_employee_access_sales/models/ab_employee_access.py:0
+msgid "Default POS PIN must be a string containing exactly four digits."
+msgstr "يجب أن يكون رمز الدخول الافتراضي لنقطة البيع نصًا مكونًا من أربعة أرقام بالضبط."
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access__display_name
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.constraint,message:ab_employee_access_sales.constraint_ab_employee_access_sales_job_role_mapping_job_unique
+msgid "Each job can only have one sales role mapping."
+msgstr "يمكن ربط كل وظيفة بدور مبيعات واحد فقط."
+
+#. module: ab_employee_access_sales
+#: model:ir.model,name:ab_employee_access_sales.model_ab_employee_access
+msgid "Employee Access Profile"
+msgstr "ملف صلاحيات الموظف"
+
+#. module: ab_employee_access_sales
+#: model:ir.module.module,shortdesc:base.module_ab_employee_access_sales
+msgid "Employee Sales Access"
+msgstr "صلاحيات مبيعات الموظفين"
+
+#. module: ab_employee_access_sales
+#: model:ir.model,name:ab_employee_access_sales.model_ab_employee_access_sales_job_role_mapping
+msgid "Employee Sales Job Role Mapping"
+msgstr "ربط وظائف الموظفين بأدوار المبيعات"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access__id
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__job_id
+msgid "Job"
+msgstr "الوظيفة"
+
+#. module: ab_employee_access_sales
+#: model:ir.actions.act_window,name:ab_employee_access_sales.action_job_role_mapping
+#: model:ir.ui.menu,name:ab_employee_access_sales.menu_job_role_mapping
+msgid "Job Role Mappings"
+msgstr "ربط الوظائف بالأدوار"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_employee_access_sales
+#: model:ir.model.fields,field_description:ab_employee_access_sales.field_ab_employee_access_sales_job_role_mapping__role_id
+msgid "Sales Role"
+msgstr "دور المبيعات"
+
+#. module: ab_employee_access_sales
+#: model:ir.actions.server,name:ab_employee_access_sales.cron_sync_employee_sales_roles_ir_actions_server
+msgid "Synchronize Employee Sales Access"
+msgstr "مزامنة صلاحيات مبيعات الموظفين"
