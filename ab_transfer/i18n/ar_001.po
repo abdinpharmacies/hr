@@ -325,7 +325,10 @@ msgstr "طلب المخزون المعلّق غير صالح."
 
 #. module: ab_transfer
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/models/pending_receipt.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "Invalid product search."
 msgstr "البحث عن المنتج غير صالح."
 
@@ -2372,3 +2375,292 @@ msgstr "تم تسجيل التشغيلة."
 #: code:addons/ab_transfer/static/src/pending_stock.js:0
 msgid "Batch registration queued for Central confirmation."
 msgstr "تسجيل التشغيلة في انتظار تأكيد المركز."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "A transfer can contain at most 100 lines."
+msgstr "يمكن أن يحتوي التحويل على 100 سطر كحد أقصى."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Add Selected Product"
+msgstr "إضافة الصنف المحدد"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "All"
+msgstr "الكل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "All Stores (Cached)"
+msgstr "كل المخازن (بيانات محفوظة)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "All transfer slots are in use."
+msgstr "جميع خانات التحويل قيد الاستخدام."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Allocate (pieces)"
+msgstr "توزيع (بالقطع)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"Allocate the requested pieces to available source batches. Each allocation "
+"becomes one transfer line."
+msgstr ""
+"وزّع القطع المطلوبة على الدُفعات المتاحة في مخزن المصدر. يُنشئ كل تخصيص سطر "
+"تحويل واحدًا."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Allocated / Requested:"
+msgstr "الموزّع / المطلوب:"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Apply Distribution"
+msgstr "تطبيق التوزيع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Browser Draft Slot"
+msgstr "خانة مسودة في المتصفح"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Could not save transfer drafts in this browser."
+msgstr "تعذّر حفظ مسودات التحويل في هذا المتصفح."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Distribute Stock"
+msgstr "توزيع المخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Distribute Stock by Batch"
+msgstr "توزيع المخزون حسب الدُفعة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Duplicate Line"
+msgstr "تكرار السطر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid ""
+"Enter a quantity in whole pieces within each batch's available balance."
+msgstr ""
+"أدخل كمية تُعادل عددًا صحيحًا من القطع دون تجاوز الرصيد المتاح في كل دُفعة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Enter quantities that represent whole pieces before distributing."
+msgstr "أدخل كميات تُعادل أعدادًا صحيحة من القطع قبل التوزيع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Find Products"
+msgstr "البحث عن الأصناف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "In Stock Only"
+msgstr "المتوفر في المخزون فقط"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Maximum Price"
+msgstr "الحد الأقصى للسعر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Medicine"
+msgstr "دواء"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Minimum Price"
+msgstr "الحد الأدنى للسعر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Navigate Results"
+msgstr "التنقّل بين النتائج"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Non-medicine"
+msgstr "غير دوائي"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Price From"
+msgstr "السعر من"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Price To"
+msgstr "السعر إلى"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Product Type"
+msgstr "نوع الصنف"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Product name, code or barcode"
+msgstr "اسم الصنف أو كوده أو الباركود"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Refresh Live Stock"
+msgstr "تحديث رصيد المخزن المباشر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Remove Focused Line"
+msgstr "حذف السطر النشط"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Scan Barcode"
+msgstr "مسح الباركود"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Scan a barcode and press Enter..."
+msgstr "امسح الباركود واضغط Enter..."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Select a stock move reason."
+msgstr "اختر سبب حركة المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Store Stock (Live)"
+msgstr "رصيد المخزن (مباشر)"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid ""
+"The allocations must cover the requested quantity without exceeding batch "
+"stock."
+msgstr "يجب أن يغطي التوزيع الكمية المطلوبة دون تجاوز مخزون أي دُفعة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Transfer Quantity"
+msgstr "كمية التحويل"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Transfer draft saved in this browser."
+msgstr "تم حفظ مسودة التحويل في هذا المتصفح."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Advanced Search"
+msgstr "بحث متقدم"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Apply Filters"
+msgstr "تطبيق عوامل التصفية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Check live stock"
+msgstr "تحقق من رصيد المخزن المباشر"
+
+#. module: ab_transfer
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Choose each source batch only once."
+msgstr "اختر كل دُفعة من مخزن المصدر مرة واحدة فقط."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Clear Filters"
+msgstr "مسح عوامل التصفية"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Custom Filter"
+msgstr "عامل تصفية مخصص"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Minimum price cannot exceed maximum price."
+msgstr "لا يمكن أن يتجاوز الحد الأدنى للسعر الحد الأقصى."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Stock by store"
+msgstr "المخزون حسب المخزن"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "The new batch has less stock. Review the duplicated quantity."
+msgstr "الرصيد في الدُفعة الجديدة أقل. راجع كمية السطر المكرر."

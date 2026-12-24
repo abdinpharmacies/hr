@@ -3,11 +3,13 @@ from collections import defaultdict
 from datetime import datetime, time, timedelta
 from hashlib import sha256
 import json
+from math import isfinite
 
 import pytz
 
 from odoo import api, fields, models
 from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tools import escape_psql
 
 from .workflow import _positive
 
@@ -28,12 +30,15 @@ class PendingReceipt(models.AbstractModel):
     def desk_access(self, store_id, session_token=False):
         _transfers, store, rights = self._desk_scope(store_id, session_token)
         operator = self.env.user.display_name
+        owner = f'user-{self.env.uid}'
         if session_token:
             session, _permissions = self.env['ab_sales_pos_api']._branch_stock_employee(
                 store.id, session_token, 'allow_transfer_screen')
             operator = session.employee_id.display_name
+            owner += f'-employee-{session.employee_id.id}'
         return dict(store=dict(id=store.id, name=store.display_name), rights=rights,
-                    operator=operator, show_cost=self._desk_show_cost(session_token))
+                    operator=operator, draft_owner=owner if rights.get('dispatch') else False,
+                    show_cost=self._desk_show_cost(session_token))
 
     @api.model
     def _desk_show_cost(self, session_token):
@@ -117,40 +122,91 @@ class PendingReceipt(models.AbstractModel):
         return [dict(id=record.id, code=record.code, display_name=record.display_name) for record in destinations]
 
     @api.model
-    def desk_catalog(self, store_id, query='', session_token=False):
+    @api.readonly
+    def desk_catalog(self, store_id, query='', session_token=False, filters=None, codes=None):
         _transfers, store, rights = self._desk_scope(store_id, session_token)
         if not rights.get('dispatch'):
             raise AccessError(self.env._('Transfer dispatch permission is required.'))
-        if not isinstance(query, str) or len(query) > 120:
+        if filters is None:
+            filters = {}
+        if (not isinstance(query, str) or len(query) > 120 or not isinstance(filters, dict)
+                or set(filters) - {'item_type', 'in_stock', 'price_from', 'price_to', 'barcode', 'custom_domain'}
+                or filters.get('item_type', 'all') not in ('all', 'medicine', 'non_medicine')
+                or any(type(filters.get(flag, False)) is not bool for flag in ('in_stock', 'barcode'))
+                or (codes is not None and (not isinstance(codes, list) or len(codes) > 100
+                    or any(not isinstance(code, str) or not code or len(code) > 120 for code in codes)))):
             raise ValidationError(self.env._('Invalid product search.'))
         query = query.strip()
-        domain = fields.Domain('is_service', '=', False)
-        if query:
-            domain &= fields.Domain('code', 'ilike', query) | fields.Domain('name', 'ilike', query)
-        products = self.env['ab_product'].search(domain, limit=24)
-        available = self.env['ab_sales_inventory']._sales_local_batches(store, products)
-        sources = self.env['ab_product_source'].sudo().search(fields.Domain(
-            'res_id', 'in', [row['source'] for row in available]))
-        source_by_ref = {source.res_id: source for source in sources}
-        cost_by_batch = {}
-        if available and self._desk_show_cost(session_token):
-            cost_by_batch = {source.res_id: (
-                source.unit_cost * source.sales_reference_per_piece / source.uom_id.factor
-            ) for source in sources if source.uom_id.factor}
+        catalog = self.env['ab_product']
+        inventory = self.env['ab_sales_inventory']
+        domain = fields.Domain('is_service', '=', False) & fields.Domain('active', '=', True)
+        exact = catalog.browse()
+        if codes is not None:
+            domain &= fields.Domain('code', 'in', codes)
+        elif filters.get('barcode'):
+            barcode_domain = fields.Domain('name', '=', query)
+            linked = (self.env['ab_product_barcode'].search(barcode_domain).product_ids
+                      | self.env['ab_product_barcode_temp'].search(barcode_domain).product_ids)
+            domain &= fields.Domain('id', 'in', linked.ids) | fields.Domain('code', '=', query)
+        elif query:
+            term = escape_psql(query)
+            domain &= fields.Domain('code', 'ilike', term) | fields.Domain('name', 'ilike', term)
+        for key, operator in (('price_from', '>='), ('price_to', '<=')):
+            amount = filters.get(key)
+            if amount is not None:
+                if type(amount) not in (int, float) or not 0 <= amount < 1e12 or not isfinite(amount):
+                    raise ValidationError(self.env._('Invalid product search.'))
+                domain &= fields.Domain('default_price', operator, amount)
+        item_type = filters.get('item_type', 'all')
+        if item_type != 'all':
+            domain &= fields.Domain('is_medicine', '=', item_type == 'medicine')
+        custom_domain = filters.get('custom_domain', [])
+        try:
+            if not isinstance(custom_domain, list) or len(json.dumps(custom_domain)) > 8192:
+                raise ValueError
+            domain &= fields.Domain(custom_domain)
+        except (TypeError, ValueError, RecursionError):
+            raise ValidationError(self.env._('Invalid product search.')) from None
+        if filters.get('in_stock'):
+            narrowed = bool(query or custom_domain or codes is not None or item_type != 'all'
+                            or any(filters.get(key) is not None for key in ('price_from', 'price_to')))
+            candidates = catalog.search(domain) if narrowed else catalog.browse()
+            balances = inventory._sales_local_sellable_balances(store, candidates, all_products=not narrowed)
+            domain &= fields.Domain('id', 'in', [product_id for product_id, qty in balances.items() if qty > 0])
+        if query and codes is None and not filters.get('barcode'):
+            exact = catalog.search(domain & fields.Domain('code', '=', query), limit=1)
+        products = exact + catalog.search(domain & fields.Domain('id', 'not in', exact.ids),
+                                          limit=None if codes is not None else 24 - len(exact))
+        show_cost = self._desk_show_cost(session_token)
+        today = fields.Date.context_today(self)
         by_code = defaultdict(list)
-        for row in sorted(available, key=lambda batch: (not batch['expiry'], batch['expiry'] or '', batch['source'])):
-            ref = row['source']
-            batch = dict(batch=ref, pieces=row['pieces'], expiry=row['expiry'] or '',
-                         price=row['reference_price'] * row['reference_per_piece'],
-                         **_transfers._return_source_units(source_by_ref[ref]))
-            if ref in cost_by_batch:
-                batch['cost'] = cost_by_batch[ref]
-            by_code[row['product']].append(batch)
-        return [dict(id=product.id, code=product.code, product=product.display_name,
-                     default_price=product.default_price, uom=product.uom_id.display_name,
-                     pieces=sum(batch['pieces'] for batch in by_code[product.code]),
-                     batches=by_code[product.code])
-                for product in products]
+        for ref, (source, quantity) in inventory._sales_local_sources(store, products).items():
+            if (quantity < 1 or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
+                    or source.exp_date and source.exp_date < today):
+                continue
+            units = _transfers._return_source_units(source)
+            if not units['units']:
+                continue
+            rate = source.sales_reference_per_piece / source.uom_id.factor
+            batch = dict(batch=ref, pieces=int(quantity), expiry=fields.Date.to_string(source.exp_date),
+                         price=source.price * rate, reference_per_piece=source.sales_reference_per_piece, **units)
+            if show_cost:
+                batch['cost'] = source.unit_cost * rate
+            by_code[source.product_id.code].append(batch)
+        rows = []
+        for product in products:
+            stock_unit = product.unit_l_id or product.uom_id
+            batches = by_code[product.code]
+            rows.append(dict(
+                id=product.id, code=product.code, product=product.display_name,
+                default_price=product.default_price, uom=product.uom_id.display_name,
+                stock_uom=stock_unit.display_name,
+                cached_uom_ratio=product.uom_id.factor / stock_unit.factor if stock_unit.factor else 0,
+                current_stock=sum(batch['pieces'] * batch['reference_per_piece'] for batch in batches)
+                              / stock_unit.factor if stock_unit.factor else None,
+                batches=sorted(batches, key=lambda b: (not b['expiry'], b['expiry'], b['batch'])),
+            ))
+        return rows
 
     @api.model
     def _transfer_receipt_revision(self, row):

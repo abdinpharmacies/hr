@@ -2,27 +2,100 @@
 import {browserStorage} from "@ab_widgets/browser_storage";
 
 
-import {Component, onWillDestroy, onWillStart, useExternalListener, useState} from "@odoo/owl";
-import {browser} from "@web/core/browser/browser";
+import {Component, onMounted, onWillDestroy, onWillStart, useEffect, useExternalListener, useRef, useState} from "@odoo/owl";
+import {StoreTotalsDialog} from "@ab_sales/pos/store_totals_dialog";
 import {Dialog} from "@web/core/dialog/dialog";
+import {Domain} from "@web/core/domain";
+import {DomainSelector} from "@web/core/domain_selector/domain_selector";
 import {_t} from "@web/core/l10n/translation";
 import {registry} from "@web/core/registry";
 import {formatFloat} from "@web/core/utils/numbers";
 import {useDebounced} from "@web/core/utils/timing";
 import {useService} from "@web/core/utils/hooks";
+import {user} from "@web/core/user";
+import {session} from "@web/session";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {PendingTransferReceipt} from "./pending_stock";
 import {printTransferSlip} from "./transfer_slip";
 import {stockMoveReasonLabel, stockMoveReasons} from "./stock_move_reason";
+import {batchPlan, quantityInUnit, transferPieces} from "./transfer_batch_tools";
 
 const TRANSFER = "ab_transfer_header";
 const RECEIPT = "ab_transfer_pending_receipt";
 const SETTINGS = "ab_transfer.window.layout.v2";
+const SLOTS = Array.from({length: 10}, (_, index) => index + 1);
+const DEFAULT_FILTERS = {item_type: "all", in_stock: false, price_from: "", price_to: "", custom_domain: []};
+const openWindows = new Set();
+// Register before the Sales action mounts its window-capture shortcuts.
+window.addEventListener("keydown", (event) => {
+    [...openWindows].reverse().find((view) => !view.s.minimized)?.handleKey(event);
+}, true);
+
+class ActiveProductDomainSelector extends DomainSelector {
+    getShowArchivedCheckBox() { return false; }
+}
+
+class TransferAdvancedSearch extends Component {
+    static template = "ab_transfer.TransferAdvancedSearch";
+    static components = {Dialog, ActiveProductDomainSelector};
+    static props = {filters: Object, expression: String, apply: Function, close: Function};
+
+    setup() {
+        this.s = useState({filters: {...this.props.filters}, expression: this.props.expression, busy: false, error: ""});
+    }
+
+    get title() { return _t("Advanced Search"); }
+
+    clearFilters() {
+        Object.assign(this.s, {filters: {...DEFAULT_FILTERS}, expression: "[]", error: ""});
+    }
+
+    async apply() {
+        if (this.s.busy) return;
+        const {price_from: min, price_to: max} = this.s.filters;
+        if (min !== "" && max !== "" && Number(min) > Number(max)) {
+            this.s.error = _t("Minimum price cannot exceed maximum price.");
+            return;
+        }
+        Object.assign(this.s, {busy: true, error: ""});
+        try {
+            const custom_domain = new Domain(this.s.expression).toList(user.context);
+            if (await this.props.apply({...this.s.filters, custom_domain}, this.s.expression)) this.props.close();
+        } catch (error) {
+            this.s.error = error.data?.message || _t("Invalid product search.");
+        } finally {
+            this.s.busy = false;
+        }
+    }
+}
+
+class TransferDistribution extends Component {
+    static template = "ab_transfer.TransferDistribution";
+    static components = {Dialog};
+    static props = {product: Object, plan: Object, balance: Function, apply: Function, close: Function};
+
+    setup() {
+        this.rows = useState(this.props.plan.rows);
+    }
+
+    get title() { return _t("Distribute Stock by Batch"); }
+    get total() { return this.rows.reduce((sum, row) => sum + Number(row.allocated || 0), 0); }
+    get valid() {
+        return this.total === this.props.plan.total && this.rows.every(row =>
+            Number.isSafeInteger(Number(row.allocated)) && row.allocated >= 0 && row.allocated <= row.capacity);
+    }
+
+    apply() {
+        if (!this.valid) return;
+        this.props.apply(this.rows.filter(row => Number(row.allocated) > 0));
+        this.props.close();
+    }
+}
 
 class ReceiptPicker extends Component {
     static template = "ab_transfer.ReceiptPicker";
     static components = {Dialog};
-    static props = {call: Function, storeId: Number, usedBatches: Array, onAdd: Function, close: Function};
+    static props = {call: Function, storeId: Number, usedBatches: Array, balance: Function, onAdd: Function, close: Function};
 
     setup() {
         this.s = useState({
@@ -134,12 +207,16 @@ export class TransferWindow extends Component {
         this.orm = useService("orm");
         this.notification = useService("notification");
         this.dialog = useService("dialog");
+        this.root = useRef("window");
+        this.search = useRef("productSearch");
         this.s = useState({
             stores: [], storeId: 0, rights: {}, outgoing: [], receipts: [], next: 0,
             history: [], historyNext: 0, tab: "outgoing", selected: null, draft: null,
             reservationAvailable: false, legacyMoveReason: "",
             confirmation: "", receiptReturn: null, storeName: "", operator: "", showCost: false, destinations: [],
-            products: [], query: "", searching: false, searchError: "",
+            products: [], query: "", searching: false, searchError: "", searchDirty: false,
+            filters: {...DEFAULT_FILTERS}, filterExpression: "[]", refreshingProducts: {},
+            barcode: false, productIndex: -1, lineFocus: null, slot: 1, drafts: {},
             busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
             x: 0, y: 0, w: 1150, h: 720,
         });
@@ -148,8 +225,14 @@ export class TransferWindow extends Component {
         this.searchCatalog = useDebounced(this.loadCatalog, 220);
         this.catalogRequest = 0;
         useExternalListener(window, "resize", () => this.fitWindow());
+        useEffect(() => { this.rememberDraft(); }, () => [this.draftSnapshot]);
+        onMounted(() => openWindows.add(this));
         onWillDestroy(() => {
+            openWindows.delete(this);
+            this.catalogRequest += 1;
+            this.rememberDraft();
             this.closeReceiptPicker?.();
+            this.closeStockDialog?.();
             if (this.ownsFullscreen && document.fullscreenElement === document.documentElement) {
                 document.exitFullscreen().catch(() => {});
             }
@@ -160,7 +243,7 @@ export class TransferWindow extends Component {
             if (this.s.stores.length) {
                 await this.loadStore(this.s.stores[0].id, this.props.openOutgoing);
                 if (this.props.prefill && this.s.rights.dispatch) {
-                    this.applyPrefill();
+                    await this.applyPrefill();
                 }
             }
         }));
@@ -194,23 +277,31 @@ export class TransferWindow extends Component {
     }
 
     async loadStore(storeId, openOutgoing = false) {
+        this.rememberDraft();
+        this.draftScope = null;
         Object.assign(this.s, {storeId, rights: {}, selected: null, draft: null, receipts: [], outgoing: [],
             next: 0, history: [], historyNext: 0, available: true, reservationAvailable: false,
-            products: [], destinations: [], query: "", legacyMoveReason: ""});
-        const {store, rights, operator, show_cost} = await this.call(RECEIPT, "desk_access", [storeId]);
+            products: [], destinations: [], query: "", legacyMoveReason: "", drafts: {}, slot: 1, barcode: false});
+        const {store, rights, operator, show_cost, draft_owner} = await this.call(RECEIPT, "desk_access", [storeId]);
         this.s.rights = rights;
         this.s.storeName = store.name;
         this.s.operator = operator;
         this.s.showCost = show_cost;
         this.s.receiptReturn = null;
         if (rights.dispatch) {
+            if (!this.props.prefill) {
+                this.draftScope = `ab_transfer.drafts.v1:${session.db}:${draft_owner}:${storeId}`;
+                await this.restoreDrafts();
+            }
             this.initDraft();
         }
         this.s.tab = openOutgoing ? "outgoing" : (rights.dispatch ? "editor" : "receipts");
         if (!rights.dispatch) {
             await this.refresh();
         } else {
-            const responses = await Promise.allSettled([this.refresh(), this.loadDestinations(), this.loadCatalog()]);
+            const responses = await Promise.allSettled([
+                this.refresh(), this.loadDestinations(), this.loadCatalog(), this.refreshActiveDraft(),
+            ]);
             const error = responses.find((response) => response.status === "rejected");
             if (error) {
                 throw error.reason;
@@ -263,13 +354,13 @@ export class TransferWindow extends Component {
         this.s.confirmation = "";
     }
 
-    openDraftRecord(row) {
-        this.s.tab = "outgoing";
-        this.select(row);
-    }
-
     discardDraft() {
-        Object.assign(this.s, {draft: null, tab: "outgoing"});
+        return this.run(async () => {
+            if (this.draftLocked) return;
+            if (this.props.prefill) return this.props.close();
+            await this.clearDraft();
+            this.initDraft();
+        });
     }
 
     get selected() {
@@ -278,10 +369,6 @@ export class TransferWindow extends Component {
 
     get rows() {
         return {editor: [], return: [], outgoing: this.s.outgoing, receipts: this.s.receipts, history: this.s.history}[this.s.tab];
-    }
-
-    get savedDrafts() {
-        return this.s.outgoing.filter((row) => row.status === "draft" || row.retry === "dispatch");
     }
 
     get hasMore() {
@@ -348,8 +435,100 @@ export class TransferWindow extends Component {
 
     initDraft() {
         Object.assign(this.s, {tab: "editor", selected: null, confirmation: ""});
-        this.s.draft ||= {mode: "transfer", to: false, transport: "delivery", delivery: "", description: "",
-            stockMoveReason: "", lines: []};
+        this.s.draft ||= this.s.drafts[this.s.slot] || {mode: "transfer", to: false, transport: "delivery",
+            delivery: "", description: "", stockMoveReason: "", lines: [], key: globalThis.crypto.randomUUID()};
+    }
+
+    get slots() { return SLOTS; }
+
+    get draftLocked() {
+        return !!(this.s.draft?.reservationAttempt || this.s.draft?.submission || this.s.draft?.prefillKey);
+    }
+
+    hasDraft(draft) {
+        return !!(draft && (draft.lines.length || draft.to || draft.stockMoveReason || draft.description
+            || draft.delivery || draft.transport !== "delivery" || draft.mode !== "transfer"));
+    }
+
+    get draftSnapshot() {
+        const draft = this.s.draft;
+        if (!this.draftScope || !this.hasDraft(draft)) return null;
+        return JSON.stringify({...draft, lines: draft.lines.map(line => ({
+            ...line, product: {...line.product, batches: []},
+        }))});
+    }
+
+    storageWarning() {
+        if (!this.storageWarned) {
+            this.storageWarned = true;
+            this.notification.add(_t("Could not save transfer drafts in this browser."), {type: "warning"});
+        }
+    }
+
+    async restoreDrafts() {
+        this.snapshots = new Map();
+        this.draftWrites = new Map();
+        try {
+            await browserStorage.initialize();
+            for (const slot of SLOTS) {
+                const value = browserStorage.getItem(`${this.draftScope}:${slot}`);
+                if (!value) continue;
+                const draft = JSON.parse(value);
+                if (!Array.isArray(draft?.lines)) continue;
+                this.s.drafts[slot] = draft;
+                this.snapshots.set(`${this.draftScope}:${slot}`, value);
+                for (const line of draft.lines) this.lineSerial = Math.max(this.lineSerial || 0, line.uid);
+            }
+            this.s.slot = SLOTS.find(slot => this.s.drafts[slot]) || 1;
+        } catch {
+            this.storageWarning();
+        }
+    }
+
+    rememberDraft() {
+        if (!this.draftScope || !this.s.draft) return;
+        const value = this.draftSnapshot;
+        const slot = this.s.slot;
+        const key = `${this.draftScope}:${slot}`;
+        if (value) this.s.drafts[slot] = this.s.draft;
+        if ((this.snapshots.get(key) ?? null) === value) return this.draftWrites.get(key);
+        this.snapshots.set(key, value);
+        const write = value ? browserStorage.setItem(key, value) : browserStorage.removeItem(key);
+        this.draftWrites.set(key, write);
+        write.catch(() => {
+            if (this.snapshots.get(key) === value) this.snapshots.delete(key);
+            this.storageWarning();
+        }).finally(() => {
+            if (this.draftWrites.get(key) === write) this.draftWrites.delete(key);
+        });
+        return write;
+    }
+
+    saveLocalDraft() {
+        return this.run(async () => {
+            await this.rememberDraft();
+            this.notification.add(_t("Transfer draft saved in this browser."), {type: "success"});
+        });
+    }
+
+    async clearDraft() {
+        if (this.draftScope) {
+            const key = `${this.draftScope}:${this.s.slot}`;
+            await browserStorage.removeItem(key);
+            this.snapshots.delete(key);
+            delete this.s.drafts[this.s.slot];
+        }
+        Object.assign(this.s, {draft: null, lineFocus: null});
+    }
+
+    selectSlot(slot) {
+        return this.run(async () => {
+            if (!this.draftScope) return;
+            this.rememberDraft();
+            if (this.s.slot !== slot) Object.assign(this.s, {slot, draft: null, lineFocus: null});
+            this.initDraft();
+            await Promise.all([this.refreshActiveDraft(), this.loadCatalog()]);
+        });
     }
 
     get stockMoveReasonOptions() {
@@ -367,20 +546,19 @@ export class TransferWindow extends Component {
             throw new Error(_t("This transfer destination is not authorized."));
         }
         Object.assign(this.s.draft, {to: destination, fromPrefill: true,
-            lines: lines.map((line, index) => ({...line, uid: index + 1}))});
+            lines: lines.map(line => ({...line, quantity: line.pieces, units: [], uid: this.nextLineId()}))});
+        return this.refreshActiveDraft();
     }
 
     newDraft() {
-        return this.run(async () => {
-            this.initDraft();
-            if (!this.s.destinations.length) {
-                await this.loadDestinations();
-            }
-        });
+        const next = SLOTS.find(slot => !this.hasDraft(slot === this.s.slot ? this.s.draft : this.s.drafts[slot]));
+        if (next) return this.selectSlot(next);
+        this.notification.add(_t("All transfer slots are in use."), {type: "warning"});
     }
 
     openReceiptPicker() {
-        if (this.s.busy || this.closeReceiptPicker || !this.s.rights.dispatch || this.s.draft?.reservationAttempt) {
+        if (this.s.busy || this.closeReceiptPicker || !this.s.rights.dispatch || this.draftLocked
+                || this.props.prefill) {
             return;
         }
         this.initDraft();
@@ -389,8 +567,13 @@ export class TransferWindow extends Component {
             call: (method, args) => this.call(TRANSFER, method, args),
             storeId: this.s.storeId,
             usedBatches: draft.lines.map((line) => line.batch),
+            balance: (line) => this.stockLabel(line, "available"),
             onAdd: (lines) => {
                 if (this.s.draft !== draft) {
+                    return;
+                }
+                if (lines.length + draft.lines.length > 100) {
+                    this.notification.add(_t("A transfer can contain at most 100 lines."), {type: "warning"});
                     return;
                 }
                 const used = new Set(draft.lines.map((line) => line.batch));
@@ -399,10 +582,10 @@ export class TransferWindow extends Component {
                         used.add(line.batch);
                         draft.lines.push({
                             ...this.returnLine({...line, maximum: Math.min(line.maximum, line.available)}),
-                            uid: (this.lineSerial = (this.lineSerial || 0) + 1),
-                            product: {product: line.product, batches: []},
+                            uid: this.nextLineId(),
+                            product: {product: line.product, code: line.code, batches: []},
                             batch: line.batch, available: line.available, expiry: line.expiry,
-                            price: line.price, cost: line.cost, pieces: 0, receiptLine: line.id,
+                            price: line.price, cost: line.cost, receiptLine: line.id,
                             receiptId: line.receiptId, receiptNumber: line.receiptNumber,
                         });
                     }
@@ -413,6 +596,7 @@ export class TransferWindow extends Component {
 
     setDraftMode(mode) {
         return this.run(async () => {
+            if (this.draftLocked) return;
             this.s.draft.mode = mode;
             if (mode === "reservation") {
                 this.s.reservationAvailable = false;
@@ -429,20 +613,22 @@ export class TransferWindow extends Component {
     sendReservation() {
         return this.run(async () => {
             const draft = this.s.draft;
-            if (draft.mode !== "reservation" || !this.s.reservationAvailable) {
+            if (draft.mode !== "reservation" || (!draft.reservationAttempt && !this.s.reservationAvailable)) {
                 return;
             }
             if (!draft.reservationAttempt) {
-                const lines = draft.lines.map((line) => ({batch: line.batch, pieces: this.returnPieces(line),
+                const lines = draft.lines.map((line) => ({batch: line.batch, pieces: this.linePieces(line),
                     receipt: line.receiptId || false, move: line.receiptLine || false, available: line.available}))
                     .filter((line) => line.pieces !== 0);
-                if (!lines.length || lines.some(({pieces, available}) => pieces > available)) {
+                if (!lines.length || new Set(lines.map(line => line.batch)).size !== lines.length
+                        || lines.some(({pieces, available}) => !pieces || pieces > available)) {
                     throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
                 }
-                draft.reservationAttempt = {key: window.crypto.randomUUID(),
+                draft.reservationAttempt = {key: draft.key,
                     lines: lines.map(({batch, pieces, receipt, move}) => ({batch, pieces, receipt, move})),
                     description: draft.description};
             }
+            await this.rememberDraft();
             const {key, lines: original, description} = draft.reservationAttempt;
             let result;
             try {
@@ -457,7 +643,7 @@ export class TransferWindow extends Component {
                 }
                 throw error;
             }
-            this.s.draft = null;
+            await this.clearDraft();
             this.s.tab = "outgoing";
             this.s.selected = result.key;
             this.notifyReservation(result.status);
@@ -650,7 +836,7 @@ export class TransferWindow extends Component {
     }
 
     chooseDestination(value) {
-        if (this.s.busy) {
+        if (this.s.busy || this.draftLocked) {
             return;
         }
         this.s.draft.to = this.s.destinations.find((destination) => destination.id === value?.id) || false;
@@ -658,26 +844,88 @@ export class TransferWindow extends Component {
 
     searchInput(event) {
         this.s.query = event.target.value;
-        this.searchCatalog();
+        this.s.searchDirty = true;
+        this.catalogRequest += 1;
+        this.s.searching = false;
+        if (this.s.barcode) {
+            this.s.products = [];
+        } else {
+            this.searchCatalog();
+        }
     }
 
     findStock(event) {
         event.preventDefault();
-        return this.loadCatalog();
+        if (!this.s.searchDirty && !this.s.searching && this.selectedProduct) {
+            if (!this.s.barcode || this.s.products.length > 1) return this.addProduct(this.selectedProduct);
+            return;
+        }
+        return this.loadCatalog(true);
     }
 
-    async loadCatalog() {
-        const {storeId, query} = this.s;
+    get filtersActive() {
+        const {item_type, in_stock, price_from, price_to, custom_domain} = this.s.filters;
+        return item_type !== "all" || in_stock || price_from !== "" || price_to !== "" || !!custom_domain.length;
+    }
+
+    openAdvancedSearch() {
+        if (this.s.barcode || this.s.busy || this.closeStockDialog) return;
+        this.closeStockDialog = this.dialog.add(TransferAdvancedSearch, {
+            filters: this.s.filters, expression: this.s.filterExpression,
+            apply: (filters, expression) => this.loadCatalog(false, {filters, expression}),
+        }, {onClose: () => { this.closeStockDialog = null; }});
+    }
+
+    get searchPlaceholder() {
+        return this.s.barcode ? _t("Scan a barcode and press Enter...") : _t("Type name/code...");
+    }
+
+    refreshLiveStock() {
+        return this.run(() => Promise.all([this.loadCatalog(this.s.barcode), this.refreshActiveDraft()]));
+    }
+
+    toggleBarcode(enabled = !this.s.barcode) {
+        if (this.s.busy || this.draftLocked || !this.search.el) return;
+        Object.assign(this.s, {barcode: enabled, query: "", products: [], productIndex: -1, searchDirty: true,
+            searching: false, searchError: ""});
+        this.catalogRequest += 1;
+        this.search.el.focus();
+        if (!enabled) return this.loadCatalog();
+    }
+
+    async loadCatalog(submit = false, advanced = null) {
+        const {storeId, query, barcode} = this.s;
+        const draft = this.s.draft;
+        if (barcode && (!submit || !query.trim())) return;
+        if (submit || advanced) this.searchCatalog.cancel();
         const request = ++this.catalogRequest;
         this.s.searching = true;
         this.s.searchError = "";
+        this.s.searchDirty = false;
+        const current = () => this.catalogRequest === request && storeId === this.s.storeId
+            && query === this.s.query && barcode === this.s.barcode;
         try {
-            const products = await this.call(RECEIPT, "desk_catalog", [storeId, query.trim()]);
-            if (this.catalogRequest === request && storeId === this.s.storeId && query === this.s.query) {
-                this.s.products = products;
+            const filters = barcode ? {barcode: true} : {...(advanced?.filters || this.s.filters)};
+            for (const key of ["price_from", "price_to"]) {
+                const value = filters[key];
+                if (value === "" || value === undefined) delete filters[key];
+                else filters[key] = Number(value);
             }
+            const products = await this.call(RECEIPT, "desk_catalog", [storeId, query.trim()], {filters});
+            if (!current()) return false;
+            if (advanced) Object.assign(this.s, {filters: advanced.filters, filterExpression: advanced.expression});
+            Object.assign(this.s, {products, productIndex: products.length ? 0 : -1, searching: false});
+            this.updateDraftStock(this.s.draft, products);
+            if (barcode && submit === true && draft === this.s.draft && products.length === 1
+                    && this.canAddProduct(products[0])) {
+                this.addProduct(products[0]);
+                this.search.el?.select();
+            }
+            if (products.length) this.loadCachedTotals(products, storeId, current);
+            return true;
         } catch (error) {
-            if (this.catalogRequest === request) {
+            if (advanced) throw error;
+            if (current()) {
                 this.s.products = [];
                 this.s.searchError = error.data?.message || error.message || _t("Could not load transfers.");
             }
@@ -688,38 +936,274 @@ export class TransferWindow extends Component {
         }
     }
 
+    async loadCachedTotals(products, storeId, current) {
+        try {
+            const totals = await this.orm.call("ab_sales_pos_api", "pos_local_store_totals", [], {
+                product_ids: products.map(product => product.id), store_id: storeId,
+            });
+            if (current()) {
+                for (const product of this.s.products) {
+                    const balance = totals[product.id];
+                    product.cached_stock = Number.isFinite(balance) && product.cached_uom_ratio > 0
+                        ? balance * product.cached_uom_ratio : null;
+                }
+            }
+        } catch {
+            // A missing display cache is not a zero balance and never blocks a transfer.
+        }
+    }
+
+    async refreshProductStock(product) {
+        if (!product.code || this.s.refreshingProducts[product.id]) return;
+        const request = this.catalogRequest;
+        this.s.refreshingProducts[product.id] = true;
+        try {
+            const [fresh] = await this.call(RECEIPT, "desk_catalog", [this.s.storeId], {codes: [product.code]});
+            if (request !== this.catalogRequest || !this.s.products.includes(product)) return;
+            Object.assign(product, fresh || {current_stock: null, batches: []});
+            this.updateDraftStock(this.s.draft, fresh ? [fresh] : [], [product.code]);
+        } catch (error) {
+            this.notification.add(error.data?.message || _t("Could not load transfers."), {type: "warning"});
+        } finally {
+            delete this.s.refreshingProducts[product.id];
+        }
+    }
+
+    stockTitle(product, cached = false) {
+        const title = cached ? _t("All Stores (Cached)") : _t("Store Stock (Live)");
+        return product.stock_uom ? `${title} · ${product.stock_uom}` : title;
+    }
+
+    openStoreBalances(product) {
+        if (this.closeStockDialog || !product?.id) return;
+        this.closeStockDialog = this.dialog.add(StoreTotalsDialog, {
+            productId: product.id, storeId: this.s.storeId,
+        }, {onClose: () => { this.closeStockDialog = null; }});
+    }
+
+    get selectedProduct() { return this.s.products[this.s.productIndex]; }
+
+    selectProduct(index, scroll = false) {
+        this.s.productIndex = index;
+        if (scroll) this.root.el?.querySelector(`[data-transfer-result="${index}"]`)?.scrollIntoView({block: "nearest"});
+    }
+
+    handleKey(event) {
+        if (event.isComposing) return;
+        const modal = this.closeReceiptPicker || this.closeStockDialog || document.body.classList.contains("modal-open");
+        const editor = this.s.tab === "editor" && this.s.draft;
+        const search = this.search.el;
+        const key = event.key;
+        const quantity = event.target.closest?.(".ab_transfer_quantity");
+        let action;
+        // Never dispatch a transfer (or the bill underneath) from a Sales shortcut.
+        if (key === "F10" || key === "F12" || key === "F9" || key === "F8" || key === "F2") {
+            if (editor && !modal && !event.repeat) {
+                if (key === "F2" && search) action = () => {
+                    if (this.s.barcode) this.toggleBarcode(false);
+                    search.focus();
+                    search.select();
+                };
+                if ((key === "F9" || key === "F12") && search) action = () => this.toggleBarcode(true);
+                if (key === "F8") action = () => this.distribute(this.focusedLine);
+            }
+        } else if (!modal && key === "Escape" && this.s.barcode && event.target === search) {
+            action = () => this.toggleBarcode(false);
+        } else if (!modal && event.target === search && ["ArrowUp", "ArrowDown"].includes(key)) {
+            action = () => this.selectProduct(Math.max(0, Math.min(this.s.products.length - 1,
+                this.s.productIndex + (key === "ArrowUp" ? -1 : 1))), true);
+        } else if (!modal && event.target === search && key === "Enter") {
+            action = () => this.findStock(event);
+        } else if (!modal && quantity && event.ctrlKey && key === "Delete") {
+            action = () => this.removeLine(this.focusedLine);
+        } else if (!modal && this.props.sessionToken && !event.target.closest?.("input, textarea, select, [contenteditable=true]")
+                && (["Enter", "Escape", "ArrowUp", "ArrowDown", "Delete"].includes(key) || /^[0-9.]$/.test(key))) {
+            // Keep Sales' global shortcuts from editing the bill under this window.
+            if (key === "Enter" && event.target.closest?.("button")) action = () => event.target.closest("button").click();
+        } else {
+            return;
+        }
+        if (modal && key !== "F12") return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        action?.();
+    }
+
+    nextLineId() { return (this.lineSerial = (this.lineSerial || 0) + 1); }
+
+    async refreshActiveDraft() {
+        const draft = this.s.draft;
+        if (!draft || this.draftLocked) return;
+        const codes = [...new Set(draft.lines.map(line => line.product.code).filter(Boolean))];
+        if (codes.length) {
+            const products = await this.call(RECEIPT, "desk_catalog", [this.s.storeId], {codes});
+            if (this.s.draft === draft) this.updateDraftStock(draft, products, codes);
+        }
+        if (draft.mode === "reservation") {
+            this.s.reservationAvailable = await this.call(TRANSFER, "stock_reservation_available", [this.s.storeId]);
+        }
+    }
+
+    updateDraftStock(draft, products, requestedCodes = []) {
+        if (!draft || this.draftLocked) return;
+        const byCode = new Map(products.map(product => [product.code, product]));
+        for (const line of draft.lines) {
+            const product = byCode.get(line.product.code);
+            if (!product && !requestedCodes.includes(line.product.code)) continue;
+            const batch = product?.batches.find(item => item.batch === line.batch);
+            if (product && !line.receiptLine) line.product = product;
+            if (batch) this.assignBatch(line, batch, this.linePieces(line));
+            else line.available = 0;
+        }
+    }
+
     batchesFor(product, line = null) {
         const used = new Set(this.s.draft.lines.filter((other) => other.uid !== line?.uid).map((other) => other.batch));
-        return product.batches.filter((batch) => !used.has(batch.batch));
+        return product.batches.filter(batch => batch.pieces > 0 && !used.has(batch.batch));
+    }
+
+    remaining(batch, line = null) {
+        return Math.max(0, batch.pieces - this.s.draft.lines.reduce((used, other) =>
+            used + (other !== line && other.batch === batch.batch ? this.linePieces(other) || 0 : 0), 0));
+    }
+
+    canAddProduct(product) {
+        return this.s.tab === "editor" && !!this.s.draft
+            && !this.s.busy && !this.draftLocked && !this.s.searching && !this.s.searchDirty
+            && !this.s.refreshingProducts[product.id] && this.batchesFor(product).length > 0;
+    }
+
+    selectAndAddProduct(product, index) {
+        this.selectProduct(index);
+        this.addProduct(product);
+    }
+
+    get focusedLine() { return this.s.draft?.lines.find(line => line.uid === this.s.lineFocus); }
+
+    focusLine(line) {
+        this.s.lineFocus = line.uid;
+    }
+
+    get pieceUnit() { return {id: 0, name: _t("Pieces"), pieces_per_unit: 1}; }
+
+    lineUnits(line) { return line.units?.length ? line.units : [this.pieceUnit]; }
+    lineUnit(line) { return this.lineUnits(line).find(unit => unit.id === Number(line.unitId)) || this.lineUnits(line)[0]; }
+    linePieces(line) { return transferPieces(line.quantity, this.lineUnit(line)); }
+    lineMaximum(line) {
+        const capacity = line.receiptLine && this.s.draft.mode === "reservation"
+            ? Math.min(line.maximum, line.available) : line.available;
+        return quantityInUnit(this.remaining({batch: line.batch, pieces: capacity}, line), this.lineUnit(line));
+    }
+
+    stockLabel(batch, field = "pieces") {
+        const unit = batch.units?.[0] || this.pieceUnit;
+        return `${this.stockNumber(batch[field] / unit.pieces_per_unit)} ${unit.name}`;
+    }
+
+    stockNumber(qty) {
+        return qty == null ? "—" : formatFloat(qty, {digits: [16, 6], trailingZeros: false});
+    }
+
+    assignBatch(line, batch, pieces) {
+        const units = batch.units || [];
+        const unitId = units.some(unit => unit.id === line.unitId) ? line.unitId : batch.default_unit_id || 0;
+        Object.assign(line, {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
+            price: batch.price, cost: batch.cost, units, unitId});
+        if (pieces !== null) line.quantity = quantityInUnit(pieces, this.lineUnit(line));
     }
 
     addProduct(product) {
-        const item = this.batchesFor(product)[0];
-        if (item && !this.s.busy && !this.s.draft.reservationAttempt) {
-            this.s.draft.lines.push({...this.returnLine({...item, maximum: item.pieces}),
-                uid: (this.lineSerial = (this.lineSerial || 0) + 1), product,
-                batch: item.batch, available: item.pieces, expiry: item.expiry, price: item.price,
-                cost: item.cost, pieces: 1});
-            this.s.error = "";
+        if (!this.canAddProduct(product)) return;
+        if (this.s.draft.lines.length >= 100) {
+            this.notification.add(_t("A transfer can contain at most 100 lines."), {type: "warning"});
+            return;
         }
+        const [batch] = this.batchesFor(product);
+        const line = {uid: this.nextLineId(), product, quantity: 0};
+        this.assignBatch(line, batch, 0);
+        const pieces = transferPieces(1, this.lineUnit(line));
+        line.quantity = quantityInUnit(pieces && pieces <= batch.pieces ? pieces : 1, this.lineUnit(line));
+        this.s.draft.lines.push(line);
+        this.focusLine(line);
+        this.s.error = "";
+    }
+
+    canDuplicateLine(line) {
+        return !!line && !this.s.busy && !this.draftLocked && !line.receiptLine
+            && !this.s.refreshingProducts[line.product.id]
+            && this.s.draft.lines.length < 100 && this.batchesFor(line.product).length > 0;
+    }
+
+    duplicateLine(line) {
+        if (!this.canDuplicateLine(line)) return;
+        const candidates = this.batchesFor(line.product);
+        const requested = this.linePieces(line);
+        const batch = candidates.find(item => item.pieces >= (requested || 1)) || candidates[0];
+        const copy = {...line, uid: this.nextLineId()};
+        this.assignBatch(copy, batch, Math.min(requested || 1, batch.pieces));
+        if (requested > batch.pieces) {
+            this.notification.add(_t("The new batch has less stock. Review the duplicated quantity."), {type: "warning"});
+        }
+        this.s.draft.lines.splice(this.s.draft.lines.indexOf(line) + 1, 0, copy);
+        this.focusLine(copy);
+    }
+
+    removeLine(line) {
+        if (!line || this.s.busy || this.draftLocked) return;
+        this.s.draft.lines = this.s.draft.lines.filter(other => other.uid !== line.uid);
+        if (this.s.lineFocus === line.uid) this.s.lineFocus = null;
     }
 
     changeBatch(line, value) {
         const batch = this.batchesFor(line.product, line).find((item) => item.batch === Number(value));
         if (batch) {
-            const pieces = Number(line.pieces) || 1;
-            Object.assign(line, this.returnLine({...batch, maximum: batch.pieces}),
-                {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
-                    price: batch.price, cost: batch.cost});
-            line.pieces = Math.min(pieces, batch.pieces);
+            this.assignBatch(line, batch, this.linePieces(line));
         }
+    }
+
+    changeLineUnit(line, value) {
+        const pieces = this.linePieces(line);
+        line.unitId = Number(value);
+        line.quantity = pieces === null ? "" : quantityInUnit(pieces, this.lineUnit(line));
+    }
+
+    distribute(line) {
+        if (!line?.product.code || line.receiptLine || this.draftLocked || this.closeStockDialog) return;
+        return this.run(async () => {
+            const draft = this.s.draft;
+            const [product] = await this.call(RECEIPT, "desk_catalog", [this.s.storeId], {codes: [line.product.code]});
+            if (!product) return;
+            const lines = draft.lines.filter(row => !row.receiptLine && row.product.code === product.code);
+            if (lines.some(row => this.linePieces(row) === null)) {
+                throw new Error(_t("Enter quantities that represent whole pieces before distributing."));
+            }
+            const fixed = draft.lines.filter(row => !lines.includes(row));
+            const fixedBatches = new Set(fixed.map(row => row.batch));
+            const plan = batchPlan(product.batches.filter(batch => !fixedBatches.has(batch.batch)),
+                lines, row => this.linePieces(row));
+            this.closeStockDialog = this.dialog.add(TransferDistribution, {
+                product, plan, balance: row => this.stockLabel(row, "capacity"),
+                apply: rows => {
+                    if (this.s.draft !== draft || fixed.length + rows.length > 100) {
+                        this.notification.add(_t("A transfer can contain at most 100 lines."), {type: "warning"});
+                        return;
+                    }
+                    const replacements = rows.map(batch => {
+                        const previous = lines.find(row => row.batch === batch.batch) || line;
+                        const replacement = {uid: this.nextLineId(), product, unitId: previous.unitId};
+                        this.assignBatch(replacement, batch, Number(batch.allocated));
+                        return replacement;
+                    });
+                    draft.lines = [...fixed, ...replacements];
+                    if (replacements.length) this.focusLine(replacements[0]);
+                },
+            }, {onClose: () => { this.closeStockDialog = null; }});
+        });
     }
 
     get totals() {
         return this.s.draft.lines.reduce((totals, line) => {
-            const pieces = this.s.draft.mode === "reservation"
-                ? (Number(line.quantity) || 0) * (this.returnUnit(line)?.pieces_per_unit || 0)
-                : Number(line.pieces) || 0;
+            const pieces = this.linePieces(line) || 0;
             totals.pieces += pieces;
             totals.sale += pieces * line.price;
             totals.cost += pieces * (line.cost || 0);
@@ -731,42 +1215,51 @@ export class TransferWindow extends Component {
         return formatFloat(amount, {digits: [16, 2]});
     }
 
-    saveDraft(submit = false) {
+    submitDraft() {
         return this.run(async () => {
             const d = this.s.draft;
-            if (d.mode !== "transfer" || !d.to || !d.stockMoveReason || d.reservationAttempt) {
-                return;
+            if (d.mode !== "transfer" || !d.to || !d.stockMoveReason || d.reservationAttempt) return;
+            if (!d.submission && !d.prefillKey) {
+                const lines = d.lines.map(line => ({batch: line.batch, pieces: this.linePieces(line), line}))
+                    .filter(({pieces, line}) => !(line.receiptLine && pieces === 0));
+                if (new Set(lines.map(({batch}) => batch)).size !== lines.length) {
+                    throw new Error(_t("Choose each source batch only once."));
+                }
+                if (!lines.length || lines.some(({pieces, line}) => !pieces || pieces > line.available)) {
+                    throw new Error(_t("Enter a quantity in whole pieces within each batch's available balance."));
+                }
+                const args = [d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})), d.description, d.transport];
+                const options = {delivery_name: d.delivery, stock_move_reason: d.stockMoveReason};
+                if (d.fromPrefill) {
+                    const saved = await this.props.savePrefill([this.s.storeId, ...args], options);
+                    d.prefillKey = saved.key;
+                } else {
+                    d.submission = {key: d.key, args, options};
+                }
             }
-            const lines = d.lines.filter((line) => !(line.receiptLine && Number(line.pieces) === 0))
-                .map(({batch, pieces, available}) => ({batch, pieces: Number(pieces), available}));
-            if (!lines.length || lines.some(({pieces, available}) => !Number.isInteger(pieces)
-                || pieces < 1 || pieces > available)) {
-                throw new Error(_t("Choose a batch once and enter an available quantity in whole pieces."));
-            }
-            const args = [this.s.storeId, d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})),
-                d.description, d.transport];
-            const options = {delivery_name: d.delivery, stock_move_reason: d.stockMoveReason};
-            const saved = d.fromPrefill
-                ? await this.props.savePrefill(args, options)
-                : await this.call(TRANSFER, "create_transfer_draft", args, options);
-            this.s.draft = null;
-            this.s.tab = "outgoing";
-            this.s.selected = saved.key;
-            if (submit) {
+            let result;
+            if (d.fromPrefill) {
+                const {state} = await this.call(TRANSFER, "confirm_pending_stock", [this.s.storeId, "dispatch", d.prefillKey]);
+                result = {state, key: d.prefillKey};
+            } else {
+                await this.rememberDraft();
+                const {key, args, options} = d.submission;
                 try {
-                    await this.post(saved, "dispatch");
+                    result = await this.call(TRANSFER, "submit_pos_transfer", [this.s.storeId, key, ...args], options);
                 } catch (error) {
-                    try {
-                        await this.refresh();
-                    } catch {
-                        // The saved draft remains available by reference when Central recovers.
+                    if (error.data && !await this.call(TRANSFER, "pos_transfer_submitted", [this.s.storeId, key])
+                            .catch(() => true)) {
+                        d.submission = null;
+                        await this.refreshActiveDraft().catch(() => {});
                     }
                     throw error;
                 }
-                return;
             }
-            this.notification.add(_t("Transfer draft saved."), {type: "success"});
+            await this.clearDraft();
+            Object.assign(this.s, {tab: "outgoing", selected: result.key});
+            this.notification.add(this.statusLabel(result.state), {type: result.state === "refused" ? "warning" : "success"});
             await this.refresh();
+            await this.props.onPosted?.();
         });
     }
 

@@ -3,8 +3,9 @@
 **Transfers → Dashboard** is the landing page for backend users with
 transfer access. Pick an authorized store to review pending outgoing
 transfers, incoming receipts, and today's dispatches in your Odoo timezone.
-Dispatch operators also see their own saved drafts; drafts already queued
-for dispatch appear under outgoing transfers instead. The cards open the
+Dispatch operators can still review legacy server drafts and transfers
+already queued for dispatch. New browser drafts are visible in Transfer POS,
+not on the dashboard. The cards open the
 existing Transfer POS, incoming Pending Stock, and Transfer History screens.
 The dashboard itself does not reconcile or post stock.
 
@@ -15,11 +16,31 @@ bounded lookup counted. Outgoing counts use current Branch records.
 Open **Stock Transfers → Transfer POS** in the backend, or **Transfer POS**
 from Sales POS without leaving the current bill. Select an authorized store
 in the backend. From Sales POS, the origin and operator come from the active
-employee session. Select an authorized destination in the store field, add
-products from the local stock cards, and review the batches in **Transfer
-Lines**. **Submit Transfer** sends the same document to Central in one step,
-including when submitting a saved draft from **Outgoing**. Use **Save Draft**
-to keep it without reserving stock or sending it.
+employee session. Select an authorized destination, then find products by
+name, code, or barcode. **Advanced Search** contains quick price, product
+type and source-stock filters alongside Odoo's custom filter editor. Click a
+product card to add the next unused in-stock batch as a new line. Clicking
+again never changes an existing line's quantity. Use **F2** to focus search,
+**↑/↓** to select a result and **Enter** to add it. **F9** opens exact barcode
+search; scanners configured with an **F12** prefix and **Enter** suffix can
+scan directly. If multiple products match, choose the result before adding it.
+
+The cart and refresh icons check live stock at the source store. The cubes
+icon shows the cached total and opens the Sales POS store balance breakdown.
+Hover over the icons for descriptions. Cached balances never authorize an
+allocation. Each transfer line shows one exact source batch, its expiry, and
+available stock in its largest unit. Quantity entry defaults to the largest
+unit; switching units preserves the number of physical pieces. **Duplicate
+Line** requires another unused in-stock batch. Use **F8 / Distribute Stock**
+to review and allocate requested pieces across source batches. The same batch
+cannot be submitted twice in one new Transfer POS dispatch.
+
+The numbered slots and **Save Draft** keep ordinary drafts only in this
+browser's IndexedDB, scoped to the database, operator and source store. Drafts
+do not reserve stock, create a server record or follow the user to another
+browser. **Submit Transfer** verifies current stock and stages the actual
+dispatch. If its outcome is uncertain, use **Retry Original Request** rather
+than creating another transfer.
 
 The Sales POS **Pending Stock** badge counts incoming purchases, transfers,
 and actionable reservation release batches at the active store. Existing

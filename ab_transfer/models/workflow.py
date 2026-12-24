@@ -380,6 +380,13 @@ class BranchTransfer(models.Model):
         if not rights.get('dispatch'):
             raise AccessError(_('Transfer dispatch permission is required.'))
         store = self.env['ab_sales_inventory']._sales_stock_scope(store)
+        doc = self._create_transfer_submission(store, str(uuid4()), to, lines, description, transport,
+                                               delivery_name, stock_move_reason)
+        return {'key': doc.transfer_uuid, 'name': doc.name}
+
+    @api.model
+    def _create_transfer_submission(self, store, key, to, lines, description, transport,
+                                    delivery_name, stock_move_reason):
         if (not isinstance(description, str) or len(description) > 4000
                 or not isinstance(delivery_name, str) or len(delivery_name) > 256
                 or transport not in ('delivery', 'company_car', 'private_car')
@@ -405,10 +412,11 @@ class BranchTransfer(models.Model):
         requested = defaultdict(int)
         for row in lines:
             requested[row['batch']] += row['pieces']
-        if any(ref not in by_ref or qty > local.get(ref, (False, 0))[1] for ref, qty in requested.items()):
+        if any(ref not in by_ref or not _positive(qty) or qty > local.get(ref, (False, 0))[1]
+               for ref, qty in requested.items()):
             raise UserError(_('The selected batch does not have enough available stock.'))
         doc = self._transfer_local(self._name).create(dict(
-            name='/', transfer_uuid=str(uuid4()), company_id=store.company_id.id,
+            name='/', transfer_uuid=key, company_id=store.company_id.id,
             currency_id=store.company_id.currency_id.id, from_store_id=store.id, to_store_id=target.id,
             description=description, transmitted_by=transport, delivery_name=delivery_name.strip(),
             stock_move_reason=stock_move_reason,
@@ -419,7 +427,49 @@ class BranchTransfer(models.Model):
                       for ref, qty in requested.items()],
         ))
         doc.name = f'TR/{self._transfer_replica().db_serial}/{doc.id}'
-        return {'key': doc.transfer_uuid, 'name': doc.name}
+        return doc
+
+    @api.model
+    def _pos_submission_scope(self, store_id, session_token):
+        store, rights = self._transfer_scope(store_id, session_token)
+        if not rights.get('dispatch'):
+            raise AccessError(_('Transfer dispatch permission is required.'))
+        return self.env['ab_sales_inventory']._sales_stock_scope(store)
+
+    @api.model
+    def _pos_submission_doc(self, store, key):
+        doc = self._transfer_doc(key)
+        if doc and (doc.from_store_id != store or doc.is_incoming_copy or doc.create_uid.id != self.env.uid):
+            raise AccessError(_('Stock transfer is not available to this store.'))
+        return doc
+
+    @api.model
+    def pos_transfer_submitted(self, store_id, key, session_token=False):
+        store = self._pos_submission_scope(store_id, session_token)
+        store.lock_for_update()
+        return bool(self._pos_submission_doc(store, _key(key)))
+
+    @api.model
+    def submit_pos_transfer(self, store_id, key, to, lines, description='', transport='delivery',
+                            session_token=False, delivery_name='', stock_move_reason=False):
+        """Create the document only as part of staging an actual dispatch."""
+        store = self._pos_submission_scope(store_id, session_token)
+        key = _key(key)
+        # Serialize submit/retry with stock changes and the existing dispatch engine.
+        store._sales_ledger_lock()
+        doc = self._pos_submission_doc(store, key)
+        if not doc:
+            if not stock_move_reason:
+                raise ValidationError(_('Select a stock move reason.'))
+            if isinstance(lines, list) and all(isinstance(row, dict) and _positive(row.get('batch')) for row in lines):
+                if len({row['batch'] for row in lines}) != len(lines):
+                    raise ValidationError(_('Choose each source batch only once.'))
+            doc = self._create_transfer_submission(store, key, to, lines, description, transport,
+                                                   delivery_name, stock_move_reason)
+        elif doc.status != 'draft':
+            return {'key': key, 'state': doc.status if doc.status != 'rejected' else 'refused'}
+        result = self.confirm_pending_stock(store.id, 'dispatch', key, session_token=session_token)
+        return dict(result, key=key)
 
     @api.model
     def _transfer_doc(self, key):
