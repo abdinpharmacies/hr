@@ -205,7 +205,7 @@ class CashierEntry(models.Model):
                 return received
             linked = current.return_id if kind == 'refund' else current.sale_id
             if current.state == 'posted' and (not record_sync or linked):
-                return received
+                return dict(received, settlement_state='settled') if record_sync else received
             if record_sync and current.state in ('draft', 'posted') and current.line_ids:
                 evidence = (current.json_metadata or {}).get(_SETTLEMENT_METADATA, {})
                 if not evidence:
@@ -300,7 +300,8 @@ class CashierEntry(models.Model):
         historical = lookup(self.mirror_replica_id, self.store_id, settlement) if refund and not doc and lookup else False
         if not doc and not historical:
             # Preserve the Branch retry to link the document, not to post the journal again.
-            return dict(received, state='waiting_document')
+            return dict(received, state='waiting_document', settlement_state='waiting_document',
+                        settlement_reason='document_not_received')
         evidence = {'source_id': settlement}
         currency = self.store_id.sales_company_id.currency_id
         try:
@@ -309,20 +310,25 @@ class CashierEntry(models.Model):
             matching_amount = bool(currency) and currency.compare_amounts(float(total), float(due)) == 0
         except ValidationError:
             matching_amount = False
-        if historical:
-            if matching_amount:
-                self._write_settlement_evidence(dict(evidence, historical_receipt_id=historical.id))
-            else:
-                self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
-            return received
-        if (not matching_amount or (doc.receipt_id.snapshot or {}).get('schema') != 'branch-record-1'
-                or doc.status != 'pending'):
+        reason = None
+        if not matching_amount:
+            reason = 'amount_mismatch'
+        elif not historical:
+            if (doc.receipt_id.snapshot or {}).get('schema') != 'branch-record-1':
+                reason = 'unsupported_document'
+            elif doc.status != 'pending':
+                reason = 'document_not_pending'
+        if reason:
             self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
-            return received
-        self._write_settlement_evidence(dict(evidence, sale_id=doc.sale_id.id if refund else doc.id,
-                                             return_id=doc.id if refund else 0))
-        doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
-        return received
+            # Keep the legacy journal acknowledgement separate from settlement.
+            return dict(received, settlement_state='needs_review', settlement_reason=reason)
+        if historical:
+            self._write_settlement_evidence(dict(evidence, historical_receipt_id=historical.id))
+        else:
+            self._write_settlement_evidence(dict(evidence, sale_id=doc.sale_id.id if refund else doc.id,
+                                                 return_id=doc.id if refund else 0))
+            doc.with_context(_sales_receiver=_RECEIVING).write({'status': 'saved'})
+        return dict(received, settlement_state='settled')
 
     @api.model
     def _mirrored_entries(self, replica, store, *, posted=True):
