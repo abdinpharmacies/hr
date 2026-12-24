@@ -189,7 +189,7 @@ class ReceiptReturn(models.Model):
             qty = requested.get(move.id, 0)
             maximum = max(0, min(remaining, available - batch_requested[batch] + qty,
                                  product_available[code] - product_requested[code] + qty))
-            rows.append(dict(id=move.id, product=move.product_id.display_name, batch=batch,
+            rows.append(dict(id=move.id, product=move.product_id.display_name, code=code, batch=batch,
                              expiry=fields.Date.to_string(move.source_id.exp_date),
                              received=move.qty, returned=returned, pending=pending, remaining=remaining,
                              available=available, maximum=maximum, affected=qty > maximum,

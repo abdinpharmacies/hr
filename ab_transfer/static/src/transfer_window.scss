@@ -75,6 +75,11 @@
         gap: .4rem;
         overflow: hidden;
 
+        &.ab_transfer_slot_used:not(.active) {
+            border-color: var(--ab-transfer-accent);
+            background-color: #ecfdf5;
+        }
+
         span:last-child {
             overflow: hidden;
             text-overflow: ellipsis;
@@ -236,6 +241,7 @@
     }
 
     .ab_transfer_product_card {
+        position: relative;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
@@ -245,7 +251,31 @@
         border: 1px solid var(--ab-transfer-border);
         border-radius: .35rem;
 
-        &:hover { border-color: #619b95; }
+        &.can-add {
+            cursor: pointer;
+            &:hover, &:focus-within { border-color: var(--ab-transfer-accent); }
+        }
+        &.is-selected {
+            border-color: var(--ab-transfer-accent);
+            background-color: #ecfdf5;
+        }
+    }
+
+    .ab_transfer_card_target {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        cursor: inherit;
+        &:disabled { pointer-events: none; }
+        &:focus-visible { outline: 2px solid var(--ab-transfer-accent); outline-offset: -2px; }
+    }
+
+    .ab_transfer_card_control {
+        position: relative;
+        z-index: 2;
     }
 
     .ab_transfer_product_name {
@@ -274,6 +304,7 @@
 
         th { white-space: nowrap; }
         th:first-child { width: 25%; }
+        tr.is-selected > td { background-color: #ecfdf5; }
     }
 
     .ab_transfer_quantity { min-width: 4.5rem; }
@@ -283,6 +314,13 @@
         padding: .55rem;
         text-align: center;
         color: var(--ab-transfer-muted);
+    }
+
+    .ab_transfer_shortcuts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .3rem .85rem;
+        align-items: center;
     }
 
     .ab_transfer_window_resizer {
