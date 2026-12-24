@@ -43,6 +43,15 @@ class AbdinPurchaseHeader(models.Model):
     branch_receipt_confirmation = fields.Json(readonly=True, copy=False, groups='base.group_system,ab_purchase.group_ab_purchase_manager')
     _branch_receipt_key_unique = models.Constraint("UNIQUE(branch_receipt_key)", "Receipt reference must be unique.")
 
+    @api.depends("doc_code", "supplier_id.display_name", "store_id.display_name")
+    @api.depends_context("ab_purchase_notice_invoice_label", "lang")
+    def _compute_display_name(self):
+        if not self.env.context.get("ab_purchase_notice_invoice_label"):
+            return super()._compute_display_name()
+        for invoice in self:
+            parts = (invoice.doc_code, invoice.supplier_id.display_name, invoice.store_id.display_name)
+            invoice.display_name = " · ".join(filter(None, parts))
+
     def copy_data(self, default=None):
         # Suppress delegated accounting values so create initializes a new draft journal.
         default = dict(default or {}, je_header_id=False, is_posted=False, status="prepending", active=True)

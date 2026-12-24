@@ -101,6 +101,7 @@
                         <group col="4">
                             <field name="supplier_id" readonly="status == 'saved'"/>
                             <field name="purchase_header_id"
+                                   context="{'ab_purchase_notice_invoice_label': True}"
                                    force_save="1"
                                    domain="[('status', 'in', ['rejected','pending'])]"
                                    readonly="(status == 'saved' or lines_count != 0)"/>

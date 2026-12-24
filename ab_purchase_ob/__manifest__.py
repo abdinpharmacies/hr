@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.0.0',
+    'version': '19.0.1.0.2',
     'name': 'ab_purchase_ob',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',

@@ -9,7 +9,7 @@
                 <form string="ab_purchase_ob_header_form">
                     <header class="w-100">
                         <button string="Submit" type="object" name="btn_submit_inventory" class="btn-info"
-                                invisible="status == 'saved'"/>
+                                invisible="status == 'saved'" groups="ab_purchase_ob.group_opening_balance_data_entry,base.group_system"/>
                     </header>
                     <sheet>
                         <div class="oe_button_box" name="button_box">

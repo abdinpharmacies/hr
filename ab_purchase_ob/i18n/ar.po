@@ -1,0 +1,604 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_purchase_ob
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-24 14:23+0000\n"
+"PO-Revision-Date: 2026-12-24 14:23+0000\n"
+"Last-Translator: Abdin Pharmacies\n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "<span class=\"o_stat_text\">Product:</span>"
+msgstr "<span class=\"o_stat_text\">الأصناف:</span>"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid ""
+"<span class=\"o_stat_text\">∑ Cost:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ Taxes:</span>"
+msgstr ""
+"<span class=\"o_stat_text\">∑ التكلفة:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ الضرائب:</span>"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "<span class=\"o_stat_text\">∑ Price:</span>"
+msgstr "<span class=\"o_stat_text\">∑ السعر:</span>"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_needaction
+msgid "Action Needed"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_ids
+msgid "Activities"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_exception_decoration
+msgid "Activity Exception Decoration"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_state
+msgid "Activity State"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_type_icon
+msgid "Activity Type Icon"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_attachment_count
+msgid "Attachment Count"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__available_qty
+msgid "Available Qty"
+msgstr "الكمية المتاحة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__basis_box_factor
+msgid "Basis Box Factor"
+msgstr "معامل العبوة المسجل"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__basis_medium_per_box
+msgid "Basis Medium Per Box"
+msgstr "عدد الوحدات المتوسطة في العبوة المسجل"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__basis_physical_per_box
+msgid "Basis Physical Per Box"
+msgstr "عدد الوحدات الصغيرة في العبوة المسجل"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__basis_unit_factor
+msgid "Basis Unit Factor"
+msgstr "معامل الوحدة المسجل"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__bonus
+msgid "Bonus"
+msgstr "البونص"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__product_code
+msgid "Code"
+msgstr "الرمز"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__create_uid
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__create_date
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__description
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Description"
+msgstr "الوصف"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_product_source__display_name
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__display_name
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__exp_date
+msgid "Exp Date"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__extra_discount_percentage
+msgid "Extra Discount Percentage"
+msgstr "نسبة الخصم الإضافي"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_follower_ids
+msgid "Followers"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_partner_ids
+msgid "Followers (Partners)"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__activity_type_icon
+msgid "Font awesome icon e.g. fa-tasks"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__has_message
+msgid "Has Message"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__header_id
+msgid "Header"
+msgstr "الوثيقة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_product_source__id
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__id
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_exception_icon
+msgid "Icon"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__activity_exception_icon
+msgid "Icon to indicate an exception activity."
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__message_has_error
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_is_follower
+msgid "Is Follower"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__is_pending
+msgid "Is Pending"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__write_uid
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__write_date
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__line_ids
+msgid "Line"
+msgstr "بند"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__lines_count
+msgid "Lines Count"
+msgstr "عدد البنود"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_has_error
+msgid "Message Delivery error"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_ids
+msgid "Messages"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_inventory__model_ref
+msgid "Model Ref"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__my_activity_date_deadline
+msgid "My Activity Deadline"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_date_deadline
+msgid "Next Activity Deadline"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_summary
+msgid "Next Activity Summary"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_type_id
+msgid "Next Activity Type"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_needaction_counter
+msgid "Number of Actions"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_has_error_counter
+msgid "Number of errors"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.actions.act_window,name:ab_purchase_ob.ab_purchase_ob_header_action
+#: model:ir.ui.menu,name:ab_purchase_ob.ab_purchase_ob_header_menu
+msgid "Opening Balance"
+msgstr "الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model:res.groups,name:ab_purchase_ob.group_opening_balance_data_entry
+msgid "Opening Balance Data Entry"
+msgstr "إدخال الأرصدة الافتتاحية"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Opening Balance Detail"
+msgstr "تفاصيل الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields.selection,name:ab_purchase_ob.selection__ab_inventory__model_ref__ab_purchase_ob_line
+msgid "Opening Balance Line"
+msgstr "بند الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_product_source__opening_balance_line_ids
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_line__opening_balance_line_ids
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__opening_balance_line_ids
+msgid "Opening Balance Lines"
+msgstr "بنود الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model:ir.module.category,name:ab_purchase_ob.category_opening_balance
+#: model:res.groups.privilege,name:ab_purchase_ob.privilege_opening_balance
+msgid "Opening Balances"
+msgstr "الأرصدة الافتتاحية"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields.selection,name:ab_purchase_ob.selection__ab_purchase_ob_header__status__pending
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Pending"
+msgstr "قيد الانتظار"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__price
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_purchase_ob
+#: model:ir.model,name:ab_purchase_ob.model_ab_product_source
+msgid "Products Source For Purchasing And Opening Balance"
+msgstr "مصادر الأصناف للمشتريات والأرصدة الافتتاحية"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__purchase_line_ids
+msgid "Purchase Lines"
+msgstr "بنود الشراء"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__purchase_price
+msgid "Purchase Price"
+msgstr "سعر الشراء"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__purchase_uom_id
+msgid "Purchase Unit"
+msgstr "وحدة الشراء"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__qty_large
+msgid "Qty Large"
+msgstr "الكمية بالوحدة الكبيرة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__qty
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__purchase_unit_name
+msgid "Recorded Unit"
+msgstr "الوحدة المسجلة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__recorded_unit_name
+msgid "Recorded Unit Name"
+msgstr "اسم الوحدة المسجلة"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Rejected"
+msgstr "مرفوض"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__activity_user_id
+msgid "Responsible User"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields.selection,name:ab_purchase_ob.selection__ab_purchase_ob_header__status__saved
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Saved"
+msgstr "محفوظ"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__source_id
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__source_model
+msgid "Source Model"
+msgstr "نموذج المصدر"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__status
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__header_status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__activity_state
+msgid ""
+"Status based on activities\n"
+"Overdue: Due date is already passed\n"
+"Today: Activity date is today\n"
+"Planned: Future activities."
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Submit"
+msgstr "اعتماد"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__taxes_ids
+msgid "Taxes"
+msgstr "الضرائب"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__total_cost
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Total Cost"
+msgstr "إجمالي التكلفة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__total_price
+msgid "Total Price"
+msgstr "إجمالي السعر"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__total_qty
+msgid "Total Qty"
+msgstr "إجمالي الكمية"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_header__total_tax
+msgid "Total Tax"
+msgstr "إجمالي الضريبة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,help:ab_purchase_ob.field_ab_purchase_ob_header__activity_exception_decoration
+msgid "Type of the exception activity on record."
+msgstr ""
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__unit_cost
+msgid "Unit Cost"
+msgstr "تكلفة الوحدة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__unit_taxes_value
+msgid "Unit Taxes Value"
+msgstr "قيمة ضرائب الوحدة"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__product_unit_category_id
+msgid "UoM Category"
+msgstr "فئة وحدات القياس"
+
+#. module: ab_purchase_ob
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__product_uom_ids
+#: model:ir.model.fields,field_description:ab_purchase_ob.field_ab_purchase_ob_line__uom_id
+msgid "Uom"
+msgstr "وحدة القياس"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "Write your feedback here"
+msgstr "اكتب ملاحظاتك هنا"
+
+#. module: ab_purchase_ob
+#: model:ir.model,name:ab_purchase_ob.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_form
+msgid "ab_purchase_ob_header_form"
+msgstr "الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model_terms:ir.ui.view,arch_db:ab_purchase_ob.ab_purchase_ob_header_view_tree
+msgid "ab_purchase_ob_header_tree"
+msgstr "الأرصدة الافتتاحية"
+
+#. module: ab_purchase_ob
+#: model:ir.model,name:ab_purchase_ob.model_ab_purchase_ob_line
+msgid "opening_balance_details"
+msgstr "تفاصيل الرصيد الافتتاحي"
+
+#. module: ab_purchase_ob
+#: model:ir.model,name:ab_purchase_ob.model_ab_purchase_ob_header
+msgid "opening_balance_header"
+msgstr "وثيقة الرصيد الافتتاحي"
+
+#~ msgid "Branch stock synchronization is unavailable."
+#~ msgstr "مزامنة مخزون الفرع غير متاحة."
+
+#~ msgid "Create a new source for each opening balance line."
+#~ msgstr "أنشئ مصدرًا جديدًا لكل بند في الرصيد الافتتاحي."
+
+#~ msgid "Create opening balance sources through the document lines."
+#~ msgstr "أنشئ مصادر الرصيد الافتتاحي من خلال بنود الوثيقة."
+
+#~ msgid "Create opening balances as pending documents."
+#~ msgstr "أنشئ الأرصدة الافتتاحية كوثائق قيد الانتظار."
+
+#~ msgid "Enter positive opening quantities without bonus quantities."
+#~ msgstr "أدخل كميات افتتاحية موجبة دون كميات بونص."
+
+#~ msgid ""
+#~ "Existing stock movements require review before sending this opening balance."
+#~ msgstr "توجد حركات مخزون تحتاج إلى المراجعة قبل إرسال هذا الرصيد الافتتاحي."
+
+#~ msgid "Only sources belonging to editable opening balances can be changed."
+#~ msgstr "يمكن تعديل المصادر التابعة لأرصدة افتتاحية قابلة للتعديل فقط."
+
+#~ msgid "Opening Balance Data Entry is required to send this document."
+#~ msgstr "يلزم امتلاك صلاحية إدخال الأرصدة الافتتاحية لإرسال هذه الوثيقة."
+
+#~ msgid "Opening balance documents cannot be deleted."
+#~ msgstr "لا يمكن حذف وثائق الأرصدة الافتتاحية."
+
+#~ msgid "Opening balance lines cannot be moved or assigned another source."
+#~ msgstr "لا يمكن نقل بنود الرصيد الافتتاحي أو تعيين مصدر آخر لها."
+
+#~ msgid "Remove draft lines before changing the opening balance store."
+#~ msgstr "أزل بنود المسودة قبل تغيير مخزن الرصيد الافتتاحي."
+
+#~ msgid "Select a store with one valid Branch enrollment."
+#~ msgstr "اختر مخزنًا له تسجيل اتصال واحد صالح بالفرع."
+
+#~ msgid "Send to Branch"
+#~ msgstr "إرسال إلى الفرع"
+
+#~ msgid "Sent opening balance lines cannot be changed."
+#~ msgstr "لا يمكن تعديل بنود الرصيد الافتتاحي المرسل."
+
+#~ msgid "Sent opening balance sources cannot be changed."
+#~ msgstr "لا يمكن تعديل مصادر الرصيد الافتتاحي المرسل."
+
+#~ msgid "Sent opening balances cannot be changed."
+#~ msgstr "لا يمكن تعديل الأرصدة الافتتاحية المرسلة."
+
+#~ msgid "Sources linked to opening balances cannot be deleted."
+#~ msgstr "لا يمكن حذف المصادر المرتبطة بالأرصدة الافتتاحية."
+
+#~ msgid "The opening balance cannot be received by the Branch."
+#~ msgstr "لا يمكن للفرع استلام هذا الرصيد الافتتاحي."
+
+#~ msgid "The opening balance changed. Reload it before sending."
+#~ msgstr "تغير الرصيد الافتتاحي. أعد تحميله قبل الإرسال."
+
+#~ msgid "The opening balance must belong to an allowed company."
+#~ msgstr "يجب أن يتبع الرصيد الافتتاحي شركة مسموحًا بها."
+
+#~ msgid "Use Send to Branch for opening balance documents."
+#~ msgstr "استخدم إجراء إرسال إلى الفرع لوثائق الأرصدة الافتتاحية."
+
+#~ msgid ""
+#~ "Existing stock movements require review before posting this opening balance."
+#~ msgstr "توجد حركات مخزون تحتاج إلى المراجعة قبل اعتماد هذا الرصيد الافتتاحي."
+
+#~ msgid "Opening Balance Data Entry is required to post this document."
+#~ msgstr "يلزم امتلاك صلاحية إدخال الأرصدة الافتتاحية لاعتماد هذه الوثيقة."
+
+#~ msgid "Posted opening balance lines cannot be changed."
+#~ msgstr "لا يمكن تعديل بنود الرصيد الافتتاحي المعتمد."
+
+#~ msgid "Posted opening balance sources cannot be changed."
+#~ msgstr "لا يمكن تعديل مصادر الرصيد الافتتاحي المعتمد."
+
+#~ msgid "Posted opening balances cannot be changed."
+#~ msgstr "لا يمكن تعديل الأرصدة الافتتاحية المعتمدة."
+
+#~ msgid "Select an active store that allows purchases."
+#~ msgstr "اختر مخزنًا نشطًا يسمح بالمشتريات."
+
+#~ msgid "The opening balance changed. Reload it before posting."
+#~ msgstr "تغير الرصيد الافتتاحي. أعد تحميله قبل الاعتماد."
