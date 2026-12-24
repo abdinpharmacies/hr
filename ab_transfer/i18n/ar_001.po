@@ -2571,7 +2571,9 @@ msgstr "امسح الباركود واضغط Enter..."
 
 #. module: ab_transfer
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_transfer/models/workflow.py:0
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "Select a stock move reason."
 msgstr "اختر سبب حركة المخزون."
 
@@ -2664,3 +2666,67 @@ msgstr "المخزون حسب المخزن"
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "The new batch has less stock. Review the duplicated quantity."
 msgstr "الرصيد في الدُفعة الجديدة أقل. راجع كمية السطر المكرر."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "1 %s = %s stock pieces"
+msgstr "١ %s = %s قطعة مخزون"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Add at least one transfer line with a quantity."
+msgstr "أضف سطر تحويل واحدًا على الأقل بكمية."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Choose a source batch for %s."
+msgstr "اختر دُفعة المصدر للصنف %s."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Enter a number or a division such as 1/2 for %s (batch %s)."
+msgstr "أدخل عددًا أو قسمة مثل 1/2 للصنف %s (الدُفعة %s)."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Enter a number or a division, for example 1/2."
+msgstr "أدخل عددًا أو قسمة، مثل 1/2."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Enter a quantity greater than zero for %s (batch %s)."
+msgstr "أدخل كمية أكبر من صفر للصنف %s (الدُفعة %s)."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Select a destination store."
+msgstr "اختر مخزن الوجهة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "The quantity for %s exceeds the transferable stock in batch %s."
+msgstr "كمية الصنف %s تتجاوز الرصيد القابل للتحويل في الدُفعة %s."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid ""
+"The quantity in %s for %s (batch %s) must equal a whole number of stock "
+"pieces."
+msgstr ""
+"يجب أن تعادل الكمية بوحدة %s للصنف %s (الدُفعة %s) عددًا صحيحًا من قطع "
+"المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "Transferable: %s %s"
+msgstr "القابل للتحويل: %s %s"

@@ -304,8 +304,7 @@
                     <button t-if="!draft.fromPrefill" type="button" class="btn btn-outline-primary btn-sm"
                             t-att-disabled="s.busy || draftLocked || !hasDraft(draft)" t-on-click="saveLocalDraft">Save Draft</button>
                     <t t-if="draft.mode === 'transfer'">
-                        <button type="button" class="btn ab_transfer_primary btn-sm" t-on-click="submitDraft"
-                                t-att-disabled="s.busy || (!draftLocked &amp;&amp; (!draft.to || !draft.stockMoveReason || totals.pieces &lt;= 0))">
+                        <button type="button" class="btn ab_transfer_primary btn-sm" t-on-click="submitDraft" t-att-disabled="s.busy">
                             <t t-if="draftLocked">Retry Original Request</t><t t-else="">Submit Transfer</t>
                         </button>
                     </t>
@@ -502,11 +501,17 @@
                                     </select>
                                 </td>
                                 <td>
-                                    <input class="form-control form-control-sm ab_transfer_quantity" type="number" step="any"
-                                           min="0" aria-label="Transfer Quantity" t-att-max="lineMaximum(line)" t-model="line.quantity"
+                                    <input class="form-control form-control-sm ab_transfer_quantity" type="text" dir="ltr" autocomplete="off" maxlength="48"
+                                           aria-label="Transfer Quantity" title="Enter a number or a division, for example 1/2."
+                                           t-att-value="line.quantity" t-on-input="(ev) => line.quantity = ev.target.value"
+                                           t-on-blur="(ev) => this.normalizeLineQuantity(line, ev.target)"
                                            t-att-disabled="s.busy || draftLocked"/>
                                 </td>
-                                <td t-esc="stockLabel(line, 'available')"/>
+                                <td>
+                                    <t t-esc="stockLabel(line, 'available')"/>
+                                    <small t-if="line.stock_pieces &gt; line.available" class="d-block text-muted"
+                                           t-esc="transferableLabel(line)"/>
+                                </td>
                                 <td t-esc="line.expiry || '—'"/>
                                 <td>
                                         <select class="form-select form-select-sm" aria-label="Transfer Unit"
@@ -516,6 +521,7 @@
                                             <option t-foreach="lineUnits(line)" t-as="unit" t-key="unit.id" t-att-value="unit.id"
                                                     t-att-selected="unit.id === lineUnit(line).id" t-esc="unit.name"/>
                                         </select>
+                                        <small class="d-block text-muted" t-esc="lineUnitHint(line)"/>
                                 </td>
                                 <td t-esc="money(line.price * lineUnit(line).pieces_per_unit)"/>
                                 <td t-if="s.showCost" t-esc="line.cost == null ? '—' : money(line.cost * lineUnit(line).pieces_per_unit)"/>

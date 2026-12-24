@@ -181,14 +181,15 @@ class PendingReceipt(models.AbstractModel):
         today = fields.Date.context_today(self)
         by_code = defaultdict(list)
         for ref, (source, quantity) in inventory._sales_local_sources(store, products).items():
-            if (quantity < 1 or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
+            if (quantity <= 0 or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
                     or source.exp_date and source.exp_date < today):
                 continue
             units = _transfers._return_source_units(source)
             if not units['units']:
                 continue
             rate = source.sales_reference_per_piece / source.uom_id.factor
-            batch = dict(batch=ref, pieces=int(quantity), expiry=fields.Date.to_string(source.exp_date),
+            batch = dict(batch=ref, pieces=int(quantity), stock_pieces=float(quantity),
+                         expiry=fields.Date.to_string(source.exp_date),
                          price=source.price * rate, reference_per_piece=source.sales_reference_per_piece, **units)
             if show_cost:
                 batch['cost'] = source.unit_cost * rate
@@ -202,7 +203,7 @@ class PendingReceipt(models.AbstractModel):
                 default_price=product.default_price, uom=product.uom_id.display_name,
                 stock_uom=stock_unit.display_name,
                 cached_uom_ratio=product.uom_id.factor / stock_unit.factor if stock_unit.factor else 0,
-                current_stock=sum(batch['pieces'] * batch['reference_per_piece'] for batch in batches)
+                current_stock=sum(batch['stock_pieces'] * batch['reference_per_piece'] for batch in batches)
                               / stock_unit.factor if stock_unit.factor else None,
                 batches=sorted(batches, key=lambda b: (not b['expiry'], b['expiry'], b['batch'])),
             ))

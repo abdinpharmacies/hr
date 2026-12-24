@@ -18,7 +18,7 @@ import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {PendingTransferReceipt} from "./pending_stock";
 import {printTransferSlip} from "./transfer_slip";
 import {stockMoveReasonLabel, stockMoveReasons} from "./stock_move_reason";
-import {batchPlan, quantityInUnit, transferPieces} from "./transfer_batch_tools";
+import {batchPlan, normalizeTransferQuantity, parseTransferQuantity, quantityInUnit, transferPieces} from "./transfer_batch_tools";
 
 const TRANSFER = "ab_transfer_header";
 const RECEIPT = "ab_transfer_pending_receipt";
@@ -1053,18 +1053,13 @@ export class TransferWindow extends Component {
             const batch = product?.batches.find(item => item.batch === line.batch);
             if (product && !line.receiptLine) line.product = product;
             if (batch) this.assignBatch(line, batch, this.linePieces(line));
-            else line.available = 0;
+            else Object.assign(line, {available: 0, stock_pieces: 0});
         }
     }
 
     batchesFor(product, line = null) {
         const used = new Set(this.s.draft.lines.filter((other) => other.uid !== line?.uid).map((other) => other.batch));
         return product.batches.filter(batch => batch.pieces > 0 && !used.has(batch.batch));
-    }
-
-    remaining(batch, line = null) {
-        return Math.max(0, batch.pieces - this.s.draft.lines.reduce((used, other) =>
-            used + (other !== line && other.batch === batch.batch ? this.linePieces(other) || 0 : 0), 0));
     }
 
     canAddProduct(product) {
@@ -1089,15 +1084,37 @@ export class TransferWindow extends Component {
     lineUnits(line) { return line.units?.length ? line.units : [this.pieceUnit]; }
     lineUnit(line) { return this.lineUnits(line).find(unit => unit.id === Number(line.unitId)) || this.lineUnits(line)[0]; }
     linePieces(line) { return transferPieces(line.quantity, this.lineUnit(line)); }
-    lineMaximum(line) {
-        const capacity = line.receiptLine && this.s.draft.mode === "reservation"
-            ? Math.min(line.maximum, line.available) : line.available;
-        return quantityInUnit(this.remaining({batch: line.batch, pieces: capacity}, line), this.lineUnit(line));
+
+    normalizeLineQuantity(line, input) {
+        if (this.draftLocked) return;
+        const value = normalizeTransferQuantity(line.quantity);
+        if (value !== line.quantity) {
+            line.quantity = value;
+            input.value = value;
+        }
+    }
+
+    keepLinePieces(line, pieces) {
+        // Preserve the typed expression when a stock refresh keeps the same conversion.
+        if (pieces !== null && this.linePieces(line) !== pieces) {
+            line.quantity = quantityInUnit(pieces, this.lineUnit(line));
+        }
     }
 
     stockLabel(batch, field = "pieces") {
         const unit = batch.units?.[0] || this.pieceUnit;
-        return `${this.stockNumber(batch[field] / unit.pieces_per_unit)} ${unit.name}`;
+        const pieces = ["pieces", "available"].includes(field) ? batch.stock_pieces ?? batch[field] : batch[field];
+        return `${this.stockNumber(pieces / unit.pieces_per_unit)} ${unit.name}`;
+    }
+
+    transferableLabel(line) {
+        const unit = line.units?.[0] || this.pieceUnit;
+        return _t("Transferable: %s %s", this.stockNumber(line.available / unit.pieces_per_unit), unit.name);
+    }
+
+    lineUnitHint(line) {
+        const unit = this.lineUnit(line);
+        return _t("1 %s = %s stock pieces", unit.name, this.stockNumber(unit.pieces_per_unit));
     }
 
     stockNumber(qty) {
@@ -1107,9 +1124,10 @@ export class TransferWindow extends Component {
     assignBatch(line, batch, pieces) {
         const units = batch.units || [];
         const unitId = units.some(unit => unit.id === line.unitId) ? line.unitId : batch.default_unit_id || 0;
-        Object.assign(line, {batch: batch.batch, available: batch.pieces, expiry: batch.expiry,
+        Object.assign(line, {batch: batch.batch, available: batch.pieces, stock_pieces: batch.stock_pieces ?? batch.pieces,
+            expiry: batch.expiry,
             price: batch.price, cost: batch.cost, units, unitId});
-        if (pieces !== null) line.quantity = quantityInUnit(pieces, this.lineUnit(line));
+        this.keepLinePieces(line, pieces);
     }
 
     addProduct(product) {
@@ -1164,7 +1182,7 @@ export class TransferWindow extends Component {
     changeLineUnit(line, value) {
         const pieces = this.linePieces(line);
         line.unitId = Number(value);
-        line.quantity = pieces === null ? "" : quantityInUnit(pieces, this.lineUnit(line));
+        this.keepLinePieces(line, pieces);
     }
 
     distribute(line) {
@@ -1179,7 +1197,7 @@ export class TransferWindow extends Component {
             }
             const fixed = draft.lines.filter(row => !lines.includes(row));
             const fixedBatches = new Set(fixed.map(row => row.batch));
-            const plan = batchPlan(product.batches.filter(batch => !fixedBatches.has(batch.batch)),
+            const plan = batchPlan(product.batches.filter(batch => batch.pieces > 0 && !fixedBatches.has(batch.batch)),
                 lines, row => this.linePieces(row));
             this.closeStockDialog = this.dialog.add(TransferDistribution, {
                 product, plan, balance: row => this.stockLabel(row, "capacity"),
@@ -1215,20 +1233,56 @@ export class TransferWindow extends Component {
         return formatFloat(amount, {digits: [16, 2]});
     }
 
+    validatedTransferLines(draft) {
+        const lines = [];
+        const taken = new Set();
+        for (const line of draft.lines) {
+            const batch = line.batch;
+            const product = line.product.product;
+            const quantity = parseTransferQuantity(line.quantity);
+            const unit = this.lineUnit(line);
+            if (quantity === null) {
+                throw new Error(_t("Enter a number or a division such as 1/2 for %s (batch %s).", product, batch));
+            }
+            const pieces = transferPieces(quantity, unit);
+            if (line.receiptLine && pieces === 0) continue;
+            if (pieces === null) {
+                throw new Error(_t("The quantity in %s for %s (batch %s) must equal a whole number of stock pieces.",
+                    unit.name, product, batch));
+            }
+            if (!pieces) {
+                throw new Error(_t("Enter a quantity greater than zero for %s (batch %s).", product, batch));
+            }
+            if (!Number.isInteger(batch) || batch <= 0) {
+                throw new Error(_t("Choose a source batch for %s.", product));
+            }
+            if (taken.has(batch)) {
+                throw new Error(_t("Choose each source batch only once."));
+            }
+            if (!(pieces <= line.available)) {
+                throw new Error(_t("The quantity for %s exceeds the transferable stock in batch %s.", product, batch));
+            }
+            taken.add(batch);
+            lines.push({batch, pieces});
+        }
+        if (!lines.length) {
+            throw new Error(_t("Add at least one transfer line with a quantity."));
+        }
+        return lines;
+    }
+
     submitDraft() {
         return this.run(async () => {
             const d = this.s.draft;
-            if (d.mode !== "transfer" || !d.to || !d.stockMoveReason || d.reservationAttempt) return;
+            if (d.mode !== "transfer" || d.reservationAttempt) return;
             if (!d.submission && !d.prefillKey) {
-                const lines = d.lines.map(line => ({batch: line.batch, pieces: this.linePieces(line), line}))
-                    .filter(({pieces, line}) => !(line.receiptLine && pieces === 0));
-                if (new Set(lines.map(({batch}) => batch)).size !== lines.length) {
-                    throw new Error(_t("Choose each source batch only once."));
+                if (!d.to?.code) {
+                    throw new Error(_t("Select a destination store."));
                 }
-                if (!lines.length || lines.some(({pieces, line}) => !pieces || pieces > line.available)) {
-                    throw new Error(_t("Enter a quantity in whole pieces within each batch's available balance."));
+                if (!this.stockMoveReasonOptions.some(({value}) => value === d.stockMoveReason)) {
+                    throw new Error(_t("Select a stock move reason."));
                 }
-                const args = [d.to.code, lines.map(({batch, pieces}) => ({batch, pieces})), d.description, d.transport];
+                const args = [d.to.code, this.validatedTransferLines(d), d.description, d.transport];
                 const options = {delivery_name: d.delivery, stock_move_reason: d.stockMoveReason};
                 if (d.fromPrefill) {
                     const saved = await this.props.savePrefill([this.s.storeId, ...args], options);

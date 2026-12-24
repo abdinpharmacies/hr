@@ -30,17 +30,25 @@ icon shows the cached total and opens the Sales POS store balance breakdown.
 Hover over the icons for descriptions. Cached balances never authorize an
 allocation. Each transfer line shows one exact source batch, its expiry, and
 available stock in its largest unit. Quantity entry defaults to the largest
-unit; switching units preserves the number of physical pieces. **Duplicate
-Line** requires another unused in-stock batch. Use **F8 / Distribute Stock**
+unit. Enter a number, a decimal, or a division such as `1/2`. Typed decimals
+are rounded to two places before validation (`0.499` becomes `0.50`;
+`0.49` stays `0.49`). Explicit divisions retain their precision. The UoM
+column shows the conversion to stock pieces; for example, `1/2` of a box
+of 12 transfers 6 pieces. Recorded stock can include fractional pieces.
+The line shows the transferable amount separately if less stock can be sent.
+Switching units preserves the number of physical pieces. **Duplicate Line**
+requires another unused in-stock batch. Use **F8 / Distribute Stock**
 to review and allocate requested pieces across source batches. The same batch
 cannot be submitted twice in one new Transfer POS dispatch.
 
 The numbered slots and **Save Draft** keep ordinary drafts only in this
 browser's IndexedDB, scoped to the database, operator and source store. Drafts
 do not reserve stock, create a server record or follow the user to another
-browser. **Submit Transfer** verifies current stock and stages the actual
-dispatch. If its outcome is uncertain, use **Retry Original Request** rather
-than creating another transfer.
+browser. Click **Submit Transfer** to see what needs fixing, such as a
+missing destination or stock move reason, a quantity that doesn't convert
+to whole pieces, or insufficient batch stock. A valid submission verifies
+current stock and stages the dispatch. If its outcome is uncertain, use
+**Retry Original Request** rather than creating another transfer.
 
 The Sales POS **Pending Stock** badge counts incoming purchases, transfers,
 and actionable reservation release batches at the active store. Existing
