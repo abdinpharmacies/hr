@@ -1,6 +1,14 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <odoo>
-    <data>
-
-    </data>
+    <record id="category_opening_balance" model="ir.module.category">
+        <field name="name">Opening Balances</field>
+    </record>
+    <record id="privilege_opening_balance" model="res.groups.privilege">
+        <field name="name">Opening Balances</field>
+        <field name="category_id" ref="category_opening_balance"/>
+    </record>
+    <record id="group_opening_balance_data_entry" model="res.groups">
+        <field name="name">Opening Balance Data Entry</field>
+        <field name="privilege_id" ref="privilege_opening_balance"/>
+        <field name="implied_ids" eval="[Command.link(ref('base.group_user'))]"/>
+    </record>
 </odoo>

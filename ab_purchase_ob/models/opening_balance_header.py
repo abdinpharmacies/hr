@@ -22,7 +22,8 @@ class OpeningBalanceHeader(models.Model):
         comodel_name='ab_purchase_ob_line', inverse_name='header_id', required=True)
 
     def btn_submit_inventory(self):
-        inventory = self.env['ab_inventory']
+        self.check_access('write')
+        inventory = self.env['ab_inventory'].sudo()
         opening_balance_details = self.line_ids
         for line in opening_balance_details:
             inventory_line = inventory.search(
