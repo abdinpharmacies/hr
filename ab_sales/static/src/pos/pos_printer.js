@@ -102,6 +102,7 @@ const buildBillWizardPayload = (bill, parseQtyExpression) => {
             const netAmount = Number.isFinite(netRaw) ? netRaw : qty * price;
             return {
                 product_name: line?.product_name || "",
+                uom_name: line?.uom_name || "",
                 product_code: line?.product_code || "",
                 qty: qty,
                 qty_str: String(line?.qty_str || qty || "0"),
@@ -116,6 +117,7 @@ const buildBillWizardPayload = (bill, parseQtyExpression) => {
         document_type: "sale",
         header: {
             id: bill?.id || "",
+            server_header_id: bill?.odoo_header_id || false,
             invoice_number: bill?.local_number || "",
             eplus_serial: bill?.local_number || "",
             create_date: bill?.updated_at || bill?.created_at || new Date().toISOString(),
@@ -132,6 +134,8 @@ const buildBillWizardPayload = (bill, parseQtyExpression) => {
             new_customer_phone: header.new_customer_phone || "",
             new_customer_address: header.new_customer_address || "",
             employee_name: firstText(header.employee_name),
+            customer_insurance_name: header.customer_insurance_name || "",
+            customer_insurance_number: header.customer_insurance_number || "",
             applied_program_name: firstText(promo.applied_name, promo.selected_name),
             selected_program_name: firstText(promo.selected_name),
             promo_discount_amount: toFiniteNumber(promo.discount_amount, 0),

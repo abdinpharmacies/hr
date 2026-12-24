@@ -17,10 +17,7 @@ class AbSalesUiApiContract(models.TransientModel):
         header = dict(payload.get('header') or {})
         lines = payload.get('lines') or []
         if payload.get('document_type', 'sale') == 'sale' and header.get('server_header_id'):
-            record_type, record, saved_lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
-                header_id=int(header['server_header_id']), print_format=print_format,
-            )
-            return record_type, record, saved_lines, fmt, settings, content, settings.get('receipt_header') or 'Sales Receipt'
+            return super()._bill_wizard_prepare_payload_print_content(payload=payload, print_format=print_format)
         if payload.get('document_type', 'sale') == 'sale' and lines and all(line.get('product_id') for line in lines):
             pricing = self.env['ab_sales_pos_api']
             program_id = header.get('applied_program_id')
