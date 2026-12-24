@@ -2,6 +2,27 @@
 
 ## Current changes before commit:
 
+- Add Restore Order to cancelled website orders for Follow Up Orders users and administrators with native order access; restore the saved quotation, sent quotation or confirmed order state without changing the order reference.
+- Recover older cancellation states from native tracking history; reject missing history, unauthorized targets and unavailable stock. Reconfirm through standard reservation operations and roll back the whole batch on failure.
+- Pass 16 rollback-only restoration, access, stock and bilingual runtime checks on local scratch; keep English source and both Arabic catalogs. See `changelog.d/2026-12-24-restore-cancelled-orders.md` for validation limits.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/2026-12-24-restore-cancelled-orders.md`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/models/sale_order.py`
+- `ab_ecommerce_storefront/views/call_center_order_views.xml`
+
+## Recent commit
+
+Commit: `f12d4a49`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_ecommerce_storefront/FIX: handle empty invoice email settings`
+
 - Normalize empty website-invoice attachment settings to an empty list so preparing an email without attachments does not raise a boolean iteration error.
 - Reject empty email messages with a clear English/Arabic prompt; keep non-email and non-website invoice behavior unchanged.
 - Preserve existing attachments and the website-invoice PDF exclusion policy.
