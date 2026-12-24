@@ -9,7 +9,7 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError, ValidationError
 
 from odoo.addons.ab_sales.models.received_documents import _RECEIVING
-from odoo.addons.ab_sales.models.receiver import _invalid
+from odoo.addons.ab_sales.models.receiver import _invalid, _number
 from odoo.addons.ab_sales.models.sales_metadata import sales_metadata, sync_header_values, with_sync_metadata
 
 from .journal import _SETTLEMENT_METADATA, amount
@@ -38,6 +38,11 @@ def _snapshot(body):
     payload = json.dumps({k: v for k, v in body.items() if k not in ('origin', 'store')},
                          sort_keys=True, allow_nan=False, ensure_ascii=True, indent=2)
     return payload, sha256(payload.encode()).hexdigest()
+
+
+def _waiting_settlement_document(received):
+    return dict(received, state='waiting_document', settlement_state='waiting_document',
+                settlement_reason='document_not_received')
 
 
 def _lock_cashier_journal(store):
@@ -243,7 +248,21 @@ class CashierEntry(models.Model):
         elif cutoff or previous:
             raise ValueError
         source_id = _integer(body['res_id']) if 'res_id' in body else 0
-        lines = self._mirrored_line_values(store, kind, body['lines'], require_source_id=bool(source_id))
+        rows = body['lines']
+        if kind == 'payment' and rows == []:
+            sale = self.env['ab_sales_sync_request']._record_sync_document(
+                binding.replica_id, store, 'sale', settlement,
+            )
+            if not sale:
+                return _waiting_settlement_document(received)
+            snapshot = sale.receipt_id.snapshot or {}
+            if (sale.status != 'pending' or sale.amount != 0 or snapshot.get('schema') != 'branch-record-1'
+                    or _number(snapshot.get('amount')) != 0 or not store.sales_company_id.currency_id):
+                raise _invalid()
+            # Keep the original journal identity for the sale without moving money.
+            lines = []
+        else:
+            lines = self._mirrored_line_values(store, kind, rows, require_source_id=bool(source_id))
         optional = sales_metadata(body, _JOURNAL_FIELDS) or {}
         if _SETTLEMENT_METADATA in optional:
             raise ValueError
@@ -300,8 +319,7 @@ class CashierEntry(models.Model):
         historical = lookup(self.mirror_replica_id, self.store_id, settlement) if refund and not doc and lookup else False
         if not doc and not historical:
             # Preserve the Branch retry to link the document, not to post the journal again.
-            return dict(received, state='waiting_document', settlement_state='waiting_document',
-                        settlement_reason='document_not_received')
+            return _waiting_settlement_document(received)
         evidence = {'source_id': settlement}
         currency = self.store_id.sales_company_id.currency_id
         try:
