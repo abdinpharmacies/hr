@@ -253,7 +253,8 @@ class HistoricalReturnUi(models.TransientModel):
         facts, paid = self._historical_paid_bill(sale)
         prior, refunded, financial = self._historical_returned(sale, facts)
         values, refund = self._historical_return_lines(sale, lines, facts, prior, financial)
-        if refund <= 0 or refund > paid - refunded:
+        if (refund < 0 or refund > paid - refunded
+                or (refund == 0 and (not getattr(sale, 'contract_id', False) or paid != 0))):
             raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
         auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
         Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
@@ -263,6 +264,8 @@ class HistoricalReturnUi(models.TransientModel):
                                         total_sales_net=float(paid), posted_at=fields.Datetime.now(),
                                         posted_refund_amount=float(refund), sync_state='queued'))
             postings = header._historical_stock_postings()
+            if refund == 0 and not postings:
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
             if postings:
                 self.env['ab_inventory_process'].with_context(**auth)._post_sales_movements(store, token, postings)
                 store._schedule_record_inventory_delivery()
@@ -389,6 +392,11 @@ class HistoricalStockReturn(models.Model):
             fields.Domain('store_id', '=', store.id)
             & fields.Domain('sales_operation_id', '=', self.return_client_token), limit=1)
         expected = {line: (batch, qty) for _, line, batch, qty in self._historical_stock_postings()}
+        if numeric(self.posted_refund_amount) == 0:
+            sale = self.sudo()._origin_sale()
+            _, paid = self.env['ab_sales_return_ui_api']._historical_paid_bill(sale)
+            if not getattr(sale, 'contract_id', False) or paid != 0 or not expected:
+                raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
         moves = self.env['ab_inventory'].sudo().search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('header_id', '=', record.id)
             & fields.Domain('status', '=', 'saved') & fields.Domain('model_ref', '=', 'ab_sales_return_line'),
@@ -427,4 +435,6 @@ class HistoricalStockReturn(models.Model):
             self._offline_write({'sync_state': 'attention'})
             return 'attention'
         self._offline_write({'sync_state': 'received', 'sync_next_retry_at': False})
+        if body['amount'] == 0:
+            self._write_return_state({'status': 'saved'})
         return 'done'
