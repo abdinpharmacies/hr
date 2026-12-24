@@ -111,9 +111,9 @@ class HistoricalSalesImport(models.Model):
             if record_id(payload['db_serial']) != serial:
                 raise ValueError()
             return_id, original_id = record_id(payload['res_id']), record_id(payload['original'])
-            decimal_number(payload['amount'], positive=True, step=MONEY)
+            amount = decimal_number(payload['amount'], step=MONEY)
             rows = payload['rows']
-            if not isinstance(rows, list) or len(rows) > 250:
+            if not isinstance(rows, list) or len(rows) > 250 or (amount == 0 and not rows):
                 raise ValueError()
             proofs, movements = {}, set()
             for row in rows:
