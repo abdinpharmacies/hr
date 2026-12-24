@@ -9,6 +9,32 @@ class AbProductSource(models.Model):
     available_qty = fields.Float(compute='_compute_invoice_data')
     total_qty = fields.Float(compute='_compute_invoice_data')
     is_pending = fields.Boolean(compute='_compute_is_pending', search='_search_is_pending')
+    purchase_stock_display = fields.Char(string='Stock Quantity', compute='_compute_purchase_stock_display')
+
+    def _purchase_postings_by_source(self):
+        return self.env['ab_inventory'].search([
+            ('source_id', 'in', self.ids),
+            ('model_ref', '=', 'ab_purchase_line'),
+            ('qty', '>', 0),
+        ]).grouped('source_id')
+
+    @api.depends('product_id.unit_s_id', 'product_id.unit_m_id', 'basis_physical_per_box', 'basis_medium_per_box')
+    def _compute_purchase_stock_display(self):
+        postings = self._purchase_postings_by_source()
+        for source in self:
+            moves = postings.get(source)
+            source.purchase_stock_display = False
+            if not moves or len(moves) != 1:
+                continue
+            quantity = moves.qty
+            product = source.product_id
+            unit = product.unit_s_id
+            if product.unit_m_id and source.basis_medium_per_box > 0 and source.basis_physical_per_box > 0:
+                medium_qty = quantity * source.basis_medium_per_box / source.basis_physical_per_box
+                if medium_qty >= 1 and abs(medium_qty - round(medium_qty)) <= 1e-8:
+                    unit, quantity = product.unit_m_id, round(medium_qty)
+            if unit:
+                source.purchase_stock_display = f'{quantity:g} {unit.display_name}'
 
     def _compute_is_pending(self):
         for rec in self:
@@ -51,6 +77,9 @@ class AbProductSource(models.Model):
             rec.available_qty = available_qty
             rec.total_qty = rec._from_physical(available_qty_all_s_unit)
 
+    def _origin_posting_quantity(self, movement):
+        return self._to_physical(self.qty + self.bonus)
+
     def write(self, vals):
         moves = self.env['ab_inventory'].sudo()
         if {'uom_id', 'product_id'} & vals.keys():
@@ -69,7 +98,7 @@ class AbProductSource(models.Model):
             for source in self:
                 postings = moves.search([('source_id', '=', source.id)], limit=2)
                 if len(postings) == 1 and postings.model_ref in ('ab_purchase_line', 'ab_purchase_ob_line'):
-                    quantity = source._to_physical(source.qty + source.bonus)
+                    quantity = source._origin_posting_quantity(postings)
                     if quantity != postings.qty:
                         postings.write({'qty': quantity})
         return result

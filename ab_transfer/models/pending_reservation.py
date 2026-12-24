@@ -129,13 +129,12 @@ class NoticeInventory(models.AbstractModel):
         rec.check_access('read')
         rec.header_id.check_access('write')
         store = rec.last_inventory_id.store_id
-        if (not store or store.id != store_id or rec.header_id.status != 'pending'
-                or rec.source_id._to_physical(qty) != rec.source_id._to_physical(rec.qty + rec.bonus)):
+        if not store or store.id != store_id or rec.header_id.status != 'pending' or qty != rec.qty + rec.bonus:
             raise _invalid()
         inventory = self.env['ab_inventory'].sudo()
         if inventory.search_count([('model_ref', '=', rec._name), ('res_id', '=', rec.id)], limit=1):
             raise _invalid()
-        remaining = rec.source_id._to_physical(qty)
+        remaining = rec._notice_stock_quantity()
         credits = inventory._pending_batch_credits(store, rec.source_id).get(rec.source_id.id, [])
         values = {}
         for credit, available in credits:
@@ -638,6 +637,7 @@ class NetPurchaseReceipt(models.Model):
         by_source = debits.grouped('source_id')
         legacy = inventory._legacy_batch_notice_debits(purchase.store_id, released.source_id)
         by_line = {move.res_id: move for move in released}
+        purchase_postings = released.source_id.sudo()._purchase_postings_by_source()
         all_paired = inventory.browse()
         notice_rows = self.env['ab_purchase_notice_line'].sudo().browse(debits.mapped('res_id')).exists()
         by_notice = {line.id: line for line in notice_rows}
@@ -653,12 +653,15 @@ class NetPurchaseReceipt(models.Model):
             qty, bonus = row['qty'], row['bonus']
             for debit in paired:
                 notice = by_notice.get(debit.res_id)
-                if not notice or move.source_id._to_physical(notice.qty + notice.bonus) != -debit.qty:
+                if (not notice or notice.source_id != move.source_id
+                        or notice._notice_stock_quantity(purchase_postings) != -debit.qty):
                     raise ValidationError(_('Review the purchase return quantities before receiving this batch.'))
-                qty -= notice.qty
+                qty -= notice._notice_billed_quantity(purchase_postings)
                 bonus -= notice.bonus
             pieces = row['pieces'] + sum(paired.mapped('qty'))
-            if qty < 0 or bonus < 0 or pieces <= 0 or move.source_id._to_physical(round(qty, 8) + bonus) != pieces:
+            if (qty < 0 or bonus < 0 or pieces <= 0 or
+                    (move.source_id._posted_purchase_alias_paid_pieces(move.qty) is None
+                     and move.source_id._to_physical(round(qty, 8) + bonus) != pieces)):
                 raise ValidationError(_('Review the purchase return quantities before receiving this batch.'))
             row.update(qty=round(qty, 8), bonus=bonus, pieces=stock_piece_payload(pieces))
             all_paired |= paired

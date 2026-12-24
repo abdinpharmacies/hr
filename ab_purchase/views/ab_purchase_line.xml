@@ -11,7 +11,7 @@
                     <field name="product_code" optional="show"/>
                     <field name="product_id" optional="show"/>
                     <field name="exp_date" optional="show"/>
-                    <field name="qty" optional="show"/>
+                    <field name="qty" optional="show" options="{'minDigits': 2}"/>
                     <field name="bonus" optional="show"/>
                     <field name="purchase_unit_name" string="Unit" optional="show"/>
                     <field name="price" optional="show"/>
@@ -42,7 +42,7 @@
                             <field name="product_code"/>
                             <field name="product_id"/>
                             <field name="exp_date"/>
-                            <field name="qty"/>
+                            <field name="qty" options="{'minDigits': 2}"/>
                             <field name="bonus"/>
                             <field name="uom_id" invisible="1"/>
                             <field name="purchase_unit_category_id" invisible="1"/>

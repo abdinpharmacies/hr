@@ -58,7 +58,28 @@ class PurchaseSource(models.Model):
                 source=self.id))
         if not isfinite(qty):
             raise ValidationError(_("The purchase quantity must represent whole physical stock units."))
-        self._to_physical(qty)
+        return self._to_physical(qty)
+
+    def _purchase_document_stock_quantity(self):
+        self.ensure_one()
+        counts = self._purchase_fraction_stock_counts()
+        if len(counts) > 1:
+            raise ValidationError(_("This purchase quantity matches more than one stock quantity. "
+                                    "Enter the quantity in a smaller unit."))
+        if counts:
+            return counts.pop() + self._to_physical(self.bonus)
+
+        # The named fraction bands are a purchasing exception only. Keep the
+        # existing exact conversion and UoM validation for other quantities.
+        rounding = self.uom_id.rounding
+        if isfinite(self.qty) and self.qty % 1 and not 0 < rounding < 1:
+            raise ValidationError(_("The purchase unit does not allow fractional quantities."))
+        return self._check_purchase_stock_quantity(self.qty + self.bonus)
+
+    def _origin_posting_quantity(self, movement):
+        if movement.model_ref == 'ab_purchase_line':
+            return self._purchase_document_stock_quantity()
+        return super()._origin_posting_quantity(movement)
 
     @api.model_create_multi
     def create(self, vals_list):

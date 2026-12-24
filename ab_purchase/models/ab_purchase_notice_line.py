@@ -1,5 +1,8 @@
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError
+from odoo.tools.float_utils import float_compare
 import json
 
 
@@ -120,6 +123,28 @@ class PurchaseNoticeLine(models.Model):
     def _compute_line_taxes_value(self):
         for rec in self:
             rec.line_taxes_value = (rec.bonus + rec.qty) * rec.unit_taxes_value
+
+    def _notice_paid_alias_pieces(self, purchase_postings=None):
+        self.ensure_one()
+        source = self.source_id
+        # Notices use two decimal places even when the supplier invoice has more.
+        if (not source or not isfinite(self.qty) or not isfinite(source.qty) or not source.qty % 1
+                or float_compare(self.qty, source.qty, precision_digits=2)):
+            return None
+        if purchase_postings is None:
+            purchase_postings = source.sudo()._purchase_postings_by_source()
+        move = purchase_postings.get(source.sudo())
+        return source._posted_purchase_alias_paid_pieces(move.qty) if move and len(move) == 1 else None
+
+    def _notice_billed_quantity(self, purchase_postings=None):
+        self.ensure_one()
+        return self.source_id.qty if self._notice_paid_alias_pieces(purchase_postings) is not None else self.qty
+
+    def _notice_stock_quantity(self, purchase_postings=None):
+        paid = self._notice_paid_alias_pieces(purchase_postings)
+        if paid is not None:
+            return paid + self.source_id._to_physical(self.bonus)
+        return self.source_id._check_purchase_stock_quantity(self.qty + self.bonus)
 
     @api.depends('product_id', 'source_id', 'uom_id')
     def _compute_invoice_available_bonus(self):

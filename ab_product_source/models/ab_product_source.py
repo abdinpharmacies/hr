@@ -1,9 +1,21 @@
-from decimal import Decimal
+from decimal import ROUND_FLOOR, Decimal
 import re
 
 from odoo import api, fields, models, _
 from dateutil.relativedelta import relativedelta
 from odoo.exceptions import ValidationError
+
+
+_PURCHASE_PACKAGE_BANDS = {
+    2: (Decimal('0.49'), Decimal('0.51')),
+    3: (Decimal('0.32'), Decimal('0.34')),
+    4: (Decimal('0.24'), Decimal('0.26')),
+    5: (Decimal('0.20'), Decimal('0.21')),
+    6: (Decimal('0.17'), Decimal('0.18')),
+    7: (Decimal('0.14'), Decimal('0.15')),
+    8: (Decimal('0.13'), Decimal('0.14')),
+}
+_STOCK_COUNT_TOLERANCE = Decimal('0.00000001')
 
 
 class AbdinProductsSource(models.Model):
@@ -179,13 +191,59 @@ class AbdinProductsSource(models.Model):
             return 0.0
         return quantity * self.basis_box_factor / (self.basis_physical_per_box * self.basis_unit_factor)
 
-    def _to_physical(self, quantity):
+    def _physical_quantity(self, quantity):
         self.ensure_one()
-        physical = (Decimal(str(quantity)) * Decimal(str(self.basis_unit_factor))
-                    * Decimal(str(self.basis_physical_per_box)) / Decimal(str(self.basis_box_factor)))
-        if not physical.is_finite() or abs(physical - physical.to_integral_value()) > Decimal('0.00000001'):
+        return (Decimal(str(quantity)) * Decimal(str(self.basis_unit_factor))
+                * Decimal(str(self.basis_physical_per_box)) / Decimal(str(self.basis_box_factor)))
+
+    def _to_physical(self, quantity):
+        physical = self._physical_quantity(quantity)
+        if not physical.is_finite() or abs(physical - physical.to_integral_value()) > _STOCK_COUNT_TOLERANCE:
             raise ValidationError(_("The purchase quantity must represent whole physical stock units."))
         return int(physical.to_integral_value())
+
+    def _purchase_fraction_stock_counts(self):
+        """Return all whole stock counts allowed for the paid document quantity."""
+        self.ensure_one()
+        entered = Decimal(str(self.qty))
+        basis = tuple(Decimal(str(value)) for value in (
+            self.basis_box_factor, self.basis_unit_factor, self.basis_physical_per_box,
+        ))
+        if (not entered.is_finite() or entered <= 0
+                or not all(value.is_finite() and value > 0 for value in basis)):
+            return set()
+        packages = entered.to_integral_value(rounding=ROUND_FLOOR)
+        fraction = entered - packages
+        if not fraction:
+            return set()
+        box, unit, stock = basis
+        stock_per_unit = unit * stock / box
+        packaged_stock = packages * stock_per_unit
+        packaged_whole = packaged_stock.to_integral_value()
+        if abs(packaged_stock - packaged_whole) > _STOCK_COUNT_TOLERANCE:
+            return set()
+
+        counts = set()
+        for denominator, (low, high) in _PURCHASE_PACKAGE_BANDS.items():
+            # Exact 1/6 and 1/8 also work, even though their bands start above them.
+            if not low <= fraction <= high and abs(fraction * denominator - 1) > _STOCK_COUNT_TOLERANCE:
+                continue
+            fractional_stock = stock_per_unit / denominator
+            fractional_whole = fractional_stock.to_integral_value()
+            if fractional_whole >= 1 and abs(fractional_stock - fractional_whole) <= _STOCK_COUNT_TOLERANCE:
+                counts.add(int(packaged_whole + fractional_whole))
+        return counts
+
+    def _posted_purchase_alias_paid_pieces(self, posted_pieces):
+        counts = self._purchase_fraction_stock_counts()
+        if not counts:
+            return None
+        # Posted stock determines the interpretation of a historical receipt.
+        # Never reinterpret it using a newer submission rule or live UoM settings.
+        paid = posted_pieces - self._to_physical(self.bonus)
+        if paid in counts and abs(self._physical_quantity(self.qty) - int(paid)) > _STOCK_COUNT_TOLERANCE:
+            return int(paid)
+        return None
 
     def _value_in_size(self, value, size):
         self.ensure_one()

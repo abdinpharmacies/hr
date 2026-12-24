@@ -16,6 +16,20 @@ Files changed:
 
 Current changes before commit:
 
+- Show the original posted purchase quantity in stock units on the Product Source list and form, alongside the entered invoice quantity.
+- Use purchase-aware stock conversion on movements and Pending Main edits while retaining the exact default for other documents.
+
+Files changed:
+
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/ab_inventory_process.py
+- ab_inventory/models/ab_product_source_inherit.py
+- ab_inventory/views/ab_product_source_inherit.xml
+
+620a699b | demo-erp19 | 2026-12-19 | MAJOR UPD add json_metadata and json_message to synced headers
+
 - Retain synchronized source metadata and import warnings on inventory headers without changing stock posting rules.
 
 Files changed:
