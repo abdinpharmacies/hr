@@ -1028,6 +1028,7 @@ msgstr "إنشاء"
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__store_id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__store_id
 msgid "Store"
 msgstr "الفرع"
 
@@ -1546,8 +1547,15 @@ msgid "Pos Client Token"
 msgstr "رمز فاتورة نقطة البيع"
 
 #. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__revision
 msgid "Revision"
 msgstr "المراجعة"
+
+#. module: ab_sales
+#: model:ir.model,name:ab_sales.model_ab_sales_stock_revision
+#: model:ir.model.fields,field_description:ab_sales.field_ab_store__sales_stock_revision
+msgid "Sales Stock Revision"
+msgstr "إصدار رصيد مخزون المبيعات"
 
 #. module: ab_sales
 msgid "Last Synced At"
@@ -1578,6 +1586,7 @@ msgstr "الحالة"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__create_uid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__create_uid
 msgid "Created by"
 msgstr "أنشأه"
 
@@ -1589,6 +1598,7 @@ msgstr "أنشأه"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_pos_api__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -1610,6 +1620,7 @@ msgstr "تاريخ الإنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__display_name
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_record__display_name
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -1631,6 +1642,7 @@ msgstr "اسم العرض"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_document__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_line__id
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_received_record__id
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -1643,6 +1655,7 @@ msgstr "المعرّف"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_uid
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -1655,6 +1668,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_date
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 

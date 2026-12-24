@@ -61,8 +61,7 @@ class LocalStockReceiver(models.Model):
             raise AccessError(self.env._('Branch sales stock access is unavailable.'))
         if not isinstance(baseline, str) or len(baseline) != 64:
             raise _invalid()
-        selected.lock_for_update()
-        selected.sales_stock_revision += 1
+        selected._advance_sales_stock_revision()
         self._check_exclusive_stock_replica(selected, replica)
         moves = self.env['ab_inventory'].sudo()
         at_store = fields.Domain('store_id', '=', selected.id)

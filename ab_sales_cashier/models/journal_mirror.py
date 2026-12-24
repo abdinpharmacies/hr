@@ -43,8 +43,7 @@ def _snapshot(body):
 def _lock_cashier_journal(store):
     # Use the same row and revision as the sales/stock receiver. Under repeatable
     # read, a competing writer must retry instead of reconciling a stale snapshot.
-    store.lock_for_update()
-    store.sales_stock_revision += 1
+    store._advance_sales_stock_revision()
 
 
 def _latest_working_cashier_employee(employees, code):

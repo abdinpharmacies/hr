@@ -541,8 +541,7 @@ class PendingHeader(models.Model):
         if action == 'save' and self.env['ab_sales_sync_request']._branch_pending_stores(stores):
             raise AccessError(_('Confirm Branch stock in the destination store.'))
         for store in stores.sudo():
-            store.lock_for_update(allow_referencing=True)
-            store.sales_stock_revision += 1
+            store._advance_sales_stock_revision()
         source_model = self.env['ab_product_source']
         self.env['ab_purchase_notice_header']._lock_submission_rows(source_model.sudo().browse(sorted({
             source for _, source in requested

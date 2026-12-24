@@ -227,8 +227,7 @@ class SalesReceiver(models.Model):
     @api.model
     def _transfer_lock(self, stores):
         for store in stores.sudo().sorted('id'):
-            store.lock_for_update()
-            store.sales_stock_revision += 1
+            store._advance_sales_stock_revision()
 
     @api.model
     def transfer_destinations(self, serial, origin, store):
