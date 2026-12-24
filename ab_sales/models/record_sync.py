@@ -40,8 +40,7 @@ class RecordSync(models.Model):
         # Share the legacy receiver lock so the two protocols cannot create the
         # same document or stock rows concurrently during the transition.
         self._check_exclusive_stock_replica(store, replica)
-        store.lock_for_update()
-        store.sales_stock_revision += 1
+        store._advance_sales_stock_revision()
         return replica, store
 
     @api.model

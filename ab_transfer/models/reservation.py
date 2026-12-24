@@ -45,8 +45,7 @@ class ReservationReceiver(models.Model):
         # A store row lock also serializes transfers and sales posting. Allow
         # purchase notices to reference the store while locking their batches.
         selected = selected.sudo()
-        selected.lock_for_update(allow_referencing=True)
-        selected.sales_stock_revision += 1
+        selected._advance_sales_stock_revision()
         prior = journal.search(domain, limit=1)
         if prior:
             if prior.payload_hash != digest:
@@ -291,8 +290,7 @@ class ReservationReceiver(models.Model):
                 return dict(result, state='changed')
         if not prior:
             selected = selected.sudo()
-            selected.lock_for_update(allow_referencing=True)
-            selected.sales_stock_revision += 1
+            selected._advance_sales_stock_revision()
             prior = journal.search(domain, limit=1)
         if prior:
             if prior.payload_hash != digest:

@@ -553,8 +553,7 @@ class SalesReceiver(models.Model):
         domain = fields.Domain('replica_id', '=', replica.id)
         # Update a shared row version so concurrent checkouts retry against the new balance.
         store = store.sudo()
-        store.lock_for_update()
-        store.sales_stock_revision += 1
+        store._advance_sales_stock_revision()
         store = self.env['ab_store'].browse(store.id)
         digest = hashlib.sha256(json.dumps(event, sort_keys=True, allow_nan=False).encode()).hexdigest()
         prior = journal.search(domain & fields.Domain('request_id', '=', token), limit=1)
