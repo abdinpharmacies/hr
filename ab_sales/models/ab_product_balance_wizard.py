@@ -43,7 +43,7 @@ class AbProductBalanceWizard(models.TransientModel):
                         raise UserError(_('Central balance is unavailable.'))
                 except (AccessError, UserError):
                     initial_error = _('Central balance refresh failed. Saved balances may be stale.')
-                    cached = reader._read_products(product)
+                    cached = reader._read_central_products(product)
                     for cached_store in reader._central_stores():
                         pair = (cached_store.id, product.id)
                         available = pair in cached['balances']

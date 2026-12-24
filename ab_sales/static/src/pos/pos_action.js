@@ -12,7 +12,7 @@ import {user} from "@web/core/user";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
 import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
-import {refreshCachedTotalBalances, refreshPosBalances} from "./pos_balance_refresh";
+import {balanceAgeLabel, refreshCachedTotalBalances, refreshPosBalances} from "./pos_balance_refresh";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -1391,7 +1391,8 @@ class AbSalesPosAction extends Component {
         // with another window's quantity/customer changes.
         const transient = new Set(["submission_checking", "draft_revision", "backup_status", "updated_at",
             "available_prices_html", "available_prices", "available_prices_base", "inventory_table_html", "inventory_json",
-            "show_details", "loading_details", "balance", "balance_total", "total_balance_unavailable", "available", "loading",
+            "show_details", "loading_details", "balance", "balance_total", "total_balance_unavailable",
+            "total_refreshed_at", "total_balance_stale", "total_balance_age_label", "available", "loading",
             "slot_locked", "slot_protected", "slot_number", "slot_waiting", "previous_slot_number"]);
         return JSON.stringify(bill, (key, value) => transient.has(key) || key.startsWith("pos_balance_") || key === "pos_balance"
             ? undefined : value);
@@ -2569,6 +2570,8 @@ class AbSalesPosAction extends Component {
                 : Number.isFinite(line.balance)
                     ? line.balance
                     : parseFloat(line.balance || 0) || 0;
+            line.total_balance_stale = !!line.total_refreshed_at;
+            line.total_balance_age_label = balanceAgeLabel(line.total_refreshed_at);
             line.pos_balance = Number.isFinite(line.pos_balance)
                 ? line.pos_balance
                 : parseFloat(line.pos_balance || 0) || 0;
@@ -3393,6 +3396,9 @@ class AbSalesPosAction extends Component {
             if (requestId !== this._productSearchRequestId) {
                 return;
             }
+            for (const product of productResults || []) {
+                product.total_balance_age_label = balanceAgeLabel(product.total_refreshed_at);
+            }
             this.state.productResults = productResults;
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
@@ -3622,6 +3628,9 @@ class AbSalesPosAction extends Component {
                 balance: product.balance || 0,
                 balance_total: product.balance || 0,
                 total_balance_unavailable: !!product.total_balance_unavailable,
+                total_refreshed_at: product.total_refreshed_at || false,
+                total_balance_stale: !!product.total_refreshed_at,
+                total_balance_age_label: balanceAgeLabel(product.total_refreshed_at),
                 pos_balance: product.pos_balance || 0,
                 pos_balance_unavailable: !!product.pos_balance_unavailable,
                 cost: 0,
@@ -3944,6 +3953,9 @@ class AbSalesPosAction extends Component {
     _applyBarcodeResults(barcode, products) {
         this.state.productQuery = barcode || "";
         this.state.productResults = Array.isArray(products) ? products : [];
+        for (const product of this.state.productResults) {
+            product.total_balance_age_label = balanceAgeLabel(product.total_refreshed_at);
+        }
         this.state.selectionIndex = -1;
         this.state.qtyBuffer = "";
         this.state.qtyBufferProductId = null;
@@ -4506,6 +4518,9 @@ class AbSalesPosAction extends Component {
                 ? details.total_balance
                 : parseFloat(details?.total_balance || NaN);
             line.total_balance_unavailable = details.total_balance_unavailable || details.total_refresh_success === false;
+            line.total_refreshed_at = details.total_refreshed_at || false;
+            line.total_balance_stale = !!line.total_refreshed_at;
+            line.total_balance_age_label = balanceAgeLabel(line.total_refreshed_at);
             if (Number.isFinite(totalBalance) && (!line.total_balance_unavailable || !Number.isFinite(line.balance_total))) {
                 line.balance_total = totalBalance;
             } else if (!Number.isFinite(line.balance_total)) {

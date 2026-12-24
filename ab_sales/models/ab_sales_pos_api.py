@@ -369,18 +369,20 @@ class AbSalesPosApi(models.TransientModel):
 
         total_balance = 0.0
         pos_balance = 0.0
+        total_balance_unavailable = True
+        total_refreshed_at = False
         if "ab_sales_ui_api" in self.env.registry and line.product_id and line.product_id.eplus_serial:
             try:
                 serial = int(line.product_id.eplus_serial or 0)
             except Exception:
                 serial = 0
             if serial:
-                total_by_serial, pos_by_serial = self.env[
-                    "ab_sales_ui_api"]._inventory_total_and_pos_balances_by_serial(
-                    [serial],
-                    store_id,
-                )
-                total_balance = float(total_by_serial.get(serial, 0.0) or 0.0)
+                snapshot = self.env['ab_sales_all_store_balance']._read_products(line.product_id)
+                pos_by_serial = self.env['ab_sales_ui_api']._inventory_selected_balances_by_serial(
+                    [serial], store_id)
+                total_balance = float(snapshot['totals'].get(product_id, 0.0) or 0.0)
+                total_balance_unavailable = product_id not in snapshot['available_product_ids']
+                total_refreshed_at = snapshot['fetched_at_by_product'].get(product_id)
                 pos_balance = float(pos_by_serial.get(serial, 0.0) or 0.0)
 
         try:
@@ -396,6 +398,8 @@ class AbSalesPosApi(models.TransientModel):
             return {
                 "balance": line.balance or 0.0,
                 "total_balance": total_balance,
+                "total_balance_unavailable": total_balance_unavailable,
+                "total_refreshed_at": total_refreshed_at,
                 "pos_balance": pos_balance,
                 "cost": line.cost or 0.0,
                 "sell_price": store_default_price,
@@ -428,6 +432,8 @@ class AbSalesPosApi(models.TransientModel):
             return {
                 "balance": balance,
                 "total_balance": total_balance,
+                "total_balance_unavailable": total_balance_unavailable,
+                "total_refreshed_at": total_refreshed_at,
                 "pos_balance": pos_balance,
                 "cost": 0.0,
                 "sell_price": self._store_default_price(store_id, line.product_id),
@@ -489,6 +495,7 @@ class AbSalesPosApi(models.TransientModel):
             product_id = product['id']
             product['balance'] = snapshot['totals'].get(product_id, 0.0)
             product['total_balance_unavailable'] = product_id not in snapshot['available_product_ids']
+            product['total_refreshed_at'] = snapshot['fetched_at_by_product'].get(product_id)
             product['pos_balance'] = selected.get(product_id, {}).get('balance')
         return products
 

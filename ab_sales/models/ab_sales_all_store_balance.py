@@ -33,40 +33,49 @@ class AllStoreBalance(models.AbstractModel):
                               for (store_id, product_id), value in snapshot['balances'].items()},
                     metadata={(store_id, by_id[product_id]): value
                               for (store_id, product_id), value in snapshot['metadata'].items()},
+                    fetched_at_by_serial={by_id[product_id]: value
+                                          for product_id, value in snapshot['fetched_at_by_product'].items()},
                     available_serials=list({by_id[product_id] for product_id in snapshot['available_product_ids']}))
 
     def _read_products(self, products):
         products.check_access('read')
-        stores = self._central_stores()
+        stores = self._stores()
         result = {'totals': dict.fromkeys(products.ids, 0.0), 'balances': {}, 'metadata': {},
-                  'success': True, 'fetched_at': False, 'unmapped_store_ids': []}
+                  'success': True, 'fetched_at': False, 'unmapped_store_ids': [],
+                  'fetched_at_by_product': dict.fromkeys(products.ids, False)}
         serials = {product.eplus_serial: product.id for product in products if product.eplus_serial}
         rows = self.env['ab_sales_inventory'].sudo().search(
             fields.Domain('store_id', 'in', stores.ids)
+            & fields.Domain('balance_refreshed_at', '!=', False)
             & (fields.Domain('product_id', 'in', products.ids)
                | (fields.Domain('product_id', '=', False)
                   & fields.Domain('product_eplus_serial', 'in', list(serials)))))
-        central = self.env['ab_sales_central_balance']
-        settings = central._settings()
-        scope = central._scope(stores, settings) if settings and stores else False
-        rows = rows.sorted(lambda row: (row.central_refreshed_at or datetime.min,
+        rows = rows.sorted(lambda row: (row.balance_refreshed_at or datetime.min,
                                         row.id), reverse=True)
         for row in rows:
-            if not scope or row.central_scope != scope[0] or not row.central_refreshed_at:
+            product_id = row.product_id.id or serials.get(row.product_eplus_serial)
+            if not product_id:
                 continue
-            product_id = row.product_id.id or serials[row.product_eplus_serial]
             pair = (row.store_id.id, product_id)
             if pair in result['balances']:
                 continue
-            result['balances'][pair] = row.central_balance
-            timestamp = row.central_refreshed_at
+            result['balances'][pair] = row.balance
+            timestamp = row.balance_refreshed_at
             result['metadata'][pair] = {
-                'source': 'central',
+                'source': 'branch',
                 'refreshed_at': fields.Datetime.to_string(timestamp) if timestamp else False,
             }
-            result['totals'][product_id] += row.central_balance
-        result['available_product_ids'] = list({product_id for _, product_id in result['balances']})
-        stamps = [row['refreshed_at'] for row in result['metadata'].values() if row['refreshed_at']]
+            result['totals'][product_id] += row.balance
+            previous = result['fetched_at_by_product'][product_id]
+            refreshed_at = result['metadata'][pair]['refreshed_at']
+            if not previous or refreshed_at < previous:
+                result['fetched_at_by_product'][product_id] = refreshed_at
+        counts = {}
+        for _, product_id in result['balances']:
+            counts[product_id] = counts.get(product_id, 0) + 1
+        result['available_product_ids'] = [product_id for product_id in products.ids
+                                           if stores and counts.get(product_id, 0) == len(stores)]
+        stamps = [stamp for stamp in result['fetched_at_by_product'].values() if stamp]
         result['fetched_at'] = min(stamps) if stamps else False
         return result
 
@@ -87,13 +96,43 @@ class AllStoreBalance(models.AbstractModel):
             except (AccessError, UserError):
                 _logger.warning('Central stock read failed', exc_info=True)
                 result['initial_error'] = self.env._('Central balance refresh failed. Saved balances may be stale.')
-        cached = self._read_products(product)
+        cached = self._read_central_products(product)
         result['balances'] = cached['balances']
         result['metadata'] = cached['metadata']
         result['cached_fallback'] = bool(result['initial_error'] and cached['balances'])
         for store in self._central_stores():
             if (store.id, product.id) not in cached['balances']:
                 result['unavailable_reasons'][store.id] = self.env._('Central balance is unavailable.')
+        return result
+
+    def _read_central_products(self, products):
+        products.check_access('read')
+        stores = self._central_stores()
+        result = {'balances': {}, 'metadata': {}}
+        serials = {product.eplus_serial: product.id for product in products if product.eplus_serial}
+        rows = self.env['ab_sales_inventory'].sudo().search(
+            fields.Domain('store_id', 'in', stores.ids)
+            & (fields.Domain('product_id', 'in', products.ids)
+               | (fields.Domain('product_id', '=', False)
+                  & fields.Domain('product_eplus_serial', 'in', list(serials)))))
+        central = self.env['ab_sales_central_balance']
+        settings = central._settings()
+        scope = central._scope(stores, settings) if settings and stores else False
+        rows = rows.sorted(lambda row: (row.central_refreshed_at or datetime.min, row.id), reverse=True)
+        for row in rows:
+            if not scope or row.central_scope != scope[0] or not row.central_refreshed_at:
+                continue
+            product_id = row.product_id.id or serials.get(row.product_eplus_serial)
+            if not product_id:
+                continue
+            pair = (row.store_id.id, product_id)
+            if pair in result['balances']:
+                continue
+            result['balances'][pair] = row.central_balance
+            result['metadata'][pair] = {
+                'source': 'central',
+                'refreshed_at': fields.Datetime.to_string(row.central_refreshed_at),
+            }
         return result
 
     def _refresh(self, scheduled=False):

@@ -10,6 +10,8 @@
             <i t-if="p.total_balance_unavailable"
                class="fa fa-exclamation-triangle text-warning"
                title="Cached balance unavailable"/>
+            <small t-if="p.total_refreshed_at" class="text-warning text-nowrap"
+                   t-esc="p.total_balance_age_label"/>
         </xpath>
         <xpath expr="//button[hasclass('o_ab_sales_balance_btn')]/span[@t-esc='formatQty(p.balance || 0)']" position="attributes">
             <attribute name="t-esc">p.total_balance_unavailable ? '—' : formatQty(p.balance || 0)</attribute>

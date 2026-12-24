@@ -290,23 +290,15 @@ class ApiPosServices(models.TransientModel):
         if include_sync_metadata:
             return {p.id: {'total_balance': snapshot['totals'].get(p.id, 0.0),
                            'total_refresh_success': p.id in snapshot['available_product_ids'],
-                           'total_refreshed_at': snapshot['fetched_at']} for p in products}
+                           'total_refreshed_at': snapshot['fetched_at_by_product'].get(p.id)} for p in products}
         return {p.id: snapshot['totals'].get(p.id, 0.0) for p in products}
 
     @api.model
     def pos_refresh_search_balances(self, store_id=None, product_ids=None):
         products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
-        central_failed = False
-        central = self.env['ab_sales_central_balance']
-        if central._settings():
-            try:
-                central.refresh(products)
-            except (UserError, AccessError):
-                _logger.info('Central balance refresh unavailable')
-                central_failed = True
         totals = self.pos_cached_balance_totals(product_ids, store_id, include_sync_metadata=True)
         for total in totals.values():
-            total['total_refresh_failed'] = central_failed
+            total['total_refresh_failed'] = False
         products = self.env['ab_product'].browse(list(totals))
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
         if not store:
@@ -328,23 +320,15 @@ class ApiPosServices(models.TransientModel):
     def pos_refresh_pos_balances(self, store_id=None, product_ids=None, include_sync_metadata=False):
         self.env['ab_sales_ui_api']._inventory_balance_store_ids(store_id)
         products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
-        central_failed = False
-        central = self.env['ab_sales_central_balance']
-        if central._settings():
-            try:
-                central.refresh(products)
-            except (UserError, AccessError):
-                _logger.info('Central balance refresh unavailable')
-                central_failed = True
         if not include_sync_metadata:
             return self._refresh_selected_balances(store_id, product_ids, False)
         totals = self.pos_cached_balance_totals(product_ids, store_id, include_sync_metadata=True)
         for total in totals.values():
-            total['total_refresh_failed'] = central_failed
+            total['total_refresh_failed'] = False
         try:
             result = self._refresh_selected_balances(store_id, product_ids, True)
             for product_id, values in result.items():
-                values['total_refresh_failed'] = central_failed
+                values['total_refresh_failed'] = False
             return result
         except (UserError, AccessError):
             products = self.env['ab_product'].browse(list(totals))

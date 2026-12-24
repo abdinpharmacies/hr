@@ -1027,6 +1027,7 @@ for ($i = $startInt; $i -le $endInt; $i++) {
             [row.get('eplus_serial') for row in rows])
         for row in rows:
             row['total_balance_unavailable'] = row.get('eplus_serial') not in aggregate['available_serials']
+            row['total_refreshed_at'] = aggregate['fetched_at_by_serial'].get(row.get('eplus_serial'))
             cached = metadata.get(int(row.get('eplus_serial') or 0))
             row['pos_balance_last_sync_at'] = cached['last_sync_at'] if cached else False
             # The timestamp and balance must describe the same retained row.
