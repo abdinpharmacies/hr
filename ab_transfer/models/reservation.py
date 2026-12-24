@@ -383,17 +383,18 @@ class PurchaseNoticeHeader(models.Model):
     _inherit = 'ab_purchase_notice_header'
 
     def _validate_notice(self):
-        super()._validate_notice()
+        lines = super()._validate_notice()
         if self.purchase_header_id:
-            return
+            return lines
         moves = self.env['ab_inventory'].sudo().search([
-            ('source_id', 'in', self.line_ids.source_id.ids),
+            ('source_id', 'in', lines.source_id.ids),
             ('status', '=', 'pending_main'), ('header_ref', '=like', RESERVATION_PREFIX + '%'),
         ]).grouped('source_id')
-        for line in self.line_ids:
+        for line in lines:
             reservations = moves.get(line.source_id.sudo())
             if not reservations:
                 continue
             if (len(reservations.store_id) != 1 or line.last_inventory_id.store_id != reservations.store_id
                     or line.source_id.sudo().purchase_line_ids.header_id.supplier_id != self.supplier_id.sudo()):
                 raise ValidationError(_('Select the original invoice or review the reservation store and supplier.'))
+        return lines
