@@ -65,11 +65,6 @@ def _latest_working_cashier_employee(employees, code):
     return matches.filtered('is_working')[:1]
 
 
-def _latest_working_cashier_employee(employees, code):
-    matches = employees.search(fields.Domain('accid', '=', code), order='id desc')
-    return matches.filtered('is_working')[:1]
-
-
 class CashierSync(models.Model):
     _inherit = 'ab_sales_sync_request'
 
