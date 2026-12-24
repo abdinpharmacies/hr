@@ -2,6 +2,8 @@
 
 import ipaddress
 import logging
+import threading
+import time
 from urllib.parse import urlparse
 
 import requests
@@ -12,6 +14,11 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 
 
 _logger = logging.getLogger(__name__)
+_status_retry_after = {}
+_status_inflight = set()
+_status_retry_lock = threading.Lock()
+_status_retry_seconds = 60
+STATUS_POLL_TIMEOUT = (2, 4)
 
 
 class BranchBeforeDispatch(UserError):
@@ -162,7 +169,7 @@ class AbSalesBranchRpcConfig(models.Model):
                 raise ValidationError(_("Connection timeout must be between 3 and 120 seconds."))
 
 
-    def _json_call(self, model, method, values, key=None):
+    def _json_call(self, model, method, values, key=None, request_timeout=None):
         self.ensure_one()
         self._check_rpc_url()
         secret = key or self.api_key
@@ -172,7 +179,7 @@ class AbSalesBranchRpcConfig(models.Model):
             response = requests.post(
                 '%s/json/2/%s/%s' % (self.rpc_url, model, method), json=values,
                 headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': self.rpc_db},
-                timeout=int(self.connection_timeout), allow_redirects=False, verify=True)
+                timeout=request_timeout or int(self.connection_timeout), allow_redirects=False, verify=True)
         except requests.ConnectTimeout:
             raise BranchBeforeDispatch(_('The branch connection failed. Check its network address and availability.')) from None
         except requests.ConnectionError as error:
@@ -229,15 +236,15 @@ class AbSalesBranchRpcConfig(models.Model):
             raise UserError(_('Native branch stock and cashier must be ready before posting.'))
         return capability
 
-    def _native_document_status(self, token):
-        rows = self._native_call('get_document_statuses_v2', tokens=[token]).get('data')
+    def _native_document_status(self, token, request_timeout=None):
+        rows = self._native_call('get_document_statuses_v2', request_timeout=request_timeout, tokens=[token]).get('data')
         if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
                 or rows[0].get('token') != token or rows[0].get('contract_version') != 2):
             raise UserError(_('The branch returned invalid invoice status.'))
         self._validate_identity(rows[0])
         return rows[0]
 
-    def _native_call(self, method, **values):
+    def _native_call(self, method, request_timeout=None, **values):
         self.ensure_one()
         self._check_branch_connection()
         if not self.active or not self.api_key or self.enrollment_state != 'ready':
@@ -252,11 +259,37 @@ class AbSalesBranchRpcConfig(models.Model):
         if method == 'ensure_customer_v2':
             self._require_native_write()
         result = self._json_call('ab_branch_api', method,
-                                 dict(values, db_serial=self.db_serial, store_code=self.store_id.code))
+                                 dict(values, db_serial=self.db_serial, store_code=self.store_id.code),
+                                 request_timeout=request_timeout)
         self._validate_identity(result)
         if method not in {'get_capabilities', 'get_connection_status'} and result.get('contract_version') != 2:
             raise UserError(_('The branch returned an unsupported native sales version.'))
         return result
+
+    def _status_poll_allowed(self):
+        self.ensure_one()
+        key = (self.env.cr.dbname, self.id)
+        with _status_retry_lock:
+            deadline = _status_retry_after.get(key, 0)
+            if deadline > time.monotonic() or key in _status_inflight:
+                return False
+            _status_retry_after.pop(key, None)
+            _status_inflight.add(key)
+            return True
+
+    def _status_poll_failed(self):
+        self.ensure_one()
+        with _status_retry_lock:
+            key = (self.env.cr.dbname, self.id)
+            _status_inflight.discard(key)
+            _status_retry_after[key] = time.monotonic() + _status_retry_seconds
+
+    def _status_poll_succeeded(self):
+        self.ensure_one()
+        with _status_retry_lock:
+            key = (self.env.cr.dbname, self.id)
+            _status_inflight.discard(key)
+            _status_retry_after.pop(key, None)
 
     def _legacy_sale_status(self, token):
         self.ensure_one()

@@ -234,7 +234,16 @@ class AbSalesReturnUiApiAction extends Component {
         const record = await this._runAction("push_to_eplus", _t("Failed to commit return."));
         if (!record || this._destroyed) return;
         if (record.status === "pending" && record.branch_return_id > 0) {
+            this._returnClosing = true;
             this.notification.add(_t("Return sent to the branch cashier for refund."), { type: "success" });
+            try {
+                await this.action.doAction({ type: "ir.actions.act_window_close" });
+            } catch {
+                if (!this._destroyed) {
+                    this._returnClosing = false;
+                    this.notification.add(_t("The return is pending on the branch, but the popup could not be closed. You can close it safely."), { type: "warning" });
+                }
+            }
             return;
         }
         if (record.status !== "saved" || !Number.isInteger(record.branch_return_id) || record.branch_return_id <= 0 ||

@@ -96,7 +96,6 @@ class AbSalesBillWizardAction extends Component {
                 totalCount: 0,
             },
             branches: [],
-            unavailableBranches: [],
             searchToken: false,
             remoteBills: false,
             localBills: false,
@@ -297,9 +296,67 @@ class AbSalesBillWizardAction extends Component {
         }
     }
 
-    async loadBills({page = null, refreshStatus = false, preserveOnError = false} = {}) {
+    _applyBillListResult(result) {
+        const items = Array.isArray(result?.items) ? result.items : [];
+        this.state.items = items;
+        this.state.branches = result.branches || [];
+        this.state.searchToken = result.search_token || false;
+        this.state.remoteBills = !!result.remote_bills;
+        this.state.localBills = !!result.local_bills;
+        this.state.isSearch = !!result?.is_search;
+        const pagination = result?.pagination || {};
+        this.state.pagination.page = Math.max(1, parseInt(pagination.page || 1, 10) || 1);
+        this.state.pagination.perPage = Math.max(1, parseInt(pagination.per_page || 20, 10) || 20);
+        this.state.pagination.pageCount = Math.max(1, parseInt(pagination.page_count || 1, 10) || 1);
+        this.state.pagination.totalCount = Math.max(0, parseInt(pagination.total_count || 0, 10) || 0);
+
+        if (!items.some((row) => row.id === this.state.selectedId)) {
+            this.state.selectedId = items.length ? items[0].id : null;
+        }
+        if (!this.state.selectedId) {
+            this.state.details = null;
+            this.state.notesDraft = "";
+        }
+        return items;
+    }
+
+    async _refreshPageStatuses(payload, request) {
+        try {
+            const result = await this.orm.call("ab_sales_ui_api", "bill_wizard_search", [], {
+                ...payload, refresh_status: true,
+            });
+            if (this._destroyed || request !== this._listRequest) return;
+            const unavailableBranches = result.unavailable_branches || [];
+            if (unavailableBranches.length) {
+                this.notification.add(
+                    `${_t("Status refresh unavailable; showing local bills:")} ${unavailableBranches.join(", ")}`,
+                    {type: "warning", sticky: false}
+                );
+            }
+            const previousSelection = this.state.selectedId;
+            const items = this._applyBillListResult(result);
+            if (this.state.selectedId && this.state.selectedId !== previousSelection) {
+                await this.loadDetails(this.state.selectedId);
+            } else if (this.state.details) {
+                const selected = items.find((row) => row.id === this.state.selectedId);
+                if (selected) {
+                    this.state.details.status = selected.status;
+                    this.state.details.can_return = selected.can_return;
+                    this.state.details.eplus_serial = selected.eplus_serial;
+                }
+            }
+        } catch (err) {
+            if (!this._destroyed && request === this._listRequest) {
+                this.notification.add(_t("Status refresh unavailable; showing local bills."), {type: "warning", sticky: false});
+            }
+        }
+    }
+
+    async loadBills({page = null, refreshStatus = true, preserveOnError = false} = {}) {
         if (this._destroyed) return;
         const request = this._listRequest = (this._listRequest || 0) + 1;
+        const payload = this._searchPayload(page);
+        let refreshPage = false;
         this._detailsRequest = (this._detailsRequest || 0) + 1;
         this.state.loadingDetails = false;
         this.state.loadingList = true;
@@ -308,30 +365,12 @@ class AbSalesBillWizardAction extends Component {
                 "ab_sales_ui_api",
                 "bill_wizard_search",
                 [],
-                {...this._searchPayload(page), refresh_status: refreshStatus}
+                {...payload, refresh_status: false}
             );
             if (request !== this._listRequest) return;
-            const items = Array.isArray(result?.items) ? result.items : [];
-            this.state.items = items;
-            this.state.branches = result.branches || [];
-            this.state.unavailableBranches = result.unavailable_branches || [];
-            this.state.searchToken = result.search_token || false;
-            this.state.remoteBills = !!result.remote_bills;
-            this.state.localBills = !!result.local_bills;
-            this.state.isSearch = !!result?.is_search;
-            const pagination = result?.pagination || {};
-            this.state.pagination.page = Math.max(1, parseInt(pagination.page || 1, 10) || 1);
-            this.state.pagination.perPage = Math.max(1, parseInt(pagination.per_page || 20, 10) || 20);
-            this.state.pagination.pageCount = Math.max(1, parseInt(pagination.page_count || 1, 10) || 1);
-            this.state.pagination.totalCount = Math.max(0, parseInt(pagination.total_count || 0, 10) || 0);
-
-            const selectedStillExists = items.some((row) => row.id === this.state.selectedId);
-            if (!selectedStillExists) {
-                this.state.selectedId = items.length ? items[0].id : null;
-            }
+            const items = this._applyBillListResult(result);
+            refreshPage = refreshStatus && items.length > 0;
             if (!this.state.selectedId) {
-                this.state.details = null;
-                this.state.notesDraft = "";
                 return;
             }
             await this.loadDetails(this.state.selectedId);
@@ -351,6 +390,9 @@ class AbSalesBillWizardAction extends Component {
             this.notification.add(this._getErrorMessage(err, _t("Failed to load bills.")), {type: "danger"});
         } finally {
             if (request === this._listRequest) this.state.loadingList = false;
+        }
+        if (refreshPage && !this._destroyed && request === this._listRequest) {
+            void this._refreshPageStatuses(payload, request);
         }
     }
 

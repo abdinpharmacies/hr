@@ -7,7 +7,7 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
-from .ab_sales_branch_rpc_config import BranchBeforeDispatch
+from .ab_sales_branch_rpc_config import BranchBeforeDispatch, STATUS_POLL_TIMEOUT
 
 _logger = logging.getLogger(__name__)
 _CC_WORKFLOW = object()
@@ -327,11 +327,15 @@ class LocalSales(models.Model):
                         bills -= bills.browse(mismatched.ids)
                     if not bills:
                         continue
+                    if not config._status_poll_allowed():
+                        errors.append(_('%s: status refresh unavailable; showing local bills.') % store.display_name)
+                        continue
                     by_token = {bill.pos_client_token: bill for bill in bills}
                     tokens = sorted(by_token)
                     for offset in range(0, len(tokens), 200):
                         batch = tokens[offset:offset + 200]
-                        response = config._native_call('get_document_statuses_v2', tokens=batch)
+                        response = config._native_call('get_document_statuses_v2',
+                                                       request_timeout=STATUS_POLL_TIMEOUT, tokens=batch)
                         config._validate_identity(response)
                         if not isinstance(response.get('data'), list):
                             raise UserError(_('The branch returned invalid invoice status.'))
@@ -350,7 +354,10 @@ class LocalSales(models.Model):
                             if row.get('request_revision') != bill.branch_request_revision:
                                 continue  # Older observations cannot unlock a corrected attempt.
                             bill._apply_branch_response(row, config)
+                    config._status_poll_succeeded()
             except Exception:
+                if config:
+                    config._status_poll_failed()
                 _logger.warning('Bill status refresh failed for store %s; local bills retained.', store.id,
                                 exc_info=True)
                 errors.append(_('%s: status refresh unavailable; showing local bills.') % store.display_name)

@@ -379,10 +379,14 @@ class AbSalesPosSubmitDialog extends Component {
     }
 
     openCustomerLookup() {
+        const header = this.props.bill?.header || {};
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             defaultPhone: this.state.new_customer_phone,
             defaultName: this.state.new_customer_name,
             defaultAddress: this.state.new_customer_address,
+            defaultBranch: header.store_id
+                ? {id: header.store_id, display_name: header.store_name || header.store_code || ""}
+                : false,
             onSelect: (customer) => {
                 if (!customer) {
                     return;
@@ -579,6 +583,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
     static components = {Dialog, ABMany2one};
     static props = {
         domain: {type: Array, optional: true},
+        defaultBranch: {type: [Object, Boolean], optional: true},
         defaultPhone: {type: String, optional: true},
         defaultName: {type: String, optional: true},
         defaultAddress: {type: String, optional: true},
@@ -594,7 +599,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
             phone: (this.props.defaultPhone || "").trim(),
             name: (this.props.defaultName || "").trim(),
             address: (this.props.defaultAddress || "").trim(),
-            branch: false,
+            branch: this.props.defaultBranch || false,
             customer: null,
             message: "",
             loading: false,
@@ -2182,6 +2187,10 @@ class AbSalesPosAction extends Component {
         const defaultPhone = typedPhone || fallbackPhone || "";
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
             defaultPhone,
+            defaultBranch: bill.header.store_id
+                ? {id: bill.header.store_id, display_name: bill.header.store_name
+                    || this.state.storeById[bill.header.store_id]?.name || bill.header.store_code || ""}
+                : false,
             domain: this.storeDomain(),
             onSelect: (customer) => this.applyCustomerLookup(customer),
             onUseDetails: (details) => this._applyCustomerDetails(this.currentBill, details),

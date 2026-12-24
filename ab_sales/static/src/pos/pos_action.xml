@@ -634,18 +634,19 @@
             <div class="o_ab_sales_pos_customer_dialog">
                 <div>
                     <label class="form-label">Branch</label>
-                    <ABMany2one
-                            relation="'ab_store'"
-                            value="state.branch"
-                            update="onBranchUpdate"
-                            domain="branchDomain"
-                            placeholder.translate="Select branch..."
-                            canCreate="false"
-                            canCreateEdit="false"
-                            canQuickCreate="false"
-                            canOpen="false"
-                            canWrite="true"
-                            string.translate="Branch"
+                    <div t-if="props.defaultBranch" class="form-control" t-esc="state.branch.display_name"/>
+                    <ABMany2one t-else=""
+                                relation="'ab_store'"
+                                value="state.branch"
+                                update="onBranchUpdate"
+                                domain="branchDomain"
+                                placeholder.translate="Select branch..."
+                                canCreate="false"
+                                canCreateEdit="false"
+                                canQuickCreate="false"
+                                canOpen="false"
+                                canWrite="true"
+                                string.translate="Branch"
                     />
                     <t t-if="state.errors.branch">
                         <div class="text-danger small">Branch is required.</div>

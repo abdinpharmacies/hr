@@ -5,7 +5,7 @@ from uuid import NAMESPACE_URL, uuid4, uuid5
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
-from .ab_sales_branch_rpc_config import BranchBeforeDispatch
+from .ab_sales_branch_rpc_config import BranchBeforeDispatch, STATUS_POLL_TIMEOUT
 
 
 _CC_RETURN_WORKFLOW = object()
@@ -523,14 +523,14 @@ class BranchReturn(models.Model):
             raise
         return True
 
-    def _refresh_native_return(self):
+    def _refresh_native_return(self, request_timeout=None):
         self.ensure_one()
         frozen = self.sudo().branch_submission_payload
         if not frozen:
             return
         config = self.env['ab_sales_branch_client']._config(self.store_id)
         config._check_native_destination(frozen)
-        row = config._native_document_status(self.branch_request_token)
+        row = config._native_document_status(self.branch_request_token, request_timeout=request_timeout)
         if row.get('request_revision') == self.branch_request_revision:
             self.sudo().lock_for_update()
             self.invalidate_recordset()
@@ -548,12 +548,27 @@ class BranchReturn(models.Model):
         headers = self.search(domain & pending)
         errors = []
         for header in headers:
-            try:
-                with self.env.cr.savepoint():
-                    header._refresh_native_return()
-            except (AccessError, UserError):
+            config = self.env['ab_sales_branch_rpc_config'].sudo().search(
+                fields.Domain('store_id', '=', header.store_id.id)
+                & fields.Domain('active', '=', True), limit=1)
+            if config and not config._status_poll_allowed():
                 errors.append(_('%s: return status refresh unavailable; showing local returns.')
                               % header.store_id.display_name)
+                continue
+            try:
+                with self.env.cr.savepoint():
+                    header._refresh_native_return(request_timeout=STATUS_POLL_TIMEOUT)
+                if config:
+                    config._status_poll_succeeded()
+            except (AccessError, UserError):
+                if config:
+                    config._status_poll_failed()
+                errors.append(_('%s: return status refresh unavailable; showing local returns.')
+                              % header.store_id.display_name)
+            except Exception:
+                if config:
+                    config._status_poll_failed()
+                raise
         return {'unavailable_branches': list(dict.fromkeys(errors))}
 
     def _return_router_mode(self, source_header=False):

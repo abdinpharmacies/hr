@@ -66,10 +66,6 @@
 
     <t t-name="ab_sales.BillWizardAction">
         <div class="o_ab_sales_bill_wizard">
-            <div class="alert alert-warning" t-if="state.unavailableBranches.length">
-                Status refresh unavailable; showing local bills: <t t-esc="state.unavailableBranches.join(', ')"/>
-                <button class="btn btn-link" t-on-click="applyFilters">Retry</button>
-            </div>
             <div class="o_ab_sales_bill_wizard_header">
                 <div class="o_ab_sales_bill_wizard_title_block">
                     <h3 class="o_ab_sales_bill_wizard_title">Bills</h3>
