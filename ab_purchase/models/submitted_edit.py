@@ -88,7 +88,7 @@ class PurchaseHeader(models.Model):
                     if line.qty < 0 or line.bonus < 0 or line.qty + line.bonus <= 0:
                         raise ValidationError(_('Purchase quantities and bonuses must be nonnegative, with a positive total on every line.'))
                     line.product_id._purchase_stock_unit(line.uom_id)
-                    line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
+                    line.source_id._purchase_document_stock_quantity()
                     line.source_id.constrains_price_cost()
                 scoped.compute_totals()
                 labels = {'net_invoice': _('Net Invoice'), 'total_cost': _('Total Cost'), 'total_tax': _('Total Tax')}

@@ -122,7 +122,7 @@
                                         <field name="product_id" width="120px"/>
                                         <field name="exp_date"
                                                optional="hide"/>
-                                        <field name="qty" string="Quantity" width="75px"/>
+                                        <field name="qty" string="Quantity" width="75px" options="{'minDigits': 2}"/>
                                         <field name="bonus" width="65px"/>
                                         <field name="uom_id" column_invisible="True"/>
                                         <field name="purchase_unit_category_id" invisible="1"/>
@@ -156,7 +156,7 @@
                                         <field name="product_id" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="120px"/>
                                         <field name="exp_date" readonly="parent.status != 'prepending' and not can_edit_submitted_line"
                                                optional="hide"/>
-                                        <field name="qty" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Quantity" width="75px"/>
+                                        <field name="qty" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Quantity" width="75px" options="{'minDigits': 2}"/>
                                         <field name="bonus" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="65px"/>
                                         <field name="uom_id" column_invisible="True"/>
                                         <field name="purchase_unit_category_id" invisible="1"/>

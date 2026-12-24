@@ -29,6 +29,10 @@ class InventoryProcess(models.AbstractModel):
         for store_id in sorted(set(store_ids)):
             self._check_store(store_id).lock_for_update()
 
+    @api.model
+    def _posting_stock_quantity(self, rec, quantity):
+        return rec.source_id._to_physical(quantity)
+
     def inventory_write(self, rec, qty, store_id, inventory_line=None,
                         status='pending_main',
                         sign=1):
@@ -67,7 +71,7 @@ class InventoryProcess(models.AbstractModel):
                 'res_id': rec.header_id.id,
             })
 
-        qty_s_unit = rec.source_id._to_physical(qty)
+        qty_s_unit = self._posting_stock_quantity(rec, qty)
 
         inventory_dict = {
             'source_id': rec.source_id.id,

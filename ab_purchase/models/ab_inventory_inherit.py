@@ -18,6 +18,14 @@ class InventoryProcess(models.AbstractModel):
             self._check_purchase_approval()
         return super().inventory_write(rec, qty, store_id, inventory_line=inventory_line, status=status, sign=sign)
 
+    @api.model
+    def _posting_stock_quantity(self, rec, quantity):
+        if rec._name == 'ab_purchase_line' and quantity == rec.qty + rec.bonus:
+            return rec.source_id._purchase_document_stock_quantity()
+        if rec._name == 'ab_purchase_notice_line' and quantity == rec.qty + rec.bonus:
+            return rec._notice_stock_quantity()
+        return super()._posting_stock_quantity(rec, quantity)
+
 
 class ReceiptHeader(models.Model):
     _name = 'ab_inventory_header'

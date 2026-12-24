@@ -1,5 +1,15 @@
 Current changes before commit:
 
+- Interpret approved purchase fraction ranges using the recorded batch ratios, including whole units plus a fraction, without changing the invoice quantity or the exact converter used by other stock flows.
+- Preserve the stock quantity of already-posted purchases even if a new entry of the same fraction would be ambiguous.
+
+Files changed:
+
+- ab_product_source/changelog.d
+- ab_product_source/models/ab_product_source.py
+
+9e5d01fe | demo-erp19 | 2026-12-23 | Lock product units when a product source exists
+
 - Lock a product's unit settings as soon as a product source exists, even without inventory movements. Show the lock on the Product form and the Product Card's Sub Products list, and apply it to imports and API writes.
 - Translate the lock message in both Arabic languages.
 

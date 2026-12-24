@@ -768,3 +768,18 @@ msgstr "أدخل سعراً أكبر من صفر قبل تطبيق خصم الس
 #: code:addons/ab_purchase/models/ab_purchase_line.py:0
 msgid "Price Discount must be between 0 and 100 percent."
 msgstr "يجب أن تكون نسبة خصم السعر بين 0 و100 بالمئة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid "The purchase unit does not allow fractional quantities."
+msgstr "وحدة الشراء لا تسمح بالكميات الكسرية."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/purchase_unit.py:0
+msgid ""
+"This purchase quantity matches more than one stock quantity. Enter the "
+"quantity in a smaller unit."
+msgstr ""
+"تطابق كمية الشراء هذه أكثر من كمية مخزون واحدة. أدخل الكمية بوحدة قياس أصغر."

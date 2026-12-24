@@ -95,6 +95,7 @@ class PurchaseNoticeHeader(models.Model):
                 fields.Domain('model_ref', '=', 'ab_purchase_notice_line')
                 & fields.Domain('res_id', 'in', saved_placeholders.ids)
             ).mapped('res_id'))
+        purchase_postings = self.line_ids.source_id.sudo()._purchase_postings_by_source()
 
         def _get_pur_line_disc_diff_tax(line):
             pur_line = pur_line_mo.search([('source_id', '=', line.source_id.id)])
@@ -109,7 +110,7 @@ class PurchaseNoticeHeader(models.Model):
             if historical_line_ids:
                 lines |= rec.line_ids.filtered(lambda line: line.id in historical_line_ids)
             total_inv_qty = sum(line.qty + line.bonus for line in rec.purchase_header_id.line_ids)
-            total_notice_qty = sum(line.qty + line.bonus for line in lines)
+            total_notice_qty = sum(line._notice_billed_quantity(purchase_postings) + line.bonus for line in lines)
             if lines and total_inv_qty == total_notice_qty:
                 rec.total_cost = rec.purchase_header_id.net_invoice
                 rec.total_taxes_value = rec.purchase_header_id.net_tax
@@ -167,21 +168,23 @@ class PurchaseNoticeHeader(models.Model):
         if not lines:
             raise ValidationError(_("Enter a quantity or bonus on at least one notice line before submitting."))
         grouped = {}
+        purchase_postings = lines.source_id.sudo()._purchase_postings_by_source()
         for line in lines:
             if not line.source_id or not line.product_id or not line.uom_id:
                 raise ValidationError(_("Every notice line must have a valid purchase source and unit."))
             if line.qty < 0 or line.bonus < 0:
                 raise ValidationError(_("Notice quantities and bonuses must be nonnegative."))
-            line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
+            pieces = line._notice_stock_quantity(purchase_postings)
             inventory = line.last_inventory_id
             if not inventory or not inventory.store_id:
                 raise ValidationError(_("No pending inventory is available for this notice source."))
             if self.purchase_header_id and inventory.store_id != self.purchase_header_id.store_id:
                 raise ValidationError(_("Notice inventory must belong to the purchase invoice store."))
             key = (line.source_id.id, inventory.store_id.id)
-            bucket = grouped.setdefault(key, {'line': line, 'qty': 0.0, 'bonus': 0.0})
-            bucket['qty'] += line.qty
+            bucket = grouped.setdefault(key, {'line': line, 'qty': 0.0, 'bonus': 0.0, 'pieces': 0})
+            bucket['qty'] += line._notice_billed_quantity(purchase_postings)
             bucket['bonus'] += line.bonus
+            bucket['pieces'] += pieces
         if len({store for source, store in grouped}) != 1:
             raise ValidationError(_("All notice lines must belong to the same store."))
         if self.notice_type != 'credit_notice':
@@ -198,13 +201,15 @@ class PurchaseNoticeHeader(models.Model):
             )
             if self.env['ab_purchase_header']._uses_store_ledger(self.purchase_header_id.store_id):
                 available_small = sum(inventory.filtered(lambda m: m.status == 'saved' and m.native_source_unit_id).mapped('qty'))
-            total_small = line.source_id._to_physical(bucket['qty'] + bucket['bonus'])
+            total_small = bucket['pieces']
             prior_lines = self.env['ab_purchase_notice_line'].sudo().search([
                 ('source_id', '=', source_id), ('header_id.status', '=', 'saved'),
                 ('header_id', '!=', self.id),
             ])
             # A debit notice restores the paid/bonus quantity separately.
-            returned_qty = sum(item.qty * (1 if item.header_id.notice_type == 'credit_notice' else -1) for item in prior_lines)
+            returned_qty = sum(item._notice_billed_quantity(purchase_postings)
+                               * (1 if item.header_id.notice_type == 'credit_notice' else -1)
+                               for item in prior_lines)
             returned_bonus = sum(item.bonus * (1 if item.header_id.notice_type == 'credit_notice' else -1) for item in prior_lines)
             if (float_compare(total_small, available_small, precision_digits=6) > 0
                     or float_compare(bucket['qty'], line.source_id.qty - returned_qty, precision_digits=6) > 0

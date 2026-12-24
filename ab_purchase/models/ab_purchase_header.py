@@ -296,7 +296,7 @@ class AbdinPurchaseHeader(models.Model):
                 raise ValidationError(_("Purchase quantities and bonuses must be nonnegative, with a positive total on every line."))
             if not line.product_id or not line.uom_id or line.uom_id not in line.product_id.uom_ids:
                 raise ValidationError(_("Each purchase line must have a product and one of its units of measure."))
-            line.source_id._check_purchase_stock_quantity(line.qty + line.bonus)
+            line.source_id._purchase_document_stock_quantity()
         # Retain the existing 0.5 tolerance, compared at the stored precision.
         if float_compare(abs(self.total_cost - self.net_invoice), 0.5, precision_digits=3) > 0:
             raise UserError(
@@ -380,7 +380,8 @@ class AbdinPurchaseHeader(models.Model):
                 if line.qty < 0 or line.bonus < 0:
                     raise ValidationError(_("Purchase quantities and bonuses cannot be negative."))
                 process._store_source_unit(self.store_id, line.source_id)
-                amount = Decimal(str(line.qty + line.bonus)) * Decimal(str(line.basis_unit_factor))
+                amount = (Decimal(line.source_id._purchase_document_stock_quantity())
+                          * Decimal(str(line.basis_box_factor)) / Decimal(str(line.basis_physical_per_box)))
                 process._store_amount(line.source_id, amount)
             super(AbdinPurchaseHeader, self).write({'status': 'pending', 'branch_receipt_key': str(uuid.uuid4())})
             return True

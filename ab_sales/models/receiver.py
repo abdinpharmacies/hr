@@ -373,7 +373,8 @@ class SalesReceiver(models.Model):
                 continue
             source = move.source_id
             if (move.status != 'pending_store' or source != line.source_id or move.qty <= 0 or
-                    move.qty != source._to_physical(line.qty + line.bonus)):
+                    (source._posted_purchase_alias_paid_pieces(move.qty) is None
+                     and move.qty != source._to_physical(line.qty + line.bonus))):
                 raise _invalid()
             result.append(dict(line_ref=line.id, batch=source.id, expiry=fields.Date.to_string(line.exp_date),
                                product=line.product_id.display_name, product_code=line.product_id.code,

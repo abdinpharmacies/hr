@@ -599,3 +599,8 @@ msgstr "بيانات JSON الوصفية"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source__purchase_stock_display
+msgid "Stock Quantity"
+msgstr "كمية المخزون"
