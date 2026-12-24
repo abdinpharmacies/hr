@@ -2,20 +2,34 @@
 
 ## Current changes before commit:
 
-- Let authorized inventory staff open Eplus Stock from the inventory sync screen without administrative access to window-action definitions.
-- Check normal-user read access to the selected sync job and stock snapshot model before returning Odoo's web-safe action dictionary. Preserve the action XML ID, record rules and stock data.
+- Expose an overridable stock reader so the existing storefront can use its installed replication integration without changing stock actions, tables or XML IDs.
+- Preserve the default parameterized, branch-scoped E-Plus reader, read-committed consistency and short query timeout until the replication source is enabled.
 
 Files changed:
 
-- `ab_website_sale_product/models/eplus_inventory_sync_job.py`
+- `ab_website_sale_product/models/eplus_stock_snapshot.py`
 - `ab_website_sale_product/changelog.d/current.md`
 
 Validation:
 
-- Five focused checks pass on `scratch_staff_offers_password_20261217`: reproduce the original denial, open the stock action as inventory staff in English/Arabic, deny barcode-only direct/empty-recordset calls, deny another company's job and retain administrator access. All test records rolled back; no synchronization or external SQL executed.
-- Python syntax, both existing Arabic catalogs with `msgfmt --check-format` and `git diff --check` pass. No new or changed user-facing strings; no live database upgrade or service restart. Evidence: `outputs/validation/eplus-open-stock-20261221/RESULTS.md`.
+- The combined replication/live-stock regression passes 49 tests on `codex_replica_stock_20261224`. No new user-facing strings in this module.
+- Production and demo unchanged. Evidence: `outputs/replica-stock-migration-20261224/REPORT.md`.
 
 ## Recent commits
+
+Commit: `ffbf215a`
+Author: Mohamed Fawzy
+Date: 2026-12-23
+Original subject: `ab_website_sale_product/FIX: open stock snapshots with normal user access`
+
+User-facing changes:
+
+- Let authorized inventory staff open stock snapshots from the inventory sync screen after normal-user access checks.
+
+Files changed:
+
+- `ab_website_sale_product/changelog.d/current.md`
+- `ab_website_sale_product/models/eplus_inventory_sync_job.py`
 
 Commit: `992116f5`
 Author: Mohamed Fawzy

@@ -58,6 +58,37 @@ class EplusStockSnapshot(models.Model):
     _description = "Eplus Stock Snapshot"
     _order = "itm_code, itm_id"
 
+    @api.model
+    def _uses_replica_stock(self):
+        return False
+
+    @api.model
+    def _fetch_live_stock_quantities(self, item_ids, store_ids):
+        if not item_ids or not store_ids:
+            return {}
+        item_placeholders = ",".join(["%s"] * len(item_ids))
+        store_placeholders = ",".join(["%s"] * len(store_ids))
+        with self.connect_eplus(
+            propagate_error=True, connect_timeout=2, validation_timeout=2, port_timeout=0.5,
+        ) as connection:
+            driver = connection._cn
+            driver = getattr(driver, "_conn", driver)
+            timeout_attribute = "query_timeout" if hasattr(driver, "query_timeout") else "timeout"
+            previous_timeout = getattr(driver, timeout_attribute)
+            setattr(driver, timeout_attribute, 2)
+            try:
+                with connection.cursor() as cursor:
+                    cursor.execute(
+                        "SELECT ics.itm_id, SUM(CAST(ics.itm_qty AS decimal(28,6))) "
+                        "FROM dbo.Item_Class_Store ics WITH (READCOMMITTED) "
+                        "WHERE ics.itm_id IN (" + item_placeholders + ") "
+                        "AND ics.sto_id IN (" + store_placeholders + ") GROUP BY ics.itm_id",
+                        tuple(item_ids) + tuple(store_ids),
+                    )
+                    return {int(item_id): float(quantity or 0.0) for item_id, quantity in cursor.fetchall()}
+            finally:
+                setattr(driver, timeout_attribute, previous_timeout)
+
     itm_id = fields.Integer(string="Eplus Item ID", required=True, index=True, readonly=True)
     itm_code = fields.Char(string="Item Code", index=True, readonly=True)
     itm_qty = fields.Float(string="Eplus Quantity", readonly=True)
