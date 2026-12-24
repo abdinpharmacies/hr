@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <menuitem id="menu_job_role_mapping" name="Job Role Mappings"
+              parent="ab_sales.config_sub_menu" action="action_job_role_mapping"
+              groups="base.group_system" sequence="460"/>
+</odoo>
