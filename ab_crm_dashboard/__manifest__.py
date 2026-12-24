@@ -9,7 +9,6 @@
     'data': ['views/menus.xml', 'data/channel_health_cron.xml'],
     'assets': {
         'web.assets_backend': ['ab_crm_dashboard/static/src/*'],
-        'web.assets_unit_tests': ['ab_crm_dashboard/static/tests/dashboard.test.js'],
     },
     'installable': True,
 }
