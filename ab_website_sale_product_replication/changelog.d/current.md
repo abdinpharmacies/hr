@@ -2,18 +2,48 @@
 
 ## Current changes before commit:
 
-- Exercise the full sync's archived-product context while checking archived and active duplicate codes.
+- Add an opt-in replication stock provider using the configured Odoo connector and `ab_sales_inventory`, retaining the current scheduled job chain and six-hour replication cadence.
+- Keep the existing stock tables, actions and identifiers; validate branch codes/identifiers, source completeness, units, finite quantities and a stable read before importing.
+- Convert large-unit source balances into the small-unit snapshot representation without premature rounding; scope stock-drop comparisons to the allowed branches.
+- Read catalog/image fallback data from replicated products and reject direct E-Plus connections in replica mode.
+- Keep the source disabled pending completion of all current sale branches; no production or demo changes.
+- Translate six new warnings in both Arabic catalogs; cover source failures, denied access, branch isolation, freshness, conversions and rollback.
 
 Files changed:
 
-- `ab_website_sale_product_replication/tests/test_replica_catalog_import.py`
+- `ab_website_sale_product_replication/__manifest__.py`
+- `ab_website_sale_product_replication/models/__init__.py`
+- `ab_website_sale_product_replication/models/replica_stock.py`
+- `ab_website_sale_product_replication/models/stock_sync.py`
+- `ab_website_sale_product_replication/tests/__init__.py`
+- `ab_website_sale_product_replication/tests/test_replica_stock.py`
+- `ab_website_sale_product_replication/i18n/ab_website_sale_product_replication.pot`
+- `ab_website_sale_product_replication/i18n/ar.po`
+- `ab_website_sale_product_replication/i18n/ar_001.po`
 - `ab_website_sale_product_replication/changelog.d/current.md`
 
 Validation:
 
-- Focused replica regression passed on `codex_eplus_sync_20261104` with alternate ports `5069/5072`; `/tmp/ecommerce_archived_context_replica_validation.log`.
+- Targeted upgrades on the isolated local `codex_replica_stock_20261224` database, configured alternate ports `5069/5072`, HTTP and cron disabled; 49 combined replication/live-stock tests pass.
+- Both Arabic catalogs pass `msgfmt --check-format`; the new source warning and existing stock action differ between English and Arabic at runtime.
+- Read-only production/source checks identify branch `1614` as missing a valid local mapping and not saleable/no stock in the source; branch `140` has no recent stock refresh. Production activation is blocked on source readiness.
+- Evidence: `outputs/replica-stock-migration-20261224/REPORT.md`.
 
 ## Recent commits
+
+Commit: `f17352d9`
+Author: Mohamed Fawzy
+Date: 2026-11-23
+Original subject: `ab_website_sale_product_replication/TEST: cover archived context sync`
+
+User-facing changes:
+
+- Exercise archived-product context in the linked-product duplicate-code regression.
+
+Files changed:
+
+- `ab_website_sale_product_replication/changelog.d/current.md`
+- `ab_website_sale_product_replication/tests/test_replica_catalog_import.py`
 
 Commit: `251279a5`
 Author: Mohamed Fawzy

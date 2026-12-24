@@ -120,3 +120,43 @@ msgstr ""
 #: model:ir.model,name:ab_website_sale_product_replication.model_ab_odoo_replication
 msgid "ab_odoo_replication"
 msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid "Direct E-Plus access is disabled. Use the replication source."
+msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid "Only administrators can read the replication stock source."
+msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid ""
+"Replication stock requires unique product and branch identifiers and valid "
+"units."
+msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid ""
+"The replication source is missing an allowed branch or its stock is out of "
+"date."
+msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid "The replication stock changed during the read. Please retry."
+msgstr ""
+
+#. module: ab_website_sale_product_replication
+#. odoo-python
+#: code:addons/ab_website_sale_product_replication/models/replica_stock.py:0
+msgid "The requested branches are outside the website stock scope."
+msgstr ""

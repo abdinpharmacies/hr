@@ -1,6 +1,6 @@
 import logging
 
-from odoo import _, api, models
+from odoo import _, api, fields, models
 from odoo.addons.integration_queue_job.exception import RetryableJobError
 from odoo.exceptions import AccessError, UserError
 
@@ -30,12 +30,15 @@ class EplusStockSnapshot(models.Model):
         if not self.env.user.has_group("base.group_system"):
             raise AccessError(_("Only administrators can run the scheduled Eplus stock refresh."))
         Store = self.env["ab_eplus_stock_snapshot_store"].sudo()
-        previous_count = Store.search_count([("active", "=", True)])
+        domain = fields.Domain("active", "=", True)
+        if self._uses_replica_stock():
+            domain &= fields.Domain("sto_id", "in", self._replica_stock_stores().mapped("eplus_serial"))
+        previous_count = Store.search_count(domain)
         try:
             self.action_refresh_branch_stock_from_eplus()
         except UserError as error:
             raise RetryableJobError(str(error), seconds=300) from error
-        current_count = Store.search_count([("active", "=", True)])
+        current_count = Store.search_count(domain)
         if not current_count or (previous_count and current_count < previous_count * 0.9):
             raise UserError(_("Eplus branch stock refresh returned too few rows; the previous snapshot was kept."))
         _logger.info("Eplus branch stock refreshed after replication: active=%s", current_count)
