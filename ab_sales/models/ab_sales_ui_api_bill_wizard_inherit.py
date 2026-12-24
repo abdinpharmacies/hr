@@ -1095,6 +1095,10 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
                     sell_price=price,
                     net_amount=line_total,
                     product_id=product_proxy,
+                    uom_id=SimpleNamespace(
+                        name=str(line.get("uom_name") or ""),
+                        display_name=str(line.get("uom_name") or ""),
+                    ),
                     product_code=product_code,
                     products_not_exist=bool(line.get("sold_without_balance")),
                     itm_nexist=bool(line.get("sold_without_balance")),
@@ -1107,6 +1111,12 @@ class AbSalesUiApiBillWizardInherit(models.TransientModel):
         payload = payload if isinstance(payload, dict) else {}
         header_payload = payload.get("header") if isinstance(payload.get("header"), dict) else {}
         lines_payload = payload.get("lines") if isinstance(payload.get("lines"), list) else []
+        if payload.get("document_type", "sale") == "sale" and header_payload.get("server_header_id"):
+            record_type, header, lines, fmt, settings, content = self._bill_wizard_prepare_print_content(
+                header_id=int(header_payload["server_header_id"]), print_format=print_format,
+            )
+            receipt_header = settings.get("receipt_header") or "Sales Receipt"
+            return record_type, header, lines, fmt, settings, content, receipt_header
         # if not lines_payload:
         #     raise UserError(_("No lines to print."))
 
