@@ -11,6 +11,14 @@ class SaleOrder(models.Model):
 
     _AB_PUBLIC_REFERENCE_ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
 
+    ab_state_before_cancel = fields.Selection(
+        selection=[("draft", "Quotation"), ("sent", "Quotation Sent"), ("sale", "Sales Order")],
+        string="Status Before Cancellation",
+        readonly=True,
+        copy=False,
+        groups="base.group_system",
+    )
+
     ab_public_reference = fields.Char(
         string="Public Tracking Reference",
         readonly=True,
@@ -153,6 +161,52 @@ class SaleOrder(models.Model):
         if self.website_id:
             values["tax_ids"] = [(5, 0, 0)]
         return values
+
+    def _action_cancel(self):
+        previous_states = {
+            order.id: order.state for order in self
+            if order.website_id and order.state in ("draft", "sent", "sale")
+        }
+        result = super()._action_cancel()
+        for state in ("draft", "sent", "sale"):
+            orders = self.filtered(lambda order: previous_states.get(order.id) == state)
+            if orders:
+                orders.sudo().write({"ab_state_before_cancel": state})
+        return result
+
+    def _ab_state_to_restore(self):
+        self.ensure_one()
+        previous_state = self.sudo().ab_state_before_cancel
+        if previous_state:
+            return previous_state
+        tracking = self.env["mail.tracking.value"].sudo().search([
+            ("mail_message_id.model", "=", "sale.order"),
+            ("mail_message_id.res_id", "=", self.id),
+            ("field_id.model", "=", "sale.order"),
+            ("field_id.name", "=", "state"),
+        ], order="id desc", limit=1)
+        for lang in ("en_US", "ar_001", "ar"):
+            selections = dict(self._fields["state"]._description_selection(self.with_context(lang=lang).env))
+            if tracking and tracking.new_value_char == selections.get("cancel"):
+                return next((key for key in ("draft", "sent", "sale")
+                             if selections.get(key) == tracking.old_value_char), False)
+        return False
+
+    def action_ab_restore_cancelled(self):
+        if not (self.env.user.has_group("base.group_system")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")):
+            raise AccessError(self.env._("Only Order Followup users or administrators can restore cancelled orders."))
+        self._check_staff_order_workflow_access()
+        if any(order.state != "cancel" for order in self):
+            raise UserError(self.env._("Only cancelled website orders can be restored."))
+        previous_states = {order.id: order._ab_state_to_restore() for order in self}
+        if not all(previous_states.values()):
+            raise UserError(self.env._("The status before cancellation is unavailable. Review the order and reset it to a quotation manually."))
+        with self.env.cr.savepoint():
+            self.action_draft()
+            self.filtered(lambda order: previous_states[order.id] == "sent").write({"state": "sent"})
+            self.filtered(lambda order: previous_states[order.id] == "sale").action_confirm()
+        return True
 
     def _ab_clear_draft_website_taxes(self):
         orders = self.filtered(

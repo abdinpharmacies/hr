@@ -5208,6 +5208,7 @@ msgstr "راجع الروشتة وأكمل بيانات الطلب قبل الت
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/call_center_order_workspace.xml:0
 #: model:ir.model,name:ab_ecommerce_storefront.model_sale_order
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__sale_order__ab_state_before_cancel__sale
 msgid "Sales Order"
 msgstr "أمر البيع"
 
@@ -24829,3 +24830,45 @@ msgstr "الصفحة الرئيسية للموقع"
 #: code:addons/ab_ecommerce_storefront/models/account_move_send.py:0
 msgid "Enter a message before sending the invoice."
 msgstr "اكتب نص الرسالة قبل إرسال الفاتورة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
+msgid ""
+"Only Order Followup users or administrators can restore cancelled orders."
+msgstr ""
+"يمكن فقط لمستخدمي متابعة الطلبات أو مسؤولي النظام استعادة الطلبات الملغاة."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
+msgid "Only cancelled website orders can be restored."
+msgstr "يمكن استعادة طلبات المتجر الملغاة فقط."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__sale_order__ab_state_before_cancel__draft
+msgid "Quotation"
+msgstr "عرض سعر"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__sale_order__ab_state_before_cancel__sent
+msgid "Quotation Sent"
+msgstr "تم إرسال عرض السعر"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_sale_order_call_center_form
+msgid "Restore Order"
+msgstr "استعادة الطلب"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_sale_order__ab_state_before_cancel
+msgid "Status Before Cancellation"
+msgstr "الحالة قبل الإلغاء"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
+msgid ""
+"The status before cancellation is unavailable. Review the order and reset it"
+" to a quotation manually."
+msgstr "الحالة قبل الإلغاء غير متاحة. راجع الطلب وأعده إلى عرض سعر يدويًا."
