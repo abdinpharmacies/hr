@@ -58,5 +58,7 @@ class AbProduct(models.Model):
             outcomes=outcomes, create_missing=create_missing, publish_requested=publish_requested,
         )
         synced_products = self.browse(templates.ab_product_id.ids)
-        synced_products.filtered("ab_pending_image_1920").write({"ab_pending_image_1920": False})
+        pending_products = synced_products.filtered("ab_pending_image_1920")
+        if pending_products:
+            pending_products.write({"ab_pending_image_1920": False})
         return templates
