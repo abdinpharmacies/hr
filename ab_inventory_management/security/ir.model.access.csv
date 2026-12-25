@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_inventory_batch_hold_admin,Inventory hold administration,model_ab_inventory_batch_hold,base.group_system,1,0,0,0

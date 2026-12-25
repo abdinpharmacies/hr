@@ -1,0 +1,470 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_inventory_management
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-25 07:23+0000\n"
+"PO-Revision-Date: 2026-12-25 07:23+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5);\n"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__acknowledged_version
+msgid "Acknowledged Version"
+msgstr "الإصدار المؤكد"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__awaiting
+msgid "Awaiting Store Review"
+msgstr "بانتظار مراجعة المخزن"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Batch"
+msgstr "الدفعة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Batch Holds"
+msgstr "إيقاف الدفعات"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__blocked
+msgid "Blocked"
+msgstr "موقوف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__central_batch
+msgid "Central Batch"
+msgstr "الدفعة في المركز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid ""
+"Central did not confirm the decision. Refresh and retry the same count."
+msgstr "لم يؤكد المركز القرار. حدّث القائمة وأعد إرسال العدد نفسه."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Central is unavailable. The recorded batch holds remain active."
+msgstr "المركز غير متاح. تظل حالات إيقاف الدفعات المسجلة سارية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Central returned a conflicting batch hold."
+msgstr "أرسل المركز بيانات إيقاف متعارضة للدفعة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Central returned an invalid batch hold list."
+msgstr "أرسل المركز قائمة إيقاف دفعات غير صالحة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Central returned an invalid batch hold."
+msgstr "أرسل المركز بيانات إيقاف دفعة غير صالحة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/stock.py:0
+msgid "Central returned an invalid receipt acknowledgement."
+msgstr "أرسل المركز تأكيد استلام غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__decision
+msgid "Decision"
+msgstr "القرار"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__destination
+msgid "Destination"
+msgstr "الوجهة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__discrepancy
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__disputed
+msgid "Discrepancy"
+msgstr "فرق الجرد"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Discrepancy Reason"
+msgstr "سبب فرق الجرد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_inventory__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_outbox_mixin__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_pos_api__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_return_header__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_store__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_transfer_header__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+msgid "Enter a non-negative whole physical count."
+msgstr "أدخل عدد الوحدات الفعلية كعدد صحيح غير سالب."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Enter a valid discrepancy reason."
+msgstr "أدخل سبباً صالحاً لفرق الجرد."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__hold_key
+msgid "Hold Key"
+msgstr "معرف الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_inventory__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_outbox_mixin__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_pos_api__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_return_header__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_store__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_transfer_header__id
+msgid "ID"
+msgstr "المعرف"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory_batch_hold
+msgid "Inventory Batch Hold"
+msgstr "إيقاف دفعة مخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__write_uid
+msgid "Last Updated by"
+msgstr "آخر من عدّل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__write_date
+msgid "Last Updated on"
+msgstr "آخر تحديث في"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__quantity
+msgid "Physical Count"
+msgstr "العدد الفعلي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__product_code
+msgid "Product Code"
+msgstr "كود الصنف"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__reason
+msgid "Reason"
+msgstr "السبب"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Refresh"
+msgstr "تحديث"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Refresh the hold before submitting a decision."
+msgstr "حدّث طلب الإيقاف قبل إرسال القرار."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__approved
+msgid "Reservation Pending"
+msgstr "الحجز معلق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__refused
+msgid "Reservation Refused"
+msgstr "تم رفض الحجز"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__reserved
+msgid "Reserved"
+msgstr "محجوز"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_sales_pos_api
+msgid "Sales POS API"
+msgstr "واجهة نقطة البيع البرمجية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_transfer_header
+msgid "Stock Transfer"
+msgstr "تحويل مخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_store
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Submit Count"
+msgstr "إرسال العدد"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+msgid "The batch hold could not be updated."
+msgstr "تعذر تحديث إيقاف الدفعة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "The held batch has no verified local mapping."
+msgstr "لا يوجد ربط محلي متحقق منه للدفعة الموقوفة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid ""
+"The verified count exceeds the eligible local stock. Report a discrepancy."
+msgstr "العدد المتحقق منه يتجاوز المخزون المحلي المتاح. أبلغ عن فرق الجرد."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "There are no recorded batch holds for this store."
+msgstr "لا توجد دفعات موقوفة مسجلة لهذا المخزن."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/stock.py:0
+msgid "This batch is on hold. Resolve it through Inventory Management."
+msgstr "هذه الدفعة موقوفة. عالجها عبر إدارة المخزون."
+
+#. module: ab_inventory_management
+#: model:ir.model.constraint,message:ab_inventory_management.constraint_ab_inventory_batch_hold_unique_hold
+msgid "This hold is already recorded."
+msgstr "تم تسجيل هذا الإيقاف بالفعل."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Transfer access is required."
+msgstr "يلزم إذن الوصول إلى التحويلات."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Transfer dispatch permission is required."
+msgstr "يلزم إذن إرسال التحويلات."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Verify Count"
+msgstr "التحقق من العدد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__version
+msgid "Version"
+msgstr "الإصدار"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__zero
+msgid "Zero Stock"
+msgstr "المخزون صفر"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_sales_inventory
+msgid "ab_sales_inventory"
+msgstr "مخزون المبيعات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Cancel Unused Reservation"
+msgstr "إلغاء الحجز غير المستخدم"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__cancellation_requested
+msgid "Cancellation Requested"
+msgstr "تم طلب الإلغاء"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/holds.py:0
+msgid "Central must request cancellation for this reservation."
+msgstr "يجب أن يطلب المركز إلغاء هذا الحجز."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Create quarantine stock through the customer return workflow."
+msgstr "سجّل المخزون المعزول من خلال إجراءات مرتجعات العملاء."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Invalid quarantined return delivery."
+msgstr "إرسال المرتجع المعزول غير صالح."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory__status__quarantined
+msgid "Quarantined Return"
+msgstr "مرتجع معزول"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Quarantined return movements must be retained."
+msgstr "يجب الاحتفاظ بحركات المرتجعات المعزولة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_batch_hold__decision__cancelled
+msgid "Reservation Cancelled"
+msgstr "تم إلغاء الحجز"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_sales_return_header
+msgid "Sales Return Header"
+msgstr "رأس مرتجع المبيعات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Approved Quarantine Disposals"
+msgstr "عمليات التخلص المعتمدة من المخزون المعزول"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_sales_outbox_mixin
+msgid "Branch document delivery"
+msgstr "إرسال مستندات الفرع"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid ""
+"Central did not confirm disposal. Refresh and retry using the same "
+"reference."
+msgstr "لم يؤكد المركز التخلص. حدّث القائمة وأعد المحاولة بالمرجع نفسه."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Confirm Completed Disposal"
+msgstr "تأكيد إتمام التخلص"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Disposal Record Reference"
+msgstr "مرجع مستند التخلص"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+msgid "Enter the reference of the completed authorized disposal."
+msgstr "أدخل مرجع عملية التخلص المعتمدة التي تم تنفيذها."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "Invalid quarantine disposition."
+msgstr "إجراء المخزون المعزول غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Record Disposal"
+msgstr "تسجيل التخلص"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "The disposition does not match the local quarantined return."
+msgstr "الإجراء لا يطابق المرتجع المعزول المسجل في الفرع."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "This quarantined return already has a different disposition."
+msgstr "تم اتخاذ إجراء آخر بشأن هذا المرتجع المعزول بالفعل."
