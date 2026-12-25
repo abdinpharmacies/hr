@@ -1,0 +1,137 @@
+<odoo>
+    <record id="correction_search" model="ir.ui.view">
+        <field name="name">ab_inventory_correction.search</field>
+        <field name="model">ab_inventory_correction</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="source_id"/>
+                <field name="line_ids" string="Corrected Reference"
+                       filter_domain="[('line_ids.corrected_reference', 'ilike', self)]"/>
+                <field name="state"/>
+            </search>
+        </field>
+    </record>
+    <record id="correction_list" model="ir.ui.view">
+        <field name="name">ab_inventory_correction.list</field>
+        <field name="model">ab_inventory_correction</field>
+        <field name="arch" type="xml">
+            <list delete="false">
+                <field name="source_id"/>
+                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="requested_by"/>
+                <field name="state"/>
+            </list>
+        </field>
+    </record>
+    <record id="correction_form" model="ir.ui.view">
+        <field name="name">ab_inventory_correction.form</field>
+        <field name="model">ab_inventory_correction</field>
+        <field name="arch" type="xml">
+            <form delete="false" duplicate="false">
+                <header>
+                    <button name="action_request_hold" type="object" string="Request Hold"
+                            class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
+                            invisible="state != 'active'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="source_id" readonly="state != 'draft'" options="{'no_create': True}"/>
+                        <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
+                        <field name="reason" readonly="state != 'draft'"/>
+                        <field name="requested_by" invisible="state == 'draft'"/>
+                    </group>
+                    <field name="line_ids" readonly="state != 'draft'">
+                        <list editable="bottom" delete="false">
+                            <field name="store_id" options="{'no_create': True}"/>
+                            <field name="delivered"/>
+                            <field name="acknowledged_at" optional="hide"/>
+                            <field name="decision"/>
+                            <field name="counted_pieces"/>
+                            <field name="discrepancy"/>
+                            <field name="in_transit_count" optional="hide"/>
+                            <field name="reservation_reference" optional="hide"/>
+                            <field name="corrected_reference" optional="hide"/>
+                            <field name="closed"/>
+                            <button name="action_open_correction_store" type="object" string="Store Details"
+                                    invisible="parent.state == 'draft'"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="correction_store_form" model="ir.ui.view">
+        <field name="name">ab_inventory_correction_line.form</field>
+        <field name="model">ab_inventory_correction_line</field>
+        <field name="arch" type="xml">
+            <form create="false" delete="false" duplicate="false">
+                <header>
+                    <button name="action_request_recount" type="object" string="Request Recount"
+                            invisible="decision not in ('disputed', 'zero')"/>
+                    <button name="action_convert_reservation" type="object" string="Create Corrected Batch"
+                            invisible="decision != 'reserved' or reservation_converted"/>
+                    <button name="action_request_reservation_cancellation" type="object" string="Request Reservation Cancellation"
+                            invisible="decision != 'reserved' or reservation_converted or closed"/>
+                    <button name="action_stage_correction" type="object" string="Stage for Receipt"
+                            invisible="not reservation_converted or closed"/>
+                    <button name="action_close_correction" type="object" string="Close Correction"
+                            invisible="not corrected_source_id or closed"/>
+                </header>
+                <sheet>
+                    <group>
+                        <field name="store_id" readonly="1"/>
+                        <field name="delivered"/>
+                        <field name="decision"/>
+                        <field name="counted_pieces"/>
+                        <field name="discrepancy"/>
+                        <field name="in_transit_count"/>
+                        <field name="reservation_reference"/>
+                        <field name="closed"/>
+                    </group>
+                    <field name="reservation_converted" invisible="1"/>
+                    <field name="has_quarantined_returns" invisible="1"/>
+                    <group invisible="decision != 'reserved' and not has_quarantined_returns">
+                        <field name="product_id" invisible="1"/>
+                        <field name="corrected_uom_id" readonly="corrected_source_id"
+                               domain="[('id', 'in', eligible_uom_ids)]" options="{'no_create': True}"/>
+                        <field name="eligible_uom_ids" invisible="1"/>
+                        <field name="corrected_price" readonly="corrected_source_id"/>
+                        <field name="corrected_purchase_price" readonly="corrected_source_id"/>
+                        <field name="corrected_reference" invisible="not corrected_source_id"/>
+                        <field name="corrected_source_id" invisible="not corrected_source_id"/>
+                        <field name="release_pieces" invisible="not reservation_converted or closed"/>
+                    </group>
+                    <field name="event_ids" readonly="1">
+                        <list create="false" delete="false">
+                            <field name="create_date"/>
+                            <field name="action"/>
+                            <field name="actor"/>
+                            <field name="quantity"/>
+                            <field name="movement_status"/>
+                            <field name="received_at"/>
+                            <field name="disposition" optional="show"/>
+                            <field name="disposal_reference" optional="hide"/>
+                            <button name="action_approve_quarantine_resale" type="object" string="Approve Resale"
+                                    invisible="action != 'quarantined' or disposition != 'held'"
+                                    confirm="Confirm the returned stock has been verified fit for resale."/>
+                            <button name="action_approve_quarantine_disposal" type="object" string="Approve Disposal"
+                                    invisible="action != 'quarantined' or disposition != 'held'"
+                                    confirm="Approve disposal under the authorized store procedure?"/>
+                            <button name="action_recall_release" type="object" string="Recall Release"
+                                    invisible="action not in ('released', 'quarantine_resale') or movement_status != 'pending_store'"/>
+                        </list>
+                    </field>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="action_corrections" model="ir.actions.act_window">
+        <field name="name">Batch Corrections</field>
+        <field name="res_model">ab_inventory_correction</field>
+        <field name="view_mode">list,form</field>
+    </record>
+    <menuitem id="menu_corrections" name="Batch Corrections" parent="menu_inventory_management"
+              action="action_corrections"/>
+</odoo>

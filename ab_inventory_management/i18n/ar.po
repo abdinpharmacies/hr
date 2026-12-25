@@ -1,0 +1,902 @@
+# Translation of Odoo Server.
+# This file contains the translation of the following modules:
+# 	* ab_inventory_management
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-25 07:23+0000\n"
+"PO-Revision-Date: 2026-12-25 07:23+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: \n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5);\n"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/stock.py:0
+msgid "A batch on hold cannot be dispatched."
+msgstr "لا يمكن إرسال دفعة قيد الإيقاف."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/stock.py:0
+msgid "A batch on hold cannot be staged or received."
+msgstr "لا يمكن تجهيز دفعة قيد الإيقاف أو استلامها."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "A hold can be withdrawn only before any store approves a reservation."
+msgstr "يمكن سحب طلب الإيقاف فقط قبل موافقة أي مخزن على الحجز."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__acknowledged_at
+msgid "Acknowledged At"
+msgstr "وقت تأكيد الاستلام"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__acknowledged_version
+msgid "Acknowledged Version"
+msgstr "الإصدار المؤكد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__action
+msgid "Action"
+msgstr "الإجراء"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__state__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__actor
+msgid "Actor"
+msgstr "منفذ الإجراء"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__awaiting
+msgid "Awaiting Store Review"
+msgstr "بانتظار مراجعة المخزن"
+
+#. module: ab_inventory_management
+#: model:ir.actions.act_window,name:ab_inventory_management.action_corrections
+#: model:ir.ui.menu,name:ab_inventory_management.menu_corrections
+msgid "Batch Corrections"
+msgstr "تصحيحات الدفعات"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__received
+msgid "Branch Receipt Acknowledged"
+msgstr "تم تأكيد استلام الفرع"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_sales_sync_request
+msgid "Branch sales stock request"
+msgstr "طلب مخزون مبيعات الفرع"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Close Correction"
+msgstr "إغلاق التصحيح"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__closed
+msgid "Closed"
+msgstr "مغلق"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__company_id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__corrected_source_id
+msgid "Corrected Batch"
+msgstr "الدفعة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__converted
+msgid "Corrected Batch Created"
+msgstr "تم إنشاء الدفعة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__corrected_reference
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_search
+msgid "Corrected Reference"
+msgstr "المرجع المصحح"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__corrected_uom_id
+msgid "Corrected Unit"
+msgstr "الوحدة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__correction_id
+msgid "Correction"
+msgstr "التصحيح"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__closed
+msgid "Correction Closed"
+msgstr "تم إغلاق التصحيح"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__released
+msgid "Correction Released"
+msgstr "تم إرسال الكمية المصححة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Correction history is read-only."
+msgstr "سجل التصحيح للقراءة فقط."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Create Corrected Batch"
+msgstr "إنشاء الدفعة المصححة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Create a draft correction first."
+msgstr "أنشئ مسودة تصحيح أولاً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Create the corrected batch before staging a release."
+msgstr "أنشئ الدفعة المصححة قبل تجهيزها للإرسال."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__create_uid
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__create_uid
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__create_uid
+msgid "Created by"
+msgstr "أنشأه"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__create_date
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__create_date
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__decision
+msgid "Decision"
+msgstr "القرار"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__delivered
+msgid "Delivered"
+msgstr "تم تسليم الطلب"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__discrepancy
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__disputed
+msgid "Discrepancy"
+msgstr "فرق الجرد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__disputed
+msgid "Discrepancy Reported"
+msgstr "تم الإبلاغ عن فرق الجرد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_header__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_sync_request__display_name
+#: model:ir.model.fields,field_description:ab_inventory_management.field_res_users__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__state__draft
+msgid "Draft"
+msgstr "مسودة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__eligible_uom_ids
+msgid "Eligible Units"
+msgstr "الوحدات المتاحة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid ""
+"Enter a release quantity no greater than the corrected pending balance."
+msgstr "أدخل كمية إرسال لا تتجاوز الرصيد المصحح المعلق."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Enter a valid physical release quantity."
+msgstr "أدخل كمية فعلية صالحة للإرسال."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Every selected store needs one enrolled transfer replica."
+msgstr "يجب تسجيل نسخة فرع واحدة للتحويلات لكل مخزن محدد."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__release_header_id
+msgid "Header"
+msgstr "رأس المستند"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__event_ids
+msgid "History"
+msgstr "السجل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__acknowledged
+msgid "Hold Acknowledged"
+msgstr "تم تأكيد طلب الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__hold_key
+msgid "Hold Key"
+msgstr "معرف الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__requested
+msgid "Hold Requested"
+msgstr "تم طلب الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__withdrawn
+msgid "Hold Withdrawn"
+msgstr "تم سحب الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_header__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_sales_sync_request__id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_res_users__id
+msgid "ID"
+msgstr "المعرف"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Invalid correction receipt acknowledgement."
+msgstr "تأكيد استلام التصحيح غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Invalid hold acknowledgement."
+msgstr "تأكيد طلب الإيقاف غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Invalid hold decision."
+msgstr "قرار الإيقاف غير صالح."
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory_correction
+msgid "Inventory Correction"
+msgstr "تصحيح المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory_correction_event
+msgid "Inventory Correction History"
+msgstr "سجل تصحيح المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory_correction_line
+msgid "Inventory Correction Store"
+msgstr "مخزن تصحيح المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.module.category,name:ab_inventory_management.module_category_inventory_management
+#: model:ir.ui.menu,name:ab_inventory_management.menu_inventory_management
+#: model:res.groups.privilege,name:ab_inventory_management.privilege_inventory_management
+msgid "Inventory Management"
+msgstr "إدارة المخزون"
+
+#. module: ab_inventory_management
+#: model:res.groups,name:ab_inventory_management.group_inventory_management_manager
+msgid "Inventory Management Manager"
+msgstr "مدير إدارة المخزون"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Inventory Management Manager access is required."
+msgstr "يلزم إذن مدير إدارة المخزون."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__write_uid
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__write_uid
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر من عدّل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__write_date
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__write_date
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__write_date
+msgid "Last Updated on"
+msgstr "آخر تحديث في"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__line_id
+msgid "Line"
+msgstr "السطر"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__movement_id
+msgid "Movement"
+msgstr "الحركة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "No verified balance remains in the original reservation."
+msgstr "لا يوجد رصيد متحقق منه متبقٍ في الحجز الأصلي."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Only an open reservation can be corrected or released."
+msgstr "يمكن تصحيح الحجز المفتوح أو إرساله فقط."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Only an unreceived correction release can be recalled."
+msgstr "يمكن استرجاع الكمية المرسلة للتصحيح فقط إذا لم تُستلم."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Only draft corrections can be edited."
+msgstr "يمكن تعديل مسودات التصحيح فقط."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Only the correction workflow can set store progress."
+msgstr "يُحدَّث تقدم المخزن عبر إجراءات التصحيح فقط."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__source_id
+msgid "Original Batch"
+msgstr "الدفعة الأصلية"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__reserved
+msgid "Original Batch Reserved"
+msgstr "تم حجز الدفعة الأصلية"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__counted_pieces
+msgid "Physical Count"
+msgstr "العدد الفعلي"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__quantity
+msgid "Physical Quantity"
+msgstr "الكمية الفعلية"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__product_id
+msgid "Product"
+msgstr "الصنف"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_product_source
+msgid "Products Source For Purchasing And Opening Balance"
+msgstr "مصدر الأصناف للمشتريات والرصيد الافتتاحي"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__corrected_purchase_price
+msgid "Purchase Price"
+msgstr "سعر الشراء"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__release_pieces
+msgid "Quantity to Release"
+msgstr "الكمية المطلوب إرسالها"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__reason
+msgid "Reason"
+msgstr "السبب"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Recall Release"
+msgstr "استرجاع الكمية المرسلة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__received_at
+msgid "Received At"
+msgstr "وقت الاستلام"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Refresh the hold before submitting a decision."
+msgstr "حدّث طلب الإيقاف قبل إرسال القرار."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__replica_id
+msgid "Replica"
+msgstr "نسخة الفرع"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Request Hold"
+msgstr "طلب إيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__requested_by
+msgid "Requested By"
+msgstr "مقدم الطلب"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__approved
+msgid "Reservation Pending"
+msgstr "الحجز معلق"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__reservation_reference
+msgid "Reservation Reference"
+msgstr "مرجع الحجز"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__refused
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__refused
+msgid "Reservation Refused"
+msgstr "تم رفض الحجز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Reserve a held batch from its correction request."
+msgstr "احجز الدفعة الموقوفة من طلب التصحيح الخاص بها."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__reserved
+msgid "Reserved"
+msgstr "محجوز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid ""
+"Resolve the pending balance and verify the Branch receipts before closing."
+msgstr "سوِّ الرصيد المعلق وتحقق من استلام الفرع قبل الإغلاق."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Resolve the reservation from its correction request."
+msgstr "عالج الحجز من طلب التصحيح الخاص به."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid ""
+"Select a valid product unit and verify the selling and purchase prices."
+msgstr "اختر وحدة صالحة للصنف وتحقق من سعرَي البيع والشراء."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Select at least one store and enter a reason before requesting a hold."
+msgstr "حدد مخزناً واحداً على الأقل وأدخل السبب قبل طلب الإيقاف."
+
+#. module: ab_inventory_management
+#: model:ir.model.constraint,message:ab_inventory_management.constraint_ab_inventory_correction_line_store_once
+msgid "Select each store only once."
+msgstr "حدد كل مخزن مرة واحدة فقط."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Select stores assigned to you in the correction company."
+msgstr "حدد المخازن المسندة إليك في شركة التصحيح."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__corrected_price
+msgid "Selling Price"
+msgstr "سعر البيع"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Stage for Receipt"
+msgstr "تجهيز للاستلام"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory__status
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__movement_status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__inventory_correction_move_ids
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_purchase_line__inventory_correction_move_ids
+msgid "Stock Movements"
+msgstr "حركات المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__approved
+msgid "Store Approved"
+msgstr "وافق المخزن"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Store Details"
+msgstr "تفاصيل المخزن"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__line_ids
+msgid "Stores"
+msgstr "المخازن"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "The batch hold must be active."
+msgstr "يجب أن يكون إيقاف الدفعة سارياً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "The corrected unit is missing a verified conversion basis."
+msgstr "لا يوجد أساس تحويل متحقق منه للوحدة المصححة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "The correction changed. Refresh it and try again."
+msgstr "تغيّر التصحيح. حدّثه وحاول مرة أخرى."
+
+#. module: ab_inventory_management
+#: model:ir.model.constraint,message:ab_inventory_management.constraint_ab_inventory_correction_line_hold_key_once
+msgid "The hold reference already exists."
+msgstr "مرجع الإيقاف موجود بالفعل."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "The reservation does not match the approved batch hold."
+msgstr "الحجز لا يطابق إيقاف الدفعة المعتمد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid ""
+"The store receipt enrollment changed. Review the correction before releasing"
+" it."
+msgstr "تغيّر تسجيل المخزن للاستلام. راجع التصحيح قبل الإرسال."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "This batch is already on hold at a selected store."
+msgstr "هذه الدفعة موقوفة بالفعل في أحد المخازن المحددة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "This decision already belongs to a reservation."
+msgstr "هذا القرار مرتبط بحجز بالفعل."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__recalled
+msgid "Unreceived Release Recalled"
+msgstr "تم استرجاع الكمية المرسلة غير المستلمة"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_res_users
+msgid "User"
+msgstr "المستخدم"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__version
+msgid "Version"
+msgstr "الإصدار"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Wait for the original batch reservation before correcting it."
+msgstr "انتظر حجز الدفعة الأصلية قبل تصحيحها."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Withdraw Hold"
+msgstr "سحب الإيقاف"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__state__withdrawn
+msgid "Withdrawn"
+msgstr "مسحوب"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__zero
+msgid "Zero Stock"
+msgstr "المخزون صفر"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__zero
+msgid "Zero Stock Reported"
+msgstr "تم الإبلاغ عن مخزون صفر"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model,name:ab_inventory_management.model_ab_inventory_header
+msgid "ab_inventory_header"
+msgstr "رأس حركة المخزون"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "A quarantined return must belong to an acknowledged batch hold."
+msgstr "يجب أن يرتبط المرتجع المعزول بإيقاف دفعة تم تأكيده."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "A return stock movement was received with a different disposition."
+msgstr "تم استلام حركة مخزون المرتجع بإجراء مختلف."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__cancellation_requested
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__cancellation_requested
+msgid "Cancellation Requested"
+msgstr "تم طلب الإلغاء"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Create quarantine stock through the customer return workflow."
+msgstr "سجّل المخزون المعزول من خلال إجراءات مرتجعات العملاء."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__quarantined
+msgid "Customer Return Quarantined"
+msgstr "تم عزل مرتجع العميل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__in_transit_count
+msgid "In-Transit Transfers"
+msgstr "التحويلات قيد النقل"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Invalid quarantined return delivery."
+msgstr "إرسال المرتجع المعزول غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Only an unused reservation can be cancelled."
+msgstr "يمكن إلغاء الحجز غير المستخدم فقط."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory__status__quarantined
+msgid "Quarantined Return"
+msgstr "مرتجع معزول"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Quarantined return movements must be retained."
+msgstr "يجب الاحتفاظ بحركات المرتجعات المعزولة."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__recount
+msgid "Recount Requested"
+msgstr "تم طلب إعادة العد"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Request Recount"
+msgstr "طلب إعادة العد"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Request Reservation Cancellation"
+msgstr "طلب إلغاء الحجز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Request a recount after reviewing a discrepancy or zero count."
+msgstr "اطلب إعادة العد بعد مراجعة فرق الجرد أو العدد الصفري."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__cancellation_used
+msgid "Reservation Already Used"
+msgstr "تم استخدام الحجز بالفعل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__cancelled
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__decision__cancelled
+msgid "Reservation Cancelled"
+msgstr "تم إلغاء الحجز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "The return exceeds the available quantity from the original batch."
+msgstr "تتجاوز كمية المرتجع الكمية المتاحة من الدفعة الأصلية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Wait for Central to request a recount."
+msgstr "انتظر حتى يطلب المركز إعادة العد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/quarantine.py:0
+msgid "Return stock for a held batch must be delivered to quarantine."
+msgstr "يجب إرسال مخزون مرتجع الدفعة الموقوفة إلى العزل."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Approve Disposal"
+msgstr "اعتماد التخلص"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Approve Resale"
+msgstr "اعتماد إعادة البيع"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Approve disposal under the authorized store procedure?"
+msgstr "هل تعتمد التخلص وفق الإجراء المعتمد للمخزن؟"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__disposition__awaiting_receipt
+msgid "Awaiting Corrected Receipt"
+msgstr "بانتظار استلام الدفعة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__disposition__awaiting_disposal
+msgid "Awaiting Disposal"
+msgstr "بانتظار التخلص"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "Central has not approved disposal of this return."
+msgstr "لم يعتمد المركز التخلص من هذا المرتجع."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Confirm the returned stock has been verified fit for resale."
+msgstr "أكد أنه تم التحقق من صلاحية المرتجع لإعادة البيع."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "Corrected quarantine receipt"
+msgstr "استلام مخزون مصحح من العزل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__disposal_reference
+msgid "Disposal Reference"
+msgstr "مرجع التخلص"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__disposition__disposed
+msgid "Disposed"
+msgstr "تم التخلص"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_event__disposition
+msgid "Disposition"
+msgstr "الإجراء المتخذ"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "Enter the reference of the completed authorized disposal."
+msgstr "أدخل مرجع عملية التخلص المعتمدة التي تم تنفيذها."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__has_quarantined_returns
+msgid "Has Quarantined Returns"
+msgstr "يحتوي على مرتجعات معزولة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__disposition__held
+msgid "In Quarantine"
+msgstr "قيد العزل"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid ""
+"Only an open reservation or quarantined return can be corrected or released."
+msgstr "يمكن تصحيح أو إرسال الحجز المفتوح أو المرتجع المعزول فقط."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__disposal_requested
+msgid "Quarantine Disposal Approved"
+msgstr "تم اعتماد التخلص من المخزون المعزول"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__disposed
+msgid "Quarantine Disposal Confirmed"
+msgstr "تم تأكيد التخلص من المخزون المعزول"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__quarantine_resale
+msgid "Quarantine Resale Approved"
+msgstr "تم اعتماد إعادة بيع المخزون المعزول"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__disposition__released
+msgid "Released from Quarantine"
+msgstr "تم الإفراج من العزل"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid ""
+"Resale requires a verified, unexpired corrected batch for the same product."
+msgstr ""
+"تتطلب إعادة البيع دفعة مصححة تم التحقق منها للصنف نفسه ولم تنته صلاحيتها."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__reservation_converted
+msgid "Reservation Converted"
+msgstr "تم تصحيح الحجز"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "Select an unresolved customer return in quarantine."
+msgstr "حدد مرتجع عميل معزولاً لم يُتخذ إجراء بشأنه."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/disposition.py:0
+msgid "This disposal was confirmed with a different reference."
+msgstr "تم تأكيد التخلص بمرجع مختلف."
