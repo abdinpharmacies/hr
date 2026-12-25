@@ -14,6 +14,7 @@ class SalesReceiptBatches(models.Model):
         return [
             dict(
                 batch=source.id, product_code=source.product_id.code,
+                product_id=source.product_id.id, uom_id=source.uom_id.id,
                 expiry=fields.Date.to_string(source.exp_date),
                 unit=source.recorded_unit_name or source.uom_id.name,
                 unit_factor=source.basis_unit_factor,
@@ -22,7 +23,7 @@ class SalesReceiptBatches(models.Model):
                 discount=source.extra_discount_percentage,
                 quantity=source.qty, bonus=source.bonus,
                 taxes=[
-                    dict(name=tax.name, percentage=tax.percentage, status=tax.status,
+                    dict(id=tax.id, name=tax.name, percentage=tax.percentage, status=tax.status,
                          apply_on_total=tax.apply_on_total)
                     for tax in source.taxes_ids.sorted('id')
                 ],

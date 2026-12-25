@@ -18,6 +18,8 @@ from .sales_metadata import merge_sync_evidence, sync_header_values, sync_metada
 
 _PROTOCOL = 'branch-record-1'
 _SYNC_PROTOCOL = 'branch-sync-2'
+_STORE_ID_PROTOCOL = 'branch-sync-3'
+_STORE_ID_OPERATIONS = frozenset({'sale.submit', 'return.submit', 'inventory.post'})
 _DOCUMENTS = {'sale': 'ab_sales_header', 'return': 'ab_sales_return_header'}
 _LINES = {'sale': 'ab_sales_line', 'return': 'ab_sales_return_line'}
 
@@ -32,9 +34,14 @@ class RecordSync(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
-    def _record_sync_scope(self, serial, origin, store_code):
+    def _record_sync_scope(self, serial, origin, store_identifier):
         replica, stores = self._scope(serial, origin, write=True)
-        store = stores.filtered(lambda candidate: candidate.code == store_code).sudo()
+        if type(store_identifier) is int:
+            store = (stores & stores.browse(_id(store_identifier))).sudo()
+        elif isinstance(store_identifier, str):
+            store = stores.filtered(lambda candidate: candidate.code == store_identifier).sudo()
+        else:
+            raise _invalid()
         if len(store) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
         # Share the legacy receiver lock so the two protocols cannot create the
@@ -56,19 +63,31 @@ class RecordSync(models.Model):
     def sync_branch_document(self, serial, origin, document):
         if not isinstance(document, dict):
             raise _invalid()
-        if document.get('schema') != _SYNC_PROTOCOL:
+        protocol = document.get('schema')
+        if protocol not in (_SYNC_PROTOCOL, _STORE_ID_PROTOCOL):
+            if not isinstance(document.get('store'), str):
+                raise _invalid()
             return self._sync_branch_sales_record(serial, origin, document)
-        required = {'schema', 'operation', 'store', 'payload'}
+        use_id = protocol == _STORE_ID_PROTOCOL
+        store_key = 'store_id' if use_id else 'store'
+        required = {'schema', 'operation', store_key, 'payload'}
         if (set(document) not in (required, required | {'optional'})
-                or not isinstance(document['operation'], str) or not isinstance(document['store'], str)
+                or not isinstance(document['operation'], str)
                 or not isinstance(document['payload'], dict)):
+            raise _invalid()
+        store = document[store_key]
+        if use_id:
+            _id(store)
+            if document['operation'] not in _STORE_ID_OPERATIONS or 'store' in document['payload']:
+                raise _invalid()
+        elif not isinstance(store, str):
             raise _invalid()
         handler = self._branch_sync_handlers().get(document['operation'])
         if not handler:
             raise _invalid()
         optional = sync_metadata_input(document.get('optional', {}))
         # Workflow-specific authorization and operation identity stay with the handler.
-        return handler(serial, origin, document['store'], document['payload'], optional)
+        return handler(serial, origin, store, document['payload'], optional)
 
     @api.model
     def _branch_sync_handlers(self):
@@ -121,6 +140,10 @@ class RecordSync(models.Model):
         if _id(document['db_serial']) != serial or type(document['is_delivery']) is not bool:
             raise _invalid()
         replica, store = self._record_sync_scope(serial, origin, document['store'])
+        if type(document['store']) is int:
+            # The authorized ID is the lookup key. Keep the stored receipt
+            # shape so retries also match submissions made before the upgrade.
+            document = dict(document, store=store.code)
         kind = document['kind']
         key = f'{store.code}:{kind}:{number}'
         journal = self.sudo().with_context(_sales_receiver=_RECEIVING)

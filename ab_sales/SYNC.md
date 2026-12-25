@@ -25,6 +25,17 @@ dispatches to allowlisted workflow handlers:
 | `transfer.dispatch`, `transfer.receive`, `transfer.reject`, `transfer.cancel` | Existing transfer event; operation can supply the action | Existing transfer event acknowledgment |
 | `transfer_request.submit` | `employee`, `requests` | Accepted request keys |
 
+For `sale.submit`, `return.submit`, and `inventory.post`, `branch-sync-3`
+replaces envelope `store` with a numeric `store_id`. Omit `store` from the
+nested payload. Central authorizes the ID within the replica's allowed stores;
+it does not look up a store code on this path. Central keeps the original
+receipt format so an already accepted sale or return retains its identity.
+Older envelopes remain supported during the rollout.
+
+Purchase, transfer, and standalone receipt snapshots include shared product,
+unit, and tax record IDs. Updated Branches require those IDs rather than
+looking up master records by name or code.
+
 Optional values are bounded, have no business authority, and are not merged
 into required action fields. Receivers explicitly allow optional mappings.
 The original values and issue codes are retained on the affected header;
