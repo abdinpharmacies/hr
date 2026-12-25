@@ -35,10 +35,8 @@ class HandoverController(http.Controller):
                 journal = env['ab_sales_cashier_header'].sudo()
                 if action == 'journal':
                     result = journal._receive_journal_entry(binding, store, body)
-                elif body.get('schema') == 'journal-close-1':
-                    result = journal._receive_journal_close(binding, store, body)
                 else:
-                    raise ValueError
+                    result = journal._receive_journal_close(binding, store, body)
             return request.make_json_response(result)
         except AccessError:
             return request.make_json_response({'error': 'forbidden'}, status=403)

@@ -116,6 +116,7 @@ class Header(models.Model):
         return {
             'key': doc.transfer_uuid, 'name': doc.name, 'status': doc.status,
             'store': store.code, 'from': doc.from_store_id.code, 'to': doc.to_store_id.code,
+            'from_store_id': doc.from_store_id.id, 'to_store_id': doc.to_store_id.id,
             'peer': (doc.to_store_id if store == doc.from_store_id else doc.from_store_id).name,
             'direction': 'outgoing' if store == doc.from_store_id else 'incoming',
             'stock_move_reason': doc.stock_move_reason,

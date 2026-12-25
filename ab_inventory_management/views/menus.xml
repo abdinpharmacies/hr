@@ -1,0 +1,4 @@
+<odoo>
+    <menuitem id="menu_inventory_management" name="Inventory Management"
+              groups="ab_inventory_management.group_inventory_management_manager"/>
+</odoo>

@@ -406,6 +406,60 @@ Use this order for new modules:
 - Legacy XML-RPC and JSON-RPC are deprecated.
 - Do not build new features around them.
 
+### Record Identity and Shared Master Data Sync
+
+- On Branch and Central, use the explicit Odoo record ID in the expected
+  model for business logic. Never guess a record by name, code, or a similar
+  match. Do not substitute another record if the ID is missing, invalid, or
+  outside the allowed scope.
+- For Branch-to-Central sync of the shared master models below, send only the
+  Odoo record ID for `Many2one` or a list of IDs for `Many2many`. Central uses
+  those IDs directly in the expected model after validating record existence
+  and applicable access, store, and company scope. Do not fall back to other
+  lookup keys or create a master record to satisfy a reference.
+- Before enabling direct-ID sync for a listed model, verify that Branch and
+  Central use the same IDs for the same records. Add new models explicitly to
+  this list with their classification when the business needs them.
+- Keep unresolved optional reporting references in `json_metadata` for later
+  remapping. Handle unresolved required references through the owning workflow.
+  Branch-owned documents still use `(db_serial, res_id)` as their source
+  identity within each model; a Branch document ID is not a Central primary key.
+
+Shared master models:
+
+- `ab_costcenter` — Organization: cost center
+- `ab_store` — Organization: store
+- `ab_hr_employee` — HR: employee
+- `ab_hr_department` — HR: department
+- `ab_hr_job` — HR: job
+- `ab_customer` — Sales: customer
+- `ab_customer_contact` — Customer data: contact
+- `ab_customer_contact_way` — Customer data: contact method
+- `ab_doctor` — Sales: doctor
+- `ab_contract` — Sales: contract
+- `ab_promo_program` — Sales: promotion program
+- `ab_employee_access` — Employee access: access profile
+- `ab_employee_access_sales_role` — Employee access: sales role
+- `ab_employee_access_sales_job_role_mapping` — Employee access: job-to-sales-role mapping
+- `ab_product` — Product catalog: product
+- `ab_product_card` — Product catalog: product card
+- `ab_product_barcode` — Product catalog: barcode
+- `ab_product_uom` — Product catalog: unit of measure
+- `ab_product_uom_category` — Product catalog: unit-of-measure category
+- `ab_product_company` — Product classification: company
+- `ab_product_group` — Product classification: group
+- `ab_product_origin` — Product classification: origin
+- `ab_product_tag` — Product classification: tag
+- `ab_scientific_group` — Product classification: scientific group
+- `ab_usage_causes` — Product classification: reason for use
+- `ab_usage_manner` — Product classification: method of use
+- `ab_taxes` — Finance: tax reference
+- `ab_sales_cashier_account` — Cashier: account
+- `ab_replica_db` — Infrastructure: replica identity
+- `ab_store_ip` — Infrastructure: store IP configuration
+- `res.partner` — Odoo master: contact
+- `res.users` — Odoo master: user
+
 ## Testing
 
 During development, before production packaging, verify at minimum:

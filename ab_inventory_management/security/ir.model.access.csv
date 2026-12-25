@@ -1,0 +1,5 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_inventory_correction_manager,Inventory correction manager,model_ab_inventory_correction,group_inventory_management_manager,1,1,1,0
+access_inventory_correction_line_manager,Inventory correction line manager,model_ab_inventory_correction_line,group_inventory_management_manager,1,1,1,0
+access_inventory_correction_event_manager,Inventory correction history reader,model_ab_inventory_correction_event,group_inventory_management_manager,1,0,0,0
+access_inventory_correction_source_manager,Inventory correction batch reader,ab_product_source.model_ab_product_source,group_inventory_management_manager,1,0,0,0
