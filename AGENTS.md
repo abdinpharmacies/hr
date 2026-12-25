@@ -423,6 +423,30 @@ Use this order for new modules:
 
 ### Record Identity and Shared Master Data Sync
 
+#### Extending Branch reporting payloads (Central and `branch19`)
+
+- The explicit `SALES_REPORTING_FIELDS` allowlist in
+  `ab_sales/models/reporting_fields.py` is the contract on both branches.
+  Add each approved invoice/return field to the same model entry on both
+  sides. Register the optional Central field and its reporting permissions
+  first; Branch omits fields not installed locally. Verify the same meaning
+  and type on both sides. Do not send every field from a record.
+- Use `reporting` separately on the submitted header and each line. Send shared
+  relations as numeric IDs only. For a local copy of a Central stock batch,
+  send its verified Central batch ID, not the Branch copy's primary key.
+  Central checks read access and scope; it derives company and currency from
+  the authorized store and keeps unresolved optional IDs in restricted metadata.
+  Do not send raw metadata blobs, tokens, device or session data, retry state,
+  or stock evidence in the reporting extension.
+- In `ab_transfer/models/workflow.py`, keep the receipt reporting event builder
+  aligned with Central's allowlist. Store verified batches and transfer request
+  links from the existing workflow rather than sending a second independent reference.
+- Deploy Central before Branch. Verify new documents, unresolved references,
+  and a replay of an already received document. Sales reporting is first-write
+  only and is not part of the transaction fingerprint. Transfers retry the
+  exact durable event. Do not requeue old documents to backfill reporting or
+  extend the separate historical stock-proof protocol through these lists.
+
 - On Branch and Central, use the explicit Odoo record ID in the expected
   model for business logic. Never guess a record by name, code, or a similar
   match. Do not substitute another record if the ID is missing, invalid, or
