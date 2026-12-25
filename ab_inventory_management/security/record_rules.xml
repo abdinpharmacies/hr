@@ -18,6 +18,17 @@
         <field name="name">Correction batch company and store scope</field>
         <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
         <field name="groups" eval="[Command.link(ref('group_inventory_management_manager'))]"/>
-        <field name="domain_force">[('inventory_correction_move_ids', 'any', [('store_id', 'in', user._inventory_correction_stores().ids), ('store_id.sales_company_id', 'in', company_ids)])]</field>
+        <field name="domain_force">(
+            (['|', '&amp;', ('create_uid', '=', user.id), ('inventory_correction_move_ids', '=', False)]
+             if user.has_group('base.group_system') else [])
+            + [('inventory_correction_move_ids', 'any', [
+                ('store_id', 'in', user._inventory_correction_stores().ids),
+                ('store_id.sales_company_id', 'in', company_ids),
+            ])]
+        )</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
     </record>
 </odoo>
