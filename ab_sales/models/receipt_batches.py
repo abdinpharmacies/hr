@@ -1,5 +1,4 @@
 """Import the local definitions of batches in a Central receipt, not their stock."""
-from collections import defaultdict
 from math import isclose, isfinite
 
 from psycopg2 import errors
@@ -24,10 +23,6 @@ def _same_number(left, right):
     return isclose(left, right, rel_tol=0, abs_tol=1e-8)
 
 
-def _tax_key(name, percentage, status, apply_on_total):
-    return name, round(percentage, 8), status, bool(apply_on_total)
-
-
 class ReceiptBatch(models.Model):
     _inherit = 'ab_product_source'
 
@@ -44,7 +39,8 @@ class ReceiptBatch(models.Model):
         for row in snapshot['batches']:
             if (not isinstance(row, dict) or not _positive_id(row.get('batch'))
                     or row['batch'] in rows or not _text(row.get('product_code'))
-                    or not _text(row.get('unit')) or 'expiry' not in row
+                    or not _positive_id(row.get('product_id')) or not _positive_id(row.get('uom_id'))
+                    or 'expiry' not in row
                     or any(not _number(row.get(name)) for name in (
                         'unit_factor', 'reference_per_piece', 'price', 'purchase_price', 'discount', 'quantity'))
                     or row['unit_factor'] <= 0 or row['reference_per_piece'] <= 0
@@ -60,7 +56,7 @@ class ReceiptBatch(models.Model):
                 if not date or fields.Date.to_string(date) != row['expiry']:
                     raise self._receipt_batch_invalid()
             for tax in row['taxes']:
-                if (not isinstance(tax, dict) or not _text(tax.get('name'))
+                if (not isinstance(tax, dict) or not _positive_id(tax.get('id'))
                         or not _number(tax.get('percentage')) or 'status' not in tax
                         or tax['status'] not in ('purchase', 'sales', 'all', False)
                         or type(tax.get('apply_on_total')) is not bool):
@@ -87,37 +83,36 @@ class ReceiptBatch(models.Model):
 
     @api.model
     def _receipt_source_values(self, rows):
-        codes = {row['product_code'] for row in rows.values()}
-        products = self.env['ab_product'].sudo().with_context(lang='en_US').search(
-            fields.Domain('code', 'in', list(codes)))
-        by_code = {product.code: product for product in products}
-        taxes = self.env['ab_taxes'].sudo().with_context(lang='en_US', active_test=False)
-        names = {tax['name'] for row in rows.values() for tax in row['taxes']}
-        by_tax = defaultdict(list)
-        if names:
-            for tax in taxes.search(fields.Domain('name', 'in', list(names))):
-                by_tax[_tax_key(tax.name, tax.percentage, tax.status, tax.apply_on_total)].append(tax.id)
+        product_ids = {row['product_id'] for row in rows.values()}
+        unit_ids = {row['uom_id'] for row in rows.values()}
+        tax_ids = {tax['id'] for row in rows.values() for tax in row['taxes']}
+        products = self.env['ab_product'].sudo().browse(sorted(product_ids)).exists().filtered('active')
+        units = self.env['ab_product_uom'].sudo().browse(sorted(unit_ids)).exists().filtered('active')
+        taxes = self.env['ab_taxes'].sudo().browse(sorted(tax_ids)).exists()
+        by_product = {product.id: product for product in products}
+        by_unit = {unit.id: unit for unit in units}
+        by_tax = {tax.id: tax for tax in taxes}
 
         values = {}
         for ref, row in rows.items():
-            product = by_code.get(row['product_code'])
-            units = product.uom_ids.filtered(lambda unit: unit.active and unit.name == row['unit']
-                and _same_number(unit.factor, row['unit_factor'])) if product else None
-            if not units or len(units) != 1:
+            product = by_product.get(row['product_id'])
+            unit = by_unit.get(row['uom_id'])
+            if not product or not unit or unit not in product.uom_ids or not _same_number(
+                    unit.factor, row['unit_factor']):
                 raise ValidationError(self.env._(
                     'Synchronize the product and unit of measure for Central batch %(batch)s before receiving.',
                     batch=ref))
             tax_ids = set()
             for tax in row['taxes']:
-                key = _tax_key(tax['name'], tax['percentage'], tax['status'], tax['apply_on_total'])
-                matches = by_tax[key]
-                if len(matches) != 1 or matches[0] in tax_ids:
+                match = by_tax.get(tax['id'])
+                if (not match or match.id in tax_ids or round(match.percentage, 8) != round(tax['percentage'], 8)
+                        or match.status != tax['status'] or match.apply_on_total != tax['apply_on_total']):
                     raise ValidationError(self.env._(
                         'Synchronize the tax definitions for Central batch %(batch)s before receiving.',
                         batch=ref))
-                tax_ids.add(matches[0])
+                tax_ids.add(match.id)
             values[ref] = dict(
-                res_id=ref, product_id=product.id, uom_id=units.id, exp_date=row['expiry'],
+                res_id=ref, product_id=product.id, uom_id=unit.id, exp_date=row['expiry'],
                 sales_reference_per_piece=row['reference_per_piece'], price=row['price'],
                 purchase_price=row['purchase_price'], extra_discount_percentage=row['discount'],
                 qty=row['quantity'], bonus=row['bonus'], taxes_ids=sorted(tax_ids),

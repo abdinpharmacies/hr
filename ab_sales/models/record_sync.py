@@ -85,7 +85,7 @@ class Store(models.Model):
                 payload.append(dict(res_id=move.id, model_ref=move.model_ref, line=line.id,
                                     source=move.source_id.res_id, qty=stock_piece_payload(move.qty)))
             result = self.env['ab_sales_inventory']._branch_sync_rpc(
-                'inventory.post', self.code, dict(db_serial=replica.db_serial, rows=payload),
+                'inventory.post', self.id, dict(db_serial=replica.db_serial, rows=payload),
             )
             if result.get('db_serial') != replica.db_serial:
                 raise ValidationError(_('Invalid Central sales stock response.'))
@@ -148,7 +148,7 @@ class RecordDelivery(models.AbstractModel):
                 rows.append(dict(res_id=line.id, qty=line.qty, original=line.sale_line_id,
                                  product=line.posted_product_code, unit=line.posted_unit, factor=line.posted_unit_factor,
                                  price=line.sell_price))
-        return dict(schema=_PROTOCOL, db_serial=serial, kind=kind, res_id=self.id, store=self.store_id.code,
+        return dict(schema=_PROTOCOL, db_serial=serial, kind=kind, res_id=self.id,
                     posted_at=fields.Datetime.to_string(self.posted_at), amount=self._posted_sync_amount(),
                     original=False if sale else self.origin_header_id,
                     is_delivery=bool(self.is_delivery) if sale else False, lines=rows)
@@ -162,7 +162,7 @@ class RecordDelivery(models.AbstractModel):
         try:
             replica = self.store_id._record_sync_replica()
             body = self._record_document_payload(replica.db_serial)
-            result = self.env['ab_sales_inventory']._branch_sync_rpc(f'{body["kind"]}.submit', body['store'], body)
+            result = self.env['ab_sales_inventory']._branch_sync_rpc(f'{body["kind"]}.submit', self.store_id.id, body)
             reference = dict(kind=body['kind'], db_serial=replica.db_serial, res_id=self.id)
             if result == dict(reference, state='waiting_document'):
                 return 'retry'
