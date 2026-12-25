@@ -1,5 +1,19 @@
 Current changes before commit:
 
+- Allow Odoo user ID 2 to edit the product's category and default sales and purchase units after batch sources exist; retain the source lock for other users and for legacy unit fields.
+- Select an active sales unit when the product category changes, clear any incompatible purchase default, and reject invalid default units in the ORM.
+- Limit the unit selectors to active units in the chosen category on both product forms.
+
+Files changed:
+
+- ab_product_source/changelog.d
+- ab_product_source/i18n/ar.po
+- ab_product_source/i18n/ar_001.po
+- ab_product_source/models/ab_product_inherit.py
+- ab_product_source/views/ab_product_inherit.xml
+
+1364b3bc | erp19 | 2026-12-24 | ab_inventory/ UPD , accept uom 0.51 and 5.33 and 2.34 ..etc
+
 - Interpret approved purchase fraction ranges using the recorded batch ratios, including whole units plus a fraction, without changing the invoice quantity or the exact converter used by other stock flows.
 - Preserve the stock quantity of already-posted purchases even if a new entry of the same fraction would be ambiguous.
 
