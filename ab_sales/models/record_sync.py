@@ -13,6 +13,7 @@ from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_quantity
 
 from .received_documents import _RECEIVING
 from .receiver import _invalid, _number
+from .reporting_fields import ReportingValues, SALES_REPORTING_FIELDS, reporting_input
 from .sales_metadata import merge_sync_evidence, sync_header_values, sync_metadata_input, with_sync_metadata
 
 
@@ -130,9 +131,24 @@ class RecordSync(models.Model):
         required = {
             'schema', 'db_serial', 'kind', 'res_id', 'store', 'posted_at', 'amount', 'original', 'is_delivery', 'lines',
         }
-        if (set(document) not in (required, required | {'json_metadata'}) or document['schema'] != _PROTOCOL
+        if (set(document) - {'json_metadata', 'reporting'} != required or document['schema'] != _PROTOCOL
                 or not isinstance(document['kind'], str) or document['kind'] not in _DOCUMENTS):
             raise _invalid()
+        kind = document['kind']
+        model_name = _DOCUMENTS[kind]
+        header_allowed = SALES_REPORTING_FIELDS[model_name]
+        line_allowed = SALES_REPORTING_FIELDS[_LINES[kind]]
+        lines = document['lines']
+        if (not isinstance(lines, list) or not 0 < len(lines) <= 250 or
+                any(not isinstance(row, dict) for row in lines)):
+            raise _invalid()
+        header_reporting = reporting_input(document.get('reporting', {}), header_allowed)
+        line_reporting = [reporting_input(row.get('reporting', {}), line_allowed) for row in lines]
+        # Reporting snapshots are first-write-only. A rebuilt retry may have
+        # different optional values, but must still match the original operation.
+        document = {key: value for key, value in document.items() if key != 'reporting'}
+        lines = [{key: value for key, value in row.items() if key != 'reporting'} for row in lines]
+        document['lines'] = lines
         optional = sync_metadata_input(document.get('json_metadata', {}))
         if 'is_delivery' in optional:
             raise _invalid()
@@ -144,7 +160,6 @@ class RecordSync(models.Model):
             # The authorized ID is the lookup key. Keep the stored receipt
             # shape so retries also match submissions made before the upgrade.
             document = dict(document, store=store.code)
-        kind = document['kind']
         key = f'{store.code}:{kind}:{number}'
         journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
         fingerprint = sha256(json.dumps(document, sort_keys=True, allow_nan=False).encode()).hexdigest()
@@ -161,9 +176,6 @@ class RecordSync(models.Model):
                 return dict(result, state='waiting_document')
         elif document['original'] is not False:
             raise _invalid()
-        lines = document['lines']
-        if not isinstance(lines, list) or not 0 < len(lines) <= 250:
-            raise _invalid()
         amount = float(_number(document['amount']))
         posted = fields.Datetime.to_datetime(document['posted_at'])
         if not posted or posted > fields.Datetime.now() + timedelta(minutes=5):
@@ -176,12 +188,13 @@ class RecordSync(models.Model):
             returned[line.sale_line_id.id] += _number(line.qty) * _number(line.factor, True)
         if original and round(amount + sum(previous.mapped('amount')), 4) > round(original.amount, 4):
             raise _invalid()
+        line_converter = ReportingValues(self.env[_LINES[kind]], store, line_reporting, line_allowed)
         commands = []
-        for row in lines:
+        for row, reporting in zip(lines, line_reporting):
             expected = {'res_id', 'product', 'unit', 'qty', 'factor', 'price', 'original'}
             if kind == 'sale':
                 expected.add('net_amount')
-            if (not isinstance(row, dict) or set(row) != expected
+            if (set(row) != expected
                     or not isinstance(row['unit'], str) or not 0 < len(row['unit']) <= 128):
                 raise _invalid()
             line_id = _id(row['res_id'])
@@ -191,7 +204,8 @@ class RecordSync(models.Model):
             self._validate_codes([row['product']])
             qty, factor = _number(row['qty'], True), _number(row['factor'], True)
             price = _number(row['price'])
-            vals = dict(product_code=row['product'], unit=row['unit'], qty=float(qty), factor=float(factor))
+            vals, unresolved = line_converter.values(reporting, product_code=row['product'])
+            vals.update(product_code=row['product'], unit=row['unit'], qty=float(qty), factor=float(factor))
             if kind == 'return':
                 sold = by_original.get(_id(row['original']))
                 if not sold or sold.product_code != row['product']:
@@ -199,26 +213,34 @@ class RecordSync(models.Model):
                 returned[sold.id] += qty * factor
                 if returned[sold.id] > _number(sold.qty) * _number(sold.factor, True) + Decimal('0.000001'):
                     raise _invalid()
-                vals.update(source_line=line_id, sale_line_id=sold.id)
+                vals.update(source_line=line_id, sale_line_id=sold.id, sell_price=float(price))
             else:
                 if row['original'] is not False:
                     raise _invalid()
-                vals.update(res_id=line_id, sell_price=float(price),
-                            json_metadata={'net_amount': float(_number(row['net_amount']))})
+                vals.update(res_id=line_id, sell_price=float(price))
+                unresolved['net_amount'] = float(_number(row['net_amount']))
+            if unresolved:
+                vals['json_metadata'] = unresolved
             commands.append(fields.Command.create(vals))
         request = journal.create({
             'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint, 'snapshot': document,
             'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
         })
-        model_name = _DOCUMENTS[kind]
         metadata = sync_header_values(self.env[model_name], store, optional,
                                       allowed=self._branch_sync_optional_fields(model_name))
+        converter = ReportingValues(self.env[model_name], store, [header_reporting], header_allowed)
+        reporting_vals, unresolved = converter.values(header_reporting)
+        if unresolved:
+            metadata['json_metadata'] = {**(metadata['json_metadata'] or {}), **unresolved}
+        metadata.update(reporting_vals)
         vals = dict(metadata, receipt_id=request.id, replica_id=replica.id, store_id=store.id,
                     amount=amount, occurred_at=posted, line_ids=commands)
         if kind == 'return':
             vals.update(source_document=number, sale_id=original.id)
         else:
-            vals.update(res_id=number, json_metadata={**optional, 'is_delivery': document['is_delivery']})
+            company = store.sales_company_id
+            vals.update(res_id=number, is_delivery=document['is_delivery'],
+                        company_id=company.id, currency_id=company.currency_id.id)
         self.env[model_name].sudo().with_context(_sales_receiver=_RECEIVING).create(vals)
         request.write({'result': result})
         return result
