@@ -1,0 +1,90 @@
+<templates xml:space="preserve">
+    <t t-inherit="ab_transfer.TransferWindow" t-inherit-mode="extension">
+        <xpath expr="//aside/button[@t-on-click='newDraft']" position="before">
+            <button t-if="s.storeId and s.rights.transfer and !props.prefill"
+                    class="btn btn-outline-primary" type="button" title="Batch Holds"
+                    t-att-disabled="s.busy"
+                    t-on-click="() => this.env.services.ab_inventory_management_hold_dialog.open(s.storeId, props.sessionToken)">
+                <i t-if="s.collapsed" class="fa fa-ban" aria-hidden="true"/>
+                <t t-else="">Batch Holds</t>
+            </button>
+        </xpath>
+    </t>
+    <t t-name="ab_inventory_management.BatchHoldsDialog">
+        <Dialog title="title" size="'lg'">
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <div t-if="!state.synced" class="alert alert-warning">
+                Central is unavailable. The recorded batch holds remain active.
+            </div>
+            <fieldset t-att-disabled="state.busy">
+                <table t-if="state.rows.length" class="table align-middle">
+                    <thead><tr><th>Batch</th><th>Product</th><th>Reason</th><th>Status</th><th/></tr></thead>
+                    <tbody>
+                        <tr t-foreach="state.rows" t-as="row" t-key="row.key">
+                            <td t-esc="row.batch"/><td t-esc="row.product"/><td t-esc="row.reason"/>
+                            <td t-esc="label(row.state)"/>
+                            <td>
+                                <button t-if="state.dispatch and state.synced and ['awaiting', 'disputed', 'zero', 'approved'].includes(row.state)"
+                                        type="button" class="btn btn-sm btn-outline-primary" t-on-click="() => this.select(row)">
+                                    Verify Count
+                                </button>
+                                <button t-if="state.dispatch and state.synced and row.state === 'cancellation_requested'"
+                                        type="button" class="btn btn-sm btn-outline-danger"
+                                        t-on-click="() => this.cancelReservation(row)">
+                                    Cancel Unused Reservation
+                                </button>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+                <p t-else="">There are no recorded batch holds for this store.</p>
+                <t t-if="state.disposals.length">
+                    <h5>Approved Quarantine Disposals</h5>
+                    <table class="table align-middle">
+                        <thead><tr><th>Batch</th><th>Product</th><th>Physical Count</th><th/></tr></thead>
+                        <tbody>
+                            <tr t-foreach="state.disposals" t-as="row" t-key="row.movement">
+                                <td t-esc="row.batch"/><td t-esc="row.product"/><td t-esc="row.quantity"/>
+                                <td>
+                                    <button t-if="state.dispatch" type="button" class="btn btn-sm btn-outline-danger"
+                                            t-on-click="() => this.selectDisposal(row)">
+                                        Record Disposal
+                                    </button>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </t>
+                <div t-if="state.disposal" class="border rounded p-3">
+                    <label class="form-label d-block">
+                        Disposal Record Reference
+                        <input class="form-control" maxlength="200" t-model="state.disposalRef"/>
+                    </label>
+                    <button type="button" class="btn btn-danger" t-on-click="confirmDisposal">
+                        Confirm Completed Disposal
+                    </button>
+                </div>
+                <div t-if="state.selected" class="border rounded p-3">
+                    <label class="form-label d-block">
+                        Physical Count
+                        <input class="form-control" type="number" min="0" step="1"
+                               t-att-readonly="state.selected.state === 'approved'" t-model="state.quantity"/>
+                    </label>
+                    <label t-if="state.selected.state !== 'approved'" class="form-label d-block">
+                        Discrepancy Reason
+                        <input class="form-control" maxlength="4000" t-model="state.reason"/>
+                    </label>
+                    <button type="button" class="btn btn-primary" t-on-click="submit">
+                        Submit Count
+                    </button>
+                </div>
+            </fieldset>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="() => this.run(() => this.load())">
+                    Refresh
+                </button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>
