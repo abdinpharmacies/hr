@@ -765,6 +765,7 @@ msgstr "دورة قريب منتهي الصلاحية"
 
 #. module: ab_transfer
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__json_metadata
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__json_metadata
 msgid "JSON Metadata"
 msgstr "بيانات JSON الوصفية"
 
@@ -912,3 +913,89 @@ msgstr "ليس لديك صلاحية إرسال تشغيلات الرصيد ال
 #: code:addons/ab_transfer/models/standalone_receipt.py:0
 msgid "Zero-quantity opening batches sent for Branch confirmation."
 msgstr "تم إرسال تشغيلات الرصيد الافتتاحي ذات الكمية الصفرية ليؤكدها الفرع."
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__delivery_id
+msgid "Delivery Employee"
+msgstr "موظف التوصيل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__request_uuid
+msgid "Transfer Request Reference"
+msgstr "مرجع طلب التحويل"
+
+#. module: ab_transfer
+#: model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__source_id
+msgid "Stock Batch"
+msgstr "دفعة المخزون"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Amounts"
+msgstr "المبالغ"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Dates"
+msgstr "التواريخ"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Delivery Details"
+msgstr "تفاصيل التوصيل"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Import Details"
+msgstr "تفاصيل الاستيراد"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Item Details"
+msgstr "تفاصيل الصنف"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Items"
+msgstr "الأصناف"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Quantities"
+msgstr "الكميات"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Receipt Discrepancies"
+msgstr "اختلافات الاستلام"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Shipment"
+msgstr "الشحنة"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Source References"
+msgstr "المراجع المصدرية"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Sync Details"
+msgstr "تفاصيل المزامنة"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Totals"
+msgstr "الإجماليات"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_line_form
+msgid "Transfer Line"
+msgstr "سطر التحويل"
+
+#. module: ab_transfer
+#: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
+msgid "Transfer Route"
+msgstr "مسار التحويل"

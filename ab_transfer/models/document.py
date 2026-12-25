@@ -26,6 +26,8 @@ class TransferHeader(models.Model):
         ('delivery', 'Delivery'), ('company_car', 'Company Car'), ('private_car', 'Private Car'),
     ], default='delivery', required=True)
     delivery_name = fields.Char(readonly=True)
+    delivery_id = fields.Many2one('ab_hr_employee', string='Delivery Employee', readonly=True, copy=False)
+    request_uuid = fields.Char(string='Transfer Request Reference', readonly=True, copy=False)
     dispatched_at = fields.Datetime(readonly=True)
     received_at = fields.Datetime(readonly=True)
     cancelled_at = fields.Datetime(readonly=True)
@@ -49,6 +51,8 @@ class TransferLine(models.Model):
     product_code = fields.Char(readonly=True, index=True)
     product_name = fields.Char(readonly=True)
     batch_reference = fields.Integer(readonly=True)
+    source_id = fields.Many2one('ab_product_source', string='Stock Batch', readonly=True, copy=False)
+    json_metadata = fields.Json(string='JSON Metadata', readonly=True, copy=False, groups='base.group_system')
     expiry_date = fields.Date(readonly=True)
     qty_sent = fields.Integer(required=True)
     qty_received = fields.Integer(readonly=True)
