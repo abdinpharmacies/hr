@@ -267,5 +267,7 @@ class TransferRequestReceiver(models.Model):
                 return {'state': 'refused'}
         result = super()._transfer_dispatch(replica, sender, destination, key, event)
         if result['state'] == 'pending':
-            request.shipment_id = self._transfer_document(key, sender).id
+            shipment = self._transfer_document(key, sender)
+            shipment.request_uuid = request.request_uuid
+            request.shipment_id = shipment.id
         return result
