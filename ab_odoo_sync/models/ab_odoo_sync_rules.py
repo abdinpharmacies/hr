@@ -30,6 +30,25 @@ class AbOdooSyncRules(models.AbstractModel):
 
     _user_source_model = "res.users"
     _user_mirror_model = "ab_users"
+    # Snapshot reference format is independent of whether a model may be mirrored.
+    _additional_id_only_models = frozenset(
+        {
+            "ab_customer_contact",
+            "ab_customer_contact_way",
+            "ab_employee_access",
+            "ab_employee_access_sales_job_role_mapping",
+            "ab_employee_access_sales_role",
+            "ab_hr_department",
+            "ab_hr_job",
+            "ab_product_tag",
+            "ab_promo_program",
+            "ab_replica_db",
+            "ab_sales_cashier_account",
+            "ab_store_ip",
+            "ab_taxes",
+            "res.partner",
+        }
+    )
 
     @api.model
     def never_mirror_models(self):
@@ -53,5 +72,5 @@ class AbOdooSyncRules(models.AbstractModel):
 
     @api.model
     def is_id_only_relation_model(self, model_name):
-        return model_name == self._user_source_model or self.is_never_mirror_model(model_name)
-
+        return (model_name == self._user_source_model or self.is_never_mirror_model(model_name)
+                or model_name in self._additional_id_only_models)
