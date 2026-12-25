@@ -16,8 +16,17 @@
         <field name="model">ab_sales_header</field>
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" duplicate="0">
-                <field name="res_id"/><field name="db_serial"/><field name="store_id"/><field name="replica_id"/>
-                <field name="occurred_at"/><field name="amount"/><field name="status" widget="badge"/>
+                <field name="res_id"/>
+                <field name="store_id"/>
+                <field name="occurred_at"/>
+                <field name="customer_id" optional="show"/>
+                <field name="contract_id" optional="hide"/>
+                <field name="currency_id" optional="hide"/>
+                <field name="amount_total" optional="hide"/>
+                <field name="amount" string="Settlement Amount"/>
+                <field name="status" widget="badge"/>
+                <field name="db_serial" optional="hide"/>
+                <field name="replica_id" optional="hide"/>
             </list>
         </field>
     </record>
@@ -26,15 +35,205 @@
         <field name="model">ab_sales_header</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,saved,cancelled"/>
+                </header>
                 <sheet>
-                    <group><field name="res_id"/><field name="db_serial"/><field name="store_id"/><field name="replica_id"/>
-                        <field name="occurred_at"/><field name="amount"/><field name="status"/>
-                        <field name="receipt_id" groups="base.group_system"/><field name="json_metadata"/></group>
-                    <field name="line_ids"><list create="0" edit="0" delete="0">
-                        <field name="res_id"/><field name="product_code"/><field name="qty"/>
-                        <field name="json_metadata" optional="hide"/>
-                        <field name="unit"/><field name="factor"/><field name="sell_price"/>
-                    </list></field>
+                    <div class="oe_title">
+                        <label for="res_id"/>
+                        <h1><field name="res_id"/></h1>
+                    </div>
+                    <group>
+                        <group string="Invoice Details">
+                            <field name="store_id"/>
+                            <field name="occurred_at"/>
+                            <field name="customer_id"/>
+                            <field name="contract_id"/>
+                        </group>
+                        <group string="Totals">
+                            <field name="company_id"/>
+                            <field name="currency_id"/>
+                            <field name="amount_total"/>
+                            <field name="amount" string="Settlement Amount"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="items" string="Items">
+                            <field name="line_ids" readonly="1"
+                                   context="{'form_view_ref': 'ab_sales.ab_sales_line_view_form'}">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="product_code"/>
+                                    <field name="product_id" optional="show"/>
+                                    <field name="qty"/>
+                                    <field name="unit"/>
+                                    <field name="sell_price"/>
+                                    <field name="price_subtotal" optional="show"/>
+                                    <field name="ab_customer_amount" optional="hide"/>
+                                    <field name="ab_company_amount" optional="hide"/>
+                                    <field name="factor" optional="hide"/>
+                                    <field name="res_id" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="amounts" string="Amounts">
+                            <group>
+                                <group string="Invoice Amounts">
+                                    <field name="amount_untaxed"/>
+                                    <field name="amount_tax"/>
+                                    <field name="posted_gross_amount"/>
+                                </group>
+                                <group string="Discounts">
+                                    <field name="discount"/>
+                                    <field name="total_invoice_discount"/>
+                                    <field name="total_after_discount"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="promotions" string="Promotions">
+                            <group>
+                                <group string="Applied Promotions">
+                                    <field name="applied_program_ids" widget="many2many_tags"/>
+                                    <field name="promo_discount_amount"/>
+                                    <field name="amount_total_after_promo"/>
+                                </group>
+                                <group string="Pricing Options">
+                                    <field name="promo_manual_override"/>
+                                    <field name="contract_promotion_pricing"/>
+                                    <field name="contract_promotion_customer_pays"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="staff_delivery" string="Staff and Delivery">
+                            <group>
+                                <group string="Staff">
+                                    <field name="employee_id"/>
+                                    <field name="pos_hr_employee_id"/>
+                                    <field name="employee_delivery_id"/>
+                                </group>
+                                <group string="Order Details">
+                                    <field name="is_delivery"/>
+                                    <field name="is_callcenter_order"/>
+                                    <field name="description"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="billing" string="Billing and Contact" groups="base.group_system">
+                            <group>
+                                <group string="Billing Snapshot">
+                                    <field name="bill_customer_name"/>
+                                    <field name="bill_customer_phone"/>
+                                    <field name="bill_customer_address"/>
+                                    <field name="invoice_address"/>
+                                    <field name="delivery_instructions"/>
+                                </group>
+                                <group string="New Customer Details">
+                                    <field name="new_customer_name"/>
+                                    <field name="new_customer_phone"/>
+                                    <field name="new_customer_address"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="prescription" string="Prescription and Insurance" groups="base.group_system">
+                            <group>
+                                <group string="Prescription">
+                                    <field name="is_doctor_prescription"/>
+                                    <field name="doctor_id"/>
+                                </group>
+                                <group string="Insurance">
+                                    <field name="customer_insurance_name"/>
+                                    <field name="customer_insurance_number"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <group string="Source References">
+                                    <field name="db_serial"/>
+                                    <field name="replica_id"/>
+                                    <field name="eplus_serial"/>
+                                </group>
+                                <group string="Import Details" groups="base.group_system">
+                                    <field name="receipt_id"/>
+                                    <field name="json_message"/>
+                                    <field name="json_metadata"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="ab_sales_line_view_form" model="ir.ui.view">
+        <field name="name">Received branch invoice line</field>
+        <field name="model">ab_sales_line</field>
+        <field name="arch" type="xml">
+            <form string="Invoice Line" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group string="Item Details">
+                            <field name="header_id"/>
+                            <field name="product_id"/>
+                            <field name="product_code"/>
+                        </group>
+                        <group string="Quantities">
+                            <field name="qty"/>
+                            <field name="uom_id"/>
+                            <field name="unit"/>
+                            <field name="factor"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="amounts" string="Amounts">
+                            <group>
+                                <group string="Selling Price">
+                                    <field name="sell_price"/>
+                                    <field name="price"/>
+                                    <field name="target_sell_price"/>
+                                    <field name="cost"/>
+                                </group>
+                                <group string="Line Totals">
+                                    <field name="price_subtotal"/>
+                                    <field name="price_tax"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="contract" string="Contract">
+                            <group>
+                                <group string="Discount and Copay">
+                                    <field name="discount"/>
+                                    <field name="ab_contract_discount_source"/>
+                                    <field name="ab_contract_copay_mode"/>
+                                    <field name="ab_contract_copay_percent"/>
+                                </group>
+                                <group string="Payment Split">
+                                    <field name="ab_contract_gross_amount"/>
+                                    <field name="ab_contract_discount_amount"/>
+                                    <field name="ab_contract_net_amount"/>
+                                    <field name="ab_customer_amount"/>
+                                    <field name="ab_company_amount"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="details" string="Additional Details">
+                            <group>
+                                <group string="Stock Exceptions">
+                                    <field name="unavailable_reason"/>
+                                    <field name="unavailable_reason_other"/>
+                                </group>
+                                <group string="Prescription" groups="base.group_system">
+                                    <field name="is_doctor_prescription_product"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <field name="res_id"/>
+                                <field name="db_serial"/>
+                                <field name="json_metadata" groups="base.group_system"/>
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
@@ -44,8 +243,14 @@
         <field name="model">ab_sales_return_header</field>
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" duplicate="0">
-                <field name="source_document"/><field name="sale_id"/><field name="store_id"/>
-                <field name="replica_id"/><field name="occurred_at"/><field name="amount"/><field name="status" widget="badge"/>
+                <field name="source_document"/>
+                <field name="sale_id"/>
+                <field name="store_id"/>
+                <field name="occurred_at"/>
+                <field name="amount" string="Refund Amount"/>
+                <field name="status" widget="badge"/>
+                <field name="total_return_qty" optional="hide"/>
+                <field name="replica_id" optional="hide"/>
             </list>
         </field>
     </record>
@@ -54,14 +259,115 @@
         <field name="model">ab_sales_return_header</field>
         <field name="arch" type="xml">
             <form create="0" edit="0" delete="0" duplicate="0">
+                <header>
+                    <field name="status" widget="statusbar" statusbar_visible="pending,saved"/>
+                </header>
                 <sheet>
-                    <group><field name="source_document"/><field name="sale_id"/><field name="store_id"/>
-                        <field name="replica_id"/><field name="occurred_at"/><field name="amount"/><field name="status"/>
-                        <field name="receipt_id" groups="base.group_system"/></group>
-                    <field name="line_ids"><list create="0" edit="0" delete="0">
-                        <field name="source_line"/><field name="sale_line_id"/><field name="product_code"/>
-                        <field name="qty"/><field name="unit"/><field name="factor"/>
-                    </list></field>
+                    <div class="oe_title">
+                        <label for="source_document"/>
+                        <h1><field name="source_document"/></h1>
+                    </div>
+                    <group>
+                        <group string="Return Details">
+                            <field name="sale_id"/>
+                            <field name="store_id"/>
+                            <field name="occurred_at"/>
+                        </group>
+                        <group string="Refund Totals">
+                            <field name="amount" string="Refund Amount"/>
+                            <field name="total_return_qty"/>
+                            <field name="total_sales_net"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="items" string="Items">
+                            <field name="line_ids" readonly="1"
+                                   context="{'form_view_ref': 'ab_sales.ab_sales_return_line_view_form'}">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="product_code"/>
+                                    <field name="product_id" optional="show"/>
+                                    <field name="qty"/>
+                                    <field name="unit"/>
+                                    <field name="sell_price"/>
+                                    <field name="line_value"/>
+                                    <field name="sale_line_id" optional="hide"/>
+                                    <field name="factor" optional="hide"/>
+                                    <field name="source_line" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="details" string="Additional Details">
+                            <group>
+                                <field name="is_callcenter_order"/>
+                                <field name="notes"/>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <group string="Source References">
+                                    <field name="replica_id"/>
+                                    <field name="db_serial"/>
+                                    <field name="origin_eplus_serial"/>
+                                    <field name="sales_return_id"/>
+                                    <field name="f_transaction_id"/>
+                                </group>
+                                <group string="Import Details" groups="base.group_system">
+                                    <field name="receipt_id"/>
+                                    <field name="json_message"/>
+                                    <field name="json_metadata"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="ab_sales_return_line_view_form" model="ir.ui.view">
+        <field name="name">Received branch return line</field>
+        <field name="model">ab_sales_return_line</field>
+        <field name="arch" type="xml">
+            <form string="Return Line" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group string="Item Details">
+                            <field name="header_id"/>
+                            <field name="sale_line_id"/>
+                            <field name="product_id"/>
+                            <field name="product_code"/>
+                        </group>
+                        <group string="Quantities">
+                            <field name="qty"/>
+                            <field name="qty_sold"/>
+                            <field name="max_returnable_qty"/>
+                            <field name="uom_id"/>
+                            <field name="unit"/>
+                            <field name="factor"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="amounts" string="Amounts">
+                            <group>
+                                <field name="sell_price"/>
+                                <field name="line_value"/>
+                                <field name="cost"/>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <group string="Source References">
+                                    <field name="source_line"/>
+                                    <field name="db_serial"/>
+                                    <field name="sales_return_source_id"/>
+                                    <field name="itm_eplus_id"/>
+                                    <field name="std_id"/>
+                                </group>
+                                <group string="Import Details" groups="base.group_system">
+                                    <field name="json_metadata"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>

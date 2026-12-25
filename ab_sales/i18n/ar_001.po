@@ -567,6 +567,9 @@ msgstr "فشل الاتصال بنظام E-Plus."
 #: code:addons/ab_sales/models/ab_sales_ui_api_bill_wizard_inherit.py:0
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__contract_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
 msgid "Contract"
 msgstr "التعاقد"
 
@@ -1200,6 +1203,7 @@ msgstr "إدراج Replication_Trans"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Insurance"
 msgstr "التأمين"
 
@@ -1370,6 +1374,8 @@ msgstr "معرف العنصر في E-Plus (item_catalog.itm_id)."
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 msgid "Items"
 msgstr "الأصناف"
 
@@ -1624,6 +1630,7 @@ msgstr "الاسم"
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__net_amount
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_net_amount
 msgid "Net Amount"
 msgstr "القيمة الصافية"
 
@@ -5977,6 +5984,7 @@ msgstr "معرّف سجل الفرع"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__json_metadata
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_metadata__json_metadata
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__json_metadata
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__json_metadata
 msgid "JSON Metadata"
 msgstr "بيانات JSON الإضافية"
 
@@ -6022,6 +6030,7 @@ msgstr "التخصص"
 
 #. module: ab_sales
 #: model:ir.model,name:ab_sales.model_ab_doctor
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__doctor_id
 msgid "Doctor"
 msgstr "الطبيب"
 
@@ -6130,3 +6139,548 @@ msgstr "بيانات تسجيل العميل غير صالحة."
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__pos_hr_employee_id
+msgid "POS Operator"
+msgstr "مشغّل نقطة البيع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__currency_id
+msgid "Currency"
+msgstr "العملة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__amount_untaxed
+msgid "Untaxed Amount"
+msgstr "المبلغ قبل الضريبة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__amount_tax
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__price_tax
+msgid "Tax Amount"
+msgstr "مبلغ الضريبة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__amount_total
+msgid "Total Amount"
+msgstr "إجمالي المبلغ"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__posted_gross_amount
+msgid "Posted Gross Amount"
+msgstr "المبلغ الإجمالي المرحّل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__discount
+msgid "Total Discount"
+msgstr "إجمالي الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_after_discount
+msgid "Total After Discount"
+msgstr "الإجمالي بعد الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_invoice_discount
+msgid "Total Invoice Discount"
+msgstr "خصم إجمالي الفاتورة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__applied_program_ids
+msgid "Applied Programs"
+msgstr "البرامج المطبقة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__promo_discount_amount
+msgid "Promotion Discount"
+msgstr "خصم العرض"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__amount_total_after_promo
+msgid "Total After Promotion"
+msgstr "الإجمالي بعد العرض"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__promo_manual_override
+msgid "Manual Promotion Override"
+msgstr "تجاوز العرض يدويًا"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__contract_promotion_pricing
+msgid "Contract Promotion Pricing"
+msgstr "تسعير العرض للتعاقد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__contract_promotion_customer_pays
+msgid "Contract Promotion Customer Pays"
+msgstr "تحمّل العميل قيمة عرض التعاقد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__eplus_serial
+msgid "External Reference"
+msgstr "المرجع الخارجي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__is_callcenter_order
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__is_callcenter_order
+msgid "Call Center Order"
+msgstr "طلب مركز الاتصالات"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__is_doctor_prescription
+msgid "Doctor Prescription"
+msgstr "وصفة طبية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__delivery_instructions
+msgid "Delivery Instructions"
+msgstr "تعليمات التوصيل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__discount
+msgid "Contract Discount %"
+msgstr "نسبة خصم التعاقد"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_customer_amount
+msgid "Customer Amount"
+msgstr "مبلغ العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_company_amount
+msgid "Company Amount"
+msgstr "مبلغ الشركة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_gross_amount
+msgid "Gross Amount"
+msgstr "المبلغ الإجمالي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_discount_amount
+msgid "Discount Amount"
+msgstr "مبلغ الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_copay_percent
+msgid "Copay %"
+msgstr "نسبة مساهمة العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_copay_mode
+msgid "Copay Mode"
+msgstr "طريقة حساب مساهمة العميل"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_copay_mode__before_discount
+msgid "Copay Before Discount"
+msgstr "مساهمة العميل قبل الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_copay_mode__after_discount
+msgid "Copay After Discount"
+msgstr "مساهمة العميل بعد الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_discount_source
+msgid "Discount Source"
+msgstr "مصدر الخصم"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_discount_source__rule
+msgid "Contract Rule"
+msgstr "قاعدة التعاقد"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_discount_source__origin
+msgid "Contract Origin Default"
+msgstr "الخصم الافتراضي حسب منشأ الصنف في التعاقد"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_discount_source__none
+msgid "No Discount"
+msgstr "بدون خصم"
+
+#. module: ab_sales
+#: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_line__ab_contract_discount_source__promotion
+msgid "Promotion"
+msgstr "عرض ترويجي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__is_doctor_prescription_product
+msgid "Prescription Product"
+msgstr "صنف الوصفة الطبية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_return_qty
+msgid "Total Returned Quantity"
+msgstr "إجمالي الكمية المرتجعة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__total_sales_net
+msgid "Original Sale Net Amount"
+msgstr "صافي مبلغ البيع الأصلي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__origin_eplus_serial
+msgid "Original Sale External Reference"
+msgstr "المرجع الخارجي للبيع الأصلي"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__sales_return_id
+msgid "External Sales Return ID"
+msgstr "المعرّف الخارجي لمرتجع البيع"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__f_transaction_id
+msgid "External Transaction Header ID"
+msgstr "المعرّف الخارجي لرأس المعاملة"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__sales_return_source_id
+msgid "Original Stock Batch"
+msgstr "دفعة المخزون الأصلية"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__itm_eplus_id
+msgid "External Item ID (itm_id)"
+msgstr "المعرّف الخارجي للصنف (itm_id)"
+
+#. module: ab_sales
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__std_id
+msgid "External Sale Line ID (std_id)"
+msgstr "المعرّف الخارجي لسطر البيع (std_id)"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_config_access
+msgid "Access and Replication"
+msgstr "الصلاحيات والنسخ المتماثل"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Additional Details"
+msgstr "تفاصيل إضافية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Amounts"
+msgstr "المبالغ"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Applied Promotions"
+msgstr "العروض المطبقة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Billing Snapshot"
+msgstr "بيانات الفوترة عند الإصدار"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Billing and Contact"
+msgstr "الفوترة والاتصال"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_customer_contact_form
+msgid "Contact Details"
+msgstr "بيانات الاتصال"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_contact_method_action
+#: model:ir.ui.menu,name:ab_sales.sales_contact_method_menu
+msgid "Contact Methods"
+msgstr "وسائل الاتصال"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+msgid "Contract Terms"
+msgstr "شروط التعاقد"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_contract_action
+#: model:ir.ui.menu,name:ab_sales.sales_contract_menu
+msgid "Contracts"
+msgstr "التعاقدات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_costcenter_menu
+msgid "Cost Centers"
+msgstr "مراكز التكلفة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_customer_contact_form
+msgid "Customer Contact"
+msgstr "جهة اتصال العميل"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_customer_contact_action
+#: model:ir.ui.menu,name:ab_sales.sales_customer_contact_menu
+msgid "Customer Contacts"
+msgstr "جهات اتصال العملاء"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_config_commercial
+msgid "Customers and Sales"
+msgstr "العملاء والمبيعات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_department_menu
+msgid "Departments"
+msgstr "الأقسام"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Discount and Copay"
+msgstr "الخصم ومساهمة العميل"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+msgid "Discounts"
+msgstr "الخصومات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_employee_menu
+msgid "Employees"
+msgstr "الموظفون"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Import Details"
+msgstr "تفاصيل الاستيراد"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Invoice Amounts"
+msgstr "مبالغ الفاتورة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Invoice Details"
+msgstr "تفاصيل الفاتورة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Invoice Line"
+msgstr "سطر الفاتورة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Item Details"
+msgstr "تفاصيل الصنف"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_job_menu
+msgid "Jobs"
+msgstr "الوظائف"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Line Totals"
+msgstr "إجماليات السطر"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "New Customer Details"
+msgstr "بيانات العميل الجديد"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_odoo_contact_menu
+msgid "Odoo Contacts"
+msgstr "جهات اتصال أودو"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_odoo_user_menu
+msgid "Odoo Users"
+msgstr "مستخدمو أودو"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Order Details"
+msgstr "تفاصيل الطلب"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_config_organization
+msgid "Organization"
+msgstr "الهيكل التنظيمي"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Payment Split"
+msgstr "توزيع الدفع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+msgid "Payment Terms"
+msgstr "شروط الدفع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Prescription"
+msgstr "الوصفة الطبية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Prescription and Insurance"
+msgstr "الوصفة الطبية والتأمين"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Pricing Options"
+msgstr "خيارات التسعير"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_product_barcode_menu
+msgid "Product Barcodes"
+msgstr "باركود المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_config_products
+msgid "Product Catalog"
+msgstr "دليل المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_product_company_menu
+msgid "Product Companies"
+msgstr "شركات المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_product_group_menu
+msgid "Product Groups"
+msgstr "مجموعات المنتجات"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_product_origin_menu
+msgid "Product Origins"
+msgstr "مناشئ المنتجات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_product_tag_action
+#: model:ir.ui.menu,name:ab_sales.sales_product_tag_menu
+msgid "Product Tags"
+msgstr "وسوم المنتجات"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Promotions"
+msgstr "العروض الترويجية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Quantities"
+msgstr "الكميات"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_tree
+msgid "Refund Amount"
+msgstr "مبلغ الاسترداد"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Refund Totals"
+msgstr "إجماليات الاسترداد"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Return Details"
+msgstr "تفاصيل المرتجع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Return Line"
+msgstr "سطر المرتجع"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_scientific_group_menu
+msgid "Scientific Groups"
+msgstr "المجموعات العلمية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Selling Price"
+msgstr "سعر البيع"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_tree
+msgid "Settlement Amount"
+msgstr "مبلغ التسوية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+msgid "Source References"
+msgstr "المراجع المصدرية"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Staff"
+msgstr "الموظفون"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+msgid "Staff and Delivery"
+msgstr "الموظفون والتوصيل"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+msgid "Stock Exceptions"
+msgstr "استثناءات المخزون"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_store_ip_menu
+msgid "Store IP Addresses"
+msgstr "عناوين بروتوكول الإنترنت للمخازن"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+msgid "Store Scope"
+msgstr "المخازن المشمولة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_line_view_form
+msgid "Sync Details"
+msgstr "تفاصيل المزامنة"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_tax_menu
+msgid "Tax Definitions"
+msgstr "تعريفات الضرائب"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_product_unit_category_action
+#: model:ir.ui.menu,name:ab_sales.sales_product_uom_category_menu
+msgid "Unit Categories"
+msgstr "فئات الوحدات"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_product_unit_action
+#: model:ir.ui.menu,name:ab_sales.sales_product_uom_menu
+msgid "Units of Measure"
+msgstr "وحدات القياس"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_usage_causes_menu
+msgid "Usage Causes"
+msgstr "دواعي الاستعمال"
+
+#. module: ab_sales
+#: model:ir.ui.menu,name:ab_sales.sales_usage_manner_menu
+msgid "Usage Methods"
+msgstr "طرق الاستعمال"

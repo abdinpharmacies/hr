@@ -5,25 +5,227 @@
         <field name="view_mode">list,form</field>
     </record>
 
+    <record id="sales_contract_list" model="ir.ui.view">
+        <field name="name">ab_contract.sales_configuration.list</field>
+        <field name="model">ab_contract</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" duplicate="0">
+                <field name="name"/>
+                <field name="eplus_serial" optional="show"/>
+                <field name="paid_percentage"/>
+                <field name="max_bill_value"/>
+                <field name="allowed_store_ids" widget="many2many_tags" optional="hide"/>
+                <field name="active" optional="hide"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_contract_form" model="ir.ui.view">
+        <field name="name">ab_contract.sales_configuration.form</field>
+        <field name="model">ab_contract</field>
+        <field name="arch" type="xml">
+            <form string="Contract" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <div class="oe_title"><h1><field name="name"/></h1></div>
+                    <notebook>
+                        <page name="terms" string="Contract Terms">
+                            <group>
+                                <group string="Payment Terms">
+                                    <field name="paid_percentage"/>
+                                    <field name="paid_amount"/>
+                                    <field name="max_bill_value"/>
+                                </group>
+                                <group string="Store Scope">
+                                    <field name="active"/>
+                                    <field name="allowed_store_ids" widget="many2many_tags"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="discounts" string="Discounts">
+                            <group>
+                                <field name="discount_percentage_rule"/>
+                                <field name="local_product_discount"/>
+                                <field name="imported_product_discount"/>
+                                <field name="local_made_product_discount"/>
+                                <field name="special_import_product_discount"/>
+                                <field name="investment_product_discount"/>
+                                <field name="other_product_discount"/>
+                            </group>
+                        </page>
+                        <page name="references" string="Source References" groups="base.group_system">
+                            <group>
+                                <field name="eplus_serial"/>
+                                <field name="eplus_cust_code"/>
+                                <field name="eplus_cust_id"/>
+                                <field name="eplus_create_date"/>
+                                <field name="last_update_date"/>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="sales_contract_action" model="ir.actions.act_window">
+        <field name="name">Contracts</field>
+        <field name="res_model">ab_contract</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[
+            Command.create({'view_mode': 'list', 'view_id': ref('sales_contract_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('sales_contract_form')}),
+        ]"/>
+    </record>
+    <record id="sales_customer_contact_list" model="ir.ui.view">
+        <field name="name">ab_customer_contact.sales_configuration.list</field>
+        <field name="model">ab_customer_contact</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" duplicate="0">
+                <field name="customer_id"/>
+                <field name="name"/>
+                <field name="contact_way_id"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_customer_contact_form" model="ir.ui.view">
+        <field name="name">ab_customer_contact.sales_configuration.form</field>
+        <field name="model">ab_customer_contact</field>
+        <field name="arch" type="xml">
+            <form string="Customer Contact" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group string="Contact Details">
+                        <field name="customer_id"/>
+                        <field name="name"/>
+                        <field name="contact_way_id"/>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="sales_customer_contact_action" model="ir.actions.act_window">
+        <field name="name">Customer Contacts</field>
+        <field name="res_model">ab_customer_contact</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[
+            Command.create({'view_mode': 'list', 'view_id': ref('sales_customer_contact_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('sales_customer_contact_form')}),
+        ]"/>
+    </record>
+    <record id="sales_contact_method_list" model="ir.ui.view">
+        <field name="name">ab_customer_contact_way.sales_configuration.list</field>
+        <field name="model">ab_customer_contact_way</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0" duplicate="0">
+                <field name="name"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_contact_method_action" model="ir.actions.act_window">
+        <field name="name">Contact Methods</field>
+        <field name="res_model">ab_customer_contact_way</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="sales_contact_method_list"/>
+    </record>
+    <record id="sales_product_unit_action" model="ir.actions.act_window">
+        <field name="name">Units of Measure</field>
+        <field name="res_model">ab_product_uom</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[
+            Command.create({'view_mode': 'list', 'view_id': ref('ab_product.ab_product_uom_view_tree')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ab_product.ab_product_uom_view_form')}),
+        ]"/>
+    </record>
+    <record id="sales_product_unit_category_action" model="ir.actions.act_window">
+        <field name="name">Unit Categories</field>
+        <field name="res_model">ab_product_uom_category</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[
+            Command.create({'view_mode': 'list', 'view_id': ref('ab_product.ab_product_uom_category_view_tree')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ab_product.ab_product_uom_category_view_form')}),
+        ]"/>
+    </record>
+    <record id="sales_product_tag_list" model="ir.ui.view">
+        <field name="name">ab_product_tag.sales_configuration.list</field>
+        <field name="model">ab_product_tag</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="name"/>
+                <field name="tag_type"/>
+                <field name="priority"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_product_tag_action" model="ir.actions.act_window">
+        <field name="name">Product Tags</field>
+        <field name="res_model">ab_product_tag</field>
+        <field name="view_mode">list,form</field>
+        <field name="view_ids" eval="[
+            Command.create({'view_mode': 'list', 'view_id': ref('sales_product_tag_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('ab_product.ab_product_tag_view_form')}),
+        ]"/>
+    </record>
+
     <menuitem id="config_sub_menu" name="Configuration" parent="sales_menu_root" sequence="500"/>
-    <menuitem id="ab_customer_menu" name="Customers" parent="config_sub_menu"
-              action="ab_customer_action" sequence="100"/>
-    <menuitem id="ab_product_card_menu" name="Product Cards" parent="config_sub_menu"
-              action="ab_product.ab_product_card_action" sequence="200"/>
-    <menuitem id="ab_product_menu" name="Products" parent="config_sub_menu"
-              action="ab_product.ab_product_action" sequence="300"/>
-    <menuitem id="ab_store_menu" name="Stores" parent="config_sub_menu"
-              action="ab_store.ab_store_action" sequence="400"/>
-    <menuitem id="ab_replica_db_menu" name="Replica Databases" parent="config_sub_menu"
-              action="ab_store.ab_replica_db_action" sequence="410"/>
-    <menuitem id="ab_promo_program_menu" name="Promotion Programs" parent="config_sub_menu"
-              action="ab_promo_program.ab_promo_program_action" sequence="420"/>
-    <menuitem id="ab_doctor_menu" name="Doctors" parent="config_sub_menu"
-              action="ab_doctor_action" sequence="430" groups="group_sales_receiver_reader"/>
-    <menuitem id="ab_employee_access_menu" name="Employee Access" parent="config_sub_menu"
-              action="ab_employee_access.action_ab_employee_access_sales_employee"
-              sequence="440" groups="base.group_system"/>
-    <menuitem id="ab_employee_access_role_menu" name="POS Roles" parent="config_sub_menu"
-              action="ab_employee_access.action_ab_employee_access_sales_role"
-              sequence="450" groups="base.group_system"/>
+    <menuitem id="sales_config_commercial" name="Customers and Sales" parent="config_sub_menu" sequence="1"/>
+    <menuitem id="ab_customer_menu" name="Customers" parent="sales_config_commercial" action="ab_customer_action" sequence="10"/>
+    <menuitem id="sales_contract_menu" name="Contracts" parent="sales_config_commercial" action="sales_contract_action" sequence="20"/>
+    <menuitem id="ab_promo_program_menu" name="Promotion Programs" parent="sales_config_commercial"
+              action="ab_promo_program.ab_promo_program_action" sequence="30"/>
+    <menuitem id="ab_doctor_menu" name="Doctors" parent="sales_config_commercial"
+              action="ab_doctor_action" sequence="40" groups="group_sales_receiver_reader"/>
+    <menuitem id="sales_customer_contact_menu" name="Customer Contacts" parent="sales_config_commercial"
+              action="sales_customer_contact_action" sequence="50" groups="base.group_system"/>
+    <menuitem id="sales_contact_method_menu" name="Contact Methods" parent="sales_config_commercial"
+              action="sales_contact_method_action" sequence="60" groups="base.group_system"/>
+    <menuitem id="sales_odoo_contact_menu" name="Odoo Contacts" parent="sales_config_commercial"
+              action="base.action_partner_form" sequence="70" groups="base.group_system"/>
+
+    <menuitem id="sales_config_products" name="Product Catalog" parent="config_sub_menu" sequence="2"/>
+    <menuitem id="ab_product_card_menu" name="Product Cards" parent="sales_config_products"
+              action="ab_product.ab_product_card_action" sequence="10"/>
+    <menuitem id="ab_product_menu" name="Products" parent="sales_config_products"
+              action="ab_product.ab_product_action" sequence="20"/>
+    <menuitem id="sales_product_barcode_menu" name="Product Barcodes" parent="sales_config_products"
+              action="ab_product.ab_product_barcode_action" sequence="30"/>
+    <menuitem id="sales_product_uom_menu" name="Units of Measure" parent="sales_config_products"
+              action="sales_product_unit_action" sequence="40"/>
+    <menuitem id="sales_product_uom_category_menu" name="Unit Categories" parent="sales_config_products"
+              action="sales_product_unit_category_action" sequence="50"/>
+    <menuitem id="sales_product_company_menu" name="Product Companies" parent="sales_config_products"
+              action="ab_product.ab_product_company_action" sequence="60"/>
+    <menuitem id="sales_product_group_menu" name="Product Groups" parent="sales_config_products"
+              action="ab_product.ab_product_group_action" sequence="70"/>
+    <menuitem id="sales_product_origin_menu" name="Product Origins" parent="sales_config_products"
+              action="ab_product.ab_product_origin_action" sequence="80"/>
+    <menuitem id="sales_product_tag_menu" name="Product Tags" parent="sales_config_products"
+              action="sales_product_tag_action" sequence="90"/>
+    <menuitem id="sales_scientific_group_menu" name="Scientific Groups" parent="sales_config_products"
+              action="ab_product.ab_scientific_group_action" sequence="100"/>
+    <menuitem id="sales_usage_causes_menu" name="Usage Causes" parent="sales_config_products"
+              action="ab_product.ab_usage_causes_action" sequence="110"/>
+    <menuitem id="sales_usage_manner_menu" name="Usage Methods" parent="sales_config_products"
+              action="ab_product.ab_usage_manner_action" sequence="120"/>
+    <menuitem id="sales_tax_menu" name="Tax Definitions" parent="sales_config_products"
+              action="ab_taxes.ab_taxes_action" sequence="130"/>
+
+    <menuitem id="sales_config_organization" name="Organization" parent="config_sub_menu" sequence="3"/>
+    <menuitem id="ab_store_menu" name="Stores" parent="sales_config_organization" action="ab_store.ab_store_action" sequence="10"/>
+    <menuitem id="sales_costcenter_menu" name="Cost Centers" parent="sales_config_organization"
+              action="ab_costcenter.ab_costcenter_action" sequence="20"/>
+    <menuitem id="sales_department_menu" name="Departments" parent="sales_config_organization"
+              action="ab_hr.ab_hr_department_action" sequence="30"/>
+    <menuitem id="sales_job_menu" name="Jobs" parent="sales_config_organization"
+              action="ab_hr.ab_hr_job_action" sequence="40"/>
+    <menuitem id="sales_employee_menu" name="Employees" parent="sales_config_organization"
+              action="ab_hr.ab_hr_employee_action" sequence="50" groups="base.group_system"/>
+
+    <menuitem id="sales_config_access" name="Access and Replication" parent="config_sub_menu" sequence="4"/>
+    <menuitem id="ab_replica_db_menu" name="Replica Databases" parent="sales_config_access"
+              action="ab_store.ab_replica_db_action" sequence="10"/>
+    <menuitem id="ab_employee_access_menu" name="Employee Access" parent="sales_config_access"
+              action="ab_employee_access.action_ab_employee_access_sales_employee" sequence="20" groups="base.group_system"/>
+    <menuitem id="ab_employee_access_role_menu" name="POS Roles" parent="sales_config_access"
+              action="ab_employee_access.action_ab_employee_access_sales_role" sequence="30" groups="base.group_system"/>
+    <menuitem id="sales_store_ip_menu" name="Store IP Addresses" parent="sales_config_access"
+              action="ab_store.ab_store_ip_action" sequence="40" groups="base.group_system"/>
+    <menuitem id="sales_odoo_user_menu" name="Odoo Users" parent="sales_config_access"
+              action="base.action_res_users" sequence="50" groups="base.group_system"/>
 </odoo>
