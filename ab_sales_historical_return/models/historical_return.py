@@ -105,7 +105,24 @@ class HistoricalReturnUi(models.TransientModel):
         return facts, amount
 
     @api.model
+    def _historical_legacy_sale_line(self, sale, line, facts, candidates, quantity, factor):
+        # E-Plus used std_id, not the Odoo sale line ID, even if the numbers coincide.
+        if (len(candidates) != 1 or line.sth_id != sale.eplus_serial
+                or line.sto_id != sale.store_id.eplus_serial or not line.std_id or line.sale_line_id != line.std_id
+                or not line.itm_eplus_id or line.itm_eplus_id != line.product_id.eplus_serial):
+            return False
+        sale_line_id, = candidates
+        fact = facts[sale_line_id]
+        # Later legacy returns may have seen the reduced quantity after an earlier partial return.
+        snapshot = numeric(line.qty_sold_source) * numeric(line.source_uom_factor)
+        if (not snapshot or quantity > snapshot or snapshot > fact['qty'] * fact['factor']
+                or abs(numeric(line.qty_sold) - snapshot / factor) > MONEY):
+            return False
+        return sale_line_id
+
+    @api.model
     def _historical_returned(self, sale, facts):
+        unmatched = self.env._('A prior return could not be matched to this bill. Review the history first.')
         relevant = fields.Domain('origin_header_id', '=', sale.id)
         if sale.eplus_serial:
             relevant |= fields.Domain('origin_eplus_serial', '=', sale.eplus_serial)
@@ -121,28 +138,53 @@ class HistoricalReturnUi(models.TransientModel):
         financial = defaultdict(Decimal)
         refunded = Decimal(0)
         product_by_line = {line.id: line.product_id for line in sale.line_ids.sudo()}
-        if records.filtered(lambda item: item.origin_header_id != sale.id) and sale.eplus_serial:
+        legacy_records = records.filtered(lambda item: not item.posted_at and (
+            item.sales_return_id or item.f_transaction_id or any(item.line_ids.mapped('std_id'))
+        ))
+        if sale.eplus_serial and (legacy_records or records.filtered(lambda item: item.origin_header_id != sale.id)):
             count = self.env['ab_sales_header'].sudo().with_context(active_test=False).search_count(
                 fields.Domain('store_id', '=', sale.store_id.id) & fields.Domain('eplus_serial', '=', sale.eplus_serial),
                 limit=2,
             )
             if count != 1:
-                raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+                raise ValidationError(unmatched)
+        lines_by_product = defaultdict(list)
+        if legacy_records:
+            for sale_line_id, product in product_by_line.items():
+                lines_by_product[product].append(sale_line_id)
         for record in records:
-            if record.status not in ('pending', 'saved') or not record.line_ids:
-                raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+            legacy = record in legacy_records
+            if legacy and (
+                record.status != 'saved' or not record.sales_return_id or not record.f_transaction_id
+                or not sale.eplus_serial or not sale.store_id.eplus_serial
+                or (record.origin_eplus_serial and record.origin_eplus_serial != sale.eplus_serial)
+                or (record.origin_header_id and record.origin_header_id != sale.id
+                    and (record.origin_eplus_serial or record.origin_header_id != sale.eplus_serial))
+            ):
+                raise ValidationError(unmatched)
+            # The legacy screen stored unselected invoice lines with a zero quantity.
+            lines = record.line_ids.filtered('qty') if legacy else record.line_ids
+            if record.status not in ('pending', 'saved') or not lines:
+                raise ValidationError(unmatched)
             refunded += numeric(record.posted_refund_amount if record.posted_at else record.total_return_value)
-            for line in record.line_ids:
-                if line.sale_line_id not in facts or line.product_id != product_by_line[line.sale_line_id]:
-                    raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+            for line in lines:
                 factor = line.posted_unit_factor if record.posted_at else line.uom_id.factor
                 if not factor or line.uom_id.category_id != line.product_id.uom_category_id or not line.qty:
-                    raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
-                quantities[line.sale_line_id] += numeric(line.qty) * numeric(factor)
+                    raise ValidationError(unmatched)
+                factor = numeric(factor)
+                quantity = numeric(line.qty) * factor
+                sale_line_id = line.sale_line_id
+                if legacy:
+                    sale_line_id = self._historical_legacy_sale_line(
+                        sale, line, facts, lines_by_product[line.product_id], quantity, factor,
+                    )
+                if sale_line_id not in facts or line.product_id != product_by_line[sale_line_id]:
+                    raise ValidationError(unmatched)
+                quantities[sale_line_id] += quantity
                 if line.itm_nexist:
-                    financial[line.sale_line_id] += numeric(line.qty) * numeric(factor)
+                    financial[sale_line_id] += quantity
         if any(qty > numeric(facts[key]['qty']) * numeric(facts[key]['factor']) for key, qty in quantities.items()):
-            raise ValidationError(self.env._('A prior return could not be matched to this bill. Review the history first.'))
+            raise ValidationError(unmatched)
         return quantities, refunded, financial
 
     @api.model
