@@ -4,14 +4,6 @@ from odoo.exceptions import ValidationError
 from .release import CORRECTION_PREFIX
 
 
-class CorrectionUser(models.Model):
-    _inherit = 'res.users'
-
-    def _inventory_correction_stores(self):
-        user = self.sudo()
-        return (user.ab_department_ids | user.ab_employee_ids.department_id).store_id
-
-
 class CorrectionBatch(models.Model):
     _inherit = 'ab_product_source'
 

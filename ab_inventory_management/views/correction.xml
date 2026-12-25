@@ -42,9 +42,11 @@
                         <field name="reason" readonly="state != 'draft'"/>
                         <field name="requested_by" invisible="state == 'draft'"/>
                     </group>
+                    <field name="company_store_ids" invisible="1"/>
                     <field name="line_ids" readonly="state != 'draft'">
                         <list editable="bottom" delete="false">
-                            <field name="store_id" options="{'no_create': True}"/>
+                            <field name="store_id" domain="[('id', 'in', parent.company_store_ids)]"
+                                   options="{'no_create': True}"/>
                             <field name="delivered"/>
                             <field name="acknowledged_at" optional="hide"/>
                             <field name="decision"/>

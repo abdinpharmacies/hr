@@ -1,28 +1,27 @@
 <odoo>
     <record id="correction_store_scope" model="ir.rule">
-        <field name="name">Correction company and store scope</field>
+        <field name="name">Correction company scope</field>
         <field name="model_id" ref="model_ab_inventory_correction"/>
-        <field name="domain_force">[('company_id', 'in', company_ids), ('line_ids', 'not any', [('store_id', 'not in', user._inventory_correction_stores().ids)])]</field>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
     <record id="correction_line_store_scope" model="ir.rule">
-        <field name="name">Correction line company and store scope</field>
+        <field name="name">Correction line company scope</field>
         <field name="model_id" ref="model_ab_inventory_correction_line"/>
-        <field name="domain_force">[('company_id', 'in', company_ids), ('store_id', 'in', user._inventory_correction_stores().ids)]</field>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
     </record>
     <record id="correction_event_store_scope" model="ir.rule">
-        <field name="name">Correction history company and store scope</field>
+        <field name="name">Correction history company scope</field>
         <field name="model_id" ref="model_ab_inventory_correction_event"/>
-        <field name="domain_force">[('line_id.company_id', 'in', company_ids), ('line_id.store_id', 'in', user._inventory_correction_stores().ids)]</field>
+        <field name="domain_force">[('line_id.company_id', 'in', company_ids)]</field>
     </record>
     <record id="correction_source_store_scope" model="ir.rule">
-        <field name="name">Correction batch company and store scope</field>
+        <field name="name">Correction batch company scope</field>
         <field name="model_id" ref="ab_product_source.model_ab_product_source"/>
         <field name="groups" eval="[Command.link(ref('group_inventory_management_manager'))]"/>
         <field name="domain_force">(
             (['|', '&amp;', ('create_uid', '=', user.id), ('inventory_correction_move_ids', '=', False)]
              if user.has_group('base.group_system') else [])
             + [('inventory_correction_move_ids', 'any', [
-                ('store_id', 'in', user._inventory_correction_stores().ids),
                 ('store_id.sales_company_id', 'in', company_ids),
             ])]
         )</field>

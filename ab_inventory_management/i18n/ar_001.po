@@ -900,3 +900,14 @@ msgstr "حدد مرتجع عميل معزولاً لم يُتخذ إجراء ب�
 #: code:addons/ab_inventory_management/models/disposition.py:0
 msgid "This disposal was confirmed with a different reference."
 msgstr "تم تأكيد التخلص بمرجع مختلف."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__company_store_ids
+msgid "Company Stores"
+msgstr "مخازن الشركة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/correction.py:0
+msgid "Select stores in the correction company."
+msgstr "حدد مخازن تابعة لشركة التصحيح."

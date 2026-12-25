@@ -6,7 +6,7 @@
     'developer': "'hossam elsheikh',",
     'category': 'AbdinSupplyChain',
     'application': True,
-    'depends': ['ab_transfer', 'ab_inventory', 'ab_product_source', 'ab_sales', 'ab_hr'],
+    'depends': ['ab_transfer', 'ab_inventory', 'ab_product_source', 'ab_sales'],
     'data': [
         'security/security_groups.xml',
         'security/record_rules.xml',

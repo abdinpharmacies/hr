@@ -6,7 +6,6 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.addons.ab_transfer.models.workflow import _uuid
 
 
-
 class InventoryCorrection(models.Model):
     _name = 'ab_inventory_correction'
     _description = 'Inventory Correction'
@@ -16,9 +15,21 @@ class InventoryCorrection(models.Model):
     source_id = fields.Many2one('ab_product_source', string='Original Batch', required=True, ondelete='restrict', index=True)
     reason = fields.Text(required=True)
     line_ids = fields.One2many('ab_inventory_correction_line', 'correction_id', string='Stores', bypass_search_access=True)
+    company_store_ids = fields.Many2many('ab_store', string='Company Stores', compute='_compute_company_stores')
     state = fields.Selection([('draft', 'Draft'), ('active', 'Active'), ('withdrawn', 'Withdrawn')],
                              required=True, default='draft', readonly=True, copy=False)
     requested_by = fields.Many2one('res.users', readonly=True, copy=False)
+
+    @api.depends('company_id')
+    @api.depends_context('uid', 'company')
+    def _compute_company_stores(self):
+        companies = self.company_id & self.env.companies
+        stores = self.env['ab_store'].sudo().search([
+            ('sales_company_id', 'in', companies.ids), ('active', '=', True),
+        ])
+        by_company = stores.grouped('sales_company_id')
+        for request in self:
+            request.company_store_ids = by_company.get(request.company_id, stores.browse())
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -42,13 +53,15 @@ class InventoryCorrection(models.Model):
         self.check_access('read')
         if not self.env.user.has_group('ab_inventory_management.group_inventory_management_manager'):
             raise AccessError(_('Inventory Management Manager access is required.'))
-        stores = self.env.user._inventory_correction_stores()
         self.source_id.check_access('read')
-        for request in self.sudo():
-            if (request.company_id not in self.env.companies
-                    or request.line_ids.store_id - stores
-                    or request.line_ids.filtered(lambda line: line.store_id.sales_company_id != request.company_id)):
-                raise AccessError(_('Select stores assigned to you in the correction company.'))
+        for request in self:
+            request._check_store_company(request.line_ids.store_id)
+
+    def _check_store_company(self, stores):
+        store_companies = stores.sudo().sales_company_id
+        if any(request.company_id not in self.env.companies or store_companies - request.company_id
+               for request in self) or stores.sudo().filtered(lambda store: not store.sales_company_id):
+            raise AccessError(_('Select stores in the correction company.'))
 
     def action_request_hold(self):
         self.ensure_one()
@@ -67,10 +80,14 @@ class InventoryCorrection(models.Model):
                                ('correction_id.source_id', '=', self.source_id.id),
                                ('correction_id.state', '=', 'active')]):
             raise ValidationError(_('This batch is already on hold at a selected store.'))
+        enrollments = []
         for line in self.line_ids.sudo():
-            replica = receiver._transfer_enrollments(line.store_id)
-            if len(replica) != 1 or not line.store_id.allow_transfer:
+            store = line.store_id
+            replica = receiver._transfer_enrollments(store)
+            if len(replica) != 1 or not (store.active and store.allow_sale and store.allow_transfer):
                 raise ValidationError(_('Every selected store needs one enrolled transfer replica.'))
+            enrollments.append((line, replica))
+        for line, replica in enrollments:
             line._set_workflow({'replica_id': replica.id, 'hold_key': str(uuid4()), 'version': 1})
         super(InventoryCorrection, self.sudo()).write({'state': 'active', 'requested_by': self.env.uid})
         self.line_ids.sudo()._record_event('requested', self.env.user.display_name)
@@ -155,6 +172,8 @@ class InventoryCorrectionLine(models.Model):
         requests.invalidate_recordset()
         if any(request.state != 'draft' for request in requests):
             raise AccessError(_('Only draft corrections can be edited.'))
+        for vals in vals_list:
+            requests.browse(vals['correction_id'])._check_store_company(self.env['ab_store'].browse(vals.get('store_id')))
         lines = super().create([
             dict(vals, replica_id=False, hold_key=False, version=0, acknowledged_version=0,
                  acknowledged_at=False, decision='awaiting', counted_pieces=0, discrepancy=False,
@@ -173,6 +192,8 @@ class InventoryCorrectionLine(models.Model):
         requests.invalidate_recordset()
         if set(vals) - {'store_id'} or any(line.correction_id.state != 'draft' for line in self):
             raise AccessError(_('Only draft corrections can be edited.'))
+        if 'store_id' in vals:
+            requests._check_store_company(self.env['ab_store'].browse(vals['store_id']))
         result = super().write(vals)
         self.correction_id._check_manager_scope()
         return result
