@@ -34,6 +34,15 @@ def _integer(value, minimum=1):
     return value
 
 
+def _accounts_by_id(env, store, ids):
+    ids = {_integer(account_id) for account_id in ids}
+    Account = env['ab_sales_cashier_account'].with_context(active_test=False)
+    accounts = Account.search(Account._store_domain(store) & fields.Domain('id', 'in', list(ids)))
+    if set(accounts.ids) != ids:
+        raise AccessError('account outside store')
+    return {account.id: account for account in accounts}
+
+
 def _snapshot(body):
     payload = json.dumps({k: v for k, v in body.items() if k not in ('origin', 'store')},
                          sort_keys=True, allow_nan=False, ensure_ascii=True, indent=2)
@@ -96,15 +105,26 @@ class CashierSync(models.Model):
         binding, selected = self._cashier_sync_binding(serial, origin, store, write=True)
         if not binding.replica_id.receive_branch_sales:
             raise AccessError('forbidden')
+        source = destination = None
         try:
             reference = _reference(payload['reference'])
-            treasury = _reference(payload['treasury'])
-            central = _reference(payload['central'])
+            treasury, central = payload['treasury'], payload['central']
+            use_ids = type(treasury) is int or type(central) is int
             value = amount(payload['amount'])
             employee_code = payload['employee']
             if value <= 0 or treasury == central or not isinstance(employee_code, str) or not employee_code:
                 raise ValueError
-            fingerprint = _snapshot(dict(payload, amount=f'{value:.2f}'))[1]
+            if use_ids:
+                accounts = _accounts_by_id(self.sudo().env, selected, (treasury, central))
+                source, destination = accounts[treasury], accounts[central]
+                # Keep the historical fingerprint for requests retried after the switch to IDs.
+                treasury, central = source.reference, destination.reference
+            else:
+                _reference(treasury)
+                _reference(central)
+            fingerprint = _snapshot(dict(payload, treasury=treasury, central=central, amount=f'{value:.2f}'))[1]
+        except AccessError:
+            return dict(state='invalid_accounts', reference=reference)
         except (ValueError, ValidationError):
             raise _invalid() from None
 
@@ -119,12 +139,14 @@ class CashierSync(models.Model):
                 raise AccessError('conflicting treasury transfer')
             return dict(state='received', reference=reference, posted_at=fields.Datetime.to_string(existing.posted_at))
 
-        Account = self.env['ab_sales_cashier_account'].sudo().with_context(active_test=True)
-        accounts = Account.search(Account._store_domain(selected)
-                                  & fields.Domain('reference', 'in', [treasury, central]))
-        source = accounts.filtered(lambda account: account.reference == treasury and account.account_type == 'treasury')
-        destination = accounts.filtered(lambda account: account.reference == central and account.account_type == 'central')
-        if not source or not destination:
+        if source is None:
+            Account = self.env['ab_sales_cashier_account'].sudo().with_context(active_test=True)
+            accounts = Account.search(Account._store_domain(selected)
+                                      & fields.Domain('reference', 'in', [treasury, central]))
+            source = accounts.filtered(lambda account: account.reference == treasury)
+            destination = accounts.filtered(lambda account: account.reference == central)
+        if (not source or not destination or not source.active or not destination.active
+                or source.account_type != 'treasury' or destination.account_type != 'central'):
             return dict(state='invalid_accounts', reference=reference)
         employee = _latest_working_cashier_employee(self.env['ab_hr_employee'].sudo(), employee_code)
         if not employee:
@@ -198,8 +220,21 @@ class CashierEntry(models.Model):
         if not record_sync and body['settlement']:
             raise ValueError
         received = dict(state='received', reference=ref, shift_serial=shift)
-        _payload, digest = _snapshot(body)
         store = store.sudo()
+        rows = body['lines']
+        accounts_by_id = self._journal_accounts_by_id(store, rows)
+        fingerprint_body = body
+        if accounts_by_id is not None:
+            fingerprint_rows = []
+            for row in rows:
+                reference = accounts_by_id[row['account']].reference
+                metadata = row.get('json_metadata', {})
+                if not isinstance(metadata, dict) or 'account_reference' in metadata:
+                    raise ValueError
+                fingerprint_rows.append(dict(row, account=reference,
+                                             json_metadata=dict(metadata, account_reference=reference)))
+            fingerprint_body = dict(body, lines=fingerprint_rows)
+        _payload, digest = _snapshot(fingerprint_body)
         _lock_cashier_journal(store)
         current = self.search(fields.Domain('reference', '=', ref), limit=1)
         if current:
@@ -248,7 +283,6 @@ class CashierEntry(models.Model):
         elif cutoff or previous:
             raise ValueError
         source_id = _integer(body['res_id']) if 'res_id' in body else 0
-        rows = body['lines']
         if kind == 'payment' and rows == []:
             sale = self.env['ab_sales_sync_request']._record_sync_document(
                 binding.replica_id, store, 'sale', settlement,
@@ -262,7 +296,8 @@ class CashierEntry(models.Model):
             # Keep the original journal identity for the sale without moving money.
             lines = []
         else:
-            lines = self._mirrored_line_values(store, kind, rows, require_source_id=bool(source_id))
+            lines = self._mirrored_line_values(store, kind, rows, require_source_id=bool(source_id),
+                                               accounts_by_id=accounts_by_id)
         optional = sales_metadata(body, _JOURNAL_FIELDS) or {}
         if _SETTLEMENT_METADATA in optional:
             raise ValueError
@@ -354,19 +389,29 @@ class CashierEntry(models.Model):
         return scope & fields.Domain('state', '=', 'posted') if posted else scope
 
     @api.model
-    def _mirrored_line_values(self, store, kind, rows, require_source_id=False):
+    def _journal_accounts_by_id(self, store, rows):
+        if not isinstance(rows, list) or len(rows) > 500 or any(not isinstance(row, dict) for row in rows):
+            raise ValueError
+        if any(type(row.get('account')) is int for row in rows):
+            return _accounts_by_id(self.env, store, [row['account'] for row in rows])
+        return None
+
+    @api.model
+    def _mirrored_line_values(self, store, kind, rows, require_source_id=False, *, accounts_by_id=None):
         if not isinstance(rows, list) or len(rows) > 500 or (not rows and kind != 'handover'):
             raise ValueError
-        refs = {_reference(row['account']) for row in rows}
-        Account = self.env['ab_sales_cashier_account'].with_context(active_test=False)
-        accounts = Account.search(Account._store_domain(store) & fields.Domain('reference', 'in', list(refs)))
-        if len(refs) != len(accounts):
-            raise AccessError('account outside store')
-        by_ref = {account.reference: account for account in accounts}
+        accounts_by_key = accounts_by_id
+        if accounts_by_key is None:
+            refs = {_reference(row['account']) for row in rows}
+            Account = self.env['ab_sales_cashier_account'].with_context(active_test=False)
+            accounts = Account.search(Account._store_domain(store) & fields.Domain('reference', 'in', list(refs)))
+            if len(refs) != len(accounts):
+                raise AccessError('account outside store')
+            accounts_by_key = {account.reference: account for account in accounts}
         lines, seen, source_ids = [], set(), set()
         for row in rows:
             ref, value = _reference(row['reference']), amount(row['amount'])
-            account, line_type = by_ref[row['account']], row['kind']
+            account, line_type = accounts_by_key[row['account']], row['kind']
             if ref in seen or line_type not in (('transfer', 'variance') if kind == 'handover' else (kind,)):
                 raise ValueError
             seen.add(ref)
@@ -395,9 +440,10 @@ class CashierEntry(models.Model):
         return lines
 
     @api.model
-    def _handover_pairs(self, lines):
+    def _handover_pairs(self, lines, *, use_ids=False):
         accounts = self.env['ab_sales_cashier_account'].browse({line['account_id'] for line in lines})
         by_id = {account.id: account for account in accounts}
+        keys = {account.id: str(account.id) if use_ids else account.reference for account in accounts}
         pairs, transfers, variances = defaultdict(list), defaultdict(Decimal), {}
         for line in lines:
             pairs[_reference(line['pair_reference'])].append(
@@ -412,25 +458,49 @@ class CashierEntry(models.Model):
             if kind == 'transfer':
                 if outgoing.account_type not in ('cash', 'wallet') or incoming.account_type != 'treasury':
                     raise ValueError
-                transfers[outgoing.reference, incoming.reference] += credit
+                transfers[keys[outgoing.id], keys[incoming.id]] += credit
             elif kind == 'variance':
                 if outgoing.account_type == 'short_over':
                     wallet, other, delta = incoming, outgoing, credit
                 else:
                     wallet, other, delta = outgoing, incoming, debit
                 if (wallet.account_type not in ('cash', 'wallet') or other.account_type != 'short_over'
-                        or wallet.reference in variances):
+                        or keys[wallet.id] in variances):
                     raise ValueError
-                variances[wallet.reference] = (other.reference, delta)
+                variances[keys[wallet.id]] = (keys[other.id], delta)
             else:
                 raise ValueError
         return transfers, variances
 
     @api.model
+    def _close_fingerprint_body(self, store, body):
+        if body['schema'] == 'journal-close-1':
+            return body
+        account_ids, wallet_ids = set(), {}
+        for key, row in body['declarations'].items():
+            wallet_id = _integer(int(key))
+            if key != str(wallet_id) or not isinstance(row, dict):
+                raise ValueError
+            wallet_ids[key] = wallet_id
+            account_ids.add(wallet_id)
+            transfers = row.get('transfers', [])
+            if not isinstance(transfers, list):
+                raise ValueError
+            account_ids.update(_integer(transfer['wallet']) for transfer in transfers)
+        accounts = _accounts_by_id(self.env, store, account_ids)
+        declarations = {}
+        for key, row in body['declarations'].items():
+            if 'transfers' in row:
+                row = dict(row, transfers=[dict(transfer, wallet=accounts[transfer['wallet']].reference)
+                                           for transfer in row['transfers']])
+            declarations[accounts[wallet_ids[key]].reference] = row
+        return dict(body, schema='journal-close-1', declarations=declarations)
+
+    @api.model
     def _receive_journal_close(self, binding, store, body):
         if not self.env.su or not binding.replica_id.receive_branch_sales:
             raise AccessError('forbidden')
-        if body.get('schema') != 'journal-close-1':
+        if body.get('schema') not in ('journal-close-1', 'journal-close-2'):
             raise ValueError
         reference = _reference(body['reference'])
         serial, cutoff, shift = _integer(body['entry_serial']), _integer(body['cutoff'], 0), _integer(body['shift_serial'])
@@ -438,8 +508,8 @@ class CashierEntry(models.Model):
             raise ValueError
         if not isinstance(body['declarations'], dict) or not isinstance(body['branch_issues'], list):
             raise ValueError
-        payload, digest = _snapshot(body)
         store = store.sudo()
+        _payload, digest = _snapshot(self._close_fingerprint_body(store, body))
         _lock_cashier_journal(store)
         close = self.search(fields.Domain('reference', '=', reference), limit=1)
         response = dict(state='waiting_journal', reference=reference, shift_serial=shift)
@@ -463,6 +533,7 @@ class CashierEntry(models.Model):
             if report['fingerprint'] != digest:
                 raise AccessError('conflicting journal close')
         else:
+            payload, _digest = _snapshot(body)
             close._write_close_report('waiting_journal', dict(report, fingerprint=digest, payload=json.loads(payload)))
         if close.close_state == 'waiting_journal':
             self._finish_journal_closes(binding.replica_id, store, 0)
@@ -521,14 +592,16 @@ class CashierEntry(models.Model):
         declarations = body['declarations']
         if not isinstance(declarations, dict):
             raise ValueError
-        wallets = {account.reference: account for account in accounts if account.account_type in ('cash', 'wallet')}
-        relays = {account.reference: account for account in accounts if account.account_type == 'treasury'}
+        use_ids = body.get('schema') == 'journal-close-2'
+        keys = {account.id: str(account.id) if use_ids else account.reference for account in accounts}
+        wallets = {keys[account.id]: account for account in accounts if account.account_type in ('cash', 'wallet')}
+        relays = {keys[account.id]: account for account in accounts if account.account_type == 'treasury'}
         if set(declarations) - set(wallets):
             raise ValueError
         required = {ref for ref, account in wallets.items() if balances[account] or ref in declarations}
         results, issues = {}, bool(body['branch_issues'])
         expected_transfers, expected_variances = defaultdict(Decimal), {}
-        posted_transfers, posted_variances = self._handover_pairs(lines)
+        posted_transfers, posted_variances = self._handover_pairs(lines, use_ids=use_ids)
         short_over = accounts.filtered(lambda account: account.active and account.account_type == 'short_over')
         for ref in sorted(required):
             account = wallets[ref]
@@ -540,16 +613,17 @@ class CashierEntry(models.Model):
             if not isinstance(transfers, list):
                 raise ValueError
             values = [amount(t['amount']) for t in transfers]
-            invalid_transfers = (any(v <= 0 or t['wallet'] not in relays for t, v in zip(transfers, values))
+            targets = [str(_integer(t['wallet'])) if use_ids else t['wallet'] for t in transfers]
+            invalid_transfers = (any(value <= 0 or target not in relays for target, value in zip(targets, values))
                                  or bool(values and (declared is None or sum(values) > declared)))
             if not invalid_transfers:
-                for transfer, value in zip(transfers, values):
-                    expected_transfers[ref, transfer['wallet']] += value
+                for target, value in zip(targets, values):
+                    expected_transfers[ref, target] += value
             if difference and len(short_over) == 1:
-                expected_variances[ref] = (short_over.reference, difference)
+                expected_variances[ref] = (keys[short_over.id], difference)
             issues = (issues or declared is None or bool(difference and len(short_over) != 1) or invalid_transfers
                       or (account.is_cash and declared is not None and declared < 0))
-            results[ref] = dict(account=account.name, expected=str(expected),
+            results[account.reference] = dict(account=account.name, expected=str(expected),
                                 declared=str(declared) if declared is not None else None,
                                 difference=str(difference) if difference is not None else None,
                                 short=str(max(-difference, 0)) if difference is not None else None,
