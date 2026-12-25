@@ -9,13 +9,15 @@
                 <field name="has_product_source" invisible="1"/>
             </field>
             <field name="uom_category_id" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
             </field>
             <field name="uom_id" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
+                <attribute name="domain">[('category_id', '=', uom_category_id), ('active', '=', True)]</attribute>
             </field>
             <field name="uom_pur_id" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
+                <attribute name="domain">[('category_id', '=', uom_category_id), ('active', '=', True)]</attribute>
             </field>
             <field name="u_s_num" position="attributes">
                 <attribute name="readonly" add="has_product_source" separator=" or "/>
@@ -34,13 +36,15 @@
                 <field name="has_product_source" column_invisible="True"/>
             </xpath>
             <xpath expr="//field[@name='product_ids']/list/field[@name='uom_category_id']" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
             </xpath>
             <xpath expr="//field[@name='product_ids']/list/field[@name='uom_id']" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
+                <attribute name="domain">[('category_id', '=', uom_category_id), ('active', '=', True)]</attribute>
             </xpath>
             <xpath expr="//field[@name='product_ids']/list/field[@name='uom_pur_id']" position="attributes">
-                <attribute name="readonly" add="has_product_source" separator=" or "/>
+                <attribute name="readonly" add="(has_product_source and uid != 2)" separator=" or "/>
+                <attribute name="domain">[('category_id', '=', uom_category_id), ('active', '=', True)]</attribute>
             </xpath>
         </field>
     </record>

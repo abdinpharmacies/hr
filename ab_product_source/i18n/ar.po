@@ -71,3 +71,11 @@ msgid ""
 "Units of measure cannot be changed because this product has a product "
 "source."
 msgstr "لا يمكن تغيير وحدات القياس لأن لهذا المنتج سجل مصدر."
+
+#. module: ab_product_source
+#. odoo-python
+#: code:addons/ab_product_source/models/ab_product_inherit.py:0
+msgid ""
+"Default sales and purchase units must be active and belong to the product’s "
+"unit of measure category."
+msgstr "يجب أن تكون وحدتا القياس الافتراضيتان للبيع والشراء نشطتين وتنتميا إلى فئة وحدات القياس الخاصة بالصنف."
