@@ -546,21 +546,20 @@ class BranchTransfer(models.Model):
 
     @api.model
     def _transfer_incoming_doc(self, row, store, doc):
-        if row.get('to') != store.code or not row.get('lines'):
+        if not _positive(row.get('to_store_id')) or row['to_store_id'] != store.id or not row.get('lines'):
             raise ValidationError(_('Invalid incoming transfer response.'))
+        sender_id = row.get('from_store_id')
+        sender = self.env['ab_store'].sudo().browse(sender_id).exists() if _positive(sender_id) else False
+        if not sender or not sender.active or sender.company_id != store.company_id:
+            raise UserError(_('The sending store has not been synchronized to this Branch.'))
         snapshot = self._transfer_rpc('transfer_receipt_sources', store, key=_key(row['key']))
         by_ref = self.env['ab_product_source']._import_receipt_batches(store, row['key'], row['lines'], snapshot)
         if doc:
-            if (doc.to_store_id.id != store.id
+            if (doc.to_store_id.id != store.id or doc.from_store_id.id != sender.id
                     or {(l.line_uuid, l.batch_reference, l.qty_sent) for l in doc.line_ids}
                     != {(l['line'], l['batch'], l['pieces']) for l in row['lines']}):
                 raise ValidationError(_('The incoming transfer differs from the local document.'))
             return doc
-        sender = self.env['ab_store'].sudo().search([
-            ('code', '=', row['from']), ('company_id', '=', store.company_id.id),
-        ], limit=1)
-        if not sender:
-            raise UserError(_('The sending store has not been synchronized to this Branch.'))
         return self._transfer_local(self._name).create(dict(
             name=row['name'], from_store_id=sender.id, to_store_id=store.id, is_incoming_copy=True,
             company_id=store.company_id.id, currency_id=store.company_id.currency_id.id,
