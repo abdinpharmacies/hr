@@ -732,6 +732,7 @@ msgstr "لم تعد هذه الفاتورة معلقة. حدّث التفاصي�
 #. module: ab_sales_cashier
 #. odoo-javascript
 #: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_list
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
 msgid "Total"
 msgstr "الإجمالي"
 
@@ -1274,11 +1275,13 @@ msgstr "قيود يومية الكاشير"
 
 #. module: ab_sales_cashier
 #: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_header
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
 msgid "Cashier Journal Entry"
 msgstr "قيد يومية الكاشير"
 
 #. module: ab_sales_cashier
 #: model:ir.model,name:ab_sales_cashier.model_ab_sales_cashier_line
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_form
 msgid "Cashier Journal Line"
 msgstr "بند قيد الكاشير"
 
@@ -1328,6 +1331,8 @@ msgstr "نوع القيد"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__handover_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__handover_id
 #: model:ir.model.fields.selection,name:ab_sales_cashier.selection__ab_sales_cashier_header__entry_type__handover
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_form
 msgid "Handover"
 msgstr "التسليم"
 
@@ -1606,6 +1611,7 @@ msgstr "حالة الإغلاق"
 
 #. module: ab_sales_cashier
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__close_report
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
 msgid "Close Report"
 msgstr "تقرير الإغلاق"
 
@@ -1628,3 +1634,50 @@ msgstr "من الخزينة إلى المركز"
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_account__collect_to_ids
 msgid "Transfer Destinations"
 msgstr "وجهات التحويل"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_form
+msgid "Account Details"
+msgstr "تفاصيل الحساب"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Import Details"
+msgstr "تفاصيل الاستيراد"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_form
+msgid "Journal Entry"
+msgstr "قيد اليومية"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Journal Lines"
+msgstr "سطور اليومية"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Posting Details"
+msgstr "تفاصيل الترحيل"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Settlement and Handover"
+msgstr "التسوية والتسليم"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Source Documents"
+msgstr "المستندات المصدرية"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+msgid "Source References"
+msgstr "المراجع المصدرية"
+
+#. module: ab_sales_cashier
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_header_form
+#: model_terms:ir.ui.view,arch_db:ab_sales_cashier.ab_sales_cashier_line_form
+msgid "Sync Details"
+msgstr "تفاصيل المزامنة"

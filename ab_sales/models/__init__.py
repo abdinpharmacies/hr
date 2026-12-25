@@ -7,5 +7,6 @@ from . import stock_revision
 from . import purchase
 from . import receipt_batches
 from . import local_stock
+from . import reporting_fields
 from . import record_sync
 from . import customer_registration

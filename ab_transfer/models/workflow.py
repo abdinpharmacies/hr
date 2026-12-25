@@ -5,12 +5,16 @@ from math import isfinite
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from odoo import SUPERUSER_ID, api, fields, models, _
+from odoo.addons.ab_sales.models.reporting_fields import ReportingValues, reporting_input
 from odoo.addons.ab_sales.models.sales_metadata import (
     merge_sync_evidence, sync_header_values, sync_metadata_input, with_sync_metadata,
 )
 from odoo.exceptions import AccessError, ValidationError
 
 from .inventory import TRANSFER_ENGINE
+
+
+_TRANSFER_RECEIPT_REPORTING_FIELDS = frozenset({'delivery_id'})
 
 
 def _invalid():
@@ -428,6 +432,12 @@ class SalesReceiver(models.Model):
             allowed.add('discrepancy')
         if action == 'reject':
             allowed.update(('reason', 'revision', 'operator'))
+        reporting = {}
+        if action == 'receive' and 'reporting' in event:
+            allowed.add('reporting')
+            reporting = reporting_input(event['reporting'], _TRANSFER_RECEIPT_REPORTING_FIELDS)
+        elif 'reporting' in event:
+            raise _invalid()
         if action != 'dispatch' and set(event) != allowed:
             raise _invalid()
         if action == 'discrepancy' and not isinstance(event['discrepancy'], dict):
@@ -487,7 +497,20 @@ class SalesReceiver(models.Model):
             elif action == 'discrepancy':
                 result = self._transfer_discrepancy(header, event['discrepancy'])
             else:
+                pending = header.status == 'pending'
                 result = self._transfer_receive(header)
+                if pending and result['state'] == 'saved' and reporting:
+                    converter = ReportingValues(self.env['ab_transfer_header'], selected.sudo(), [reporting],
+                                                _TRANSFER_RECEIPT_REPORTING_FIELDS)
+                    vals, unresolved = converter.values(reporting)
+                    if vals:
+                        header.write(vals)
+                    if unresolved:
+                        merge_sync_evidence(header, {
+                            'json_metadata': unresolved,
+                            'json_message': {'issues': [dict(field=name, code='unresolved_reference')
+                                                        for name in unresolved]},
+                        })
             if optional:
                 values = sync_header_values(self.env['ab_transfer_header'], selected, optional)
                 merge_sync_evidence(header, values)
@@ -561,7 +584,7 @@ class SalesReceiver(models.Model):
             totals[0] += extended_price
             totals[1] += extended_cost
             commands.append(fields.Command.create(dict(
-                res_id=line_id, db_serial=serial, line_uuid=line_uuid, batch_reference=batch.id,
+                res_id=line_id, db_serial=serial, line_uuid=line_uuid, batch_reference=batch.id, source_id=batch.id,
                 product_code=row['product_code'], product_name=_text(row.get('product_name'), 256),
                 expiry_date=row.get('expiry') or False, qty_sent=qty,
                 unit_price=price, unit_cost=cost, line_price=extended_price, line_cost=extended_cost,
@@ -667,7 +690,8 @@ class SalesReceiver(models.Model):
             product_count=doc.product_count, total_price=doc.total_price, total_cost=doc.total_cost,
             line_ids=[fields.Command.create(dict(
                 res_id=line.id, db_serial=0, line_uuid=str(uuid5(NAMESPACE_URL, key + ':' + line.line_uuid)),
-                batch_reference=line.batch_reference, product_code=line.product_code, product_name=line.product_name,
+                batch_reference=line.batch_reference, source_id=line.batch_reference,
+                product_code=line.product_code, product_name=line.product_name,
                 expiry_date=line.expiry_date, qty_sent=line.qty_sent, unit_price=line.unit_price,
                 unit_cost=line.unit_cost, line_price=line.line_price, line_cost=line.line_cost,
             )) for line in doc.line_ids],

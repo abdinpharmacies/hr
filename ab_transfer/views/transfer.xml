@@ -93,9 +93,16 @@
         <field name="model">ab_transfer_header</field>
         <field name="arch" type="xml">
             <list create="0" edit="0" delete="0" duplicate="0">
-                <field name="name"/><field name="db_serial"/><field name="res_id"/>
-                <field name="from_store_id"/><field name="to_store_id"/>
-                <field name="dispatched_at"/><field name="product_count"/><field name="status" widget="badge"/>
+                <field name="name"/>
+                <field name="from_store_id"/>
+                <field name="to_store_id"/>
+                <field name="dispatched_at"/>
+                <field name="received_at" optional="hide"/>
+                <field name="product_count"/>
+                <field name="status" widget="badge"/>
+                <field name="request_uuid" optional="hide"/>
+                <field name="db_serial" optional="hide"/>
+                <field name="res_id" optional="hide"/>
             </list>
         </field>
     </record>
@@ -115,26 +122,118 @@
                 <sheet>
                     <h1><field name="name"/></h1>
                     <group>
-                        <group>
-                            <field name="from_store_id"/><field name="to_store_id"/><field name="db_serial"/><field name="res_id"/>
-                            <field name="transmitted_by"/><field name="delivery_name"/><field name="description"/>
-                            <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"/>
+                        <group string="Transfer Route">
+                            <field name="from_store_id"/>
+                            <field name="to_store_id"/>
+                            <field name="company_id"/>
                         </group>
-                        <group>
-                            <field name="dispatched_at"/><field name="received_at"/><field name="cancelled_at"/>
-                            <field name="product_count"/><field name="currency_id" invisible="1"/>
-                            <field name="total_price"/><field name="total_cost"/>
+                        <group string="Totals">
+                            <field name="product_count"/>
+                            <field name="currency_id"/>
+                            <field name="total_price"/>
+                            <field name="total_cost"/>
                         </group>
                     </group>
-                    <field name="line_ids" readonly="1">
-                        <list>
-                            <field name="product_code"/><field name="product_name"/><field name="batch_reference"/>
-                            <field name="expiry_date"/><field name="qty_sent"/><field name="qty_received"/><field name="qty_rejected"/>
-                            <field name="rejected_reason" optional="hide"/><field name="rejection_note" optional="hide"/>
-                            <field name="currency_id" column_invisible="1"/><field name="line_price"/><field name="line_cost"/>
-                            <field name="db_serial" optional="hide"/><field name="res_id" optional="hide"/>
-                        </list>
-                    </field>
+                    <notebook>
+                        <page name="items" string="Items">
+                            <field name="line_ids" readonly="1"
+                                   context="{'form_view_ref': 'ab_transfer.view_transfer_line_form'}">
+                                <list create="0" edit="0" delete="0">
+                                    <field name="product_code"/>
+                                    <field name="product_name"/>
+                                    <field name="batch_reference"/>
+                                    <field name="expiry_date"/>
+                                    <field name="qty_sent"/>
+                                    <field name="qty_received"/>
+                                    <field name="qty_rejected"/>
+                                    <field name="rejected_reason" optional="hide"/>
+                                    <field name="currency_id" column_invisible="1"/>
+                                    <field name="line_price"/>
+                                    <field name="line_cost" optional="hide"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page name="shipment" string="Shipment">
+                            <group>
+                                <group string="Delivery Details">
+                                    <field name="transmitted_by"/>
+                                    <field name="delivery_id"/>
+                                    <field name="delivery_name"/>
+                                    <field name="stock_move_reason" widget="ab_transfer_stock_move_reason"/>
+                                    <field name="description"/>
+                                </group>
+                                <group string="Dates">
+                                    <field name="dispatched_at"/>
+                                    <field name="received_at"/>
+                                    <field name="cancelled_at"/>
+                                </group>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <group string="Source References">
+                                    <field name="transfer_uuid"/>
+                                    <field name="request_uuid"/>
+                                    <field name="db_serial"/>
+                                    <field name="res_id"/>
+                                </group>
+                                <group string="Import Details" groups="base.group_system">
+                                    <field name="json_message"/>
+                                    <field name="json_metadata"/>
+                                </group>
+                            </group>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="view_transfer_line_form" model="ir.ui.view">
+        <field name="name">ab_transfer_line.received.form</field>
+        <field name="model">ab_transfer_line</field>
+        <field name="arch" type="xml">
+            <form string="Transfer Line" create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group string="Item Details">
+                            <field name="header_id"/>
+                            <field name="product_code"/>
+                            <field name="product_name"/>
+                            <field name="batch_reference"/>
+                            <field name="source_id"/>
+                            <field name="expiry_date"/>
+                        </group>
+                        <group string="Quantities">
+                            <field name="qty_sent"/>
+                            <field name="qty_received"/>
+                            <field name="qty_rejected"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page name="amounts" string="Amounts">
+                            <group>
+                                <field name="currency_id"/>
+                                <field name="unit_price"/>
+                                <field name="line_price"/>
+                                <field name="unit_cost"/>
+                                <field name="line_cost"/>
+                            </group>
+                        </page>
+                        <page name="discrepancies" string="Receipt Discrepancies">
+                            <group>
+                                <field name="rejected_reason"/>
+                                <field name="rejection_note"/>
+                            </group>
+                        </page>
+                        <page name="sync" string="Sync Details">
+                            <group>
+                                <field name="line_uuid"/>
+                                <field name="db_serial"/>
+                                <field name="res_id"/>
+                                <field name="json_metadata" groups="base.group_system"/>
+                            </group>
+                        </page>
+                    </notebook>
                 </sheet>
             </form>
         </field>
