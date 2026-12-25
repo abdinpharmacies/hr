@@ -9,6 +9,7 @@ from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload
 
 from .offline_sales import central_unreachable
+from .reporting_fields import sales_reporting_payload
 
 
 _PROTOCOL = 'branch-record-1'
@@ -148,10 +149,16 @@ class RecordDelivery(models.AbstractModel):
                 rows.append(dict(res_id=line.id, qty=line.qty, original=line.sale_line_id,
                                  product=line.posted_product_code, unit=line.posted_unit, factor=line.posted_unit_factor,
                                  price=line.sell_price))
+            else:
+                continue
+            reporting = sales_reporting_payload(line)
+            if reporting:
+                rows[-1]['reporting'] = reporting
         return dict(schema=_PROTOCOL, db_serial=serial, kind=kind, res_id=self.id,
                     posted_at=fields.Datetime.to_string(self.posted_at), amount=self._posted_sync_amount(),
                     original=False if sale else self.origin_header_id,
-                    is_delivery=bool(self.is_delivery) if sale else False, lines=rows)
+                    is_delivery=bool(self.is_delivery) if sale else False, lines=rows,
+                    reporting=sales_reporting_payload(self.sudo()))
 
     def _deliver_record_document(self):
         self.ensure_one()

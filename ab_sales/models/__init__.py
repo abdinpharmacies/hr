@@ -34,4 +34,5 @@ from . import stock_ledger
 from . import shortage_reconciliation
 from . import receipt_batches
 from . import local_stock
+from . import reporting_fields
 from . import record_sync
