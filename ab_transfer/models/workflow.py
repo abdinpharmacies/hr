@@ -653,7 +653,11 @@ class BranchTransfer(models.Model):
                 header = header or self._transfer_create_header(store, doc)
             event = dict(payload, key=key, action=action,
                          token=str(uuid4() if action == 'discrepancy'
-                                   else uuid5(NAMESPACE_URL, f'ab-transfer:{key}:{store.code}:{action}')))
+                                    else uuid5(NAMESPACE_URL, f'ab-transfer:{key}:{store.code}:{action}')))
+            # Approved receipt reporting fields. Keep in sync with the Central
+            # _TRANSFER_RECEIPT_REPORTING_FIELDS allowlist, not with UI/session data.
+            if delivery and delivery['employee_id']:
+                event['reporting'] = {'delivery_id': delivery['employee_id']}
             destination = self.env['ab_sales_inventory']._offline_destination()
             outbox = dict(header.transfer_outbox or {}, event=event, display=display, destination=destination)
             if delivery is not None:
