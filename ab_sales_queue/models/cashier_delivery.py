@@ -48,9 +48,9 @@ class CashierEntry(models.Model):
             'cutoff': self.cutoff_entry_serial, 'notes': self.notes or False,
             'lines': [
                 dict(reference=str(uuid5(UUID(self.reference), f'line/{index}')),
-                     res_id=line.id, account=line.account_id.reference, sequence=line.sequence, kind=line.line_type,
+                     res_id=line.id, account=line.account_id.id, sequence=line.sequence, kind=line.line_type,
                      amount=str(amount(line.amount)), pair=line.pair_reference or False, notes=line.notes or False,
-                     json_metadata=line._sales_queue_line_metadata())
+                     json_metadata={})
                 for index, line in enumerate(self.line_ids.sorted(lambda line: (line.sequence, line.id)), start=1)
             ],
         }
@@ -69,15 +69,27 @@ class CashierEntry(models.Model):
     def _cashier_close_payload(self):
         self.ensure_one()
         close = self.close_report
+        Account = self.env['ab_sales_cashier_account'].sudo().with_context(active_test=False)
+        accounts = Account.search(Account._store_domain(self.store_id))
+        ids_by_reference = {account.reference: account.id for account in accounts}
+        declarations = {}
+        try:
+            for reference, row in close['declarations'].items():
+                if 'transfers' in row:
+                    row = dict(row, transfers=[dict(transfer, wallet=ids_by_reference[transfer['wallet']])
+                                               for transfer in row['transfers']])
+                declarations[str(ids_by_reference[reference])] = row
+        except KeyError:
+            raise ValidationError(_('Central could not accept the cashier entry yet.')) from None
         cutoff = self.cutoff_entry_serial
         prior = self.search(fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('state', '=', 'posted')
                             & fields.Domain('entry_serial', '=', cutoff), limit=2) if cutoff else self.browse()
         return {
-            'schema': 'journal-close-1', 'reference': self.reference, 'cutoff_reference': prior.reference if len(prior) == 1 else False,
+            'schema': 'journal-close-2', 'reference': self.reference, 'cutoff_reference': prior.reference if len(prior) == 1 else False,
             'entry_serial': self.entry_serial, 'shift_serial': self.shift_serial, 'cutoff': cutoff,
             'previous': self.previous_handover_ref, 'employee': self.employee_id.accid or False,
             'payment_date': fields.Datetime.to_string(self.payment_date), 'notes': self.notes or False,
-            'declarations': close['declarations'], 'branch_issues': close.get('issues', []),
+            'declarations': declarations, 'branch_issues': close.get('issues', []),
         }
 
     def _run_cashier_delivery(self):
@@ -142,14 +154,6 @@ class CashierEntry(models.Model):
             raise ValidationError(_('Central returned an unrelated cashier acknowledgement.'))
         if result.get('state') not in states:
             raise ValidationError(_('Central returned an invalid cashier acknowledgement.'))
-
-
-class CashierLine(models.Model):
-    _inherit = 'ab_sales_cashier_line'
-
-    def _sales_queue_line_metadata(self):
-        self.ensure_one()
-        return {'account_reference': self.account_id.reference}
 
 
 class Store(models.Model):

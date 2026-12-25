@@ -94,3 +94,26 @@ Validation:
 - Actual English/Arabic Odoo assets and all storage services loaded without failed modules. Existing cashier-handover save/read/cleanup passed.
 - JavaScript syntax and Git whitespace checks passed. No localStorage writes remain in the custom modules; legacy reads/removals remain only for migration.
 - Logs and tests are under /tmp/all-browser-storage/. No production deployment or commit.
+
+
+## Recent relevant commit
+
+- Commit: `0e5255b4`
+- Author: hager yasser
+- Date: 2026-12-23
+- Original subject: ab_employee_access_sales_cashier/FIX: preserve treasury transfer references in IndexedDB across retries
+- Preserve the original treasury transfer identity while a reply is uncertain.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js
+- ab_employee_access_sales_cashier/changelog.d
+
+## Current changes before commit:
+
+- Send the verified local treasury and Central account IDs to Central instead of account references.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/models/treasury_transfer.py
+- ab_employee_access_sales_cashier/changelog.d

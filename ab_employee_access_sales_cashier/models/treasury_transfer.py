@@ -76,7 +76,7 @@ class CashierAPI(models.TransientModel):
                 raise ValidationError(_('Invalid treasury transfer.'))
             return {'state': 'received', 'reference': reference}
 
-        payload = dict(reference=reference, treasury=treasury, central=central,
+        payload = dict(reference=reference, treasury=source.id, central=destination.id,
                        employee=employee.accid, amount=f'{value:.2f}')
         inventory = self.env['ab_sales_inventory']
         try:

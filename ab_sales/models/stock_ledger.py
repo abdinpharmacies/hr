@@ -254,7 +254,10 @@ class StockCache(models.Model):
     @api.model
     def _branch_sync_rpc(self, operation, store, payload, *, optional=None):
         # Wrap the existing business payload without changing its operation identity.
-        document = dict(schema='branch-sync-2', operation=operation, store=store, payload=payload)
+        if type(store) is int:
+            document = dict(schema='branch-sync-3', operation=operation, store_id=store, payload=payload)
+        else:
+            document = dict(schema='branch-sync-2', operation=operation, store=store, payload=payload)
         if optional is not None:
             document['optional'] = optional
         return self._sales_stock_rpc('sync_branch_document', document=document)
