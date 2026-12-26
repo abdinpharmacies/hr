@@ -1206,3 +1206,41 @@ msgstr "استخدم إجراء تصحيح الجرد لهذه الدفعة."
 #: code:addons/ab_inventory_management/models/recount.py:0
 msgid "Wait for Central to request a new recount."
 msgstr "انتظر طلب إعادة الجرد من المركز."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Cross-category recount corrections are not enabled. Keep this correction as a draft."
+msgstr "تصحيحات الجرد التي تغيّر فئة وحدة القياس غير مفعّلة. أبقِ هذا التصحيح كمسودة."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_product_category_id
+msgid "Current UoM Category"
+msgstr "فئة وحدة القياس الحالية"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_eligible_uom_ids
+msgid "Recount Eligible Uom"
+msgstr "وحدات القياس المتاحة لإعادة الجرد"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_single_uom
+msgid "Recount Single Uom"
+msgstr "وحدة قياس واحدة لإعادة الجرد"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Select an active unit in the selected unit category."
+msgstr "اختر وحدة قياس نشطة من الفئة المحددة."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_uom_factor
+msgid "Unit Factor"
+msgstr "معامل وحدة القياس"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_uom_category_id
+msgid "UoM Category"
+msgstr "فئة وحدة القياس"

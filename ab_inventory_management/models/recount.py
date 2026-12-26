@@ -68,22 +68,91 @@ class Correction(models.Model):
         required=True, default='hold', copy=False,
     )
     recount_revision = fields.Json(readonly=True, copy=False)
+    recount_product_category_id = fields.Many2one(
+        related='source_id.product_id.uom_category_id', string='Current UoM Category',
+    )
+    recount_uom_category_id = fields.Many2one(
+        'ab_product_uom_category', string='UoM Category',
+        compute='_compute_recount_uom_category', inverse='_inverse_recount_uom_category',
+    )
     recount_uom_id = fields.Many2one(
         'ab_product_uom', string='Correct Stock Unit', compute='_compute_recount_uom', inverse='_inverse_recount_uom',
     )
+    recount_eligible_uom_ids = fields.Many2many('ab_product_uom', compute='_compute_recount_choices')
+    recount_single_uom = fields.Boolean(compute='_compute_recount_choices')
+    recount_uom_factor = fields.Float(related='recount_uom_id.factor', string='Unit Factor')
     recount_delta = fields.Float(string='Total Recount Adjustment', compute='_compute_recount_delta')
 
-    @api.depends('recount_revision')
-    def _compute_recount_uom(self):
+    @api.depends('recount_revision', 'recount_product_category_id')
+    def _compute_recount_uom_category(self):
+        units = self.env['ab_product_uom']
         for request in self:
-            request.recount_uom_id = (request.recount_revision or {}).get('uom_id')
+            revision = request.recount_revision or {}
+            unit = units.browse(revision.get('uom_id') or [])
+            request.recount_uom_category_id = (
+                revision.get('category_id') or unit.category_id or request.recount_product_category_id
+            )
+
+    def _recount_category_units(self, category):
+        if not category.active:
+            return self.env['ab_product_uom']
+        return category.uom_ids.filtered(lambda unit: unit.active and isfinite(unit.factor) and unit.factor > 0)
+
+    @api.depends('recount_uom_category_id.active', 'recount_uom_category_id.uom_ids.active',
+                 'recount_uom_category_id.uom_ids.factor')
+    def _compute_recount_choices(self):
+        for request in self:
+            units = request._recount_category_units(request.recount_uom_category_id)
+            request.recount_eligible_uom_ids = units
+            request.recount_single_uom = len(units) == 1
+
+    @api.depends('recount_revision', 'state', 'recount_eligible_uom_ids', 'recount_single_uom')
+    def _compute_recount_uom(self):
+        units = self.env['ab_product_uom']
+        for request in self:
+            unit = units.browse((request.recount_revision or {}).get('uom_id') or [])
+            if request.state == 'draft' and unit not in request.recount_eligible_uom_ids:
+                unit = request.recount_eligible_uom_ids if request.recount_single_uom else units
+            request.recount_uom_id = unit
+
+    @api.onchange('source_id')
+    def _onchange_recount_source(self):
+        if self.correction_type == 'recount':
+            self.recount_uom_category_id = self.recount_product_category_id
+            self.recount_uom_id = self.recount_eligible_uom_ids if self.recount_single_uom else False
+
+    @api.onchange('recount_uom_category_id')
+    def _onchange_recount_uom_category(self):
+        if self.recount_uom_id not in self.recount_eligible_uom_ids:
+            self.recount_uom_id = self.recount_eligible_uom_ids if self.recount_single_uom else False
+
+    def _inverse_recount_uom_category(self):
+        self._check_manager_scope()
+        units = self.env['ab_product_uom']
+        for request in self:
+            category = request.recount_uom_category_id
+            candidates = request._recount_category_units(category)
+            unit = units.browse((request.recount_revision or {}).get('uom_id') or [])
+            if unit not in candidates:
+                unit = candidates if len(candidates) == 1 else units
+            request._set_draft_recount_unit(category, unit)
 
     def _inverse_recount_uom(self):
         self._check_manager_scope()
         for request in self:
-            if request.state != 'draft':
-                raise AccessError(_('Only draft corrections can be edited.'))
-            request._set_request_workflow({'recount_revision': {'uom_id': request.recount_uom_id.id}})
+            unit = request.recount_uom_id
+            category = unit.category_id or request.recount_uom_category_id
+            request._set_draft_recount_unit(category, unit)
+
+    def _set_draft_recount_unit(self, category, unit):
+        self.ensure_one()
+        if self.state != 'draft':
+            raise AccessError(_('Only draft corrections can be edited.'))
+        if (category and not category.active) or (unit and unit not in self._recount_category_units(category)):
+            raise ValidationError(_('Select an active unit in the selected unit category.'))
+        self._set_request_workflow({'recount_revision': dict(
+            self.recount_revision or {}, category_id=category.id or False, uom_id=unit.id or False,
+        )})
 
     @api.depends('line_ids.recount_delta')
     def _compute_recount_delta(self):
@@ -97,7 +166,7 @@ class Correction(models.Model):
         return super().create(vals_list)
 
     def _draft_correction_fields(self):
-        return super()._draft_correction_fields() | {'recount_uom_id', 'correction_type'}
+        return super()._draft_correction_fields() | {'recount_uom_category_id', 'recount_uom_id', 'correction_type'}
 
     def _recount_stock(self, stores=None):
         self.ensure_one()
@@ -124,6 +193,9 @@ class Correction(models.Model):
     def _prepare_recount_revision(self):
         self.ensure_one()
         source = self.source_id.sudo()
+        if (self.recount_uom_category_id
+                and self.recount_uom_category_id != source.product_id.uom_category_id):
+            raise ValidationError(_('Cross-category recount corrections are not enabled. Keep this correction as a draft.'))
         unit = self.recount_uom_id
         if not unit or not unit.active or unit not in source.product_id.uom_ids or not isfinite(unit.factor) or unit.factor <= 0:
             raise ValidationError(_('Select an active stock unit in the batch product’s unit category.'))
