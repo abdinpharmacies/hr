@@ -5,7 +5,7 @@ from odoo.tools.float_utils import float_compare
 
 _LINE_FIELDS = frozenset({'product_id', 'purchase_uom_id', 'uom_id', 'qty', 'bonus', 'price',
                           'purchase_price', 'extra_discount_percentage', 'taxes_ids', 'exp_date',
-                          'line_purchase_price', 'line_cost'})
+                          'line_purchase_price', 'line_cost', 'batch_number'})
 _TOTALS = ('net_invoice', 'total_cost', 'total_tax')
 
 

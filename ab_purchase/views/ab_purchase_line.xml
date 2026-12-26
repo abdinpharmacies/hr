@@ -10,6 +10,7 @@
                     <field name="header_status" optional="show"/>
                     <field name="product_code" optional="show"/>
                     <field name="product_id" optional="show"/>
+                    <field name="batch_number" readonly="header_status != 'prepending'" optional="show"/>
                     <field name="exp_date" optional="show"/>
                     <field name="qty" optional="show" options="{'minDigits': 2}"/>
                     <field name="bonus" optional="show"/>
@@ -41,6 +42,7 @@
                             <field name="header_status"/>
                             <field name="product_code"/>
                             <field name="product_id"/>
+                            <field name="batch_number" readonly="header_status != 'prepending'"/>
                             <field name="exp_date"/>
                             <field name="qty" options="{'minDigits': 2}"/>
                             <field name="bonus"/>

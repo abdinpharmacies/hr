@@ -76,28 +76,23 @@ class PurchaseNoticeLine(models.Model):
             else:
                 rec.purchase_header_num = 0
 
-    @api.depends('header_id.purchase_header_id', 'header_id.line_ids.source_id')
+    @api.depends('header_id.store_id', 'header_id.purchase_header_id', 'header_id.line_ids.source_id')
     def _compute_source_id_domain(self):
-        for rec in self:
-            domain = (fields.Domain('product_id', '!=', False) & fields.Domain('uom_id', '!=', False)
-                      & fields.Domain('basis_box_factor', '>', 0) & fields.Domain('basis_unit_factor', '>', 0)
-                      & fields.Domain('basis_physical_per_box', '>', 0))
-            purchase_lines = rec.header_id.purchase_header_id.mapped('line_ids')
-            if purchase_lines:
-                source_purchase_lines = [s._origin.id if getattr(s, '_origin', None) else s.id for s in
-                                         purchase_lines.mapped('source_id')]
+        for header, lines in self.grouped('header_id').items():
+            eligible = []
+            if header.store_id or header.purchase_header_id.store_id:
+                candidates = header._notice_candidate_sources()
+                available = header._notice_availability(candidates)
+                entered = set(header.line_ids.source_id.ids)
+                eligible = [source.id for source in candidates
+                            if source.id not in entered and sum(available[source.id]) > 0]
+            for line in lines:
+                line.source_id_domain = json.dumps(list(fields.Domain('id', 'in', eligible)))
 
-                domain &= fields.Domain('id', 'in', source_purchase_lines)
-
-            entered_source_ids = rec.header_id.line_ids.mapped('source_id')
-            entered_source_ids = [s._origin.id if getattr(s, '_origin', None) else s.id for s in entered_source_ids]
-            domain &= fields.Domain('id', 'not in', entered_source_ids)
-            rec.source_id_domain = json.dumps(list(domain))
-
-    @api.depends('source_id')
+    @api.depends('source_id', 'header_id.store_id', 'header_id.purchase_header_id.store_id')
     def _compute_last_inventory_id(self):
         for rec in self:
-            store = rec.header_id.purchase_header_id.store_id
+            store = (rec.header_id.store_id or rec.header_id.purchase_header_id.store_id)
             if self.env['ab_purchase_header']._uses_store_ledger(store):
                 rec.last_inventory_id = self.env['ab_inventory'].sudo().search([
                     ('source_id', '=', rec.source_id.id), ('store_id', '=', store.id), ('status', '=', 'saved'),
@@ -106,6 +101,7 @@ class PurchaseNoticeLine(models.Model):
             last_inventory = self.env['ab_inventory'].search([
                 ('source_id', '=', rec.source_id.id),
                 ('status', '=', 'pending_main'),
+                ('store_id', '=', store.id),
             ],
                 limit=1,
                 order='id desc')

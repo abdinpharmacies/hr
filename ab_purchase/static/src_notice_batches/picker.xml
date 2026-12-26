@@ -1,0 +1,35 @@
+<templates xml:space="preserve">
+    <t t-name="ab_purchase.NoticeBatchField">
+        <span t-if="props.readonly" t-esc="label"/>
+        <button t-else="" type="button" class="btn btn-link p-0 text-start" t-on-click="open" t-esc="label"/>
+    </t>
+    <t t-name="ab_purchase.NoticeBatchDialog">
+        <Dialog title="title" size="'xl'">
+            <form class="d-flex gap-2 mb-3" t-on-submit.prevent="() => this.search()">
+                <input class="form-control" t-model="state.query" placeholder="Batch number or product code"/>
+                <button class="btn btn-primary" type="submit" t-att-disabled="state.busy">Search</button>
+            </form>
+            <div t-if="state.error" class="alert alert-danger" t-esc="state.error"/>
+            <div t-if="state.busy" role="status">Loading batches...</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover">
+                    <thead><tr><th>Product</th><th>Code</th><th>Batch Number</th><th>Expiry</th><th>Unit</th><th>Price</th><th>Unit Cost</th><th>Available Qty</th><th>Available Bonus</th><th>Source Document</th><th>Original Supplier</th><th>Choose</th></tr></thead>
+                    <tbody>
+                        <tr t-foreach="state.rows" t-as="row" t-key="row.source_id">
+                            <td t-esc="row.label"/><td t-esc="row.product_code"/><td t-esc="row.batch_number"/><td t-esc="row.expiry"/><td t-esc="row.unit"/>
+                            <td t-esc="row.price"/><td t-esc="row.cost"/><td t-esc="row.available_qty"/><td t-esc="row.available_bonus"/>
+                            <td t-esc="row.origin"/><td t-esc="row.supplier"/>
+                            <td><button class="btn btn-primary btn-sm" type="button" t-att-disabled="state.busy" t-on-click="() => this.select(row)">Choose</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p t-if="!state.busy &amp;&amp; !state.rows.length">No returnable batches found.</p>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy || !state.offset" t-on-click="() => this.search(state.offset - 40)">Previous</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy || !state.more" t-on-click="() => this.search(state.offset + 40)">Next</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

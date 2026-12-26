@@ -205,9 +205,10 @@ msgstr "الوحدة المسجلة"
 msgid "UoM Category"
 msgstr "فئة وحدة القياس"
 
-#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
 #. module: ab_purchase
 #. odoo-javascript
+#: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_tree
@@ -314,8 +315,8 @@ msgid ""
 "No usable purchase history was found for %(product)s. Enter any missing "
 "prices for the selected unit."
 msgstr ""
-"لم يُعثر على سطر شراء سابق صالح لتحديد أسعار الصنف %(product)s. "
-"أدخل الأسعار الناقصة للوحدة المحددة."
+"لم يُعثر على سطر شراء سابق صالح لتحديد أسعار الصنف %(product)s. أدخل الأسعار"
+" الناقصة للوحدة المحددة."
 
 #. module: ab_purchase
 #. odoo-python
@@ -517,7 +518,6 @@ msgstr "اعتماد"
 msgid "%(total)s must remain unchanged after editing submitted lines."
 msgstr "يجب أن تظل قيمة %(total)s دون تغيير بعد تعديل السطور المقدمة."
 
-
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__can_edit_submitted_line
 msgid "Can Edit Submitted Line"
@@ -624,7 +624,6 @@ msgstr ""
 "مصدر الشراء %(source)s به تحويلات وحدات مسجلة مفقودة أو غير صالحة. اختر "
 "مصدرًا صالحًا أو اطلب من المسؤول مراجعة سجل المخزون الأصلي."
 
-
 #. module: ab_purchase
 #. odoo-javascript
 #: code:addons/ab_purchase/static/src/price_confirmation.js:0
@@ -653,6 +652,7 @@ msgstr ""
 #. module: ab_purchase
 #. odoo-javascript
 #: code:addons/ab_purchase/static/src/price_confirmation.xml:0
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__product_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__product_id
@@ -783,3 +783,247 @@ msgid ""
 "quantity in a smaller unit."
 msgstr ""
 "تطابق كمية الشراء هذه أكثر من كمية مخزون واحدة. أدخل الكمية بوحدة قياس أصغر."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__active
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__active
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__active
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__active
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__active
+msgid "Active"
+msgstr "نشط"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_search
+msgid "Archived"
+msgstr "مؤرشف"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_store
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__store_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__store_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Opening Balance"
+msgstr "رصيد افتتاحي"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Stock Source"
+msgstr "مصدر مخزون"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__available_bonus
+msgid "Available Bonus"
+msgstr "البونص المتاح"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__available_qty
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__available_qty
+msgid "Available Qty"
+msgstr "الكمية المتاحة"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/lib/notice_batches/picker.js:0
+msgid "Batch search failed."
+msgstr "تعذر البحث عن الباتشات."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Choose"
+msgstr "اختيار"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/lib/notice_batches/picker.js:0
+msgid "Choose a return batch"
+msgstr "اختيار باتش للمرتجع"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/lib/notice_batches/picker.js:0
+msgid "Choose batch"
+msgstr "اختيار الباتش"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Close"
+msgstr "إغلاق"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_code
+msgid "Code"
+msgstr "الكود"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Expiry"
+msgstr "الصلاحية"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Invalid batch search request."
+msgstr "طلب البحث عن الباتشات غير صالح."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Invoice supplier is not same as Notice Supplier!"
+msgstr "مورد الفاتورة مختلف عن مورد الإشعار!"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Loading batches..."
+msgstr "جارٍ تحميل الباتشات..."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Next"
+msgstr "التالي"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "No returnable batches found."
+msgstr "لا توجد باتشات متاحة للمرتجع."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Notice quantities must be finite."
+msgstr "يجب أن تكون كميات الإشعار أرقامًا محدودة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid ""
+"Only unsubmitted notices without stock movements can be archived or "
+"restored."
+msgstr ""
+"يمكن أرشفة أو استعادة الإشعارات غير المعتمدة التي لا توجد لها حركات مخزون "
+"فقط."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Original Supplier"
+msgstr "المورد الأصلي"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Previous"
+msgstr "السابق"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__price
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__price
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Product code, barcode or name"
+msgstr "كود الصنف أو الباركود أو الاسم"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Product code"
+msgstr "كود الصنف"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Remove draft lines before changing the store or invoice."
+msgstr "أزل بنود المسودة قبل تغيير المخزن أو الفاتورة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+msgid "Restore the archived notice before submitting."
+msgstr "استعد الإشعار المؤرشف قبل اعتماده."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Search"
+msgstr "بحث"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/lib/notice_batches/picker.js:0
+msgid "Select a store before choosing batches."
+msgstr "اختر مخزنًا قبل اختيار الباتشات."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Select an active store before choosing return batches."
+msgstr "اختر مخزنًا نشطًا قبل اختيار باتشات المرتجع."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Source Document"
+msgstr "مستند المصدر"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "The notice store must match the purchase invoice store."
+msgstr "يجب أن يطابق مخزن الإشعار مخزن فاتورة الشراء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "The return store must belong to an allowed company."
+msgstr "يجب أن يتبع مخزن المرتجع شركة مسموحًا بها."
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__unit_cost
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__unit_cost
+msgid "Unit Cost"
+msgstr "تكلفة الوحدة"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__batch_number
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__batch_number
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__batch_number
+msgid "Batch Number"
+msgstr "رقم الباتش"
+
+#. module: ab_purchase
+#. odoo-javascript
+#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
+msgid "Batch number or product code"
+msgstr "رقم الباتش أو كود الصنف"

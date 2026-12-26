@@ -12,6 +12,9 @@ class PurchaseNoticeHeader(models.Model):
     _inherit = ['ab_purchase_je_header_delegate_common',
                 'mail.thread', 'mail.activity.mixin', 'ab_inventory_process']
 
+    active = fields.Boolean(default=True)
+    store_id = fields.Many2one('ab_store', ondelete='restrict', tracking=True)
+
     supplier_id = fields.Many2one("ab_supplier", required=True, tracking=True)
 
     related_claim_id = fields.Many2one('ab_purchase_claim', compute='_compute_related_claim_id')
@@ -79,6 +82,7 @@ class PurchaseNoticeHeader(models.Model):
     def _onchange_purchase_notice_header(self):
         if self.purchase_header_id:
             self.supplier_id = self.purchase_header_id.supplier_id.id
+            self.store_id = self.purchase_header_id.store_id
 
     def _notice_lines_to_post(self):
         return self.line_ids.filtered(lambda line: line.qty or line.bonus)
@@ -128,20 +132,18 @@ class PurchaseNoticeHeader(models.Model):
     #         rec.lines_count = len(rec.line_ids)
     #
     def btn_get_all_line_ids(self):
-        purchase_source_ids = self.purchase_header_id.line_ids.mapped('source_id.id')
-        store = self.purchase_header_id.store_id
-        if self.env['ab_purchase_header']._uses_store_ledger(store):
-            source_ids = self.env['ab_inventory'].sudo().search([('store_id', '=', store.id), ('status', '=', 'saved'),
-                ('native_source_unit_id', '!=', False), ('model_ref', '=', 'ab_purchase_line'),
-                ('source_id', 'in', purchase_source_ids)]).source_id.ids
-        else:
-            source_ids = self.env['ab_product_source_pending'].search([('id', 'in', purchase_source_ids)]).ids
-
-        current_line_ids = self.line_ids.mapped('source_id.id')
-        self.write({'line_ids': [(0, 0, {'source_id': source_id})
-                                 for source_id in source_ids
-                                 if source_id not in current_line_ids
-                                 ]})
+        self.ensure_one()
+        self.check_access('write')
+        if self.status != 'pending' or not self.active:
+            raise UserError(_("Only an unsubmitted purchase notice can be submitted."))
+        self._check_notice_store()
+        candidates = self._notice_candidate_sources()
+        available = self._notice_availability(candidates)
+        existing = set(self.line_ids.source_id.ids)
+        self.write({'line_ids': [fields.Command.create({'source_id': source.id})
+                                for source in candidates if source.id not in existing
+                                and sum(available[source.id]) > 0]})
+        return True
 
     @api.constrains('doc_code', 'purchase_header_id', 'line_ids')
     def constrains_ab_purchase_header(self):
@@ -164,6 +166,9 @@ class PurchaseNoticeHeader(models.Model):
 
     def _validate_notice(self):
         self.ensure_one()
+        self._check_notice_store()
+        if not self.active:
+            raise ValidationError(_("Restore the archived notice before submitting."))
         lines = self._notice_lines_to_post()
         if not lines:
             raise ValidationError(_("Enter a quantity or bonus on at least one notice line before submitting."))
@@ -178,7 +183,7 @@ class PurchaseNoticeHeader(models.Model):
             inventory = line.last_inventory_id
             if not inventory or not inventory.store_id:
                 raise ValidationError(_("No pending inventory is available for this notice source."))
-            if self.purchase_header_id and inventory.store_id != self.purchase_header_id.store_id:
+            if self.purchase_header_id and inventory.store_id != (self.store_id or self.purchase_header_id.store_id):
                 raise ValidationError(_("Notice inventory must belong to the purchase invoice store."))
             key = (line.source_id.id, inventory.store_id.id)
             bucket = grouped.setdefault(key, {'line': line, 'qty': 0.0, 'bonus': 0.0, 'pieces': 0})
@@ -199,7 +204,7 @@ class PurchaseNoticeHeader(models.Model):
                 sum(inventory.filtered(lambda move: move.status == 'pending_main').mapped('qty')),
                 sum(inventory.mapped('qty')),
             )
-            if self.env['ab_purchase_header']._uses_store_ledger(self.purchase_header_id.store_id):
+            if self.env['ab_purchase_header']._uses_store_ledger((self.store_id or self.purchase_header_id.store_id)):
                 available_small = sum(inventory.filtered(lambda m: m.status == 'saved' and m.native_source_unit_id).mapped('qty'))
             total_small = bucket['pieces']
             prior_lines = self.env['ab_purchase_notice_line'].sudo().search([
@@ -231,7 +236,7 @@ class PurchaseNoticeHeader(models.Model):
             self.inventory_write(line, line.qty + line.bonus,
                                  line.last_inventory_id.store_id.id,
                                  sign=sign, status=('saved' if self.env['ab_purchase_header']._uses_store_ledger(
-                                     self.purchase_header_id.store_id) else 'pending_main'))
+                                     (self.store_id or self.purchase_header_id.store_id)) else 'pending_main'))
         self.status = 'saved'
 
     def write(self, vals):
