@@ -483,6 +483,24 @@ scoped Branch API request without the Sales Stock Operator role. The request
 still checks the replica, allowed store, company, model permissions, and native
 stock scope. Other callers retain the Sales Stock Operator requirement.
 
+### Optional stock groups on native sale lines
+
+When the version 2 `get_capabilities` or `get_stock_snapshot_v2` response reports
+`sales_stock_groups: true`, the client may send a `selected_group` on each
+stocked line of `submit_stock_sale`. Use the Branch batch `price` in the
+product's default unit as `stock_price`, and its `expires_on` as `expiry`
+(`YYYY-MM-DD` or `false` for undated stock). Do not derive the group from the
+line's selling price or selected unit. Multiple lines may reference the same
+product and select different groups. The Branch verifies the actual batch,
+price and available quantity; do not send batch rows or allocation evidence.
+
+`stock_mode` is optional and defaults to `stock`. For an explicit
+`shortage` line, omit `selected_group` and provide the existing unavailable
+reason. Branch validates actual shortage quantities and does not allocate the
+line from another group. Lines that omit both optional keys keep the previous
+behavior. Keep the original token, revision and payload on retry; do not add
+stock-group fields to an already frozen attempt.
+
 For a settled Callcenter-origin sale, `prepare_stock_return` takes its Branch
 sale ID and returns original line IDs, verified batch source IDs, remaining
 quantities, units, and prices. `submit_stock_return` sends selected line and

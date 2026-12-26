@@ -145,7 +145,8 @@ class BranchNativeApi(models.AbstractModel):
                               'price': row['price'], 'expires_on': row['exp_date']}
                              for row in data]})
         return {**self._identity(store, db_serial), 'contract_version': 2,
-                'data': rows, 'fetched_at': fields.Datetime.to_string(fields.Datetime.now())}
+                'sales_stock_groups': True, 'data': rows,
+                'fetched_at': fields.Datetime.to_string(fields.Datetime.now())}
 
     @api.model
     @api.readonly
@@ -412,6 +413,35 @@ class BranchNativeApi(models.AbstractModel):
                 values[field] = self._native_choice(model, payload['choices'][field]).id
         return values
 
+    def _native_sale_stock_payload(self, source, product, stock_payload):
+        """Keep caller intent separate from authoritative Branch stock rows."""
+        has_group = 'selected_group' in source
+        if not has_group and 'stock_mode' not in source:
+            return stock_payload
+        mode = source.get('stock_mode', 'stock')
+        if mode not in ('stock', 'shortage') or (product.is_service and (has_group or mode == 'shortage')):
+            raise UserError(_('Invalid native sale line.'))
+        result = dict(stock_payload, stock_mode=mode, allocation_version=1)
+        if has_group:
+            group = source['selected_group']
+            if mode != 'stock' or not isinstance(group, dict) or set(group) != {'stock_price', 'expiry'}:
+                raise UserError(_('Invalid native sale line.'))
+            price, expiry = group['stock_price'], group['expiry']
+            if type(price) not in (int, float):
+                raise UserError(_('Invalid native sale line.'))
+            try:
+                price = float(price)
+                if not math.isfinite(price) or price < 0:
+                    raise ValueError()
+                if expiry is not False and (
+                    not isinstance(expiry, str) or fields.Date.to_string(fields.Date.to_date(expiry)) != expiry
+                ):
+                    raise ValueError()
+            except (ValueError, OverflowError):
+                raise UserError(_('Invalid native sale line.')) from None
+            result['selected_group'] = {'stock_price': price, 'expiry': expiry}
+        return result
+
     def _native_sale_lines(self, payload, header):
         sources = payload['lines']
         if (not isinstance(sources, list) or not sources or len(sources) > 200
@@ -428,7 +458,7 @@ class BranchNativeApi(models.AbstractModel):
         for source in sources:
             if set(source) - {'product_id', 'uom_id', 'qty_str', 'sell_price',
                               'target_sell_price', 'unavailable_reason', 'unavailable_reason_other',
-                              'is_doctor_prescription_product'}:
+                              'is_doctor_prescription_product', 'selected_group', 'stock_mode'}:
                 raise UserError(_('Unsupported native sale line field.'))
             product = by_product[source['product_id']]
             unit = by_unit[source['uom_id']]
@@ -441,9 +471,11 @@ class BranchNativeApi(models.AbstractModel):
                 raise UserError(_('Invalid native sale price.'))
             if not isinstance(source.get('qty_str'), str) or not source['qty_str'].strip():
                 raise UserError(_('Invalid native sale quantity.'))
-            values.append({**{key: value for key, value in source.items() if key in self.env['ab_sales_line']._fields},
+            stock_payload = self._native_sale_stock_payload(source, product, payloads[product.id])
+            values.append({**{key: value for key, value in source.items()
+                              if key in self.env['ab_sales_line']._fields and key not in ('selected_group', 'stock_mode')},
                            'header_id': header.id, 'product_id': product.id, 'uom_id': unit.id,
-                           'inventory_json': payloads[product.id]})
+                           'inventory_json': stock_payload})
         return values
 
     def _native_prepare_sale(self, operation, payload, store):

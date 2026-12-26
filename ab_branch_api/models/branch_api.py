@@ -146,6 +146,7 @@ class BranchApi(models.AbstractModel):
         return {'version': 2 if native else 1, 'sales_submission_guard': 2 if native else 0,
                  'submission_source_identity': 0,
                  'master_id_references': store_id is not None,
+                 'sales_stock_groups': native,
                 'delivery_notifications': int('ab_delivery_request' in self.env.registry),
                 **self._identity(store, db_serial),
                  'store_name': store.display_name or '',
