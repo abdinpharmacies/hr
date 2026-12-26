@@ -35,37 +35,37 @@ class BranchServices(models.AbstractModel):
 
     def _product_balance_snapshot(self, store, products):
         products.check_access('read')
-        by_code = {product.code: product for product in products if product.code}
-        if len(by_code) != len(products):
-            raise UserError(_('A product code is missing or ambiguous on this branch.'))
+        by_id = {product.id: product for product in products}
         config = self._config(store)
         result = []
-        for offset in range(0, len(by_code), 200):
-            codes = list(by_code)[offset:offset + 200]
-            response = config._native_call('get_stock_snapshot_v2', product_codes=codes)
+        product_ids = list(by_id)
+        for offset in range(0, len(product_ids), 200):
+            ids = product_ids[offset:offset + 200]
+            response = config._native_call('get_stock_snapshot_v2', product_ids=ids)
             rows = response.get('data')
-            if not isinstance(rows, list) or len(rows) != len(codes):
+            if not isinstance(rows, list) or len(rows) != len(ids):
                 raise UserError(_('The branch returned invalid stock data.'))
             seen = set()
             for row in rows:
-                code = row.get('product_code')
-                if code not in codes or code in seen or type(row.get('balance')) not in (int, float):
+                product_id = row.get('product_id')
+                if (type(product_id) is not int or product_id not in ids or product_id in seen
+                        or type(row.get('balance')) not in (int, float)):
                     raise UserError(_('The branch returned invalid stock data.'))
-                seen.add(code)
+                seen.add(product_id)
                 prices = [item.get('price') for item in row.get('batches', [])]
                 if any(type(price) not in (int, float) or not math.isfinite(price) for price in prices):
                     raise UserError(_('The branch returned invalid stock data.'))
                 factor = row.get('unit_factor')
                 if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
                     raise UserError(_('The branch returned invalid stock data.'))
-                product = by_code[code]
+                product = by_id[product_id]
                 ratio = factor / (product.uom_id.factor or factor)
                 result.append({'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
-                               'product_code': code, 'store_code': store.code,
+                               'product_code': product.code, 'store_code': store.code,
                                'balance': float(row['balance']) * ratio,
                                'default_price': max(prices) / ratio if prices else product.default_price,
                                'last_sync_at': response.get('fetched_at')})
-            if seen != set(codes):
+            if seen != set(ids):
                 raise UserError(_('The branch returned incomplete stock data.'))
         return result
 
@@ -228,27 +228,28 @@ class ApiSalesDay(models.Model):
                     raise UserError(_('The branch returned invalid sales data.'))
                 for row in rows:
                     if (not isinstance(row, dict) or type(row.get('branch_line_id')) is not int
-                            or row['branch_line_id'] <= after or not isinstance(row.get('product_code'), str)
-                            or not row['product_code'] or type(row.get('quantity')) not in (int, float)
+                            or row['branch_line_id'] <= after or type(row.get('product_id')) is not int
+                            or row['product_id'] <= 0 or type(row.get('quantity')) not in (int, float)
                             or not math.isfinite(row['quantity']) or row['quantity'] <= 0):
                         raise UserError(_('The branch returned invalid sales data.'))
                     after = row['branch_line_id']
-                    code = row['product_code']
-                    totals[code] = totals.get(code, 0.0) + row['quantity']
+                    product_id = row['product_id']
+                    totals[product_id] = totals.get(product_id, 0.0) + row['quantity']
                 next_after = response.get('next_after')
                 if next_after is False:
                     break
                 if type(next_after) is not int or next_after != after or not rows:
                     raise UserError(_('The branch returned invalid sales data.'))
-            products = self.env['ab_product'].with_context(active_test=False).search(
-                fields.Domain('code', 'in', list(totals))).grouped('code')
-            for code, quantity in totals.items():
-                product = products.get(code, self.env['ab_product'])
-                if len(product) != 1 or product.uom_id.factor <= 0:
-                    raise UserError(_('A product code is missing or ambiguous on this branch.'))
-                result.append({'store_id': config.store_id.id, 'native_product_code': code,
+            products = self.env['ab_product'].browse(list(totals)).exists()
+            if len(products) != len(totals):
+                raise UserError(_('The branch returned invalid sales data.'))
+            products.check_access('read')
+            for product in products:
+                if not math.isfinite(product.uom_id.factor) or product.uom_id.factor <= 0:
+                    raise UserError(_('The branch returned invalid sales data.'))
+                result.append({'store_id': config.store_id.id, 'native_product_code': product.code,
                                'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
-                               'sales_qty': quantity / product.uom_id.factor})
+                               'sales_qty': totals[product.id] / product.uom_id.factor})
         return result
 
     def _replace_sales_day(self, sale_date, rows):
@@ -350,9 +351,9 @@ class ApiPosServices(models.TransientModel):
             # Use the existing validated branch API, including successful empty
             # snapshots. These display reads never change the cashier's line.
             stock_rows = client._stock(store, products)
-            stock_by_code = {}
+            stock_by_product = {}
             for row in stock_rows:
-                stock_by_code.setdefault(row['product_code'], []).append(row)
+                stock_by_product.setdefault(row['product_id'], []).append(row)
             metadata = {row['product_id']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
             totals = self.pos_cached_balance_totals(products.ids, store.id, include_sync_metadata=True)
             result = {}
@@ -362,7 +363,7 @@ class ApiPosServices(models.TransientModel):
                 details = dict(metadata[product.id], refresh_success=True, **totals[product.id])
                 result[product.id] = details
                 payload = {'data': [dict(row, store_id=store.id, product_id=product.id)
-                                    for row in stock_by_code.get(product.code, [])]}
+                                    for row in stock_by_product.get(product.id, [])]}
                 details.update(inventory_json=payload,
                                available_prices=self._available_prices_from_inventory(product, payload),
                                is_priced=bool(product.is_priced))
@@ -370,13 +371,14 @@ class ApiPosServices(models.TransientModel):
         result['_refreshed_at'] = fields.Datetime.to_string(fields.Datetime.now())
         return result
 
-    def _local_customer_result(self, customer_id, code, details):
-        if type(customer_id) is not int or customer_id <= 0 or not isinstance(code, str) or not code:
+    def _local_customer_result(self, customer_id, details):
+        if type(customer_id) is not int or customer_id <= 0:
             raise UserError(_('The customer reference is ambiguous.'))
         Customer = self.env['ab_customer']
         Customer.check_access('read')
         record = Customer.with_context(active_test=False).browse(customer_id).exists()
-        if record and record.active and record.code == code:
+        record.check_access('read')
+        if record and record.active:
             return {'status': 'found', 'customer': self._customer_payload(record)}
         return {'status': 'replication_pending', 'details': details,
                 'message': _('Central customer import is pending. Retry customer selection.')}
@@ -394,7 +396,7 @@ class ApiPosServices(models.TransientModel):
             'ab_customer', 'search_read',
             domain=['|', '|', ['mobile_phone', '=', phone], ['work_phone', '=', phone],
                     ['delivery_phone', '=', phone]],
-            fields=['id', 'code', 'name', 'mobile_phone', 'work_phone', 'address'], limit=2)
+            fields=['id', 'name', 'address'], limit=2)
         if not isinstance(rows, list) or len(rows) > 1:
             raise UserError(_('The customer reference is ambiguous.'))
         if not rows:
@@ -403,7 +405,7 @@ class ApiPosServices(models.TransientModel):
         if not isinstance(row, dict) or not isinstance(row.get('name'), str):
             raise UserError(_('The customer reference is ambiguous.'))
         details = {'name': row['name'], 'phone': phone, 'address': row.get('address') or ''}
-        return self._local_customer_result(row.get('id'), row.get('code'), details)
+        return self._local_customer_result(row.get('id'), details)
 
     @api.model
     def pos_customer_create(self, phone=None, name=None, address=None, store_id=None):
@@ -421,7 +423,9 @@ class ApiPosServices(models.TransientModel):
                     'message': _('Central customer import is pending. Retry customer selection.')}
         if result.get('status') not in ('created', 'found'):
             raise UserError(_('The branch returned an invalid customer registration response.'))
-        selected = self._local_customer_result(result.get('branch_customer_id'), result.get('code'), validated)
+        if result.get('central_customer_id') != result.get('branch_customer_id'):
+            raise UserError(_('The branch returned an invalid customer registration response.'))
+        selected = self._local_customer_result(result.get('branch_customer_id'), validated)
         if selected['status'] == 'found':
             selected['status'] = result['status']
         return selected

@@ -4,8 +4,9 @@
 
 Upgrade Branch `ab_branch_api` before upgrading Call Center `ab_sales`. Test each
 Branch Connection using the Branch HTTPS URL, exact database name, replica
-serial, store code, and service key. The connection test verifies the
-Branch identity and API contract. Check local Branch stock and the cashier
+serial, shared Odoo store ID, and service key. The connection test verifies the
+Branch identity and ID-only contract. Older Branch deployments must be updated
+before accepting new Call Center requests. Check local Branch stock and the cashier
 journal before rollout. The Branch must already
 have its Central settings and credentials. Confirm the deployed Central supports
 Branch document, inventory, and cashier delivery before enabling the pilot.
@@ -13,17 +14,22 @@ Branch document, inventory, and cashier delivery before enabling the pilot.
 Call Center operators sign in with their employee PIN and select a store within
 their assigned scope. Branch connection and posting readiness are checked when
 they submit a sale or return. A Branch integration user with store, company, and stock permissions posts the sale. Branch records
-the originating operator and attributes the sale to a unique active Branch HR
-match when one exists. Branch cashiers use their existing payment and refund
+the originating operator using the shared HR employee ID. Existing customers,
+contracts, doctors, promotions, products, and units use their Odoo IDs as well.
+An existing customer's default store is a preference; Branch still authorizes
+the sale destination and checks access and applicable scopes for each record.
+Missing or inaccessible IDs reject the request; POS never creates a replacement
+customer. Explicit new-customer registration remains Central-first.
+Branch cashiers use their existing payment and refund
 screens. A Branch-posted bill is **Pending** until the cashier posts the payment
 or refund. **Saved** includes the corresponding cashier journal entry ID.
 Central network failures leave delivery queued on Branch.
 
 Call Center preserves the first submitted endpoint, database, store, integration
 user, token, revision, and payload. It checks status before replaying a frozen
-request. A confirmed rejection permits a corrected revision. Reconcile any
-unresolved version 1 submissions against their original destinations before
-enabling the pilot. Keep the original token and destination for unresolved
+ID-only request. A confirmed rejection permits a corrected revision. Frozen
+requests from before the ID-only cutover are not resent or rewritten; reconcile
+them at their original destinations. Keep the original token and destination for unresolved
 requests. Use Branch document IDs for new bills and E-Plus numbers for previously
 posted bills.
 

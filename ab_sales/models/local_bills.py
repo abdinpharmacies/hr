@@ -289,40 +289,17 @@ class LocalSales(models.Model):
                                        or (h.status == 'saved' and h.branch_stock_sync_state in ('queued', 'attention'))))
             if not bills:
                 continue
-            legacy = bills.sudo().filtered(lambda bill:
-                (bill.branch_submission_payload or {}).get('_branch_contract_version') != 2)
-            native = bills - bills.browse(legacy.ids)
+            bills = bills.filtered(lambda bill:
+                (bill.sudo().branch_submission_payload or {}).get('_branch_contract_version') == 2)
+            if not bills:
+                continue
             config = self.env['ab_sales_branch_rpc_config'].sudo().search(
                 fields.Domain('store_id', '=', store.id) & fields.Domain('active', '=', True), limit=1)
-            if not config and not native:
-                continue
             try:
                 with self.env.cr.savepoint():
-                    if config and legacy:
-                        target = config._native_destination()
-                        legacy_target = {**{name: value for name, value in target.items()
-                                             if name in ('_branch_db_serial', '_branch_rpc_url', '_branch_rpc_db')},
-                                         '_branch_store_serial': int(store.eplus_serial)}
-                        for bill in legacy:
-                            if all((bill.branch_submission_payload or {}).get(name) == value
-                                   for name, value in legacy_target.items()):
-                                try:
-                                    with self.env.cr.savepoint():
-                                        result = config._legacy_sale_status(bill.pos_client_token)
-                                        if result.get('submission_guard_version') == 1:
-                                            bill._lock_branch_bill()
-                                            bill._apply_branch_response(result, config)
-                                except (AccessError, UserError):
-                                    errors.append(_('%s: historical requests require manual branch reconciliation.')
-                                                  % store.display_name)
-                    if not native:
-                        continue
                     config = client._config(store)
-                    target = config._native_destination()
-                    bills = native
-                    mismatched = bills.sudo().filtered(lambda bill: any(
-                        (bill.branch_submission_payload or {}).get(name) != value
-                        for name, value in target.items()))
+                    mismatched = bills.filtered(lambda bill:
+                        not config._matches_native_destination(bill.sudo().branch_submission_payload or {}))
                     if mismatched:
                         errors.append('%s [%s]: %s' % (
                             store.display_name, ', '.join(map(str, sorted(mismatched.ids))),
@@ -475,6 +452,8 @@ class LocalSubmission(models.TransientModel):
                     header._apply_branch_response(observed, config)
                     if header.status in ('pending', 'saved') or (header.status == 'rejected' and not payload.get('correction')):
                         return header._branch_result()
+                if '_branch_store_id' not in stored:
+                    raise UserError(_('This historical request requires manual reconciliation on the branch.'))
             config._require_native_write()
             first_attempt = not stored
             if stored and payload.get('correction'):

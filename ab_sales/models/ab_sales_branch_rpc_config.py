@@ -144,8 +144,7 @@ class AbSalesBranchRpcConfig(models.Model):
         for record in self:
             if record.db_serial <= 0:
                 raise ValidationError(_('DB serial must be a positive integer.'))
-            if (not record.store_id.active or not record.store_id.allow_sale
-                    or not record.store_id.code):
+            if not record.store_id.active or not record.store_id.allow_sale:
                 raise ValidationError(_('This store is not allowed.'))
 
     @api.constrains("rpc_url")
@@ -213,21 +212,27 @@ class AbSalesBranchRpcConfig(models.Model):
     def _native_capabilities(self):
         self.ensure_one()
         result = self._json_call('ab_branch_api', 'get_capabilities',
-                                 {'db_serial': self.db_serial, 'store_code': self.store_id.code})
+                                 {'db_serial': self.db_serial, 'store_id': self.store_id.id})
         self._validate_identity(result)
         if (result.get('version') != 2 or result.get('sales_submission_guard') != 2
-                or result.get('contract_version') not in (None, 2)):
+                or result.get('contract_version') not in (None, 2)
+                or result.get('master_id_references') is not True):
             raise UserError(_('Upgrade the branch API to native sales version 2.'))
         return result
 
     def _native_destination(self):
         self.ensure_one()
         return {'_branch_db_serial': self.db_serial, '_branch_rpc_url': self.rpc_url,
-                '_branch_rpc_db': self.rpc_db, '_branch_store_code': self.store_id.code,
+                '_branch_rpc_db': self.rpc_db, '_branch_store_id': self.store_id.id,
                 '_branch_user_id': self.remote_user_id}
 
+    def _matches_native_destination(self, frozen):
+        # Status reads can observe earlier frozen attempts without resending them.
+        return all(frozen.get(name) == value for name, value in self._native_destination().items()
+                   if name != '_branch_store_id' or name in frozen)
+
     def _check_native_destination(self, frozen):
-        if any(frozen.get(name) != value for name, value in self._native_destination().items()):
+        if not self._matches_native_destination(frozen):
             raise UserError(_('The branch database changed. Reconcile the original request before retrying.'))
 
     def _require_native_write(self):
@@ -252,14 +257,12 @@ class AbSalesBranchRpcConfig(models.Model):
         if method not in {
             'get_capabilities', 'get_connection_status', 'get_stock_snapshot_v2',
             'get_sale_options_v2', 'get_document_statuses_v2', 'lookup_customer_v2',
-            'ensure_customer_v2', 'register_customer_v2', 'prepare_stock_return', 'submit_stock_sale',
+            'register_customer_v2', 'prepare_stock_return', 'submit_stock_sale',
             'submit_stock_return', 'get_sales_day_v2',
         }:
             raise UserError(_('Unsupported branch API operation.'))
-        if method == 'ensure_customer_v2':
-            self._require_native_write()
         result = self._json_call('ab_branch_api', method,
-                                 dict(values, db_serial=self.db_serial, store_code=self.store_id.code),
+                                 dict(values, db_serial=self.db_serial, store_id=self.store_id.id),
                                  request_timeout=request_timeout)
         self._validate_identity(result)
         if method not in {'get_capabilities', 'get_connection_status'} and result.get('contract_version') != 2:
@@ -291,27 +294,17 @@ class AbSalesBranchRpcConfig(models.Model):
             _status_inflight.discard(key)
             _status_retry_after.pop(key, None)
 
-    def _legacy_sale_status(self, token):
-        self.ensure_one()
-        if not self.active or not self.api_key or self.enrollment_state != 'ready':
-            raise UserError(_('Verify and activate the branch connection before using it.'))
-        result = self._json_call('ab_branch_api', 'get_operation_status', {
-            'db_serial': self.db_serial, 'store_eplus_serial': int(self.store_id.eplus_serial), 'token': token,
-        })
-        self._validate_identity(result)
-        return result
-
     def _validate_identity(self, result):
         self.ensure_one()
         if (not isinstance(result, dict)
                 or type(result.get('db_serial')) is not int or result['db_serial'] != self.db_serial
-                or result.get('store_code') != self.store_id.code):
+                or type(result.get('branch_store_id')) is not int or result['branch_store_id'] != self.store_id.id):
             raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
 
     def _status(self, key=None):
         self._check_branch_connection()
         result = self._json_call('ab_branch_api', 'get_connection_status',
-                                 {'db_serial': self.db_serial, 'store_code': self.store_id.code}, key=key)
+                                 {'db_serial': self.db_serial, 'store_id': self.store_id.id}, key=key)
         self._validate_identity(result)
         if (not isinstance(result, dict) or result.get('version') != 2
                 or type(result.get('db_serial')) is not int or result['db_serial'] != self.db_serial
@@ -319,11 +312,11 @@ class AbSalesBranchRpcConfig(models.Model):
                 or not result.get('user_id')):
             raise UserError(_('Branch identity or credential metadata is not configured correctly.'))
         required = {'get_stock_snapshot_v2', 'get_sale_options_v2', 'get_document_statuses_v2',
-                    'lookup_customer_v2', 'ensure_customer_v2', 'register_customer_v2', 'prepare_stock_return',
+                    'lookup_customer_v2', 'register_customer_v2', 'prepare_stock_return',
                     'submit_stock_sale', 'submit_stock_return', 'get_sales_day_v2'}
         if result.get('bill_scope') != 'callcenter_only':
             raise UserError(_('Upgrade the branch API to support call-center-only bills, then retest the connection.'))
-        if not required.issubset(set(result.get('methods') or [])):
+        if result.get('master_id_references') is not True or not required.issubset(set(result.get('methods') or [])):
             raise UserError(_('Upgrade the branch API before using this call-center version.'))
         return result
 

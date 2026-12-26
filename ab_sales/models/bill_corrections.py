@@ -56,7 +56,6 @@ class BillCorrectionApi(models.TransientModel):
         header._apply_branch_response(row, config)
         if row.get('status') != 'rejected' or row.get('can_edit') is not True:
             raise UserError(_('Only a confirmed rejected bill can be corrected. Check its status.'))
-        return config
 
     def _lock_correction_cache(self, record, revision):
         if not record.try_lock_for_update():
@@ -89,6 +88,8 @@ class BillCorrectionApi(models.TransientModel):
         header, record, employee, stores = self._correction_context(token, pos_hr_session_token)
         with header._branch_attempt():
             self._lock_correction_cache(record, draft_revision)
+            if '_branch_store_id' not in (header.sudo().branch_submission_payload or {}):
+                raise UserError(_('This historical request requires manual reconciliation on the branch.'))
             self._confirm_correction_rejection(header)
             if not header._correction_marker():
                 self._reserve_correction_slot(employee, stores)
@@ -161,7 +162,7 @@ class BillCorrectionApi(models.TransientModel):
         marker = header._correction_marker()
         if not marker or any(request.get(key) != value for key, value in marker.items()):
             raise UserError(_('This correction is no longer active. Refresh the bill.'))
-        config = self._confirm_correction_rejection(header)
+        self._confirm_correction_rejection(header)
         bill = record.bill_json
         self._validate_correction_bill(header, bill)
         payload = deepcopy(stored)
@@ -173,17 +174,9 @@ class BillCorrectionApi(models.TransientModel):
         if promotion != (stored.get('applied_program_id') or False):
             wire['choices'].pop('promotion_id', None)
             if promotion:
-                program = self.env['ab_promo_program'].browse(int(promotion)).exists()
-                if not program:
-                    raise UserError(_('The selected %s is unavailable.') % _('promotion'))
-                program.check_access('read')
-                code = program.code if 'code' in program._fields else False
-                requested = {'ab_promo_program': {'field': 'code' if code else 'name',
-                                                  'value': code or program.name}}
-                matches = config._native_call('get_sale_options_v2', requested=requested)['options']['ab_promo_program']
-                if len(matches) != 1:
-                    raise UserError(_('The selected %s is missing or ambiguous on the branch.') % _('promotion'))
-                wire['choices']['promotion_id'] = matches[0]['branch_id']
+                program = self.env['ab_sales_branch_client']._master_record(
+                    'ab_promo_program', promotion, _('The selected %s is unavailable.') % _('promotion'))
+                wire['choices']['promotion_id'] = program.id
         payload['applied_program_id'] = promotion
         wire = self.env['ab_sales_branch_client']._sale_correction_payload(wire)
         payload['_branch_wire_payload'] = wire

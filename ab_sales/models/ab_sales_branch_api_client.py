@@ -20,8 +20,8 @@ class BranchClient(models.AbstractModel):
     def _config(self, store):
         store = store.exists()
         store.check_access('read')
-        if not store or not store.code:
-            raise UserError(_('A store code is required.'))
+        if not store:
+            raise UserError(_('Store is required.'))
         allowed = self.env['ab_sales_header']._get_allowed_store_ids()
         if store.id not in allowed:
             raise AccessError(_('This store is not allowed.'))
@@ -34,34 +34,35 @@ class BranchClient(models.AbstractModel):
     @api.model
     def _stock(self, store, products):
         products.check_access('read')
-        local_factors = {product.code: product.uom_id.factor for product in products if product.code}
-        if len(local_factors) != len(products) or any(factor <= 0 for factor in local_factors.values()):
+        local_factors = {product.id: product.uom_id.factor for product in products}
+        if any(not math.isfinite(factor) or factor <= 0 for factor in local_factors.values()):
             raise UserError(_('Invalid product unit.'))
-        codes = sorted(local_factors)
+        ids = sorted(local_factors)
         config = self._config(store)
         rows = []
-        for offset in range(0, len(codes), 200):
-            batch = codes[offset:offset + 200]
-            response = config._native_call('get_stock_snapshot_v2', product_codes=batch)
+        for offset in range(0, len(ids), 200):
+            batch = ids[offset:offset + 200]
+            response = config._native_call('get_stock_snapshot_v2', product_ids=batch)
             if not isinstance(response.get('data'), list):
                 raise UserError(_('The branch returned invalid stock data.'))
             seen = set()
             for product in response['data']:
-                code = product.get('product_code')
-                if code not in batch or code in seen or not isinstance(product.get('batches'), list):
+                product_id = product.get('product_id')
+                if (type(product_id) is not int or product_id not in batch or product_id in seen
+                        or not isinstance(product.get('batches'), list)):
                     raise UserError(_('The branch returned invalid stock data.'))
-                seen.add(code)
+                seen.add(product_id)
                 factor = product.get('unit_factor')
                 if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
                     raise UserError(_('The branch returned invalid stock data.'))
-                ratio = factor / local_factors[code]
+                ratio = factor / local_factors[product_id]
                 for item in product['batches']:
                     qty, price = item.get('qty'), item.get('price')
                     if (type(qty) not in (int, float) or type(price) not in (int, float)
                             or not math.isfinite(qty) or not math.isfinite(price)
                             or qty < 0 or price < 0):
                         raise UserError(_('The branch returned invalid stock data.'))
-                    rows.append({'product_code': code, 'source_id': item.get('branch_batch_id'),
+                    rows.append({'product_id': product_id, 'source_id': item.get('branch_batch_id'),
                                  'qty': qty * ratio, 'qty_in_small_unit': qty * factor, 'price': price / ratio,
                                  'cost': 0.0, 'exp_date': item.get('expires_on')})
             if seen != set(batch):
@@ -113,20 +114,28 @@ class BranchClient(models.AbstractModel):
     @api.model
     def _sale_customer_reference(self, customer):
         customer.check_access('read')
-        if not customer.code:
-            raise UserError(_('A stable customer code is required.'))
-        return {'code': customer.code}
+        if not customer or not customer.active:
+            raise UserError(_('Invalid source relation for branch submission.'))
+        return {'branch_customer_id': customer.id}
+
+    def _master_record(self, model, value, error):
+        if isinstance(value, (list, tuple)):
+            value = value[0] if value else False
+        if type(value) is not int or value <= 0:
+            raise UserError(error)
+        record = self.env[model].browse(value).exists()
+        if not record:
+            raise UserError(error)
+        record.check_access('read')
+        if 'active' in record._fields and not record.active:
+            raise UserError(error)
+        return record
 
     def _employee_reference(self, employee):
         employee.check_access('read')
         if not employee or not employee.active:
             raise UserError(_('A valid sales employee is required.'))
-        result = {'operator': f'{self.env.cr.dbname}:{employee.id}:{employee.display_name}'[:250]}
-        if employee.accid:
-            result['accid'] = str(employee.accid)
-        if employee.costcenter_id.code:
-            result['costcenter_code'] = str(employee.costcenter_id.code)
-        return result
+        return employee.id
 
     @api.model
     def _sale_correction_payload(self, wire):
@@ -138,7 +147,7 @@ class BranchClient(models.AbstractModel):
         pos = self.env['ab_sales_pos_api']
         values = pos._pos_submission_header_vals(payload)
         store = self.env['ab_store'].browse(int(values.get('store_id') or 0)).exists()
-        config = self._config(store)
+        self._config(store)
         token = str((payload.get('header') or {}).get('pos_client_token') or '').strip()
         if not token:
             raise UserError(_('A sale request token is required.'))
@@ -149,60 +158,35 @@ class BranchClient(models.AbstractModel):
                      'delivery_notify', 'delivery_instructions'):
             if name in values:
                 header[name] = values[name]
-        customer_ref = False
-        customer = self.env['ab_customer'].browse(int(values.get('customer_id') or 0)).exists()
-        if customer:
-            customer.check_access('read')
-            if not customer.code:
-                raise UserError(_('A stable customer code is required.'))
-            found = config._native_call('lookup_customer_v2', code=customer.code)
-            if (found.get('customer') and found['customer'].get('code') == customer.code
-                    and found['customer'].get('branch_customer_id') == customer.id):
-                customer_ref = {'branch_customer_id': found['customer']['branch_customer_id']}
+        customer_ref = (self._sale_customer_reference(self.env['ab_customer'].browse(values['customer_id']).exists())
+                        if values.get('customer_id') else False)
         employee_id = values.get('pos_hr_employee_id') or values.get('employee_id')
-        if isinstance(employee_id, (list, tuple)):
-            employee_id = employee_id[0] if employee_id else False
-        employee = self.env['ab_hr_employee'].browse(int(employee_id or 0)).exists()
+        employee = self._master_record('ab_hr_employee', employee_id, _('A valid sales employee is required.'))
         employee_ref = self._employee_reference(employee)
-        requested = {}
-        selected = {}
+        choices = {}
         option_names = {'contract_id': _('contract'), 'doctor_id': _('doctor'),
                         'promotion_id': _('promotion')}
         for field, model_name in (('contract_id', 'ab_contract'), ('doctor_id', 'ab_doctor'),
                                   ('promotion_id', 'ab_promo_program')):
             local_id = payload.get('applied_program_id') if field == 'promotion_id' else values.get(field)
-            if isinstance(local_id, (list, tuple)):
-                local_id = local_id[0] if local_id else False
-            if not local_id:
-                continue
-            record = self.env[model_name].browse(int(local_id)).exists()
-            if not record:
-                raise UserError(_('The selected %s is unavailable.') % option_names[field])
-            record.check_access('read')
-            code = record.code if 'code' in record._fields else False
-            requested[model_name] = {'field': 'code' if code else 'name',
-                                     'value': code or record.name}
-            selected[field] = model_name
-        options = config._native_call('get_sale_options_v2', requested=requested)['options'] if requested else {}
-        choices = {}
-        for field, model_name in selected.items():
-            matches = options.get(model_name, [])
-            if len(matches) != 1:
-                raise UserError(_('The selected %s is missing or ambiguous on the branch.') % option_names[field])
-            choices[field] = matches[0]['branch_id']
+            if local_id:
+                choices[field] = self._master_record(
+                    model_name, local_id, _('The selected %s is unavailable.') % option_names[field]).id
+        if values.get('employee_delivery_id'):
+            choices['employee_delivery_id'] = self._master_record(
+                'ab_hr_employee', values['employee_delivery_id'], _('A valid sales employee is required.')).id
         lines = []
         for item in payload.get('lines') or []:
             vals = pos._pos_editable_line_vals(item)
-            product = self.env['ab_product'].browse(int(vals.get('product_id') or 0)).exists()
-            product.check_access('read')
-            if not product or not product.active or not product.code:
-                raise UserError(_('A valid product code is required.'))
-            uom = self.env['ab_product_uom'].browse(int(vals.get('uom_id') or product.uom_id.id)).exists()
-            if (not uom or uom.category_id != product.uom_category_id
+            product = self._master_record('ab_product', vals.get('product_id'),
+                                          _('Invalid source relation for branch submission.'))
+            uom = self._master_record('ab_product_uom', vals.get('uom_id') or product.uom_id.id,
+                                      _('Invalid product unit.'))
+            if (uom.category_id != product.uom_category_id
                     or not math.isfinite(uom.factor) or uom.factor <= 0
                     or (product.only_default_sales_uom and uom != product.uom_id)):
                 raise UserError(_('Invalid product unit.'))
-            line = {'product_code': product.code, 'uom_factor': float(uom.factor),
+            line = {'product_id': product.id, 'uom_id': uom.id,
                     'qty_str': str(vals.get('qty_str') or '1'),
                     'sell_price': float(vals.get('sell_price') or 0)}
             for name in ('target_sell_price', 'is_doctor_prescription_product',
@@ -226,7 +210,7 @@ class BranchStockLine(models.Model):
             rows = client._stock(store, lines.product_id)
             for line in lines:
                 line.inventory_json = {'data': [dict(row, store_id=store.id, product_id=line.product_id.id)
-                    for row in rows if row['product_code'] == line.product_id.code]}
+                    for row in rows if row['product_id'] == line.product_id.id]}
 
 
 class BranchPos(models.TransientModel):
@@ -332,20 +316,25 @@ class BranchReturn(models.Model):
                        or row['branch_sale_line_id'] <= 0 for row in response['lines'])
                 or len({row['branch_sale_line_id'] for row in response['lines']}) != len(response['lines'])):
             raise UserError(_('The branch returned lines from another sale or store.'))
-        codes = [row.get('product_code') for row in response['lines']]
-        products = self.env['ab_product'].search(fields.Domain('code', 'in', codes))
-        by_code = {}
-        for product in products:
-            by_code.setdefault(product.code, self.env['ab_product'])
-            by_code[product.code] |= product
+        product_ids = [row.get('product_id') for row in response['lines']]
+        unit_ids = [row.get('uom_id') for row in response['lines']]
+        if any(type(value) is not int or value <= 0 for value in product_ids + unit_ids):
+            raise UserError(_('The branch returned lines from another sale or store.'))
+        products = self.env['ab_product'].browse(list(set(product_ids))).exists()
+        units = self.env['ab_product_uom'].browse(list(set(unit_ids))).exists()
+        products.check_access('read')
+        units.check_access('read')
+        by_product = {product.id: product for product in products}
+        by_unit = {unit.id: unit for unit in units}
         for row in response['lines']:
-            product = by_code.get(row['product_code'], self.env['ab_product'])
-            if len(product) != 1:
+            product = by_product.get(row['product_id'])
+            if not product:
                 raise UserError(_('Return product is missing or ambiguous in callcenter.'))
             factor = row.get('unit_factor')
-            uom = self._find_uom_by_factor(product, factor)
+            uom = by_unit.get(row['uom_id'])
             if (type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0
-                    or not uom or not math.isclose(uom.factor, factor, rel_tol=0, abs_tol=1e-5)):
+                    or not uom or uom.category_id != product.uom_category_id
+                    or not math.isclose(uom.factor, factor, rel_tol=0, abs_tol=1e-5)):
                 raise UserError(_('Return product unit is missing in callcenter.'))
             batches = row.get('batches') or []
             if (not isinstance(batches, list) or any(
@@ -380,7 +369,8 @@ class BranchReturn(models.Model):
                 raise UserError(_('Select a verified branch batch for each return line.'))
             lines.append({'branch_sale_line_id': line.branch_sale_line_id,
                           'branch_batch_source_id': line.branch_batch_source_id,
-                          'qty': float(line.qty), 'unit_factor': float(line.uom_id.factor)})
+                          'qty': float(line.qty), 'uom_id': line.uom_id.id,
+                          'unit_factor': float(line.uom_id.factor)})
         if not lines:
             raise UserError(_('Select a positive return quantity.'))
         return lines
@@ -489,10 +479,14 @@ class BranchReturn(models.Model):
                 if self.status in ('pending', 'saved'):
                     return True
                 if self.status == 'rejected':
+                    if '_branch_store_id' not in frozen:
+                        raise UserError(_('This historical return requires manual branch reconciliation.'))
                     candidate = dict(frozen, lines=self._branch_selections(), notes=self.notes or '')
                     if candidate == frozen:
                         return True
                     frozen = dict(candidate, request_revision=self.branch_request_revision + 1)
+            if '_branch_store_id' not in frozen:
+                raise UserError(_('This historical return requires manual branch reconciliation.'))
             config._require_native_write()
         self._write_return_state({'branch_submission_payload': frozen, 'status': 'unknown',
                                   'branch_request_revision': frozen['request_revision']})
