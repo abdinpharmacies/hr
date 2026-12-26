@@ -1213,7 +1213,9 @@ export class TransferWindow extends Component {
             const candidates = [];
             let convertible = !product.batches.length && product.sales_unit_id;
             for (const batch of product.batches) {
-                const sales = batch.units.find(unit => unit.id === product.sales_unit_id);
+                const sales = batch.units.find(unit => unit.id === product.sales_unit_id)
+                    || (batch.recount_sales_unit_id === product.sales_unit_id
+                        && batch.units.find(unit => unit.id === batch.default_unit_id));
                 if (!sales) continue;
                 convertible = true;
                 const previous = existing.get(batch.batch);

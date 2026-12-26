@@ -181,23 +181,33 @@ class PendingReceipt(models.AbstractModel):
         today = fields.Date.context_today(self)
         by_code = defaultdict(list)
         for ref, (source, quantity) in inventory._sales_local_sources(store, products).items():
-            if (quantity <= 0 or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
+            terms = source._stock_batch_revision(store)
+            if (quantity <= 0 or terms['reference_per_piece'] <= 0 or not terms['unit_factor']
                     or source.exp_date and source.exp_date < today):
                 continue
-            units = _transfers._return_source_units(source)
+            stock_reference = terms.get('stock_reference_per_piece')
+            if stock_reference:
+                if not source._stock_revision_matches_sales_unit(terms, source.product_id.uom_id):
+                    continue
+                units = _transfers._transfer_recount_units(terms)
+            else:
+                units = _transfers._return_source_units(source)
             if not units['units']:
                 continue
-            rate = source.sales_reference_per_piece / source.uom_id.factor
+            rate = (stock_reference or terms['reference_per_piece']) / terms['unit_factor']
             batch = dict(batch=ref, pieces=int(quantity), stock_pieces=float(quantity),
                          expiry=fields.Date.to_string(source.exp_date),
-                         price=source.price * rate, reference_per_piece=source.sales_reference_per_piece, **units)
+                         price=terms['price'] * rate, reference_per_piece=terms['reference_per_piece'], **units)
             if show_cost:
-                batch['cost'] = source.unit_cost * rate
+                batch['cost'] = terms['unit_cost'] * rate
             by_code[source.product_id.code].append(batch)
         rows = []
         for product in products:
-            stock_unit = product.unit_l_id or product.uom_id
             batches = by_code[product.code]
+            # A corrected package cannot contribute a count of loose strips.
+            # Use the original sales-package equivalent for the mixed total.
+            stock_unit = (product.uom_id if any('recount_sales_unit_id' in batch for batch in batches)
+                          else product.unit_l_id or product.uom_id)
             rows.append(dict(
                 id=product.id, code=product.code, product=product.display_name,
                 default_price=product.default_price, uom=product.uom_id.display_name,

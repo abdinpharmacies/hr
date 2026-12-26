@@ -2,11 +2,11 @@
     <t t-inherit="ab_transfer.TransferWindow" t-inherit-mode="extension">
         <xpath expr="//aside/button[@t-on-click='newDraft']" position="before">
             <button t-if="s.storeId and s.rights.transfer and !props.prefill"
-                    class="btn btn-outline-primary" type="button" title="Batch Holds"
+                    class="btn btn-outline-primary" type="button" title="Inventory Management"
                     t-att-disabled="s.busy"
                     t-on-click="() => this.env.services.ab_inventory_management_hold_dialog.open(s.storeId, props.sessionToken)">
                 <i t-if="s.collapsed" class="fa fa-ban" aria-hidden="true"/>
-                <t t-else="">Batch Holds</t>
+                <t t-else="">Inventory Management</t>
             </button>
         </xpath>
     </t>
@@ -38,6 +38,29 @@
                     </tbody>
                 </table>
                 <p t-else="">There are no recorded batch holds for this store.</p>
+                <t t-if="state.recounts.length">
+                    <h5>Stock Recount Corrections</h5>
+                    <table class="table align-middle">
+                        <thead><tr><th>Batch</th><th>Product</th><th>Reason</th><th>Stock Unit</th><th>Recorded Stock</th><th>Physical Count</th><th>Adjustment</th><th/></tr></thead>
+                        <tbody>
+                            <tr t-foreach="state.recounts" t-as="row" t-key="row.key">
+                                <td t-esc="row.batch"/><td t-esc="row.product"/><td t-esc="row.reason"/>
+                                <td><t t-esc="row.unit"/><div t-if="row.category" class="text-muted" t-esc="row.category"/></td>
+                                <td t-esc="row.balance"/><td t-esc="row.counted"/>
+                                <td t-esc="row.delta"/>
+                                <td>
+                                    <button t-if="state.dispatch and row.acknowledged and row.state === 'awaiting'"
+                                            type="button" class="btn btn-sm btn-outline-primary"
+                                            t-on-click="() => this.selectRecount(row)">Verify Count</button>
+                                    <button t-if="state.receive and row.ready" type="button"
+                                            class="btn btn-sm btn-outline-primary"
+                                            t-on-click="() => this.receiveRecount(row)">Receive Correction</button>
+                                    <span t-if="row.state === 'disputed'">Needs Review</span>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </t>
                 <t t-if="state.disposals.length">
                     <h5>Approved Quarantine Disposals</h5>
                     <table class="table align-middle">
@@ -70,7 +93,7 @@
                         <input class="form-control" type="number" min="0" step="1"
                                t-att-readonly="state.selected.state === 'approved'" t-model="state.quantity"/>
                     </label>
-                    <label t-if="state.selected.state !== 'approved'" class="form-label d-block">
+                    <label t-if="!state.selected.recount and state.selected.state !== 'approved'" class="form-label d-block">
                         Discrepancy Reason
                         <input class="form-control" maxlength="4000" t-model="state.reason"/>
                     </label>

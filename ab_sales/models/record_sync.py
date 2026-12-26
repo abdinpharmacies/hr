@@ -85,6 +85,9 @@ class Store(models.Model):
                     raise ValidationError(_('The original sale has no verified stock history.'))
                 payload.append(dict(res_id=move.id, model_ref=move.model_ref, line=line.id,
                                     source=move.source_id.res_id, qty=stock_piece_payload(move.qty)))
+                version = move._sales_batch_revision()
+                if version != 1:
+                    payload[-1]['batch_revision'] = version
             result = self.env['ab_sales_inventory']._branch_sync_rpc(
                 'inventory.post', self.id, dict(db_serial=replica.db_serial, rows=payload),
             )

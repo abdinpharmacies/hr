@@ -13,6 +13,38 @@ administrators, access administrators and an active superuser. Inactive and
 portal/public users cannot connect.
 Business ACLs and record rules remain in force; no users or mappings are created.
 
+## Native Call Center contract
+
+Pass the shared Odoo integer `store_id` to native sale, return, stock, customer,
+and status methods. `get_capabilities` returns `master_id_references: true` for
+the ID route. Sales use the shared customer, employee, contract, doctor, and
+promotion IDs, plus `product_id` and `uom_id` on lines. Stock snapshots and
+completed sales days use `product_id`; returns keep the original Branch sale
+and line identities plus the exact shared unit ID.
+
+Branch validates the original record and applicable scope before posting.
+An existing customer's default store is a preference, not a sale destination
+ACL. An unrecognized or inaccessible record never triggers local creation or
+substitution. Explicit registration still goes through Central.
+An archived customer may be referenced by its existing ID on an authorized
+sale. This does not change the customer record or permit registering a duplicate.
+
+### Customer registration from Call Center
+
+`register_customer_v2` takes a request token and a `customer` object containing
+`name`, `phone`, `address`, and a JSON boolean `is_delivery`. The selected store
+is the request's `store_id`. Branch saves the request in its existing Customer
+operation journal before it contacts Central. A failure leaves the request in
+the journal, not in `ab_customer`. `is_delivery` describes the request and is not
+sent as a customer master field.
+
+`get_customer_registration_v2` only checks the original token in the same user
+and store scope. Repeating registration with that token and the same payload
+retries an unconfirmed request. Once Central confirms the ID, a retry only
+imports that exact ID through the installed replication service, if available.
+It does not register again. A successful import returns the same customer ID
+for Central and Branch.
+
 ## Technical metadata from callcenter
 
 Optional descriptive fields do not require their addons on the receiving branch.

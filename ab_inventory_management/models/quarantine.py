@@ -35,11 +35,15 @@ class InventoryQuarantinedReturn(models.Model):
         returns = [vals for vals in vals_list if vals.get('model_ref') == 'ab_sales_return_line'
                    and vals.get('status') == 'saved' and (vals.get('qty') or 0) > 0]
         if (returns and self.env.su and self.env.context.get('_record_movement') is _RECORD_MOVEMENT):
+            from .recount import _RECOUNT
+
             stores = self.env['ab_store'].browse({vals['store_id'] for vals in returns})
             held = self.env['ab_inventory_batch_hold']._blocked_batches(stores)
             sources = self.env['ab_product_source'].browse({vals['source_id'] for vals in returns})
             batch_by_source = {source.id: source.res_id for source in sources}
-            quarantine = {id(vals) for vals in returns if (vals['store_id'], batch_by_source[vals['source_id']]) in held}
+            marker, incompatible = self.env.context.get('_recount_return_quarantine', (None, ()))
+            quarantine = {id(vals) for vals in returns if (vals['store_id'], batch_by_source[vals['source_id']]) in held
+                          or marker is _RECOUNT and (vals['res_id'], vals['source_id']) in incompatible}
             vals_list = [dict(vals, status='quarantined') if id(vals) in quarantine else vals for vals in vals_list]
         return super().create(vals_list)
 
@@ -104,6 +108,10 @@ class QuarantineDelivery(models.Model):
                 raise ValidationError(_('Invalid quarantined return delivery.'))
             rows = [dict(res_id=move.id, line=move.res_id, source=move.source_id.res_id,
                          model_ref=move.model_ref, qty=stock_piece_payload(move.qty)) for move in moves]
+            for move, row in zip(moves, rows):
+                version = move._sales_batch_revision()
+                if version != 1:
+                    row['batch_revision'] = version
             result = self.env['ab_sales_inventory']._branch_sync_rpc(
                 'inventory.quarantine', self.code, dict(db_serial=replica.db_serial, rows=rows),
             )

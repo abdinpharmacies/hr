@@ -97,21 +97,15 @@ class BranchApi(models.AbstractModel):
         return store
 
     @api.model
-    def _resolve_store_code(self, replica, store_code):
-        if not isinstance(store_code, str) or not store_code.strip():
-            raise UserError(_('A store code is required for this branch request.'))
-        stores = self.env['ab_store'].sudo().search(
-            fields.Domain('code', '=', store_code.strip())
-            & fields.Domain('active', '=', True)
-            & fields.Domain('allow_sale', '=', True), limit=2,
-        )
-        if len(stores) != 1:
-            raise UserError(_('A unique active sales store is required for this code.'))
-        store = stores[0]
-        if store not in replica.allowed_sales_store_ids or store.company_id not in self.env.companies:
+    def _resolve_store_id(self, replica, store_id):
+        if type(store_id) is not int or store_id <= 0:
             raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
-        store = self.env['ab_store'].browse(store.id)
+        store = self.env['ab_store'].browse(store_id).exists()
+        if not store or store not in replica.allowed_sales_store_ids:
+            raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
         store.check_access('read')
+        if not store.active or not store.allow_sale or store.company_id not in self.env.companies:
+            raise AccessError(_('The selected store is not in the replica Allowed Sales Stores.'))
         return store
 
     @api.model
@@ -134,10 +128,10 @@ class BranchApi(models.AbstractModel):
 
     @api.model
     @api_request
-    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET, store_code=None):
+    def get_capabilities(self, db_serial, *, store_eplus_serial=STORE_UNSET, store_id=None):
         store = request_store(self, required=False)
         self._business_permissions('sale')
-        native = store_code is not None
+        native = store_id is not None
         methods = _ODOO_READ_METHODS
         if native:
             from .routing import _NATIVE_V2_METHODS
@@ -150,16 +144,18 @@ class BranchApi(models.AbstractModel):
             except (AccessError, UserError):
                 pass
         return {'version': 2 if native else 1, 'sales_submission_guard': 2 if native else 0,
-                'submission_source_identity': 0,
+                 'submission_source_identity': 0,
+                 'master_id_references': store_id is not None,
                 'delivery_notifications': int('ab_delivery_request' in self.env.registry),
                 **self._identity(store, db_serial),
-                 'store_name': store.display_name or '', 'branch_store_id': store.id,
+                 'store_name': store.display_name or '',
                  'stock_ready': stock_ready,
                  'methods': sorted(methods)}
 
     @api.model
     def _identity(self, store, db_serial):
         return {'db_serial': db_serial, 'store_code': store.code if store else False,
+                'branch_store_id': store.id if store else False,
                 'store_eplus_serial': int(store.eplus_serial) if store else False}
 
     @api.model
