@@ -2,9 +2,11 @@
 
 Development guide for Odoo 19 custom addons in this repository. Addon paths are relative to the repository root.
 
-## Worktree confirmation and restricted changes
+## Plan locations, modules, and restricted changes
 
-- Before executing any task or plan, verify and report the absolute worktree/directory path and current Git branch. Wait for the user to confirm the location before starting work. Read-only checks needed to identify the location are permitted.
+- In every plan, verify the target host, absolute worktree path, and current Git branch. List the modules and standalone repository files that will change at each location. Use `local` for the current machine.
+- Make the locations prominent: `***Modules to update (host:/absolute/path:branch): module_a, module_b.***` and `***Repository files to update (host:/absolute/path:branch): AGENTS.md.***` Say when no modules will change.
+- The location notice is informational; no separate worktree confirmation is required. If the user says to use a different host, resolve the path and branch there and update the affected location in the plan. Report any scope changes before making them. The restricted-change approvals below still apply.
 - Before making any of the following changes, explain the specific proposed changes, ask for approval, and wait until the user explicitly says `carrot` to authorize them:
   1. Changing database table structures, including adding tables or fields and changing field types.
   2. Adding or removing module dependencies.
@@ -13,6 +15,13 @@ Development guide for Odoo 19 custom addons in this repository. Addon paths are 
 - A task request, plan approval, or general instruction to implement does not replace the required `carrot` authorization.
 - Authorization applies only to the changes presented for approval. Additional restricted changes require a new request and `carrot` response.
 - These approval requirements also apply when another repository rule calls for a restricted change. Existing stricter restrictions remain in force.
+
+## Standalone scripts
+
+- Distinguish where a script is edited, where it runs, and which hosts it targets. Unless the user explicitly requests a host-specific script, make it runnable on other compatible hosts without source edits. For example, an SSH loop written on `demo-erp` should also run on `production-my-erp-server` with that environment's branch targets. Building a portable script does not authorize running it on other hosts.
+- Treat environment-specific values such as SSH targets, paths, and database names as overridable defaults, not restrictions. Document the defaults, prerequisites, and command-line options. For example, use `--config /opt/odoo19/conf-erp19.conf` to override the default `/opt/odoo19/odoo19.conf`. If the selected file is missing or unreadable, stop before making changes, name the attempted path, and explain how to override it: `/opt/odoo19/odoo19.conf does not exist. Use --config to specify the correct Odoo configuration file.`
+- When run without arguments in an interactive terminal, prompt for each input and show its default where available: `Enter Odoo config file path, Enter to use default [/opt/odoo19/odoo19.conf]:` Pressing Enter accepts the displayed default. With command-line arguments or no interactive terminal, do not prompt: use explicit values first, then defaults, and report any missing required inputs.
+- For scripts that take a date range, provide documented defaults and accept overrides such as `--from 2026-12-25 --to 2026-12-26`. Include both full calendar dates, even when filtering timestamps. Reject invalid dates or reversed ranges with a clear error.
 
 ## Development environment
 
@@ -34,6 +43,46 @@ Use SSH for server administration. The addons communicate over HTTPS.
 Configure direct master-data replication separately using `ab_odoo_replication.central_url`, `ab_odoo_replication.central_db`, and `ab_odoo_replication.central_api_key`. Both flows may use the same encrypted credential if the Central user is authorized for both.
 
 See [Branch synchronization](ab_branch_sync/README.md) and [Branch model gateway](ab_branch_gateway/README.md) for module-specific setup and recovery.
+
+### Branch pending inventory and saved stock
+
+- Central owns `pending_main` and `pending_store` for Branch stores. Central users may stage or recall these balances without Branch approval. Branch displays Central's current pending balances and must not independently change a pending stage or persist a second copy of it. Any Branch request to change a pending stage requires Central to be online and authoritative.
+- For Branch-bound stock, Central must not offer or accept a manual Save. Only an authorized receiver for the destination Branch can confirm receipt or release from POS Pending Stock or the Transfers Pending Stock screen. Keep purchase receipts and stock transfers on their existing confirmation workflows. A negative local hold is a reservation, not a saved receipt or a mirrored pending balance.
+- Branch posts sellable stock (`saved`, or saved store stock) only after Central acknowledges the original Branch confirmation. On rejection, do not credit Branch. If delivery is uncertain, check or retry the same request and reconcile it exactly once. Do not claim a local rollback reverses a committed HTTPS operation on Central.
+
+### Branch POS sale lifecycle
+
+- **Draft:** Keep unsent bills in the POS workspace and its draft backup (`ab_sales_pos_draft_cache`), not in `ab_sales_header`. Draft edits and deletion do not affect inventory or the cashier. A rejected submission leaves the draft intact and creates no committed invoice.
+- **Pending:** Commit the invoice, verified Branch stock deductions and the sync record together only after submission passes Branch validation. An approved stock shortage is eligible: deduct available verified quantities and mark the rest **Awaiting Stock Reconciliation**. Keep `PrePending` for existing records; never commit it for new POS submissions.
+- **Saved:** Transition from Pending only when authorized cashier payment commits. Approved stock shortages do not block settlement. Payment does not deduct stock again; a later reconciliation deducts only the missing quantity and does not change the payment state. Central delivery is tracked separately from the sales lifecycle.
+- **Check Bill:** Look up the original token in Branch PostgreSQL, never resubmit from this button. Open the existing invoice form under normal permissions, or restore editable/deletable draft status once Branch confirms no invoice exists. Keep the recovery lock while a submission is still in flight or Branch cannot verify the result; Central connectivity alone is not a reason to lock. Recheck the token when deleting a draft backup to protect concurrent submissions and existing invoices.
+
+### Stock lifecycle and process mapping
+
+- Central owns `pending_main` and `pending_store` for Branch stores. A positive
+  net `pending_store` batch must be receivable by an authorized operator at that
+  store through **Pending Stock**. Central users can stage or recall the
+  quantity but cannot use manual Save for an enrolled Branch store. Use the
+  verified source document and batch snapshot; show orphan or ambiguous
+  balances for review without inventing a receipt.
+- `saved` movements determine sellable stock. Pending credits are not sellable.
+  Branch may use a local negative hold while waiting for Central; reconcile it,
+  never post the saved debit on top of that hold. Branch credits stock only after
+  Central acknowledges the receipt. For an uncertain result, retry the original
+  request; never post a second movement or assume both databases rolled back.
+
+| Process | Example and expected stock movement |
+|---|---|
+| **Purchase** | Central posts `+10 pending_main`, then stages `+10 pending_store` for the receiving Branch. Branch Receive saves `+10` once; Reject with a reason takes the batch back to `pending_main`, without crediting the Branch. |
+| **Purchase Notice** | A stock-bearing supplier addition of 3 follows the purchase receipt path. A supplier return of 3 reduces the original eligible stock by `−3` at its current stage: consume a linked pending balance/reservation first when applicable; otherwise debit verified `saved` stock. Do not debit saved stock twice or turn a credit-only notice into a receipt. |
+| **Opening Balance** | Stage `+20 pending_main` to `+20 pending_store` for the owning Branch, with an identified batch and source. Only the Branch receipt makes it `saved`. Existing `+20 saved` opening stock is not staged or received again. An ambiguous legacy opening balance needs review. |
+| **Transfer dispatch and receipt** | From verified saved units at Store 1, Central posts `−5 saved` at Store 1 and `+5 pending_store` at Store 2. Store 2 receives through Pending Stock; only its `+5` changes to `saved`. |
+| **Transfer rejection or cancellation before receipt** | Keep `−5 saved` at Store 1, mark the original `+5` at Store 2 `cancelled` (retain history), and create one linked `+5 pending_store` return at Store 1. Store 1 uses the normal Receive action when the stock is physically back. No extra debit at Store 2, no immediate refund of stock to Store 1, and no separate return state or confirmation action. A transfer already received requires a new authorized reverse transfer, not rejection of the old receipt. |
+| **Reservation, recall and release** | A same-store reservation commits `−4 saved` and `+4 pending_main`. Central stages the batch as `pending_store` for that store. The receiver can save the staged balance or reject it back to `pending_main`. A supplier notice that consumes 1 from the reservation leaves only 3 to release. |
+| **Sales and payment** | A draft posts nothing. Verified committed sale of 2 posts `−2 saved` once; an approved stock shortage remains for reconciliation. Payment does not deduct again. The Branch owns its committed local deductions and synchronizes them using the original operation identity. |
+| **Sales Returns and refunds** | An authorized, restockable return of 1 against the original sale can post `+1 saved` once to the verified batch. Check the remaining returnable quantity; a payment refund alone or a non-restockable return does not add sellable stock. |
+| **Adjustments, write-offs and stock counts** | Post only a verified difference through the owning workflow, e.g. `−2 saved` for approved damaged stock. Never use an adjustment to clear or receive a pending batch, bypass a movement owner, or repost an inventory snapshot. |
+| **Vendor/Central physical return** | A Branch-to-Central return follows its authorized route. Central can receive for a Central-owned destination only; if the destination is enrolled as a Branch, that Branch must receive its own pending stock. |
 
 ## Addon development
 
@@ -378,6 +427,84 @@ Use this order for new modules:
 
 - Legacy XML-RPC and JSON-RPC are deprecated.
 - Do not build new features around them.
+
+### Record Identity and Shared Master Data Sync
+
+#### Extending Branch reporting payloads (Central and `branch19`)
+
+- The explicit `SALES_REPORTING_FIELDS` allowlist in
+  `ab_sales/models/reporting_fields.py` is the contract on both branches.
+  Add each approved invoice/return field to the same model entry on both
+  sides. Register the optional Central field and its reporting permissions
+  first; Branch omits fields not installed locally. Verify the same meaning
+  and type on both sides. Do not send every field from a record.
+- Use `reporting` separately on the submitted header and each line. Send shared
+  relations as numeric IDs only. For a local copy of a Central stock batch,
+  send its verified Central batch ID, not the Branch copy's primary key.
+  Central checks read access and scope; it derives company and currency from
+  the authorized store and keeps unresolved optional IDs in restricted metadata.
+  Do not send raw metadata blobs, tokens, device or session data, retry state,
+  or stock evidence in the reporting extension.
+- In `ab_transfer/models/workflow.py`, keep the receipt reporting event builder
+  aligned with Central's allowlist. Store verified batches and transfer request
+  links from the existing workflow rather than sending a second independent reference.
+- Deploy Central before Branch. Verify new documents, unresolved references,
+  and a replay of an already received document. Sales reporting is first-write
+  only and is not part of the transaction fingerprint. Transfers retry the
+  exact durable event. Do not requeue old documents to backfill reporting or
+  extend the separate historical stock-proof protocol through these lists.
+
+- On Branch and Central, use the explicit Odoo record ID in the expected
+  model for business logic. Never guess a record by name, code, or a similar
+  match. Do not substitute another record if the ID is missing, invalid, or
+  outside the allowed scope.
+- For Branch-to-Central sync of the shared master models below, send only the
+  Odoo record ID for `Many2one` or a list of IDs for `Many2many`. Central uses
+  those IDs directly in the expected model after validating record existence
+  and applicable access, store, and company scope. Do not fall back to other
+  lookup keys or create a master record to satisfy a reference.
+- Before enabling direct-ID sync for a listed model, verify that Branch and
+  Central use the same IDs for the same records. Add new models explicitly to
+  this list with their classification when the business needs them.
+- Keep unresolved optional reporting references in `json_metadata` for later
+  remapping. Handle unresolved required references through the owning workflow.
+  Branch-owned documents still use `(db_serial, res_id)` as their source
+  identity within each model; a Branch document ID is not a Central primary key.
+
+Shared master models:
+
+- `ab_costcenter` — Organization: cost center
+- `ab_store` — Organization: store
+- `ab_hr_employee` — HR: employee
+- `ab_hr_department` — HR: department
+- `ab_hr_job` — HR: job
+- `ab_customer` — Sales: customer
+- `ab_customer_contact` — Customer data: contact
+- `ab_customer_contact_way` — Customer data: contact method
+- `ab_doctor` — Sales: doctor
+- `ab_contract` — Sales: contract
+- `ab_promo_program` — Sales: promotion program
+- `ab_employee_access` — Employee access: access profile
+- `ab_employee_access_sales_role` — Employee access: sales role
+- `ab_employee_access_sales_job_role_mapping` — Employee access: job-to-sales-role mapping
+- `ab_product` — Product catalog: product
+- `ab_product_card` — Product catalog: product card
+- `ab_product_barcode` — Product catalog: barcode
+- `ab_product_uom` — Product catalog: unit of measure
+- `ab_product_uom_category` — Product catalog: unit-of-measure category
+- `ab_product_company` — Product classification: company
+- `ab_product_group` — Product classification: group
+- `ab_product_origin` — Product classification: origin
+- `ab_product_tag` — Product classification: tag
+- `ab_scientific_group` — Product classification: scientific group
+- `ab_usage_causes` — Product classification: reason for use
+- `ab_usage_manner` — Product classification: method of use
+- `ab_taxes` — Finance: tax reference
+- `ab_sales_cashier_account` — Cashier: account
+- `ab_replica_db` — Infrastructure: replica identity
+- `ab_store_ip` — Infrastructure: store IP configuration
+- `res.partner` — Odoo master: contact
+- `res.users` — Odoo master: user
 
 ## Testing
 
