@@ -137,11 +137,13 @@
         <xpath expr="//article[@t-as='card']" position="inside">
             <t t-set="panelId" t-value="this.cardId(group, card)"/>
             <t t-set="isOpen" t-value="s.openCard === panelId"/>
-            <button type="button" class="o_ab_pending_summary" t-on-click="ev => this.toggleCard(panelId, ev)"
+            <button type="button" class="o_ab_pending_summary" t-on-click="ev => this.toggleCard(group, card, ev)"
                     t-att-aria-expanded="isOpen ? 'true' : 'false'" t-att-aria-controls="panelId"
                     t-att-aria-disabled="cardLocked ? 'true' : undefined">
                 <span class="o_ab_pending_identity">
                     <strong t-if="card.kinds.length" t-esc="this.cardTitle(card)"/>
+                    <strong t-elif="s.loadingTransfer === panelId">Loading…</strong>
+                    <strong t-elif="this.canLookupTransfer(group, card)">Pending Stock</strong>
                     <strong t-else="">Unknown Receipt Source</strong>
                     <bdi class="text-muted" t-esc="card.reference || card.details[0]?.document"/>
                     <bdi class="text-muted" t-esc="this.cardSources(card)"/>

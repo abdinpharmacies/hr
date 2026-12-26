@@ -14,6 +14,7 @@ import {pendingInventoryPage, writePendingInventoryPrint} from "./pending_stock_
 
 const model = "ab_transfer_header";
 const inbox = "ab_transfer_pending_receipt";
+const transferReference = /^transfer(?:-return)?\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 let pendingPopupId = 0;
 
 export class PendingTransferReceipt extends Component {
@@ -327,14 +328,21 @@ class PendingStock extends InventoryPendingStock {
     }
 
     more(group, kind) {
-        return this.run(async () => {
-            const page = group.pages[kind];
-            const {rows, next} = await this.fetchPage(group.store.id, kind, page.next);
-            const keys = new Set(page.rows.map((row) => row.key));
-            this.cardCache.delete(group);
-            page.rows.push(...rows.filter((row) => !keys.has(row.key)));
-            page.next = next;
-        });
+        return this.run(() => this.loadMoreReceipts(group, kind));
+    }
+
+    async loadMoreReceipts(group, kind) {
+        const page = group.pages[kind];
+        const after = page.next;
+        const {rows, next, enabled} = await this.fetchPage(group.store.id, kind, after);
+        if (enabled === false || (next && (!Number.isSafeInteger(next) || next <= after))) {
+            // Keep the cursor available for retry if Central did not return a usable page.
+            throw new Error(this.errorMessage());
+        }
+        const keys = new Set(page.rows.map((row) => row.key));
+        this.cardCache.delete(group);
+        page.rows.push(...rows.filter((row) => !keys.has(row.key)));
+        page.next = next;
     }
 
     transferPosted() {
@@ -396,7 +404,11 @@ class PopupPendingStock extends PendingStock {
         super.setup();
         this.popupId = ++pendingPopupId;
         this.s.openCard = null;
+        this.s.loadingTransfer = null;
         this.activeTransfers = useState(new Set());
+        onWillDestroy(() => {
+            this.destroyed = true;
+        });
         onPatched(() => {
             if (this.toggledSummary?.isConnected) {
                 this.toggledSummary.scrollIntoView({block: "nearest", inline: "nearest"});
@@ -422,10 +434,35 @@ class PopupPendingStock extends PendingStock {
         return formatInteger(card.lines.length);
     }
 
-    toggleCard(id, event) {
-        if (!this.cardLocked) {
-            this.toggledSummary = event.currentTarget;
-            this.s.openCard = this.s.openCard === id ? null : id;
+    canLookupTransfer(group, card) {
+        const page = group.pages.transfer;
+        return Boolean(card && !card.receipts.length && page?.enabled && page.next &&
+            transferReference.test(card.reference));
+    }
+
+    async toggleCard(group, card, event) {
+        if (this.cardLocked) {
+            return;
+        }
+        const id = this.cardId(group, card);
+        this.toggledSummary = event.currentTarget;
+        this.s.openCard = this.s.openCard === id ? null : id;
+        if (!this.s.openCard || !this.canLookupTransfer(group, card)) {
+            return;
+        }
+        this.s.loadingTransfer = id;
+        try {
+            await this.run(async () => {
+                let current = card;
+                while (!this.destroyed && this.canLookupTransfer(group, current)) {
+                    await this.loadMoreReceipts(group, "transfer");
+                    if (!this.destroyed) {
+                        current = this.cards(group).find(({key}) => key === card.key);
+                    }
+                }
+            });
+        } finally {
+            this.s.loadingTransfer = null;
         }
     }
 
