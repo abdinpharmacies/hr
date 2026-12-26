@@ -1,7 +1,4 @@
-from odoo import api, fields, models
-from odoo.tools.translate import _
-from odoo.exceptions import UserError
-from odoo.tools import config
+from odoo import models
 
 
 class OdooReplicationRun(models.AbstractModel):
@@ -16,6 +13,8 @@ class OdooReplicationRun(models.AbstractModel):
         # Group (2)
         self.replicate_model('ab_costcenter')
         self.replicate_model('ab_store')
+        if 'ab_sales_cashier_account' in self.env:
+            self.replicate_model('ab_sales_cashier_account', extra_fields={'store_ids': 'many2many'})
         self.replicate_model('ab_hr_region')
         self.replicate_model('ab_hr_job')
         self.replicate_model('ab_hr_department')
@@ -32,10 +31,10 @@ class OdooReplicationRun(models.AbstractModel):
         self.replicate_model('ab_usage_manner')
 
         # Group (4)
-        self.replicate_model('ab_uom_type')
-        self.replicate_model('ab_uom')
 
         # Group (5)
+        self.replicate_model('ab_product_uom_category')
+        self.replicate_model('ab_product_uom')
         self.replicate_model('ab_product_card')
         self.replicate_model('ab_product')
         self.replicate_model('ab_product_barcode', limit=10000,

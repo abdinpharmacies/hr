@@ -14,7 +14,7 @@
 
     'license': 'LGPL-3',
     'category': 'Abdin',
-    'version': '19.0.1.3.1',
+    'version': '19.0.2.1.3',
 
     # any module necessary for this one to work correctly
     'depends': ['base', 'ab_odoo_connect'],
@@ -22,6 +22,7 @@
     # always loaded
     'data': [
         'security/ir.model.access.csv',
+        'security/parameter_encryption.xml',
         'data/models_to_override.xml',
         # 'data/queue_job_record.xml',
         'views/cron_ab_odoo_replication.xml',
