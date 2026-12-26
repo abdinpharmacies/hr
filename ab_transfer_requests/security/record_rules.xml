@@ -1,0 +1,32 @@
+<odoo>
+    <record id="rule_transfer_request_sales_manager" model="ir.rule">
+        <field name="name">Transfer requests: Sales Manager allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_request_header"/>
+        <field name="groups" eval="[Command.link(ref('ab_sales.group_ab_sales_manager'))]"/>
+        <field name="domain_force">
+            [] if user.has_group('base.group_system') else [
+                ('requester_store_id.sales_company_id', 'in', company_ids),
+                ('supplier_store_id.sales_company_id', 'in', company_ids),
+            ]
+        </field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+    <record id="rule_transfer_request_line_sales_manager" model="ir.rule">
+        <field name="name">Transfer request lines: Sales Manager allowed companies</field>
+        <field name="model_id" ref="model_ab_transfer_request_line"/>
+        <field name="groups" eval="[Command.link(ref('ab_sales.group_ab_sales_manager'))]"/>
+        <field name="domain_force">
+            [] if user.has_group('base.group_system') else [
+                ('request_id.requester_store_id.sales_company_id', 'in', company_ids),
+                ('request_id.supplier_store_id.sales_company_id', 'in', company_ids),
+            ]
+        </field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
+</odoo>

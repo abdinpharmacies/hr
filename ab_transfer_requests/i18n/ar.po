@@ -161,3 +161,9 @@ msgstr "بيانات JSON الوصفية"
 #: model:ir.model.fields,field_description:ab_transfer_requests.field_ab_transfer_request_header__json_message
 msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
+
+#. module: ab_transfer_requests
+#: model:ir.actions.act_window,name:ab_transfer_requests.action_transfer_requests
+#: model:ir.ui.menu,name:ab_transfer_requests.menu_transfer_requests
+msgid "Transfer Requests"
+msgstr "طلبات التحويل"
