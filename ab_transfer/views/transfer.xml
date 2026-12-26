@@ -25,9 +25,12 @@
         <field name="arch" type="xml">
             <xpath expr="//search" position="inside">
                 <separator/>
-                <filter name="pending_batch_empty" string="No stock pending" domain="[('pending_batch_status', '=', 'empty')]"/>
-                <filter name="pending_batch_pending" string="Stock pending" domain="[('pending_batch_status', '=', 'pending')]"/>
-                <filter name="pending_batch_review" string="Review needed" domain="[('pending_batch_status', '=', 'review')]"/>
+                <filter name="pending_batch_empty" string="No stock pending"
+                        domain="[('pending_batch_status', '=', 'empty')]"/>
+                <filter name="pending_batch_pending" string="Stock pending"
+                        domain="[('pending_batch_status', '=', 'pending')]"/>
+                <filter name="pending_batch_review" string="Review needed"
+                        domain="[('pending_batch_status', '=', 'review')]"/>
             </xpath>
         </field>
     </record>
@@ -243,6 +246,6 @@
         <field name="res_model">ab_transfer_header</field>
         <field name="view_mode">list,form</field>
     </record>
-    <menuitem id="menu_transfer_root" name="Stock Transfers" sequence="102"
+    <menuitem id="menu_transfer_root" name="Transfers" sequence="102" web_icon="ab_transfer,static/description/icon.png"
               groups="group_transfer_reader" action="action_transfer_history"/>
 </odoo>
