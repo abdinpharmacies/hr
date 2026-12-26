@@ -1,0 +1,411 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Odoo Server 19.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-26 11:44+0000\n"
+"PO-Revision-Date: 2026-12-26 11:44+0000\n"
+"Last-Translator: \n"
+"Language-Team: \n"
+"Language: ar_001\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5);\n"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_allocation_nonzero
+msgid "An allocation must have a signed quantity."
+msgstr "يجب أن يتضمن التوزيع كمية موجبة أو سالبة غير صفرية."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__allocation_ids
+msgid "Batch Allocations"
+msgstr "توزيعات الدفعات"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__branch_actor
+msgid "Branch Actor"
+msgstr "منفذ العملية بالفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__branch_movement
+msgid "Branch Movement"
+msgstr "حركة الفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:res.groups,name:ab_inventory_stocktaking.group_stocktaking_reconciler
+msgid "Central Stocktaking Reconciler"
+msgstr "مراجع الجرد بالمركز الرئيسي"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__company_id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__company_id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__company_id
+msgid "Company"
+msgstr "الشركة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__correction_id
+msgid "Correction"
+msgstr "المستند المصحح"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__line_ids
+msgid "Count Lines"
+msgstr "بنود الجرد"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__counted
+msgid "Counted"
+msgstr "الكمية المعدودة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__create_uid
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__create_uid
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__create_date
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__create_date
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__db_serial
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__db_serial
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__db_serial
+msgid "Db Serial"
+msgstr "الرقم التسلسلي لقاعدة البيانات"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__display_name
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__display_name
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__document_id
+msgid "Document"
+msgstr "المستند"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.ui.menu,name:ab_inventory_stocktaking.menu_stocktaking_documents
+msgid "Documents"
+msgstr "المستندات"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__envelope
+msgid "Envelope"
+msgstr "بيانات الإرسال الأصلية"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__expected
+msgid "Expected"
+msgstr "الكمية المتوقعة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__expiry
+msgid "Expiry"
+msgstr "الصلاحية"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__fingerprint
+msgid "Fingerprint"
+msgstr "بصمة المستند"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__id
+msgid "ID"
+msgstr "المعرف"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Invalid stocktaking document."
+msgstr "مستند الجرد غير صالح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Invalid stocktaking recovery reference."
+msgstr "مرجع استرداد عجز الجرد غير صالح."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__write_uid
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__write_uid
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__write_date
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__write_date
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__line_id
+msgid "Line"
+msgstr "البند"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__movement_id
+msgid "Movement"
+msgstr "الحركة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Only Settings administrators can assign reconciliation stores."
+msgstr "يمكن لمسؤولي الإعدادات فقط تعيين مخازن مراجعة الجرد."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__posted_at
+msgid "Posted At"
+msgstr "تاريخ الترحيل"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/inventory.py:0
+msgid "Posted stocktaking movements cannot be edited or deleted."
+msgstr "لا يمكن تعديل حركات الجرد المرحلة أو حذفها."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__price
+msgid "Price"
+msgstr "السعر"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__product_id
+msgid "Product"
+msgstr "المنتج"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields.selection,name:ab_inventory_stocktaking.selection__ab_stocktaking_document__state__received
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__received_at
+msgid "Received At"
+msgstr "تاريخ الاستلام"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model,name:ab_inventory_stocktaking.model_ab_stocktaking_allocation
+msgid "Received Stocktaking Batch Allocation"
+msgstr "توزيع دفعات الجرد المستلم"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model,name:ab_inventory_stocktaking.model_ab_stocktaking_document
+msgid "Received Stocktaking Document"
+msgstr "مستند الجرد المستلم"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model,name:ab_inventory_stocktaking.model_ab_stocktaking_line
+msgid "Received Stocktaking Group Count"
+msgstr "عد مجموعة الجرد المستلم"
+
+#. module: ab_inventory_stocktaking
+#: model_terms:ir.ui.view,arch_db:ab_inventory_stocktaking.view_stocktaking_document_form
+msgid "Reconcile"
+msgstr "مراجعة واعتماد الجرد"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields.selection,name:ab_inventory_stocktaking.selection__ab_stocktaking_document__state__reconciled
+msgid "Reconciled"
+msgstr "تمت المراجعة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__reconciled_at
+msgid "Reconciled At"
+msgstr "تاريخ المراجعة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__reconciled_by
+msgid "Reconciled By"
+msgstr "تمت المراجعة بواسطة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__recovery_ids
+msgid "Recoveries"
+msgstr "استردادات العجز"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__recovery_id
+msgid "Recovery"
+msgstr "العجز المسترد"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__replica_id
+msgid "Replica"
+msgstr "قاعدة بيانات الفرع"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Select a stocktaking reconciler and authorized stores."
+msgstr "اختر مراجع جرد ومخازن مصرحًا بها."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Select an authorized store."
+msgstr "اختر مخزنًا مصرحًا به."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__difference
+msgid "Short / Over"
+msgstr "العجز / الزيادة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__quantity
+msgid "Signed Quantity"
+msgstr "الكمية الموجبة أو السالبة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__source_id
+msgid "Source"
+msgstr "الدفعة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__source_allocation
+msgid "Source Allocation"
+msgstr "معرف توزيع الفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__source_document
+msgid "Source Document"
+msgstr "معرف مستند الفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__source_line
+msgid "Source Line"
+msgstr "معرف بند الفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__source_session
+msgid "Source Session"
+msgstr "معرف جلسة الفرع"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__state
+msgid "State"
+msgstr "الحالة"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.module.category,name:ab_inventory_stocktaking.category_stocktaking
+#: model:ir.ui.menu,name:ab_inventory_stocktaking.menu_stocktaking_root
+#: model:res.groups.privilege,name:ab_inventory_stocktaking.privilege_stocktaking
+msgid "Stocktaking"
+msgstr "الجرد"
+
+#. module: ab_inventory_stocktaking
+#: model:ir.actions.act_window,name:ab_inventory_stocktaking.action_stocktaking_documents
+msgid "Stocktaking Documents"
+msgstr "مستندات الجرد"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Stocktaking history cannot be deleted."
+msgstr "لا يمكن حذف سجل الجرد."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Stocktaking reconciliation access is required."
+msgstr "يلزم امتلاك صلاحية مراجعة الجرد."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__store_id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__store_id
+#: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_line__store_id
+msgid "Store"
+msgstr "المخزن"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The batch does not match this stocktaking group."
+msgstr "الدفعة لا تطابق مجموعة الجرد هذه."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The batch has no verified receipt conversion."
+msgstr "لا يوجد تحويل وحدات موثق باستلام لهذه الدفعة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The exact Branch movement would overdraw a Central batch."
+msgstr "ستؤدي حركة الفرع الأصلية إلى رصيد سالب لدفعة في المركز الرئيسي."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The original stocktaking identity was delivered with different data."
+msgstr "تم إرسال معرف الجرد الأصلي ببيانات مختلفة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The recovery exceeds the outstanding shortage."
+msgstr "تتجاوز الكمية المستردة العجز المتبقي."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "The signed movements do not match the submitted count."
+msgstr "الحركات الموجبة والسالبة لا تطابق الجرد المرسل."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_allocation_allocation_unique
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_allocation_origin_allocation_unique
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_allocation_origin_movement_unique
+msgid "This Branch allocation already exists."
+msgstr "توزيع الفرع هذا موجود بالفعل."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_document_identity_unique
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_document_source_unique
+msgid "This Branch document already exists."
+msgstr "مستند الفرع هذا موجود بالفعل."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_line_line_unique
+#: model:ir.model.constraint,message:ab_inventory_stocktaking.constraint_ab_stocktaking_line_origin_line_unique
+msgid "This Branch line already exists."
+msgstr "بند الفرع هذا موجود بالفعل."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "This group has a pending stock hold; recount after it is resolved."
+msgstr "تتضمن هذه المجموعة حجز مخزون معلقًا؛ أعد العد بعد تسويته."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+msgid "Use the stocktaking workflow."
+msgstr "استخدم إجراءات الجرد المعتمدة."
+
+#. module: ab_inventory_stocktaking
+#: model:ir.model,name:ab_inventory_stocktaking.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
