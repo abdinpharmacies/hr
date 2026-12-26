@@ -9,4 +9,14 @@
         <field name="perm_write" eval="False"/>
         <field name="perm_unlink" eval="False"/>
     </record>
+    <record id="rule_shared_master_group_xmlids" model="ir.rule">
+        <field name="name">Shared master replication: group external IDs only</field>
+        <field name="model_id" ref="base.model_ir_model_data"/>
+        <field name="groups" eval="[Command.link(ref('group_shared_master_models_reader'))]"/>
+        <field name="domain_force">[('model', '=', 'res.groups')]</field>
+        <field name="perm_read" eval="True"/>
+        <field name="perm_write" eval="False"/>
+        <field name="perm_create" eval="False"/>
+        <field name="perm_unlink" eval="False"/>
+    </record>
 </odoo>
