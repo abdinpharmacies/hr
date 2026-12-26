@@ -1,0 +1,42 @@
+<odoo>
+    <record id="rule_stocktaking_session_company" model="ir.rule">
+        <field name="name">Stocktaking session: company scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_session"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_stocktaking_session_store" model="ir.rule">
+        <field name="name">Stocktaking session: store scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_session"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_stocktaking_document_company" model="ir.rule">
+        <field name="name">Stocktaking document: company scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_document"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_stocktaking_document_store" model="ir.rule">
+        <field name="name">Stocktaking document: store scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_document"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_stocktaking_line_company" model="ir.rule">
+        <field name="name">Stocktaking line: company scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_line"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_stocktaking_line_store" model="ir.rule">
+        <field name="name">Stocktaking line: store scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_line"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+    <record id="rule_stocktaking_allocation_company" model="ir.rule">
+        <field name="name">Stocktaking allocation: company scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_allocation"/>
+        <field name="domain_force">[('company_id', 'in', company_ids)]</field>
+    </record>
+    <record id="rule_stocktaking_allocation_store" model="ir.rule">
+        <field name="name">Stocktaking allocation: store scope</field>
+        <field name="model_id" ref="model_ab_stocktaking_allocation"/>
+        <field name="domain_force">[(1, '=', 1)] if user.has_group('base.group_system') else [('store_id', 'in', user.inventory_store_ids.ids)]</field>
+    </record>
+</odoo>

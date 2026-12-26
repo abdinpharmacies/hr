@@ -1,0 +1,359 @@
+.o_ab_stocktaking_pos_window {
+    --ab-stocktaking-panel: #fff;
+    --ab-stocktaking-border: #dce2e8;
+    --ab-stocktaking-ink: #162033;
+    --ab-stocktaking-muted: #64748b;
+    --ab-stocktaking-accent: #0f766e;
+    position: fixed;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ab-stocktaking-ink);
+    background: #f4f1eb;
+    border: 1px solid var(--ab-stocktaking-border);
+    border-radius: .45rem;
+    box-shadow: 0 .75rem 2rem rgba(15, 23, 42, .2);
+
+    &.is-maximized:not(.is-minimized) {
+        inset: 0;
+        border-radius: 0;
+    }
+
+    .ab_stocktaking_window_header {
+        display: flex;
+        align-items: center;
+        gap: .7rem;
+        min-height: 2.25rem;
+        padding: .25rem .65rem;
+        color: #fff;
+        background: #111827;
+        touch-action: none;
+        cursor: grab;
+    }
+
+    .ab_stocktaking_window_controls,
+    .ab_stocktaking_header_actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: .375rem;
+    }
+
+    .ab_stocktaking_window_controls .btn {
+        padding: .08rem .35rem;
+        line-height: 1.2;
+    }
+
+    .ab_stocktaking_window_body {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        flex: 1;
+        min-height: 0;
+        background: linear-gradient(150deg, #f3ece2, #edf3f1 75%, #f4f1eb);
+    }
+
+    .ab_stocktaking_sidebar {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: .55rem;
+        width: 12rem;
+        padding: .55rem .4rem;
+        overflow: auto;
+        border-inline-end: 1px solid var(--ab-stocktaking-border);
+        background: var(--ab-stocktaking-panel);
+
+        &.is-collapsed {
+            width: 3.15rem;
+        }
+    }
+
+    .ab_stocktaking_rail_card {
+        display: flex;
+        align-items: center;
+        gap: .4rem;
+        overflow: hidden;
+
+        &.ab_stocktaking_slot_used:not(.active) {
+            border-color: var(--ab-stocktaking-accent);
+            background-color: #ecfdf5;
+        }
+
+        span:last-child {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+    }
+
+    .ab_stocktaking_primary {
+        color: #fff;
+        border-color: var(--ab-stocktaking-accent);
+        background-color: var(--ab-stocktaking-accent);
+
+        &:hover, &:focus {
+            color: #fff;
+            border-color: #0a625b;
+            background-color: #0a625b;
+        }
+    }
+
+    .ab_stocktaking_workspace {
+        display: flex;
+        flex-direction: column;
+        gap: .65rem;
+        min-width: 0;
+        min-height: 0;
+        overflow: auto;
+        padding: .65rem;
+    }
+
+    .ab_stocktaking_panel {
+        min-width: 0;
+        background-color: var(--ab-stocktaking-panel);
+        border: 1px solid var(--ab-stocktaking-border);
+        border-radius: .45rem;
+        box-shadow: 0 .35rem 1rem rgba(15, 23, 42, .045);
+    }
+
+    .ab_stocktaking_topbar {
+        display: grid;
+        gap: .65rem;
+        padding: .9rem 1.1rem;
+    }
+
+    .ab_stocktaking_topline,
+    .ab_stocktaking_line_heading,
+    .ab_stocktaking_product_meta {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: .5rem;
+    }
+
+    .ab_stocktaking_topline {
+        flex-wrap: wrap;
+    }
+
+    h2, h3 {
+        margin: 0;
+        font-size: 1.05rem;
+        font-weight: 600;
+    }
+
+    .ab_stocktaking_header_fields {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: .7rem;
+        align-items: start;
+    }
+
+    .ab_stocktaking_field {
+        display: flex;
+        flex-direction: column;
+        gap: .25rem;
+        min-width: 0;
+
+        > span {
+            color: var(--ab-stocktaking-muted);
+            font-size: .82rem;
+            font-weight: 600;
+        }
+    }
+
+    .ab_stocktaking_header_notes {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .7rem;
+
+        > label { flex: 1 1 10rem; }
+        > .ab_stocktaking_note { flex: 2 1 18rem; }
+    }
+
+    .ab_stocktaking_totals {
+        display: flex;
+        gap: .4rem;
+
+        > div {
+            flex: 1;
+            padding: .4rem .55rem;
+            background-color: #ecfdf5;
+            border: 1px solid #aed8d0;
+            border-inline-start: 3px solid var(--ab-stocktaking-accent);
+            border-radius: .35rem;
+        }
+
+        span {
+            display: block;
+            font-size: .73rem;
+            font-weight: 600;
+            color: var(--ab-stocktaking-muted);
+        }
+
+        strong {
+            color: var(--ab-stocktaking-accent);
+            font-size: 1.05rem;
+        }
+    }
+
+    .ab_stocktaking_editor_grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: minmax(14rem, 3fr) minmax(0, 7fr);
+        gap: .45rem;
+        min-height: 17rem;
+    }
+
+    .ab_stocktaking_catalog,
+    .ab_stocktaking_line_panel,
+    .ab_stocktaking_detail {
+        display: flex;
+        flex-direction: column;
+        gap: .45rem;
+        min-height: 0;
+        overflow: auto;
+        padding: .55rem .65rem;
+    }
+
+    .ab_stocktaking_search {
+        display: flex;
+        align-items: center;
+        gap: .45rem;
+        color: var(--ab-stocktaking-muted);
+    }
+
+    .ab_stocktaking_search_label {
+        display: inline-block;
+        padding: 0 .35rem;
+        border: 1px solid #7490a7;
+        border-radius: .15rem;
+        font-size: .72rem;
+    }
+
+    .ab_stocktaking_catalog_rows {
+        display: flex;
+        flex-direction: column;
+        gap: .4rem;
+        min-height: 0;
+        overflow: auto;
+        padding-inline-end: .15rem;
+    }
+
+    .ab_stocktaking_product_card {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        flex: 0 0 auto;
+        min-height: 6rem;
+        padding: .4rem .5rem;
+        border: 1px solid var(--ab-stocktaking-border);
+        border-radius: .35rem;
+
+        &.can-add {
+            cursor: pointer;
+            &:hover, &:focus-within { border-color: var(--ab-stocktaking-accent); }
+        }
+        &.is-selected {
+            border-color: var(--ab-stocktaking-accent);
+            background-color: #ecfdf5;
+        }
+    }
+
+    .ab_stocktaking_card_target {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        cursor: inherit;
+        &:disabled { pointer-events: none; }
+        &:focus-visible { outline: 2px solid var(--ab-stocktaking-accent); outline-offset: -2px; }
+    }
+
+    .ab_stocktaking_card_control {
+        position: relative;
+        z-index: 2;
+    }
+
+    .ab_stocktaking_product_name {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        font-size: .85rem;
+
+        small { color: var(--ab-stocktaking-muted); }
+    }
+
+    .ab_stocktaking_product_meta {
+        color: var(--ab-stocktaking-muted);
+        font-size: .8rem;
+    }
+
+    .ab_stocktaking_line_heading {
+        padding: .3rem 0;
+    }
+
+    .ab_stocktaking_line_scroll {
+        flex: 1;
+        overflow: auto;
+        border-top: 1px solid var(--ab-stocktaking-border);
+
+        th { white-space: nowrap; }
+        th:first-child { width: 25%; }
+        tr.is-selected > td { background-color: #ecfdf5; }
+    }
+
+    .ab_stocktaking_quantity { min-width: 4.5rem; }
+    .ab_stocktaking_store_picker { min-width: 13rem; }
+
+    .ab_stocktaking_empty {
+        padding: .55rem;
+        text-align: center;
+        color: var(--ab-stocktaking-muted);
+    }
+
+    .ab_stocktaking_shortcuts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: .3rem .85rem;
+        align-items: center;
+    }
+
+    .ab_stocktaking_window_resizer {
+        position: absolute;
+        right: 0;
+        bottom: 0;
+        width: 1.15rem;
+        height: 1.15rem;
+        background: linear-gradient(135deg, transparent 55%, #aab7c6 56%);
+        cursor: nwse-resize;
+        touch-action: none;
+    }
+}
+
+@media (max-width: 800px) {
+    .o_ab_stocktaking_pos_window {
+        .ab_stocktaking_header_fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ab_stocktaking_editor_grid { grid-template-columns: minmax(0, 1fr); }
+        .ab_stocktaking_catalog_rows { max-height: 14rem; }
+        .ab_stocktaking_sidebar:not(.is-collapsed) { width: 7rem; }
+    }
+}
+
+.o_ab_stocktaking_pos_window {
+    .ab_stocktaking_workspace { overflow: auto; }
+    .ab_stocktaking_editor { display: flex; flex-direction: column; gap: .6rem; padding: .75rem; }
+    .ab_stocktaking_grid { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(30rem, 2fr); gap: .75rem; }
+    .ab_stocktaking_results, .ab_stocktaking_lines { max-height: 62vh; overflow: auto; background: #fff; }
+    .ab_stocktaking_result { display: block; width: 100%; text-align: start; padding: .6rem; border: 0; border-bottom: 1px solid #ddd; background: #fff; }
+    .ab_stocktaking_result.active { background: #def1ed; }
+    .ab_stocktaking_quantity { width: 8rem; }
+    .ab_stocktaking_short { color: #b42318; }
+    .ab_stocktaking_over { color: #067647; }
+    .ab_stocktaking_shortcuts { padding: .5rem; background: #fff; }
+    @media (max-width: 900px) { .ab_stocktaking_grid { grid-template-columns: 1fr; } }
+}

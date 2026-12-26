@@ -1,0 +1,10 @@
+<odoo>
+    <record id="queue_channel_stocktaking" model="queue.job.channel">
+        <field name="name">stocktaking</field><field name="parent_id" ref="queue_job.channel_root"/>
+    </record>
+    <record id="queue_function_stocktaking_delivery" model="queue.job.function">
+        <field name="model_id" ref="model_ab_stocktaking_document"/><field name="method">_deliver</field>
+        <field name="channel_id" ref="queue_channel_stocktaking"/>
+        <field name="retry_pattern" eval="{1: 60, 5: 300, 10: 900}"/>
+    </record>
+</odoo>

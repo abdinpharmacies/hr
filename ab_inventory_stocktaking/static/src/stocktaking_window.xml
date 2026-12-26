@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_inventory_stocktaking.StocktakingWindow">
+        <section t-attf-class="o_ab_stocktaking_pos_window #{s.maximized ? 'is-maximized' : ''} #{s.minimized ? 'is-minimized' : ''}"
+                 t-att-style="windowStyle" t-ref="window" aria-label="Stocktaking Workspace">
+            <header class="ab_stocktaking_window_header" t-on-pointerdown="beginPointer"
+                    t-on-pointermove="movePointer" t-on-lostpointercapture="endPointer">
+                <div class="ab_stocktaking_window_controls">
+                    <button type="button" class="btn btn-light btn-sm" title="Save layout" aria-label="Save layout" t-on-click="saveLayout"><i class="fa fa-save"/></button>
+                    <button type="button" class="btn btn-light btn-sm" title="Full Screen" aria-label="Full Screen" t-on-click="fullscreen"><i class="fa fa-expand"/></button>
+                    <button type="button" class="btn btn-light btn-sm" title="Minimize or restore" aria-label="Minimize or restore" t-on-click="() => s.minimized = !s.minimized"><i class="fa fa-window-minimize"/></button>
+                    <button type="button" class="btn btn-light btn-sm" title="Maximize or restore" aria-label="Maximize or restore" t-on-click="toggleMaximize"><i class="fa fa-window-maximize"/></button>
+                </div>
+                <span>Stocktaking Workspace</span>
+            </header>
+            <div t-if="!s.minimized" class="ab_stocktaking_window_body">
+                <aside t-attf-class="ab_stocktaking_sidebar #{s.collapsed ? 'is-collapsed' : ''}">
+                    <button type="button" class="btn btn-outline-secondary" title="Toggle sidebar" aria-label="Toggle sidebar" t-on-click="() => s.collapsed = !s.collapsed"><i class="fa fa-bars"/></button>
+                    <button type="button" class="btn btn-primary" t-att-disabled="s.busy || !s.storeId" t-on-click="newSession" title="New Session"><i class="fa fa-folder"/><span t-if="!s.collapsed">New Session</span></button>
+                    <button type="button" class="btn btn-outline-primary" t-att-disabled="s.busy || !s.storeId" t-on-click="newDocument" title="New Document"><i class="fa fa-plus"/><span t-if="!s.collapsed">New Document</span></button>
+                    <button t-foreach="s.documents" t-as="document" t-key="document.id" type="button"
+                            class="btn btn-outline-secondary ab_stocktaking_rail_card"
+                            t-att-class="{active: s.document?.id === document.id}" t-att-disabled="s.busy"
+                            t-on-click="() => this.selectDocument(document)">
+                        <span t-esc="document.id"/>
+                        <span t-if="!s.collapsed"><t t-esc="statusLabel(document.state)"/><br/><t t-esc="statusLabel(document.sync_state)"/></span>
+                    </button>
+                </aside>
+                <main class="ab_stocktaking_workspace">
+                    <div class="ab_stocktaking_editor">
+                        <div t-if="s.error" class="alert alert-warning mb-0" role="alert" t-esc="s.error"/>
+                        <fieldset class="ab_stocktaking_header_actions" t-att-disabled="s.busy">
+                            <label>Store <select class="form-select" t-att-value="s.storeId" t-on-change="(ev) => this.run(() => this.changeStore(ev.target.value))">
+                                <option t-foreach="s.stores" t-as="store" t-key="store.id" t-att-value="store.id" t-esc="store.name"/>
+                            </select></label>
+                            <label>Session <select class="form-select" t-att-value="s.sessionId" t-on-change="(ev) => this.changeSession(ev.target.value)">
+                                <option t-foreach="s.sessions" t-as="session" t-key="session.id" t-att-value="session.id" t-esc="session.name"/>
+                            </select></label>
+                            <button t-if="editable" type="button" class="btn btn-secondary" t-on-click="saveDraft">Save Draft</button>
+                            <button t-if="editable" type="button" class="btn btn-outline-primary" t-on-click="ready">Mark Ready</button>
+                            <button t-if="s.document?.state === 'ready'" type="button" class="btn btn-outline-warning" t-on-click="reopen">Reopen for Recount</button>
+                            <button t-if="s.canPost and s.document and s.document.state !== 'posted'" type="button" class="btn btn-primary" t-on-click="post">Save to Store</button>
+                            <button t-if="s.canPost and s.document" type="button" class="btn btn-success" t-on-click="postAll">Save All to Store</button>
+                            <button t-if="s.document?.state === 'posted'" type="button" class="btn btn-outline-secondary" t-on-click="correct">Correct Document</button>
+                            <button t-if="s.canPost and s.document?.sync_state === 'attention'" type="button" class="btn btn-warning" t-on-click="retry">Retry Delivery</button>
+                        </fieldset>
+                        <p t-if="!s.stores.length and !s.busy">No authorized stores are available.</p>
+                        <p t-elif="!s.document">Create a session and document to start counting.</p>
+                        <t t-if="s.document">
+                            <div class="ab_stocktaking_panel p-2">
+                                <strong>Document </strong><span t-esc="s.document.id"/> · <span t-esc="statusLabel(s.document.state)"/>
+                                <span t-if="s.document.sync_state"> · <t t-esc="statusLabel(s.document.sync_state)"/></span>
+                                <p t-if="s.document.sync_error" class="text-danger" t-esc="s.document.sync_error"/>
+                            </div>
+                            <div class="ab_stocktaking_grid">
+                                <section>
+                                    <fieldset class="ab_stocktaking_header_actions mb-2" t-att-disabled="s.busy || !editable">
+                                        <input class="form-control" t-ref="productSearch" t-att-value="s.query" t-on-input="searchInput" placeholder="Barcode, product name or code" aria-label="Product search"/>
+                                        <label><input type="checkbox" t-att-checked="s.barcode" t-on-change="(ev) => this.toggleBarcode(ev.target.checked)"/> Barcode</label>
+                                        <button type="button" class="btn btn-outline-primary" t-on-click="searchProducts">Search</button>
+                                        <button type="button" class="btn btn-outline-secondary" t-on-click="preload">Preload Expected Groups</button>
+                                    </fieldset>
+                                    <div class="ab_stocktaking_results">
+                                        <button t-foreach="s.groups" t-as="group" t-key="group.key" type="button"
+                                                class="ab_stocktaking_result" t-att-class="{active: group_index === s.productIndex}"
+                                                t-att-data-stocktaking-result="group_index" t-att-disabled="s.busy || !editable"
+                                                t-on-click="() => this.chooseGroup(group)">
+                                            <strong t-esc="group.product"/> <span t-esc="group.code"/><br/>
+                                            <span>Price: </span><span t-esc="group.price"/> · <span>Expiry: </span>
+                                            <span t-if="group.expiry" t-esc="group.expiry"/><span t-else="">No Expiry</span>
+                                            <span> · Expected: </span><span t-esc="group.expected"/>
+                                        </button>
+                                        <button t-if="s.more" type="button" class="btn btn-link" t-on-click="moreProducts" t-att-disabled="s.busy">Load More</button>
+                                    </div>
+                                </section>
+                                <section class="ab_stocktaking_lines">
+                                    <table class="table table-sm table-hover">
+                                        <thead><tr><th>Product</th><th>Price</th><th>Expiry</th><th>UoM</th><th>Expected</th><th>Counted</th><th>Short / Over</th><th/></tr></thead>
+                                        <tbody>
+                                            <tr t-foreach="s.document.lines" t-as="line" t-key="line.id" t-att-data-count-line="line.id">
+                                                <td><strong t-esc="line.product"/><br/><small t-esc="line.code"/></td>
+                                                <td t-esc="line.price"/><td><t t-if="line.expiry" t-esc="line.expiry"/><t t-else="">No Expiry</t></td>
+                                                <td t-esc="line.uom"/><td t-esc="line.expected"/>
+                                                <td><input type="number" min="0" step="0.000001" class="form-control ab_stocktaking_quantity"
+                                                           t-att-value="line.counted === null ? '' : line.counted" placeholder="Not Counted" aria-label="Counted quantity"
+                                                           t-att-disabled="s.busy || !editable" t-on-change="(ev) => this.changeCount(line, ev)"/></td>
+                                                <td t-att-class="line.difference &lt; 0 ? 'ab_stocktaking_short' : 'ab_stocktaking_over'">
+                                                    <span t-if="line.counted === null">Not Counted</span><span t-else="" t-esc="line.difference"/>
+                                                </td>
+                                                <td><button t-if="editable" type="button" class="btn btn-sm btn-outline-warning" t-att-disabled="s.busy" t-on-click="() => this.recount(line)">Recount</button></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </section>
+                            </div>
+                            <p class="ab_stocktaking_shortcuts">F2: Search · F9 / F12: Barcode · F8: Count · Enter: Find · Arrow keys: Select group. Repeated scans focus the existing row.</p>
+                            <p class="text-muted">Enter the total physically present. Ready documents project stock without changing live stock.</p>
+                        </t>
+                    </div>
+                </main>
+            </div>
+            <div t-if="!s.minimized and !s.maximized" class="ab_stocktaking_window_resizer"
+                 t-on-pointerdown="(ev) => this.beginPointer(ev, true)" t-on-pointermove="movePointer" t-on-lostpointercapture="endPointer"/>
+        </section>
+    </t>
+</templates>

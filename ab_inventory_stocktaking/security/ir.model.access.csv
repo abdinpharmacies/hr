@@ -1,0 +1,9 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_stocktaking_session,Stocktaking session,model_ab_stocktaking_session,group_stocktaking_committee,1,0,0,0
+access_stocktaking_session_system,Stocktaking session settings,model_ab_stocktaking_session,base.group_system,1,0,0,0
+access_stocktaking_document,Stocktaking document,model_ab_stocktaking_document,group_stocktaking_committee,1,0,0,0
+access_stocktaking_document_system,Stocktaking document settings,model_ab_stocktaking_document,base.group_system,1,0,0,0
+access_stocktaking_line,Stocktaking line,model_ab_stocktaking_line,group_stocktaking_committee,1,0,0,0
+access_stocktaking_line_system,Stocktaking line settings,model_ab_stocktaking_line,base.group_system,1,0,0,0
+access_stocktaking_allocation,Stocktaking allocation,model_ab_stocktaking_allocation,group_stocktaking_committee,1,0,0,0
+access_stocktaking_allocation_system,Stocktaking allocation settings,model_ab_stocktaking_allocation,base.group_system,1,0,0,0
