@@ -68,8 +68,9 @@ class TransferDashboard extends Component {
     }
 
     openTransfer(openOutgoing = false, transferKey = undefined) {
+        const {storeId} = this.s;
         return this.action.doAction("ab_transfer.action_transfer_pos", {
-            props: {storeId: this.s.storeId, openOutgoing, transferKey},
+            props: openOutgoing ? {storeId, openOutgoing, transferKey} : {initialStoreId: storeId},
         });
     }
 
