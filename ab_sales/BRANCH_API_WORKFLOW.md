@@ -36,6 +36,15 @@ screens. A Branch-posted bill is **Pending** until the cashier posts the payment
 or refund. **Saved** includes the corresponding cashier journal entry ID.
 Central network failures leave delivery queued on Branch.
 
+The **Store Balances** popup uses Central's read-only
+`ab_sales_sync_request.store_totals_all_branches` method, like Branch POS. Set
+`ab_sales.central_url`, `ab_sales.central_db`, and the encrypted
+`ab_sales.central_api_key` on Call Center. The replica serial comes from
+`db_serial` in the Odoo configuration; the origin is this database's existing
+UUID. Central must enroll that identity and the Sales Stock API Reader for the
+selected stores. The button's inline total still uses the Branch cache, and
+Central totals never drive checkout stock or prices.
+
 Call Center preserves the first submitted endpoint, database, store, integration
 user, token, revision, and payload. It checks status before replaying a frozen
 ID-only request. A confirmed rejection permits a corrected revision. Frozen

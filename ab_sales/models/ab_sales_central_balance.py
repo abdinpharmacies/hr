@@ -17,13 +17,13 @@ class CentralBalance(models.AbstractModel):
     _description = 'Central Sales Balance Reader'
 
     @api.model
-    def configure(self, url, database, serial, api_key):
+    def configure(self, url, database, api_key):
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(self.env._('Settings administrator access is required.'))
         parsed = urlparse(url or '')
         if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment:
             raise UserError(self.env._('A valid Central HTTPS address is required.'))
-        if not isinstance(database, str) or not database.strip() or type(serial) is not int or serial <= 0 or not isinstance(api_key, str) or not api_key:
+        if not isinstance(database, str) or not database.strip() or not isinstance(api_key, str) or not api_key:
             raise UserError(self.env._('Central balance settings are incomplete.'))
         key = config.get('decryption_key')
         if not key:
@@ -35,20 +35,19 @@ class CentralBalance(models.AbstractModel):
         params = self.env['ir.config_parameter'].sudo()
         params.set_param('ab_sales.central_url', url.rstrip('/'))
         params.set_param('ab_sales.central_db', database.strip())
-        params.set_param('ab_sales.central_serial', serial)
-        params.set_param('ab_sales.central_api_key_encrypted', encrypted)
+        params.set_param('ab_sales.central_api_key', 'fernet:' + encrypted)
         return True
 
     def _settings(self):
         params = self.env['ir.config_parameter'].sudo()
         url = params.get_param('ab_sales.central_url') or ''
         database = params.get_param('ab_sales.central_db') or ''
-        encrypted = params.get_param('ab_sales.central_api_key_encrypted') or ''
-        if not encrypted:
-            shared = params.get_param('ab_sales.central_api_key') or ''
-            encrypted = shared.removeprefix('fernet:') if shared.startswith('fernet:') else ''
+        shared = params.get_param('ab_sales.central_api_key') or ''
+        if not shared.startswith('fernet:'):
+            return False
+        encrypted = shared.removeprefix('fernet:')
         try:
-            serial = int(params.get_param('ab_sales.central_serial') or 0)
+            serial = int(config.get('db_serial', 0) or 0)
             key = config.get('decryption_key')
             token = Fernet(key.encode()).decrypt(encrypted.encode()).decode() if key and encrypted else ''
         except (ValueError, TypeError, InvalidToken):
@@ -113,13 +112,19 @@ class CentralBalance(models.AbstractModel):
     def _tls_verification(self):
         return self.env['ir.config_parameter'].sudo().get_param('ab_sales.central_ca_bundle') or True
 
-    def _request(self, settings, origin, codes):
+    def _request(self, settings, origin, codes, *, store_code=None):
+        method = 'store_totals'
+        payload = {'serial': settings[2], 'origin': origin, 'codes': codes}
+        if store_code:
+            method = 'store_totals_all_branches'
+            payload.update(store=store_code, context={'lang': 'en_US'})
         try:
             response = requests.post(
-                settings[0] + '/json/2/ab_sales_sync_request/store_totals',
-                json={'serial': settings[2], 'origin': origin, 'codes': codes},
+                f'{settings[0]}/json/2/ab_sales_sync_request/{method}', json=payload,
                 headers={'Authorization': 'bearer ' + settings[3], 'X-Odoo-Database': settings[1]},
-                timeout=15, allow_redirects=False, verify=self._tls_verification())
+                timeout=(5, 15), allow_redirects=False, verify=self._tls_verification())
+            if response.status_code in (401, 403):
+                raise AccessError(self.env._('Central balance is unavailable.'))
             if not response.ok or response.is_redirect:
                 raise UserError(self.env._('Central balance is unavailable.'))
             return response.json()
@@ -129,42 +134,13 @@ class CentralBalance(models.AbstractModel):
     def popup_rows(self, product, store):
         product.ensure_one()
         product.check_access('read')
-        if not product.code or not store.code:
+        store.check_access('read')
+        settings = self._settings()
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid') or ''
+        if not settings or not origin or not product.code or not store.code:
             raise UserError(self.env._('Central balance is unavailable.'))
-        invalid = self.env._('Central returned invalid balance data.')
-        products = self._central_read('ab_product', 'search_read',
-                                      domain=[['code', '=', product.code]], fields=['id', 'code'], limit=2)
-        if not isinstance(products, list) or len(products) != 1 or products[0].get('code') != product.code:
-            raise UserError(invalid)
-        stores = self._central_read('ab_store', 'search_read', domain=[['active', '=', True]],
-                                    fields=['id', 'code', 'name'], limit=1000)
-        if (not isinstance(stores, list) or not stores or any(
-                not isinstance(row, dict) or type(row.get('id')) is not int or row['id'] <= 0
-                or not isinstance(row.get('code'), str) or not row['code']
-                or not isinstance(row.get('name'), str) or not row['name'] for row in stores)):
-            raise UserError(invalid)
-        ids = [row['id'] for row in stores]
-        codes = [row['code'] for row in stores]
-        if len(ids) != len(set(ids)) or len(codes) != len(set(codes)) or store.code not in codes:
-            raise UserError(invalid)
-        groups = self._central_read('ab_sales_inventory', 'read_group',
-                                    domain=[['product_id', '=', products[0]['id']], ['store_id', 'in', ids]],
-                                    fields=['store_id', 'balance:sum'], groupby=['store_id'], lazy=False)
-        if not isinstance(groups, list):
-            raise UserError(invalid)
-        balances = {}
-        for row in groups:
-            pair = row.get('store_id') if isinstance(row, dict) else None
-            amount = row.get('balance') if isinstance(row, dict) else None
-            if (not isinstance(pair, (list, tuple)) or type(pair[0]) is not int or pair[0] not in ids
-                    or pair[0] in balances or type(amount) not in (int, float) or not math.isfinite(amount)):
-                raise UserError(invalid)
-            balances[pair[0]] = max(0.0, float(amount))
-        stamp = fields.Datetime.to_string(fields.Datetime.now())
-        return [dict(store_id=row['code'], store_code=row['code'], store_name=row['name'],
-                     balance=balances.get(row['id'], 0.0), source='central', refreshed_at=stamp,
-                     can_refresh=False, cached_fallback=False, unavailable_reason=False)
-                for row in stores]
+        report = self._request(settings, origin, [product.code], store_code=store.code)
+        return self._validated_popup_rows(report, product, store.code)
 
     def _validated_popup_rows(self, data, product, selected_code):
         invalid = self.env._('Central returned invalid balance data.')
@@ -194,7 +170,7 @@ class CentralBalance(models.AbstractModel):
                 raise UserError(invalid)
             quantities = entry.get('quantities')
             if not isinstance(quantities, list) or len(quantities) != len(stores) or any(
-                    type(qty) not in (int, float) or qty < 0 or qty > 10**12 or not math.isfinite(qty)
+                    type(qty) not in (int, float) or not math.isfinite(qty) or abs(qty) > 10**12
                     for qty in quantities):
                 raise UserError(invalid)
         return [dict(store_id=row['code'], store_code=row['code'], store_name=row['name'],

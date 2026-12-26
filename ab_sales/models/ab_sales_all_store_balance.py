@@ -93,7 +93,10 @@ class AllStoreBalance(models.AbstractModel):
         if central._settings():
             try:
                 central.refresh(product)
-            except (AccessError, UserError):
+            except AccessError:
+                result['initial_error'] = self.env._('Central balance is unavailable.')
+                return result
+            except UserError:
                 _logger.warning('Central stock read failed', exc_info=True)
                 result['initial_error'] = self.env._('Central balance refresh failed. Saved balances may be stale.')
         cached = self._read_central_products(product)

@@ -41,7 +41,10 @@ class AbProductBalanceWizard(models.TransientModel):
                     rows = central.popup_rows(product, store) if store else []
                     if not store:
                         raise UserError(_('Central balance is unavailable.'))
-                except (AccessError, UserError):
+                except AccessError:
+                    # A denied live read must not reveal an earlier snapshot.
+                    initial_error = _('Central balance is unavailable.')
+                except UserError:
                     initial_error = _('Central balance refresh failed. Saved balances may be stale.')
                     cached = reader._read_central_products(product)
                     for cached_store in reader._central_stores():
