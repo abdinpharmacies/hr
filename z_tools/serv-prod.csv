@@ -39,7 +39,7 @@ enabled,bconnect_branch_ip,ssh_alias,branch_odoo_db
 1,196.202.80.141,abdin-123,abdin_replica19
 1,81.10.121.17,abdin-126,abdin_replica19
 1,196.202.80.47,abdin-127,abdin_replica19
-0,10.103.0.211,abdin-140,abdin_replica19
+1,10.103.0.211,abdin-140,abdin_replica19
 1,196.221.207.191,abdin-165,abdin_replica19
 1,197.134.251.154,abdin-167,abdin_replica19
 1,197.134.250.163,abdin-168,abdin_replica19
