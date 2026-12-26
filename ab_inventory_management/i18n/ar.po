@@ -468,3 +468,140 @@ msgstr "الإجراء لا يطابق المرتجع المعزول المسج�
 #: code:addons/ab_inventory_management/models/disposition.py:0
 msgid "This quarantined return already has a different disposition."
 msgstr "تم اتخاذ إجراء آخر بشأن هذا المرتجع المعزول بالفعل."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Adjustment"
+msgstr "التسوية"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Batch revisions are maintained by Inventory Management."
+msgstr "تتم إدارة إصدارات الدفعات من خلال إدارة المخزون."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Central did not confirm this recount. Retry the original request."
+msgstr "لم يؤكد المركز تسوية الجرد. أعد محاولة الطلب الأصلي."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Central returned a conflicting batch revision."
+msgstr "أعاد المركز إصدارًا متعارضًا للدفعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Central returned an invalid recount acknowledgement."
+msgstr "أعاد المركز تأكيدًا غير صالح لتسوية الجرد."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Central returned an invalid recount list."
+msgstr "أعاد المركز قائمة غير صالحة لتسويات الجرد."
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.js:0
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Inventory Management"
+msgstr "إدارة المخزون"
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Needs Review"
+msgstr "بحاجة إلى مراجعة"
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Receive Correction"
+msgstr "استلام التصحيح"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Receive the adjustment through Inventory Management."
+msgstr "استلم التسوية من خلال إدارة المخزون."
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Recorded Stock"
+msgstr "الرصيد المسجل"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Refresh the batch recount before continuing."
+msgstr "حدّث تسوية جرد الدفعة قبل المتابعة."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__revision_history
+msgid "Revision History"
+msgstr "سجل الإصدارات"
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Stock Recount Corrections"
+msgstr "تصحيحات إعادة جرد المخزون"
+
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_holds.xml:0
+msgid "Stock Unit"
+msgstr "وحدة المخزون"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The recorded batch revision is unavailable."
+msgstr "الإصدار المسجل للدفعة غير متاح."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The stock or unit does not match the approved recount."
+msgstr "الرصيد أو الوحدة لا يطابق تسوية الجرد المعتمدة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The store has no verified local batch mapping."
+msgstr "لا توجد مطابقة محلية مؤكدة للدفعة في المخزن."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "This transfer action is not permitted."
+msgstr "إجراء التحويل هذا غير مسموح به."
+
+#. odoo-python
+#: code:addons/ab_inventory_management/models/stock.py:0
+msgid "A batch on hold cannot be dispatched."
+msgstr "لا يمكن إرسال دفعة موقوفة."

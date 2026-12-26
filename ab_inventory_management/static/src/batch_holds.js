@@ -14,10 +14,10 @@ class BatchHoldsDialog extends Component {
     setup() {
         this.orm = useService("orm");
         this.state = useState({
-            rows: [], disposals: [], selected: null, disposal: null, disposalRef: "",
+            rows: [], recounts: [], disposals: [], selected: null, disposal: null, disposalRef: "",
             quantity: "", reason: "", busy: false, error: "", synced: true,
         });
-        this.title = _t("Batch Holds");
+        this.title = _t("Inventory Management");
         onWillStart(() => this.run(() => this.load()));
     }
 
@@ -56,6 +56,10 @@ class BatchHoldsDialog extends Component {
         this.state.reason = row.state === "awaiting" ? "" : row.discrepancy;
     }
 
+    selectRecount(row) {
+        this.select({ ...row, recount: true });
+    }
+
     submit() {
         return this.run(async () => {
             const quantity = Number(this.state.quantity);
@@ -63,9 +67,20 @@ class BatchHoldsDialog extends Component {
                 this.state.error = _t("Enter a non-negative whole physical count.");
                 return;
             }
-            await this.call("inventory_management_submit", [
-                this.state.selected.key, quantity, this.state.reason,
-            ]);
+            if (this.state.selected.recount) {
+                await this.call("inventory_management_count_recount", [this.state.selected.key, quantity]);
+            } else {
+                await this.call("inventory_management_submit", [
+                    this.state.selected.key, quantity, this.state.reason,
+                ]);
+            }
+            await this.load();
+        });
+    }
+
+    receiveRecount(row) {
+        return this.run(async () => {
+            await this.call("inventory_management_receive_recount", [row.key]);
             await this.load();
         });
     }

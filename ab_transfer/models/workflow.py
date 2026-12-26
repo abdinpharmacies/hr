@@ -520,20 +520,23 @@ class BranchTransfer(models.Model):
         for line in doc.line_ids:
             source = line.source_id
             ref = source.res_id
+            terms = source._stock_batch_revision(store)
             if (not ref or available.get(ref, 0) < line.qty_sent
-                    or source.sales_reference_per_piece <= 0 or not source.uom_id.factor
+                    or terms['reference_per_piece'] <= 0 or not terms['unit_factor']
                     or (source.exp_date and source.exp_date < fields.Date.context_today(self))):
                 raise UserError(_('The selected batch does not have enough available stock.'))
             available[ref] -= line.qty_sent
-            factor = source.sales_reference_per_piece / source.uom_id.factor
-            price, cost = source.price * factor, source.unit_cost * factor
+            factor = terms['reference_per_piece'] / terms['unit_factor']
+            price, cost = terms['price'] * factor, terms['unit_cost'] * factor
             line.write(dict(product_name=source.product_id.display_name, product_code=source.product_id.code,
                             batch_reference=ref, expiry_date=source.exp_date, unit_price=price, unit_cost=cost,
                             line_price=currency.round(line.qty_sent * price),
                             line_cost=currency.round(line.qty_sent * cost)))
             lines.append(dict(res_id=line.id, line_uuid=line.line_uuid, batch=ref, pieces=line.qty_sent,
                               product_name=line.product_name, product_code=line.product_code,
-                              expiry=fields.Date.to_string(line.expiry_date), unit_price=price, unit_cost=cost))
+                               expiry=fields.Date.to_string(line.expiry_date), unit_price=price, unit_cost=cost))
+            if terms['version'] != 1:
+                lines[-1]['batch_revision'] = terms['version']
         doc.write(dict(product_count=len({row['product_code'] for row in lines}),
                        total_price=sum(doc.line_ids.mapped('line_price')),
                        total_cost=sum(doc.line_ids.mapped('line_cost'))))
@@ -553,7 +556,22 @@ class BranchTransfer(models.Model):
         if not sender or not sender.active or sender.company_id != store.company_id:
             raise UserError(_('The sending store has not been synchronized to this Branch.'))
         snapshot = self._transfer_rpc('transfer_receipt_sources', store, key=_key(row['key']))
-        by_ref = self.env['ab_product_source']._import_receipt_batches(store, row['key'], row['lines'], snapshot)
+        sources = self.env['ab_product_source']
+        original = {item['batch']: item for item in snapshot.get('batches', [])}
+        lines = []
+        for item in row['lines']:
+            if item.get('batch_revision', 1) != 1:
+                source = sources.sudo().search([('res_id', '=', item['batch'])])
+                if len(source) != 1:
+                    raise ValidationError(_('Apply the batch correction before receiving this transfer.'))
+                terms = source._stock_batch_revision(store)
+                if (terms['version'] != item['batch_revision']
+                        or terms['reference_per_piece'] != item['reference_per_piece']
+                        or item['batch'] not in original):
+                    raise ValidationError(_('Apply the batch correction before receiving this transfer.'))
+                item = dict(item, reference_per_piece=original[item['batch']]['reference_per_piece'])
+            lines.append(item)
+        by_ref = sources._import_receipt_batches(store, row['key'], lines, snapshot)
         if doc:
             if (doc.to_store_id.id != store.id or doc.from_store_id.id != sender.id
                     or {(l.line_uuid, l.batch_reference, l.qty_sent) for l in doc.line_ids}
@@ -660,6 +678,10 @@ class BranchTransfer(models.Model):
                 event['reporting'] = {'delivery_id': delivery['employee_id']}
             destination = self.env['ab_sales_inventory']._offline_destination()
             outbox = dict(header.transfer_outbox or {}, event=event, display=display, destination=destination)
+            versions = {row.get('line', row.get('line_uuid')): row['batch_revision']
+                        for row in payload.get('lines', display.get('lines', [])) if row.get('batch_revision')}
+            if versions:
+                outbox['batch_revisions'] = versions
             if delivery is not None:
                 outbox['receipt_delivery'] = delivery
             header.write(dict(transfer_queued=True, transfer_outbox=outbox))

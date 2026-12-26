@@ -69,6 +69,12 @@ class CorrectionStockMovement(models.Model):
 class PendingCorrectionReceipt(models.Model):
     _inherit = 'ab_transfer_header'
 
+    def _transfer_dispatch_event(self, doc, store):
+        held = self.env['ab_inventory_batch_hold']._blocked_batches(store)
+        if any((store.id, batch) in held for batch in doc.line_ids.source_id.sudo().mapped('res_id')):
+            raise ValidationError(_('A batch on hold cannot be dispatched.'))
+        return super()._transfer_dispatch_event(doc, store)
+
     def _deliver_standalone_receipt(self, header, store, expected, destination):
         result = super()._deliver_standalone_receipt(header, store, expected, destination)
         queue = header.transfer_outbox
