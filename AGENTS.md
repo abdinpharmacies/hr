@@ -16,6 +16,13 @@ Development guide for Odoo 19 custom addons in this repository. Addon paths are 
 - Authorization applies only to the changes presented for approval. Additional restricted changes require a new request and `carrot` response.
 - These approval requirements also apply when another repository rule calls for a restricted change. Existing stricter restrictions remain in force.
 
+## Standalone scripts
+
+- Distinguish where a script is edited, where it runs, and which hosts it targets. Unless the user explicitly requests a host-specific script, make it runnable on other compatible hosts without source edits. For example, an SSH loop written on `demo-erp` should also run on `production-my-erp-server` with that environment's branch targets. Building a portable script does not authorize running it on other hosts.
+- Treat environment-specific values such as SSH targets, paths, and database names as overridable defaults, not restrictions. Document the defaults, prerequisites, and command-line options. For example, use `--config /opt/odoo19/conf-erp19.conf` to override the default `/opt/odoo19/odoo19.conf`. If the selected file is missing or unreadable, stop before making changes, name the attempted path, and explain how to override it: `/opt/odoo19/odoo19.conf does not exist. Use --config to specify the correct Odoo configuration file.`
+- When run without arguments in an interactive terminal, prompt for each input and show its default where available: `Enter Odoo config file path, Enter to use default [/opt/odoo19/odoo19.conf]:` Pressing Enter accepts the displayed default. With command-line arguments or no interactive terminal, do not prompt: use explicit values first, then defaults, and report any missing required inputs.
+- For scripts that take a date range, provide documented defaults and accept overrides such as `--from 2026-12-25 --to 2026-12-26`. Include both full calendar dates, even when filtering timestamps. Reject invalid dates or reversed ranges with a clear error.
+
 ## Development environment
 
 | Odoo instance | Developer SSH command | HTTPS base URL | Development API key for this destination |
