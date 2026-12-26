@@ -43,11 +43,20 @@ class InventoryCorrection(models.Model):
         self._check_manager_scope()
         self.lock_for_update()
         self.invalidate_recordset()
-        if set(vals) - {'company_id', 'source_id', 'reason', 'line_ids'} or any(row.state != 'draft' for row in self):
+        if set(vals) - self._draft_correction_fields() or any(row.state != 'draft' for row in self):
             raise AccessError(_('Only draft corrections can be edited.'))
         result = super().write(vals)
         self._check_manager_scope()
         return result
+
+    def _draft_correction_fields(self):
+        return {'company_id', 'source_id', 'reason', 'line_ids'}
+
+    def _set_request_workflow(self, vals):
+        return super(InventoryCorrection, self.sudo()).write(vals)
+
+    def _prepare_hold(self):
+        return True
 
     def _check_manager_scope(self):
         self.check_access('read')
@@ -80,6 +89,7 @@ class InventoryCorrection(models.Model):
                                ('correction_id.source_id', '=', self.source_id.id),
                                ('correction_id.state', '=', 'active')]):
             raise ValidationError(_('This batch is already on hold at a selected store.'))
+        self._prepare_hold()
         enrollments = []
         for line in self.line_ids.sudo():
             store = line.store_id
@@ -197,6 +207,22 @@ class InventoryCorrectionLine(models.Model):
         result = super().write(vals)
         self.correction_id._check_manager_scope()
         return result
+
+    def action_remove_draft_store(self):
+        self.ensure_one()
+        self.check_access('write')
+        request = self.correction_id
+        request._check_manager_scope()
+        # Serialize with Request Hold and other draft edits.
+        request.lock_for_update()
+        request.invalidate_recordset(['state', 'line_ids'])
+        self.invalidate_recordset(['version', 'event_ids'])
+        request._check_manager_scope()
+        if request.state != 'draft' or self.version or self.event_ids:
+            raise AccessError(_('Only draft corrections can be edited.'))
+        # Managers have no general unlink right on store lines or their history.
+        self.sudo().unlink()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
 
     def _set_workflow(self, vals):
         return super(InventoryCorrectionLine, self.sudo()).write(vals)

@@ -101,39 +101,41 @@ class InventoryQuarantinedReturn(models.Model):
             for event in events:
                 first_ack.setdefault(event.line_id.id, event.create_date)
         sold_quantities = defaultdict(Decimal)
-        for store_id, sale_line, source, qty in self._return_evidence_movements(
+        for store_id, sale_line, source, qty, _rate in self._return_evidence_movements(
                 'ab_sales_line', sold.ids, store_ids, ['saved']):
             sold_quantities[store_id, sale_line, source.id] -= Decimal(str(qty))
         all_returns = self.env['ab_sales_return_line'].search([('sale_line_id', 'in', sold.ids)])
         sold_by_return = {line.id: line.sale_line_id.id for line in all_returns}
         returned = defaultdict(Decimal)
         by_line = defaultdict(Decimal)
-        for store_id, line_id, source, qty in self._return_evidence_movements(
+        for store_id, line_id, source, qty, rate in self._return_evidence_movements(
                 'ab_sales_return_line', all_returns.ids, store_ids, ['saved', 'quarantined']):
             returned[store_id, sold_by_return[line_id], source.id] += Decimal(str(qty))
-            by_line[line_id] += Decimal(str(qty)) * _number(source.basis_box_factor, True) / _number(
-                source.basis_physical_per_box, True,
-            )
+            by_line[line_id] += Decimal(str(qty)) * rate
         sources = {source.id: source for source in self.env['ab_product_source'].browse(source_ids)}
         for row in pending:
             store_id, source_id = row['store_id'], row['source_id']
             line = line_by_header[row['header_id']]
             source = sources[source_id]
             qty = stock_piece_quantity(row['qty'])
+            header = headers.browse(row['header_id'])
+            version = (header.json_metadata or {}).get('_batch_revisions', {}).get(str(row['res_id']), 1)
+            rate = self._return_batch_rate(source, header.store_id, version)
             hold = held.get((store_id, source_id))
             if quarantine and not hold:
                 raise ValidationError(_('A quarantined return must belong to an acknowledged batch hold.'))
-            if not quarantine and hold and hold.correction_id.state == 'active':
+            if (not quarantine and hold and hold.correction_id.state == 'active'
+                    and (hold.correction_id.correction_type != 'recount' or not hold.closed)):
                 acknowledged = first_ack.get(hold.id)
                 if acknowledged and line.header_id.occurred_at >= acknowledged.replace(microsecond=0):
                     raise ValidationError(_('Return stock for a held batch must be delivered to quarantine.'))
             if not quarantine and not hold:
                 # Preserve the established return workflow for batches outside correction scope.
-                by_line[line.id] += qty * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+                by_line[line.id] += qty * rate
                 continue
             key = (store_id, line.sale_line_id.id, source_id)
             returned[key] += qty
-            by_line[line.id] += qty * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+            by_line[line.id] += qty * rate
             if returned[key] > sold_quantities.get(key, Decimal(0)):
                 raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
         if any(by_line[line.id] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001')
@@ -146,18 +148,24 @@ class InventoryQuarantinedReturn(models.Model):
         headers = self.env['ab_inventory_header'].search([
             ('store_id', 'in', list(store_ids)), ('model_ref', '=', model_name), ('res_id', 'in', line_ids),
         ])
-        linked = {header.id: header.res_id for header in headers}
+        linked = {header.id: header for header in headers}
         domain = [
             ('store_id', 'in', list(store_ids)), ('model_ref', '=', model_name), ('status', 'in', states),
             '|', '&', ('db_serial', '>', 0), ('header_id', 'in', headers.ids),
             '&', ('db_serial', 'in', [False, 0]), ('res_id', 'in', line_ids),
         ]
-        return [
-            (store.id, linked[header] if serial else line_id, source, qty)
-            for store, header, serial, line_id, source, qty in self._read_group(
-                domain, ['store_id', 'header_id', 'db_serial', 'res_id', 'source_id'], ['qty:sum'],
-            )
-        ]
+        rows = []
+        for move in self.search(domain):
+            header = linked.get(move.header_id) if move.db_serial else None
+            version = (header.json_metadata or {}).get('_batch_revisions', {}).get(str(move.res_id), 1) if header else 1
+            rate = self._return_batch_rate(move.source_id, move.store_id, version)
+            rows.append((move.store_id.id, header.res_id if header else move.res_id, move.source_id, move.qty, rate))
+        return rows
+
+    def _return_batch_rate(self, source, store, version):
+        if version == 1:
+            return _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+        return _number(source._stock_batch_revision(store, version)['reference_per_piece'], True)
 
     def _create_one_ab_inventory_abdininventory(self, vals):
         if (self.env.context.get('_inventory_quarantine_sync') is _QUARANTINE_SYNC

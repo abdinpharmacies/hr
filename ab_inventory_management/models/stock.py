@@ -19,6 +19,7 @@ class CorrectionStockScope(models.Model):
     def _active_batch_holds(self, stores):
         return self.sudo().search([
             ('store_id', 'in', stores.ids), ('correction_id.state', '=', 'active'),
+            '|', ('correction_id.correction_type', '!=', 'recount'), ('closed', '=', False),
         ])
 
 

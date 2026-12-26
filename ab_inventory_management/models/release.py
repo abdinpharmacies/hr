@@ -194,10 +194,10 @@ class InventoryCorrectionRelease(models.Model):
             line._set_workflow({'closed': True})
             line._record_event('closed', self.env.user.display_name)
 
-    def _log_stock_event(self, action, quantity, movement):
+    def _log_stock_event(self, action, quantity, movement, actor=None):
         self.ensure_one()
         self.env['ab_inventory_correction_event'].sudo().create(dict(
-            line_id=self.id, action=action, actor=self.env.user.display_name,
+            line_id=self.id, action=action, actor=actor or self.env.user.display_name,
             quantity=stock_piece_payload(quantity), movement_id=movement.id,
         ))
 

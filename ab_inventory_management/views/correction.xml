@@ -8,6 +8,7 @@
                 <field name="line_ids" string="Corrected Reference"
                        filter_domain="[('line_ids.corrected_reference', 'ilike', self)]"/>
                 <field name="state"/>
+                <field name="correction_type"/>
             </search>
         </field>
     </record>
@@ -19,6 +20,7 @@
                 <field name="source_id"/>
                 <field name="company_id" groups="base.group_multi_company"/>
                 <field name="requested_by"/>
+                <field name="correction_type"/>
                 <field name="state"/>
             </list>
         </field>
@@ -30,7 +32,13 @@
             <form delete="false" duplicate="false">
                 <header>
                     <button name="action_request_hold" type="object" string="Request Hold"
-                            class="oe_highlight" invisible="state != 'draft'"/>
+                            class="oe_highlight" invisible="state != 'draft' or (correction_type == 'recount' and recount_uom_category_id != recount_product_category_id)"/>
+                    <button name="action_request_hold" type="object" string="Request Hold"
+                            class="oe_highlight"
+                            invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_id or recount_uom_category_id == recount_product_category_id"
+                            confirm="Confirm that one corrected stock unit is the same intact package as one original sales unit."/>
+                    <button name="action_find_recount_stores" type="object" string="Find Affected Stores"
+                            invisible="state != 'draft' or correction_type != 'recount' or not source_id"/>
                     <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
                             invisible="state != 'active'"/>
                     <field name="state" widget="statusbar"/>
@@ -40,8 +48,25 @@
                         <field name="source_id" readonly="state != 'draft'" options="{'no_create': True}"/>
                         <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
                         <field name="reason" readonly="state != 'draft'"/>
+                        <field name="correction_type" readonly="state != 'draft'"/>
+                        <field name="recount_product_category_id" invisible="correction_type != 'recount'"/>
+                        <field name="recount_uom_category_id" invisible="correction_type != 'recount'"
+                               readonly="state != 'draft'" domain="[('active', '=', True)]"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="recount_eligible_uom_ids" invisible="1"/>
+                        <field name="recount_single_uom" invisible="1"/>
+                        <field name="recount_uom_id" invisible="correction_type != 'recount' or not recount_uom_category_id"
+                               readonly="state != 'draft' or recount_single_uom"
+                               domain="[('id', 'in', recount_eligible_uom_ids)]"
+                               options="{'no_create': True, 'no_open': True}"/>
+                        <field name="recount_uom_factor" invisible="correction_type != 'recount' or not recount_uom_id"/>
+                        <field name="recount_delta" invisible="correction_type != 'recount' or state == 'draft'"/>
                         <field name="requested_by" invisible="state == 'draft'"/>
                     </group>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_category_id or recount_uom_category_id == recount_product_category_id">
+                        Verify that one corrected stock unit is the same intact package as one original sales unit. The product's default sales unit will not change.
+                    </div>
                     <field name="company_store_ids" invisible="1"/>
                     <field name="line_ids" readonly="state != 'draft'">
                         <list editable="bottom" delete="false">
@@ -51,11 +76,16 @@
                             <field name="acknowledged_at" optional="hide"/>
                             <field name="decision"/>
                             <field name="counted_pieces"/>
+                            <field name="recount_balance" column_invisible="parent.correction_type != 'recount'"/>
+                            <field name="recount_delta" column_invisible="parent.correction_type != 'recount'"/>
+                            <field name="recount_status" column_invisible="parent.correction_type != 'recount'"/>
                             <field name="discrepancy"/>
                             <field name="in_transit_count" optional="hide"/>
                             <field name="reservation_reference" optional="hide"/>
                             <field name="corrected_reference" optional="hide"/>
                             <field name="closed"/>
+                            <button name="action_remove_draft_store" type="object" string="Remove Store"
+                                    invisible="parent.state != 'draft'"/>
                             <button name="action_open_correction_store" type="object" string="Store Details"
                                     invisible="parent.state == 'draft'"/>
                         </list>
