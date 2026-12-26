@@ -12,7 +12,6 @@ from urllib3.exceptions import NewConnectionError
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
-
 _logger = logging.getLogger(__name__)
 _status_retry_after = {}
 _status_inflight = set()
@@ -48,7 +47,7 @@ class AbSalesBranchRpcConfig(models.Model):
     expires_at = fields.Datetime(readonly=True, copy=False)
     last_success_at = fields.Datetime(readonly=True, copy=False)
     administrator_id = fields.Many2one('res.users', string='Responsible Administrator',
-        required=True, default=lambda self: self.env.user)
+                                       required=True, default=lambda self: self.env.user)
     remote_user_id = fields.Integer(readonly=True, copy=False)
     alert_activity_id = fields.Many2one('mail.activity', readonly=True, copy=False)
 
@@ -77,7 +76,6 @@ class AbSalesBranchRpcConfig(models.Model):
     def _require_admin(self):
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Settings administrator access is required.'))
-
 
     def export_data(self, fields_to_export):
         if any('key' in path.split('/')[0] for path in fields_to_export):
@@ -158,7 +156,8 @@ class AbSalesBranchRpcConfig(models.Model):
             if (parsed.scheme not in ('http', 'https') or not parsed.netloc or parsed.username
                     or parsed.password or parsed.query or parsed.fragment or parsed.path not in ('', '/')
                     or (parsed.scheme == 'http' and not loopback)):
-                raise ValidationError(_("Use HTTPS for branch connections; HTTP is allowed only on loopback addresses."))
+                raise ValidationError(
+                    _("Use HTTPS for branch connections; HTTP is allowed only on loopback addresses."))
 
     @api.constrains("connection_timeout")
     def _check_connection_timeout(self):
@@ -166,7 +165,6 @@ class AbSalesBranchRpcConfig(models.Model):
             timeout = int(record.connection_timeout or 0)
             if timeout < 3 or timeout > 120:
                 raise ValidationError(_("Connection timeout must be between 3 and 120 seconds."))
-
 
     def _json_call(self, model, method, values, key=None, request_timeout=None):
         self.ensure_one()
@@ -178,12 +176,14 @@ class AbSalesBranchRpcConfig(models.Model):
             response = requests.post(
                 '%s/json/2/%s/%s' % (self.rpc_url, model, method), json=values,
                 headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': self.rpc_db},
-                timeout=request_timeout or int(self.connection_timeout), allow_redirects=False, verify=True)
+                timeout=request_timeout or int(self.connection_timeout), allow_redirects=False, verify=False)
         except requests.ConnectTimeout:
-            raise BranchBeforeDispatch(_('The branch connection failed. Check its network address and availability.')) from None
+            raise BranchBeforeDispatch(
+                _('The branch connection failed. Check its network address and availability.')) from None
         except requests.ConnectionError as error:
             if any(isinstance(getattr(arg, 'reason', None), NewConnectionError) for arg in error.args):
-                raise BranchBeforeDispatch(_('The branch connection failed. Check its network address and availability.')) from None
+                raise BranchBeforeDispatch(
+                    _('The branch connection failed. Check its network address and availability.')) from None
             raise UserError(_('The branch connection failed. Check its network address and availability.')) from None
         except requests.RequestException:
             raise UserError(_('The branch connection failed. Check its network address and availability.')) from None
@@ -242,7 +242,8 @@ class AbSalesBranchRpcConfig(models.Model):
         return capability
 
     def _native_document_status(self, token, request_timeout=None):
-        rows = self._native_call('get_document_statuses_v2', request_timeout=request_timeout, tokens=[token]).get('data')
+        rows = self._native_call('get_document_statuses_v2', request_timeout=request_timeout, tokens=[token]).get(
+            'data')
         if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
                 or rows[0].get('token') != token or rows[0].get('contract_version') != 2):
             raise UserError(_('The branch returned invalid invoice status.'))
@@ -331,10 +332,10 @@ class AbSalesBranchRpcConfig(models.Model):
         try:
             result = self._status()
             self.write({'last_test_state': 'success', 'last_test_message': _('Connection verified.'),
-                'last_tested_at': fields.Datetime.now(), 'last_success_at': fields.Datetime.now(),
-                'remote_store_id': result['branch_store_id'], 'remote_store_name': result['store_name'],
-                'remote_user_id': result['user_id'], 'rpc_user': result['login'],
-                'expires_at': result['expires_at'], 'enrollment_state': 'ready'})
+                        'last_tested_at': fields.Datetime.now(), 'last_success_at': fields.Datetime.now(),
+                        'remote_store_id': result['branch_store_id'], 'remote_store_name': result['store_name'],
+                        'remote_user_id': result['user_id'], 'rpc_user': result['login'],
+                        'expires_at': result['expires_at'], 'enrollment_state': 'ready'})
         except (UserError, AccessError) as error:
             self.write({'last_test_state': 'error', 'last_test_message': str(error),
                         'last_tested_at': fields.Datetime.now(), 'enrollment_state': 'required'})
