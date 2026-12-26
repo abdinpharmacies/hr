@@ -193,3 +193,15 @@ Files changed:
 - ab_inventory/changelog.d
 - ab_inventory/report/ab_inventory_balance_report.py
 - ab_inventory/report/ab_inventory_period_report.py
+
+39ab434a | erp19 | 2026-12-24 | ab_inventory/ UPD , accept uom 0.51 and 5.33 and 2.34 ..etc
+
+- Support fractional purchase package quantities when posting inventory.
+
+Files changed: `changelog.d`, `i18n/ar.po`, `i18n/ar_001.po`, `models/ab_inventory_process.py`, `models/ab_product_source_inherit.py`, `views/ab_product_source_inherit.xml`.
+
+Current changes before commit:
+
+- Keep movements for legacy batches without a recorded unit conversion readable by using their reference instead of calculating an unavailable price in the display label. No stock or pricing data changes.
+
+Files changed: `__manifest__.py`, `changelog.d`, `models/ab_inventory.py`.

@@ -90,13 +90,14 @@ class AbdinInventory(models.Model):
     def name_get(self):
         res = []
         for rec in self:
-            price_large_unit = self._get_price_large_unit(rec)
             exp_date = "No Exp-Date" if rec.source_id.exp_date == False else rec.source_id.exp_date
-            res.append(
-                (rec.id,
-                 f'{exp_date}_ {price_large_unit} EGP',
-                 )
-            )
+            source = rec.source_id
+            if source and (source.basis_unit_factor <= 0 or source.basis_box_factor <= 0):
+                # Legacy batches without a recorded conversion have no reliable box price.
+                label = f'{exp_date}_ {rec.header_ref or rec.id}'
+            else:
+                label = f'{exp_date}_ {self._get_price_large_unit(rec)} EGP'
+            res.append((rec.id, label))
         return res
 
     @api.depends('product_id', 'source_id', 'source_id_balance')
