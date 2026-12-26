@@ -38,6 +38,7 @@ msgstr "إيصال تحويل الفرع"
 
 #. module: ab_transfer
 #: model:ir.actions.act_window,name:ab_transfer.action_transfer_history
+#: model:ir.ui.menu,name:ab_transfer.menu_transfer_history
 msgid "Branch Transfers"
 msgstr "تحويلات الفروع"
 

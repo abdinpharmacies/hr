@@ -248,4 +248,6 @@
     </record>
     <menuitem id="menu_transfer_root" name="Transfers" sequence="102" web_icon="ab_transfer,static/description/icon.png"
               groups="group_transfer_reader" action="action_transfer_history"/>
+    <menuitem id="menu_transfer_history" name="Branch Transfers" parent="menu_transfer_root"
+              action="action_transfer_history" sequence="10"/>
 </odoo>
