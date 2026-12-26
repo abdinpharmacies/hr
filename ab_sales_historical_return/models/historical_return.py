@@ -124,8 +124,22 @@ class HistoricalReturnUi(models.TransientModel):
                 or (program.rule_date_to and bill_date > program.rule_date_to)):
             raise ValidationError(error)
         discount = rounded(numeric(sale.promo_discount_amount))
-        if not discount or gross - paid != discount or rounded(numeric(sale.amount_total)) != gross:
+        saved_gross = rounded(numeric(sale.amount_total))
+        if not discount or saved_gross - paid != discount:
             raise ValidationError(error)
+
+        if gross != saved_gross:
+            # A legacy line may retain four decimals while the saved header
+            # uses currency precision. Never spread an unexplained difference.
+            currency = sale.currency_id
+            if not currency or currency.compare_amounts(float(gross), float(saved_gross)):
+                raise ValidationError(error)
+            facts = {
+                key: dict(fact, net=rounded(numeric(currency.round(float(fact['net'])))))
+                for key, fact in facts.items()
+            }
+            if sum(fact['net'] for fact in facts.values()) != saved_gross:
+                raise ValidationError(error)
 
         discounts = {line.id: rounded(numeric(value)) for line, value in sale._promotion_discounts_by_line().items()}
         if (discounts.keys() != facts.keys() or sum(discounts.values()) != discount

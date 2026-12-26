@@ -30,7 +30,9 @@ amounts must agree before a historical refund can be submitted.
 For non-contract bills with a single original fixed-price or order percentage
 offer on explicit products, the return uses the original line discounts if
 the offer is unchanged since the bill was created and its allocation matches
-the saved gross, discount and paid totals. Unverified discounts need review.
+the saved gross, discount and paid totals. A sub-currency difference in the
+gross total is accepted only if rounding each line in the bill's currency
+reproduces the saved gross exactly. Unverified amounts need review.
 
 Submission commits the Pending return, saved stock credits and delivery queue
 together. Central receives an audit receipt for the new return, followed by
