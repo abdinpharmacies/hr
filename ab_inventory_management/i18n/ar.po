@@ -606,3 +606,9 @@ msgstr "إجراء التحويل هذا غير مسموح به."
 #: code:addons/ab_inventory_management/models/stock.py:0
 msgid "A batch on hold cannot be dispatched."
 msgstr "لا يمكن إرسال دفعة موقوفة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Synchronize the corrected unit category before confirming the recount."
+msgstr "زامن فئة وحدة القياس المصححة قبل تأكيد الجرد."

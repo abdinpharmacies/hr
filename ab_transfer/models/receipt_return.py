@@ -212,10 +212,17 @@ class ReceiptReturn(models.Model):
         sources = {move.id: move.source_id for move in moves}
         for row in rows:
             source = sources[row['id']]
-            rate = source.sales_reference_per_piece / source.uom_id.factor if source.uom_id.factor else 0
-            row['price'] = source.price * rate
+            terms = source._stock_batch_revision(store)
+            scale = terms.get('stock_reference_per_piece')
+            if scale:
+                row.update(self._transfer_recount_units(terms))
+                rate, price, cost = scale / terms['unit_factor'], terms['price'], terms['unit_cost']
+            else:
+                rate = source.sales_reference_per_piece / source.uom_id.factor if source.uom_id.factor else 0
+                price, cost = source.price, source.unit_cost
+            row['price'] = price * rate
             if show_cost:
-                row['cost'] = source.unit_cost * rate
+                row['cost'] = cost * rate
         return rows
 
     @api.model
@@ -249,6 +256,10 @@ class ReceiptReturn(models.Model):
         receipt, moves = self._return_source(store, receipt_id)
         if requested.keys() - set(moves.ids):
             raise ValidationError(_('This receipt is not available for return.'))
+        if any(move.source_id._stock_batch_revision(store).get('stock_reference_per_piece')
+               for move in moves if move.id in requested):
+            raise ValidationError(_(
+                'This batch was recounted in another unit category. Review the supplier return through the original purchase.'))
         rows = self._return_rows(store, receipt, moves, requested)
         if any(row['affected'] for row in rows):
             return dict(state='changed', rows=rows)

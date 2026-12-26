@@ -117,9 +117,22 @@ class RecountTransfer(models.Model):
         store._sales_ledger_lock()
         hold = self._recount_hold(store, key)
         _source, balance = self._recount_source_balance(store, hold)
+        # Only advertise category support for a cross-category recount. Older
+        # Central versions return no category and keep the original RPC shape.
+        response = self._transfer_rpc('inventory_management_recounts', store)
+        if response.get('store') != store.code or not isinstance(response.get('rows'), list):
+            raise ValidationError(_('Central returned an invalid recount list.'))
+        category_id = next((row.get('category_id') for row in response['rows']
+                            if row.get('key') == key and row.get('version') == hold.version), False)
+        category = {}
+        if category_id:
+            if type(category_id) is not int or not self.env['ab_product_uom_category'].sudo().browse(
+                    category_id).exists().active:
+                raise ValidationError(_('Synchronize the corrected unit category before confirming the recount.'))
+            category['category_id'] = category_id
         return self._transfer_rpc('inventory_management_recount_count', store, key=key, version=hold.version,
                                   balance=stock_piece_payload(balance), counted=counted,
-                                  operator=rights.get('receiver') or self.env.user.display_name)
+                                  operator=rights.get('receiver') or self.env.user.display_name, **category)
 
     def _validate_recount_offer(self, offer, hold, source, balance):
         invalid = ValidationError(_('The stock or unit does not match the approved recount.'))
@@ -140,15 +153,33 @@ class RecountTransfer(models.Model):
             raise invalid
         unit = self.env['ab_product_uom'].sudo().browse(revision['uom_id']).exists()
         factor = revision.get('unit_factor')
-        if (not unit or not unit.active or unit not in source.product_id.uom_ids
+        original_rate = original.get('reference_per_piece')
+        if (not unit or not unit.active or not unit.category_id.active
                 or type(factor) not in (int, float) or not isfinite(factor) or factor <= 0
                 or not isclose(unit.factor, factor, abs_tol=1e-8, rel_tol=0)
-                or revision.get('reference_per_piece') != factor
-                or not isclose(source.sales_reference_per_piece, original.get('reference_per_piece', 0),
+                or type(original_rate) not in (int, float) or not isfinite(original_rate) or original_rate <= 0
+                or not isclose(source.sales_reference_per_piece, original_rate,
                                abs_tol=1e-8, rel_tol=0)
                 or original.get('uom_id') != source.uom_id.id
                 or (type(offer.get('movement')) is not int or offer['movement'] <= 0) and delta
                 or offer.get('movement') is not False and not delta):
+            raise invalid
+        if 'category_id' in revision:
+            sales_unit = source.product_id.uom_id
+            original_price = original.get('price')
+            if (type(revision['category_id']) is not int or unit.category_id.id != revision['category_id']
+                    or unit.category_id == source.product_id.uom_category_id
+                    or not sales_unit.active or sales_unit != source.uom_id
+                    or sales_unit.category_id != source.product_id.uom_category_id
+                    or type(revision.get('sales_uom_id')) is not int or revision['sales_uom_id'] != sales_unit.id
+                    or original.get('unit_factor') != sales_unit.factor
+                    or revision.get('reference_per_piece') != sales_unit.factor
+                    or revision.get('stock_reference_per_piece') != factor
+                    or any(revision.get(key) != original.get(key) for key in ('price', 'unit_cost', 'expiry'))
+                    or type(original_price) not in (int, float) or not isfinite(original_price)
+                    or revision.get('reference_price') != original_price / sales_unit.factor):
+                raise invalid
+        elif unit not in source.product_id.uom_ids or revision.get('reference_per_piece') != factor:
             raise invalid
         return stock_piece_payload(delta)
 
@@ -166,8 +197,10 @@ class RecountTransfer(models.Model):
         source, balance = self._recount_source_balance(store, hold)
         snapshot = self._transfer_rpc('inventory_management_recount_snapshot', store, key=key, version=hold.version)
         delta = self._validate_recount_offer(snapshot, hold, source, balance)
+        category = ({'category_id': snapshot['revision']['category_id']}
+                    if 'category_id' in snapshot['revision'] else {})
         response = self._transfer_rpc('inventory_management_receive_recount', store, key=key, version=hold.version,
-                                      operator=rights.get('receiver') or self.env.user.display_name)
+                                      operator=rights.get('receiver') or self.env.user.display_name, **category)
         if response != dict(snapshot, state='received'):
             raise ValidationError(_('Central did not confirm this recount. Retry the original request.'))
         source._install_recount_revision(store, snapshot['original'], snapshot['revision'])
@@ -236,10 +269,11 @@ class SalesMovement(models.AbstractModel):
         return_lines = self.env['ab_sales_return_line'].sudo().browse({
             line for model, line, _, _ in postings if model == 'ab_sales_return_line'})
         evidence = {}
-        for original in return_lines.sale_line_id.header_id:
+        sold_lines = self.env['ab_sales_line'].sudo().browse(return_lines.mapped('sale_line_id'))
+        for original in sold_lines.header_id:
             issued, _previous = self.env['ab_sales_return_header']._sales_return_batch_evidence(original)
             evidence.update(self.env['ab_sales_return_header']._return_batch_versions(original, issued))
-        return_to_line = {line.id: line.sale_line_id.id for line in return_lines}
+        return_to_line = {line.id: line.sale_line_id for line in return_lines}
         versions, quarantine = {}, set()
         for model, line, source, _qty in postings:
             active = sources[source]._stock_batch_revision(store)['version']

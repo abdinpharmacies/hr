@@ -45,7 +45,8 @@
                         <tbody>
                             <tr t-foreach="state.recounts" t-as="row" t-key="row.key">
                                 <td t-esc="row.batch"/><td t-esc="row.product"/><td t-esc="row.reason"/>
-                                <td t-esc="row.unit"/><td t-esc="row.balance"/><td t-esc="row.counted"/>
+                                <td><t t-esc="row.unit"/><div t-if="row.category" class="text-muted" t-esc="row.category"/></td>
+                                <td t-esc="row.balance"/><td t-esc="row.counted"/>
                                 <td t-esc="row.delta"/>
                                 <td>
                                     <button t-if="state.dispatch and row.acknowledged and row.state === 'awaiting'"

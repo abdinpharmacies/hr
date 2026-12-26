@@ -55,11 +55,16 @@ class PendingStockDisplay(models.Model):
                         price_per_reference = batch['price'] / factor
                 terms = source._stock_batch_revision(store, line.get('batch_revision', 1)) if source else None
                 if terms and terms['unit_factor'] > 0:
-                    if not _number(price_per_reference):
+                    stock_reference = terms.get('stock_reference_per_piece')
+                    if stock_reference:
+                        factor, per_piece, unit = terms['unit_factor'], stock_reference, terms['unit']
                         price_per_reference = terms['reference_price']
-                    factor = factor or terms['unit_factor']
-                    per_piece = per_piece or terms['reference_per_piece']
-                    unit = unit or terms['unit']
+                    else:
+                        if not _number(price_per_reference):
+                            price_per_reference = terms['reference_price']
+                        factor = factor or terms['unit_factor']
+                        per_piece = per_piece or terms['reference_per_piece']
+                        unit = unit or terms['unit']
                 quantity = line.get('quantity')
                 if (quantity is None and _number(factor) and factor > 0
                         and _number(per_piece) and per_piece > 0 and _number(line.get('pieces'))):

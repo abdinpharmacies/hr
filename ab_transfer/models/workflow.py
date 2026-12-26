@@ -119,9 +119,10 @@ class LocalSalesInventory(models.Model):
         for source, hold in held.items():
             qty = min(max(saved.get(source, 0), 0), -hold)
             product = source.product_id
-            if product.uom_id.factor > 0:
+            terms = source._stock_batch_revision(store)
+            if product.uom_id.factor > 0 and source._stock_revision_matches_sales_unit(terms, product.uom_id):
                 amounts[product.id] = max(0, amounts[product.id]
-                                          - qty * source.sales_reference_per_piece / product.uom_id.factor)
+                                           - qty * terms['reference_per_piece'] / product.uom_id.factor)
         return amounts
 
 
@@ -511,6 +512,12 @@ class BranchTransfer(models.Model):
                 for line in doc.line_ids]
 
     @api.model
+    def _transfer_recount_units(self, terms):
+        return dict(units=[dict(id=terms['uom_id'], name=terms['unit'],
+                                pieces_per_unit=terms['unit_factor'] / terms['stock_reference_per_piece'])],
+                    default_unit_id=terms['uom_id'], recount_sales_unit_id=terms['sales_uom_id'])
+
+    @api.model
     def _transfer_dispatch_event(self, doc, store):
         cache = self.env['ab_sales_inventory']
         local = cache._sales_local_sources(store, self.env['ab_product'].browse(doc.line_ids.source_id.product_id.ids))
@@ -526,7 +533,8 @@ class BranchTransfer(models.Model):
                     or (source.exp_date and source.exp_date < fields.Date.context_today(self))):
                 raise UserError(_('The selected batch does not have enough available stock.'))
             available[ref] -= line.qty_sent
-            factor = terms['reference_per_piece'] / terms['unit_factor']
+            scale = terms.get('stock_reference_per_piece', terms['reference_per_piece'])
+            factor = scale / terms['unit_factor']
             price, cost = terms['price'] * factor, terms['unit_cost'] * factor
             line.write(dict(product_name=source.product_id.display_name, product_code=source.product_id.code,
                             batch_reference=ref, expiry_date=source.exp_date, unit_price=price, unit_cost=cost,
@@ -567,6 +575,7 @@ class BranchTransfer(models.Model):
                 terms = source._stock_batch_revision(store)
                 if (terms['version'] != item['batch_revision']
                         or terms['reference_per_piece'] != item['reference_per_piece']
+                        or terms.get('stock_reference_per_piece') != item.get('stock_reference_per_piece')
                         or item['batch'] not in original):
                     raise ValidationError(_('Apply the batch correction before receiving this transfer.'))
                 item = dict(item, reference_per_piece=original[item['batch']]['reference_per_piece'])
