@@ -193,12 +193,10 @@ class Correction(models.Model):
     def _prepare_recount_revision(self):
         self.ensure_one()
         source = self.source_id.sudo()
-        if (self.recount_uom_category_id
-                and self.recount_uom_category_id != source.product_id.uom_category_id):
-            raise ValidationError(_('Cross-category recount corrections are not enabled. Keep this correction as a draft.'))
         unit = self.recount_uom_id
-        if not unit or not unit.active or unit not in source.product_id.uom_ids or not isfinite(unit.factor) or unit.factor <= 0:
-            raise ValidationError(_('Select an active stock unit in the batch product’s unit category.'))
+        category = self.recount_uom_category_id
+        if not unit or unit not in self._recount_category_units(category):
+            raise ValidationError(_('Select an active unit in the selected unit category.'))
         if any(self.line_ids.mapped('in_transit_count')):
             raise ValidationError(_('Resolve in-transit stock for this batch before starting its recount.'))
         if any(status != 'saved' and qty for _store, status, qty in self._recount_stock()):
@@ -206,12 +204,25 @@ class Correction(models.Model):
         history = source._recount_history()
         original = history.get('1') or source._stock_batch_revision(self.line_ids.store_id[:1], 1)
         version = max((int(key) for key in history if key.isdecimal()), default=1) + 1
-        # One chosen stock unit is one indivisible physical piece. Preserve the
-        # purchase document and its monetary amounts; do not reuse the old ratio.
+        references = {}
+        reference_per_piece = unit.factor
+        if category != source.product_id.uom_category_id:
+            # The physical stock unit and the product's sales reference live in
+            # different categories. One verified corrected piece corresponds to
+            # one original sales package, not to the old number of ledger pieces.
+            sales_unit = source.product_id.uom_id
+            if (not sales_unit or not sales_unit.active or sales_unit != source.uom_id
+                    or sales_unit.category_id != source.product_id.uom_category_id
+                    or original['uom_id'] != sales_unit.id or original['unit_factor'] != sales_unit.factor):
+                raise ValidationError(_(
+                    'Cross-category recounts require the original batch unit to match the product’s active default sales unit.'))
+            reference_per_piece = original['unit_factor']
+            references = dict(category_id=category.id, sales_uom_id=sales_unit.id,
+                              stock_reference_per_piece=unit.factor)
         return dict(original, version=version, uom_id=unit.id,
                     unit=unit.with_context(lang='en_US').name, unit_factor=unit.factor,
-                    reference_per_piece=unit.factor, reference_price=original['price'] / unit.factor,
-                    original=original)
+                    reference_per_piece=reference_per_piece, reference_price=original['price'] / reference_per_piece,
+                    original=original, **references)
 
     def _prepare_hold(self):
         result = super()._prepare_hold()
@@ -264,11 +275,14 @@ class CorrectionStore(models.Model):
         self.ensure_one()
         details = self.recount_receipt or {}
         request = self.correction_id
+        revision = request.recount_revision or {}
+        category = self.env['ab_product_uom_category'].browse(revision.get('category_id') or [])
         return dict(key=self.hold_key, version=self.version, batch=request.source_id.id,
                     product=request.source_id.product_id.code, reason=request.reason,
                     state=self.decision, acknowledged=self.delivered, ready=bool(details),
                     counted=self.counted_pieces, balance=details.get('balance'), delta=details.get('delta'),
-                    unit=(request.recount_revision or {}).get('unit', ''))
+                    unit=revision.get('unit', ''), category_id=category.id or False,
+                    category=category.name or False)
 
     def _recount_validate_line(self, version):
         self.ensure_one()
@@ -277,6 +291,12 @@ class CorrectionStore(models.Model):
                 or self.correction_id.state != 'active'
                 or not committed and (not self.delivered or self.version != version)):
             raise ValidationError(_('Refresh the batch recount before continuing.'))
+
+    def _require_recount_category(self, category_id):
+        self.ensure_one()
+        expected = (self.correction_id.recount_revision or {}).get('category_id')
+        if expected and (type(category_id) is not int or category_id != expected):
+            raise ValidationError(_('This recount needs a Branch version that supports the corrected unit category.'))
 
     def _hold_payload(self):
         result = super()._hold_payload()
@@ -333,7 +353,8 @@ class RecountReceiver(models.Model):
         return move
 
     @api.model
-    def inventory_management_recount_count(self, serial, origin, store, key, version, balance, counted, operator):
+    def inventory_management_recount_count(self, serial, origin, store, key, version, balance, counted, operator,
+                                           category_id=None):
         key = _uuid(key)
         selected, line = self._recount_scope(serial, origin, store, key)
         if (type(version) is not int or type(counted) is not int or not 0 <= counted < 2**31
@@ -346,6 +367,7 @@ class RecountReceiver(models.Model):
         self._transfer_lock(selected)
         line.invalidate_recordset()
         line._recount_validate_line(version)
+        line._require_recount_category(category_id)
         if line.recount_receipt:
             if line.counted_pieces == counted and line.recount_receipt['balance'] == stock_piece_payload(balance):
                 return line._recount_view()
@@ -392,7 +414,7 @@ class RecountReceiver(models.Model):
         return self._recount_offer(line, version)
 
     @api.model
-    def inventory_management_receive_recount(self, serial, origin, store, key, version, operator):
+    def inventory_management_receive_recount(self, serial, origin, store, key, version, operator, category_id=None):
         key = _uuid(key)
         selected, line = self._recount_scope(serial, origin, store, key)
         if not isinstance(operator, str) or not 0 < len(operator.strip()) <= 512:
@@ -400,6 +422,7 @@ class RecountReceiver(models.Model):
         self._transfer_lock(selected)
         line.invalidate_recordset()
         offer = self._recount_offer(line, version)
+        line._require_recount_category(category_id)
         if not line.recount_receipt['committed']:
             if line._recount_line_balance() != stock_piece_quantity(offer['balance']):
                 raise ValidationError(_('Stock changed after the recount. Review before receiving.'))
@@ -432,6 +455,15 @@ class RecountMovement(models.Model):
         if (any((vals.get('header_ref') or '').startswith(RECOUNT_PREFIX) for vals in vals_list)
                 and self.env.context.get('_batch_recount') is not _RECOUNT):
             raise AccessError(_('Receive the adjustment through Inventory Management.'))
+        notice_sources = self.env['ab_product_source'].browse({
+            vals['source_id'] for vals in vals_list if vals.get('source_id') and vals.get('qty')
+            and vals.get('model_ref') == 'ab_purchase_notice_line'
+        })
+        for source in notice_sources:
+            history = source._recount_history()
+            if any(history[str(version)].get('stock_reference_per_piece')
+                   for version in history.get('stores', {}).values()):
+                raise ValidationError(_('Stock notices for a batch recounted in another unit category require review.'))
         return super().create(vals_list)
 
     def write(self, vals):

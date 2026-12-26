@@ -33,6 +33,10 @@
                 <header>
                     <button name="action_request_hold" type="object" string="Request Hold"
                             class="oe_highlight" invisible="state != 'draft' or (correction_type == 'recount' and recount_uom_category_id != recount_product_category_id)"/>
+                    <button name="action_request_hold" type="object" string="Request Hold"
+                            class="oe_highlight"
+                            invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_id or recount_uom_category_id == recount_product_category_id"
+                            confirm="Confirm that one corrected stock unit is the same intact package as one original sales unit."/>
                     <button name="action_find_recount_stores" type="object" string="Find Affected Stores"
                             invisible="state != 'draft' or correction_type != 'recount' or not source_id"/>
                     <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
@@ -61,7 +65,7 @@
                     </group>
                     <div class="alert alert-warning" role="alert"
                          invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_category_id or recount_uom_category_id == recount_product_category_id">
-                        Cross-category recount corrections are not enabled. Keep this correction as a draft.
+                        Verify that one corrected stock unit is the same intact package as one original sales unit. The product's default sales unit will not change.
                     </div>
                     <field name="company_store_ids" invisible="1"/>
                     <field name="line_ids" readonly="state != 'draft'">

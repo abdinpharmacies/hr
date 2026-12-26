@@ -1244,3 +1244,48 @@ msgstr "معامل وحدة القياس"
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_uom_category_id
 msgid "UoM Category"
 msgstr "فئة وحدة القياس"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Confirm that one corrected stock unit is the same intact package as one "
+"original sales unit."
+msgstr ""
+"أكّد أن وحدة المخزون المصححة الواحدة تعادل عبوة كاملة واحدة بوحدة البيع "
+"الأصلية."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"Cross-category recounts require the original batch unit to match the "
+"product’s active default sales unit."
+msgstr ""
+"يشترط الجرد بين فئات مختلفة أن تطابق وحدة الدفعة الأصلية وحدة البيع "
+"الافتراضية النشطة للصنف."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"This recount needs a Branch version that supports the corrected unit "
+"category."
+msgstr "يتطلب هذا الجرد إصدارًا للفرع يدعم فئة وحدة القياس المصححة."
+
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Verify that one corrected stock unit is the same intact package as one "
+"original sales unit. The product's default sales unit will not change."
+msgstr ""
+"تحقّق من أن وحدة المخزون المصححة الواحدة تعادل عبوة كاملة واحدة بوحدة البيع "
+"الأصلية. لن تتغير وحدة البيع الافتراضية للصنف."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Stock notices for a batch recounted in another unit category require review."
+msgstr "تتطلب الإشعارات المؤثرة في مخزون دفعة أُعيد جردها بفئة وحدات أخرى مراجعة."

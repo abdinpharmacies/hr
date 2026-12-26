@@ -1008,3 +1008,13 @@ msgid ""
 "The sending and receiving stores must apply the same batch correction before"
 " dispatch."
 msgstr "يجب أن يطبق مخزنا الإرسال والاستلام نفس تصحيح الدفعة قبل الإرسال."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid ""
+"This batch was recounted in another unit category. Review the supplier "
+"return through the original purchase."
+msgstr ""
+"أُعيد جرد هذه الدفعة بفئة وحدات أخرى. راجع مرتجع المورد من خلال عملية الشراء"
+" الأصلية."

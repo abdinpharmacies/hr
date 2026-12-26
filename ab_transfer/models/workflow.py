@@ -1,7 +1,7 @@
 from functools import partial
 from hashlib import sha256
 import json
-from math import isfinite
+from math import isclose, isfinite
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from odoo import SUPERUSER_ID, api, fields, models, _
@@ -127,10 +127,12 @@ class Header(models.Model):
             'return_receipt': doc.db_serial == 0,
             'lines': [dict(batch=l.batch_reference, pieces=l.qty_sent, product=l.product_name,
                             product_code=l.product_code, expiry=fields.Date.to_string(l.expiry_date),
-                            line=l.line_uuid, reference_per_piece=scale, rejected=l.qty_rejected,
+                            line=l.line_uuid, reference_per_piece=terms['reference_per_piece'], rejected=l.qty_rejected,
                             reason=l.rejected_reason, note=l.rejection_note,
-                            **({'batch_revision': l._dispatch_batch_revision()} if l._dispatch_batch_revision() != 1 else {}))
-                      for l, scale in doc._transfer_batch_info()],
+                            **({'batch_revision': terms['version']} if terms['version'] != 1 else {}),
+                            **({'stock_reference_per_piece': terms['stock_reference_per_piece']}
+                               if 'stock_reference_per_piece' in terms else {}))
+                       for l, terms in doc._transfer_batch_info()],
         }
 
     def _transfer_batch_info(self):
@@ -138,7 +140,7 @@ class Header(models.Model):
         sources = self.env['ab_product_source'].browse(self.line_ids.mapped('batch_reference'))
         by_id = {source.id: source for source in sources}
         return [(line, by_id[line.batch_reference]._stock_batch_revision(
-            self.from_store_id, line._dispatch_batch_revision())['reference_per_piece'])
+            self.from_store_id, line._dispatch_batch_revision()))
                  for line in self.line_ids]
 
 
@@ -592,6 +594,13 @@ class SalesReceiver(models.Model):
             uuids.add(line_uuid)
             products.add(row['product_code'])
             price, cost = _number(row.get('unit_price')), _number(row.get('unit_cost'))
+            if 'stock_reference_per_piece' in terms:
+                if receipt_return:
+                    raise ValidationError(_(
+                        'This batch was recounted in another unit category. Review the supplier return through the original purchase.'))
+                if (not isclose(price, terms['price'], abs_tol=1e-8, rel_tol=0)
+                        or not isclose(cost, terms['unit_cost'], abs_tol=1e-8, rel_tol=0)):
+                    raise _invalid()
             extended_price, extended_cost = currency.round(qty * price), currency.round(qty * cost)
             totals[0] += extended_price
             totals[1] += extended_cost

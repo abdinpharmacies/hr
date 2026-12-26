@@ -225,11 +225,16 @@ class ReservationReceiver(models.Model):
             pieces = stock_piece_payload(sum(pieces for _, pieces, _ in entries))
             revision = sha256(json.dumps([hid, source.id, active]).encode()).hexdigest()
             unit = source.uom_id.display_name if (source.basis_box_factor > 0
-                                                   and source.basis_physical_per_box > 0
-                                                   and source.basis_unit_factor > 0) else False
+                                                    and source.basis_physical_per_box > 0
+                                                    and source.basis_unit_factor > 0) else False
+            quantity = round(source._from_physical(pieces), 8) if unit else None
+            terms = source._stock_batch_revision(store)
+            if terms.get('stock_reference_per_piece'):
+                unit = terms['unit']
+                quantity = round(pieces * terms['stock_reference_per_piece'] / terms['unit_factor'], 8)
             rows.append(dict(key=f'{hid}:{source.id}', header_id=hid, reference=references[hid],
                              batch_id=source.id, product=source.product_id.display_name, pieces=pieces,
-                             quantity=round(source._from_physical(pieces), 8) if unit else None, unit=unit,
+                             quantity=quantity, unit=unit,
                              revision=revision, reservations={key: qty for key, qty, _ in active}))
         return sorted(rows, key=lambda row: (row['header_id'], row['batch_id']))
 
