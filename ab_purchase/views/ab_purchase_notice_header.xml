@@ -102,7 +102,7 @@
                                 invisible="status != 'saved'"/>
                         <group col="4">
                             <field name="supplier_id" readonly="status == 'saved'"/>
-                            <field name="store_id" required="status != 'saved'"
+                            <field name="store_id" required="status != 'saved'" force_save="1"
                                    readonly="status == 'saved' or lines_count != 0 or (store_id and purchase_header_id)"/>
                             <field name="purchase_header_id"
                                    context="{'ab_purchase_notice_invoice_label': True}"
