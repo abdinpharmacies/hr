@@ -72,6 +72,31 @@ def _batch_price_matches(expected, billed, catalog, highest):
                 and expected == highest and abs(billed - catalog) <= tolerance))
 
 
+class SalesBatch(models.Model):
+    _inherit = 'ab_product_source'
+
+    def _stock_batch_revision(self, store, version=None):
+        """Operational terms, separate from the source document's recorded values."""
+        self.ensure_one()
+        if version not in (None, 1):
+            raise _invalid()
+        batch = self.sudo().with_context(lang='en_US')
+        unit_factor = float(_number(batch.basis_unit_factor, True))
+        per_piece = float(_number(batch.basis_box_factor, True) / _number(batch.basis_physical_per_box, True))
+        return dict(
+            version=1, uom_id=batch.uom_id.id, unit=batch.recorded_unit_name or batch.uom_id.name,
+            unit_factor=unit_factor, reference_per_piece=per_piece, reference_price=batch.price / unit_factor,
+            price=batch.price, purchase_price=batch.purchase_price, unit_cost=batch.unit_cost,
+            qty=batch.qty, bonus=batch.bonus, discount=batch.extra_discount_percentage,
+            expiry=fields.Date.to_string(batch.exp_date),
+            tax_rates=[dict(id=tax.id, percentage=tax.percentage, apply_on_total=tax.apply_on_total)
+                       for tax in batch.taxes_ids.sorted('id')],
+            unit_tax=batch.unit_taxes_value,
+            line_cost=batch.qty * batch.purchase_price * (1 - batch.extra_discount_percentage / 100)
+                      + (batch.qty + batch.bonus) * batch.unit_taxes_value,
+        )
+
+
 class SalesReplica(models.Model):
     _inherit = 'ab_replica_db'
 
@@ -259,10 +284,11 @@ class SalesReceiver(models.Model):
         for movement_store, source, qty in self._balances(selected, codes):
             if qty <= 0 or (source.exp_date and source.exp_date < today):
                 continue
+            terms = source._stock_batch_revision(movement_store)
             rows.append({
                 'source': source.id, 'product': source.product_id.code, 'pieces': stock_piece_payload(qty),
-                'reference_per_piece': self._reference_per_piece(source),
-                'reference_price': source.price / source.basis_unit_factor,
+                'reference_per_piece': terms['reference_per_piece'],
+                'reference_price': terms['reference_price'],
                 'expiry': fields.Date.to_string(source.exp_date),
             })
         return dict(store=store, at=fields.Datetime.to_string(fields.Datetime.now()), rows=rows)
@@ -275,7 +301,7 @@ class SalesReceiver(models.Model):
         today = fields.Date.context_today(self)
         for store, source, qty in self._balances(stores, codes):
             if not source.exp_date or source.exp_date >= today:
-                balances[store.code, source.product_id.code] += qty * self._reference_per_piece(source)
+                balances[store.code, source.product_id.code] += qty * source._stock_batch_revision(store)['reference_per_piece']
         products = self.env['ab_product'].search([('code', 'in', codes)])
         if len(products) != len(set(products.mapped('code'))):
             raise _invalid()
@@ -310,7 +336,7 @@ class SalesReceiver(models.Model):
         if products:
             for location, source, qty in self._balances(stores, products.mapped('code')):
                 if not source.exp_date or source.exp_date >= today:
-                    balances[location.id, source.product_id.code] += qty * self._reference_per_piece(source)
+                    balances[location.id, source.product_id.code] += qty * source._stock_batch_revision(location)['reference_per_piece']
 
         rows = []
         for product in products:

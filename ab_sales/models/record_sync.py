@@ -251,10 +251,13 @@ class RecordSync(models.Model):
             raise _invalid()
         replica, selected = self._record_sync_scope(serial, origin, store)
         optional = sync_metadata_input(json_metadata if json_metadata is not None else {})
+        if '_batch_revisions' in optional:
+            raise _invalid()
         incoming = {}
         wanted = defaultdict(set)
         for row in rows:
-            if (not isinstance(row, dict) or set(row) != {'res_id', 'model_ref', 'line', 'source', 'qty'}
+            required = {'res_id', 'model_ref', 'line', 'source', 'qty'}
+            if (not isinstance(row, dict) or set(row) not in (required, required | {'batch_revision'})
                     or row['model_ref'] not in _LINES.values()):
                 raise _invalid()
             try:
@@ -265,6 +268,8 @@ class RecordSync(models.Model):
                 raise _invalid()
             move_id, line_id = _id(row['res_id']), _id(row['line'])
             _id(row['source'])
+            if 'batch_revision' in row:
+                _id(row['batch_revision'])
             if move_id in incoming or (row['qty'] < 0) != (row['model_ref'] == 'ab_sales_line'):
                 raise _invalid()
             incoming[move_id] = dict(row, qty=qty)
@@ -304,13 +309,19 @@ class RecordSync(models.Model):
         # Bound the mirrored quantity to the submitted line, independently of
         # whether a sale was delivered with zero or partial stock.
         quantities = defaultdict(Decimal)
-        for header, source, qty in inventory._read_group([
+        prior_moves = inventory.search([
             ('db_serial', '=', serial), ('store_id', '=', selected.id), ('status', '=', 'saved'),
             ('header_id', 'in', [header.id for header in headers.values()]),
-        ], ['header_id', 'source_id'], ['qty:sum']):
-            quantities[header] += abs(Decimal(str(qty))) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
+        ])
+        known_headers = {header.id: header for header in headers.values()}
+        for move in prior_moves:
+            header = known_headers[move.header_id]
+            revisions = (header.json_metadata or {}).get('_batch_revisions', {})
+            terms = move.source_id._stock_batch_revision(selected, revisions.get(str(move.res_id), 1))
+            quantities[header] += abs(Decimal(str(move.qty))) * _number(terms['reference_per_piece'], True)
         vals = []
         touched = header_model.browse()
+        updates = defaultdict(dict)
         for row in incoming.values():
             model = row['model_ref']
             line = lines[(model, row['line'])]
@@ -325,15 +336,25 @@ class RecordSync(models.Model):
                     header_ref=f'Branch {serial}: {model}/{line.res_id}',
                 ))
             existing = already.get(row['res_id'])
-            if existing and existing.header_id != header.id:
+            version = row.get('batch_revision', 1)
+            prior = (header.json_metadata or {}).get('_batch_revisions', {}).get(str(row['res_id']), 1)
+            if existing and (existing.header_id != header.id or version != prior):
                 raise _invalid()
             if not existing:
                 touched |= header
-                quantities[header.id] += abs(row['qty']) * _number(source.basis_box_factor, True) / _number(source.basis_physical_per_box, True)
-                if quantities[header.id] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
+                terms = source._stock_batch_revision(selected, version)
+                quantities[header] += abs(row['qty']) * _number(terms['reference_per_piece'], True)
+                if quantities[header] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
                     raise _invalid()
+                if version != 1:
+                    updates[header][str(row['res_id'])] = version
             vals.append(dict(res_id=row['res_id'], model_ref=model, source_id=source.id,
                              store_id=selected.id, qty=row['qty'], header_id=header.id, header_ref=header.header_ref))
+        for header, versions in updates.items():
+            metadata = header.json_metadata or {}
+            header.write({'json_metadata': dict(metadata, _batch_revisions={
+                **metadata.get('_batch_revisions', {}), **versions,
+            })})
         inventory._mirror_branch_movements(serial, vals)
         if optional:
             evidence = sync_header_values(self.env['ab_inventory_header'], selected, optional)

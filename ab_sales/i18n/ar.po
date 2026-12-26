@@ -3924,3 +3924,8 @@ msgstr "طرق الاستعمال"
 #: model:ir.ui.menu,name:ab_sales.sales_product_source_menu
 msgid "Product Sources"
 msgstr "مصادر الأصناف"
+
+#. module: ab_sales
+#: model:res.groups,name:ab_sales.group_shared_master_models_reader
+msgid "Shared Master Models Reader"
+msgstr "قارئ البيانات الرئيسية المشتركة"
