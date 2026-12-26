@@ -1,3 +1,5 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_transfer_request_header_system,Transfer request administrator,model_ab_transfer_request_header,base.group_system,1,0,0,0
 access_transfer_request_line_system,Transfer request line administrator,model_ab_transfer_request_line,base.group_system,1,0,0,0
+access_transfer_request_header_sales_manager,Sales manager transfer request reader,model_ab_transfer_request_header,ab_sales.group_ab_sales_manager,1,0,0,0
+access_transfer_request_line_sales_manager,Sales manager transfer request line reader,model_ab_transfer_request_line,ab_sales.group_ab_sales_manager,1,0,0,0
