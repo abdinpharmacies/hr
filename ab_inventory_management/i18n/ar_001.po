@@ -601,6 +601,7 @@ msgstr "لا توجد مطابقة محلية مؤكدة للدفعة في ال�
 msgid "This transfer action is not permitted."
 msgstr "إجراء التحويل هذا غير مسموح به."
 
+#. module: ab_inventory_management
 #. odoo-python
 #: code:addons/ab_inventory_management/models/stock.py:0
 msgid "A batch on hold cannot be dispatched."
