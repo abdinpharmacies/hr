@@ -247,15 +247,21 @@ class SalesReceiver(models.Model):
             lambda store: store.active and store.allow_sale and store.allow_transfer and store != sender
             and store.sales_company_id == sender.sudo().sales_company_id
         )
-        return configured.filtered(lambda store: len(self._transfer_enrollments(store)) == 1)
+        # Dispatch stages pending stock; the receiving branch still has to register its identity.
+        return configured.filtered(
+            lambda store: len(self._transfer_enrollments(store, require_identity=False)) == 1)
 
     @api.model
-    def _transfer_enrollments(self, store):
-        return self.env['ab_replica_db'].sudo().search([
+    def _transfer_enrollments(self, store, *, require_identity=True):
+        domain = fields.Domain([
             ('active', '=', True), ('transfer_enabled', '=', True), ('receive_branch_sales', '=', True),
-            ('sales_api_user_id', '!=', False), ('sales_origin', '!=', False),
+            ('sales_api_user_id', '!=', False),
             ('allowed_sales_store_ids', 'in', store.ids),
-        ]).filtered(lambda replica: store.sudo().sales_company_id in replica.sales_api_user_id.company_ids)
+        ])
+        if require_identity:
+            domain &= fields.Domain('sales_origin', '!=', False)
+        return self.env['ab_replica_db'].sudo().search(domain).filtered(
+            lambda replica: store.sudo().sales_company_id in replica.sales_api_user_id.company_ids)
 
     @api.model
     def _transfer_return_destination(self, replica, sender, code):
