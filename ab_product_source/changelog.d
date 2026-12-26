@@ -1,5 +1,15 @@
 Current changes before commit:
 
+- Search by exact batch ID in all product-source selectors, including Search More.
+- Put exact ID matches first without removing code or barcode matches. Display the batch ID in brackets after the product name.
+
+Files changed:
+
+- ab_product_source/changelog.d
+- ab_product_source/models/ab_product_source.py
+
+2f5db4b42 | erp19 | 2026-12-25 | ab_product_source/ UPD allow user_id=2 to update cat and uom even if product has related source records
+
 - Allow Odoo user ID 2 to edit the product's category and default sales and purchase units after batch sources exist; retain the source lock for other users and for legacy unit fields.
 - Select an active sales unit when the product category changes, clear any incompatible purchase default, and reject invalid default units in the ORM.
 - Limit the unit selectors to active units in the chosen category on both product forms.
