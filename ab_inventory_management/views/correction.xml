@@ -84,6 +84,8 @@
                             <field name="reservation_reference" optional="hide"/>
                             <field name="corrected_reference" optional="hide"/>
                             <field name="closed"/>
+                            <button name="action_remove_draft_store" type="object" string="Remove Store"
+                                    invisible="parent.state != 'draft'"/>
                             <button name="action_open_correction_store" type="object" string="Store Details"
                                     invisible="parent.state == 'draft'"/>
                         </list>

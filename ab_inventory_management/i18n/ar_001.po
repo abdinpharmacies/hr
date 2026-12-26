@@ -1289,3 +1289,8 @@ msgstr ""
 #: code:addons/ab_inventory_management/models/recount.py:0
 msgid "Stock notices for a batch recounted in another unit category require review."
 msgstr "تتطلب الإشعارات المؤثرة في مخزون دفعة أُعيد جردها بفئة وحدات أخرى مراجعة."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Remove Store"
+msgstr "إزالة المخزن"

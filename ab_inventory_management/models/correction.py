@@ -208,6 +208,22 @@ class InventoryCorrectionLine(models.Model):
         self.correction_id._check_manager_scope()
         return result
 
+    def action_remove_draft_store(self):
+        self.ensure_one()
+        self.check_access('write')
+        request = self.correction_id
+        request._check_manager_scope()
+        # Serialize with Request Hold and other draft edits.
+        request.lock_for_update()
+        request.invalidate_recordset(['state', 'line_ids'])
+        self.invalidate_recordset(['version', 'event_ids'])
+        request._check_manager_scope()
+        if request.state != 'draft' or self.version or self.event_ids:
+            raise AccessError(_('Only draft corrections can be edited.'))
+        # Managers have no general unlink right on store lines or their history.
+        self.sudo().unlink()
+        return {'type': 'ir.actions.client', 'tag': 'reload'}
+
     def _set_workflow(self, vals):
         return super(InventoryCorrectionLine, self.sudo()).write(vals)
 
