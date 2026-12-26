@@ -11,7 +11,6 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .routing import api_request, current_request, request_store
-from odoo.addons.ab_sales.models.offline_sales import central_unreachable
 
 
 _logger = logging.getLogger(__name__)
@@ -43,10 +42,11 @@ class BranchNativeApi(models.AbstractModel):
             return self.env['ab_customer']
         if not isinstance(reference, dict) or set(reference) != {'branch_customer_id'}:
             raise UserError(_('A stable customer reference is required.'))
-        # Default store is a preference for an existing customer, not the
-        # authorization to post a sale. That belongs to the requested store.
+        # Archive and default store do not prevent using an existing customer
+        # by ID. Record access and the requested sale's scope still apply.
         return self._native_choices('ab_customer', [reference['branch_customer_id']],
-                                    _('The customer is missing or ambiguous on this branch.'))
+                                    _('The customer is missing or ambiguous on this branch.'),
+                                    allow_archived=True)
 
     def _native_stock_ready(self, store):
         inventory = self.env['ab_sales_inventory']
@@ -189,7 +189,7 @@ class BranchNativeApi(models.AbstractModel):
             raise UserError(_('Central customer reference changed.'))
         source = rows[0]
         assigned_store = source.get('default_store_id')
-        if (not source.get('active') or (assigned_store and assigned_store[0] != store.id)
+        if (not source.get('active') or (store and assigned_store and assigned_store[0] != store.id)
                 or phone not in {source.get('mobile_phone'), source.get('work_phone'), source.get('delivery_phone')}):
             raise UserError(_('Central customer is inactive or belongs to another store.'))
         Customer = replication.env['ab_customer'].with_context(active_test=False)
@@ -210,7 +210,7 @@ class BranchNativeApi(models.AbstractModel):
             imported = Customer.browse(central_id).exists()
             if (not imported or not imported.active or imported.code != code
                     or phone not in {imported.mobile_phone, imported.work_phone, imported.delivery_phone}
-                    or (imported.default_store_id and imported.default_store_id != store)):
+                    or (store and imported.default_store_id and imported.default_store_id != store)):
                 raise UserError(_('Central customer import could not be verified.'))
             if cursor:
                 cursor.write(previous)
@@ -218,58 +218,122 @@ class BranchNativeApi(models.AbstractModel):
                 Cursor.search(fields.Domain('model_name', '=', 'ab_customer')).unlink()
         return imported
 
-    @api.model
-    @api_request
-    def register_customer_v2(self, db_serial, token, customer, *, store_id=None):
+    def _customer_registration_scope(self, token):
         store = self._native_store()
         if not (self.env.user.has_group('ab_sales.group_call_center')
                 or self.env.user.has_group('ab_sales.group_sales_stock_operator')
                 or self.env.user.has_group('base.group_system')):
             raise AccessError(_('Branch API access is required.'))
         self.env['ab_customer'].check_access('read')
-        if (not isinstance(token, str) or not 16 <= len(token) <= 128
-                or not isinstance(customer, dict) or set(customer) != {'name', 'phone', 'address'}):
+        if not isinstance(token, str) or not 16 <= len(token) <= 128:
             raise UserError(_('Invalid customer request.'))
-        details = self.env['ab_sales_pos_api']._validate_new_customer_payload(**customer)
-        operation = self._operation(store, token, 'customer')
-        self._retain_operation_locks()
-        if operation.request_payload and operation.request_payload != details:
-            raise UserError(_('The customer request token was already used with different data.'))
-        if not operation.request_payload:
-            operation.request_payload = details
-        prior = operation.result or {}
-        if prior.get('branch_customer_id') and prior.get('code'):
-            imported = self.env['ab_customer'].browse(prior['branch_customer_id']).exists()
-            if (imported and imported.active and imported.code == prior['code']
-                    and details['phone'] in {imported.mobile_phone, imported.work_phone, imported.delivery_phone}
-                    and (not imported.default_store_id or imported.default_store_id == store)):
-                return prior
+        return store
+
+    def _customer_registration_result(self, store, db_serial, operation):
+        identity = {**self._identity(store, db_serial), 'contract_version': 2}
+        if not operation:
+            return {**identity, 'status': 'not_found'}
+        result = operation.result or {'status': 'registration_queued'}
+        customer_id = result.get('central_customer_id')
+        if not customer_id:
+            return {**identity, **result}
+        customer = self.env['ab_customer'].browse(customer_id).exists()
+        customer.check_access('read')
+        phone = (operation.request_payload or {}).get('phone')
+        registration_status = result.get('registration_status') or result.get('status')
+        if (customer and customer.active and customer.code == result['code']
+                and phone in {customer.mobile_phone, customer.work_phone, customer.delivery_phone}
+                and (registration_status != 'created' or not customer.default_store_id
+                     or customer.default_store_id == store)):
+            return {**identity, 'status': registration_status, 'central_customer_id': customer.id,
+                    'branch_customer_id': customer.id, 'code': customer.code}
+        return {**identity, 'status': 'replication_pending', 'central_customer_id': customer_id,
+                'code': result['code'], 'message': result.get('message', '')}
+
+    @api.model
+    @api.readonly
+    @api_request
+    def get_customer_registration_v2(self, db_serial, token, *, store_id=None):
+        store = self._customer_registration_scope(token)
+        operation = self.env['ab_branch_api_operation'].sudo().search(
+            fields.Domain('token', '=', token) & fields.Domain('kind', '=', 'customer')
+            & fields.Domain('store_id', '=', store.id) & fields.Domain('user_id', '=', self.env.uid), limit=1)
+        return self._customer_registration_result(store, db_serial, operation)
+
+    def _register_customer_on_central(self, operation, store, details):
+        # A lost HTTP response cannot roll back Central's registration. Commit
+        # the outbox record first; the request's session lock survives commits.
+        operation.write({'state': 'uncertain', 'result': {'status': 'confirmation_pending'}})
+        self.env.cr.commit()
         try:
-            result = self.env['ab_sales_inventory']._sales_stock_rpc(
-                'register_customer', store=store.code, **details,
-            )
+            with self.env.cr.savepoint():
+                result = self.env['ab_sales_inventory']._sales_stock_rpc(
+                    'register_customer', store=store.code, **details,
+                )
+        except (requests.ConnectTimeout, requests.exceptions.SSLError):
+            operation.write({'state': 'retryable', 'result': {'status': 'registration_queued'}})
+            return
         except requests.RequestException as error:
-            if isinstance(error, requests.HTTPError) and error.response is not None:
-                if error.response.status_code == 401:
-                    raise UserError(_('Central authentication failed. Check the Branch Central database and API key.')) from error
-                if error.response.status_code == 403:
-                    raise UserError(_('Central denied customer registration. Check Branch enrollment and API user permissions.')) from error
-            if not central_unreachable(error):
-                raise UserError(_('Central rejected the customer registration request.')) from error
-            return {**self._identity(store, db_serial), 'contract_version': 2,
-                    'status': 'central_unavailable'}
+            http_status = error.response.status_code if error.response is not None else None
+            if http_status in (401, 403):
+                message = (_('Central authentication failed. Check the Branch Central database and API key.')
+                           if http_status == 401 else
+                           _('Central denied customer registration. Check Branch enrollment and API user permissions.'))
+                operation.write({'state': 'retryable', 'result': {'status': 'registration_queued', 'message': message}})
+            elif http_status in (400, 409, 422):
+                operation.write({'state': 'rejected', 'result': {'status': 'registration_rejected',
+                    'message': _('Central rejected the customer registration request.')}})
+            return
+        except (ValidationError, ValueError):
+            # An unreadable response does not establish whether Central wrote.
+            return
+        except UserError as error:
+            operation.write({'state': 'retryable', 'result': {
+                'status': 'registration_queued', 'message': str(error)}})
+            return
         if result.get('status') == 'conflict':
-            raise UserError(_('Central has archived or multiple customers with this phone number. Ask an administrator to review them.'))
+            operation.write({'state': 'rejected', 'result': {'status': 'registration_rejected',
+                'message': _('Central has archived or multiple customers with this phone number. Ask an administrator to review them.')}})
+            return
         central_id, code = result.get('id'), result.get('code')
         if (result.get('status') not in ('created', 'found') or type(central_id) is not int
                 or central_id <= 0 or not isinstance(code, str) or not code):
-            raise UserError(_('Central returned an invalid customer registration response.'))
-        imported = self._import_central_customer(central_id, code, details['phone'], store)
-        response = {**self._identity(store, db_serial), 'contract_version': 2,
-                    'status': result['status'], 'central_customer_id': central_id,
-                    'branch_customer_id': imported.id, 'code': imported.code}
-        operation.write({'state': 'done', 'result': response})
-        return response
+            return
+        operation.write({'state': 'retryable', 'result': {'status': 'replication_pending',
+            'registration_status': result['status'], 'central_customer_id': central_id, 'code': code}})
+        self.env.cr.commit()
+
+    @api.model
+    @api_request
+    def register_customer_v2(self, db_serial, token, customer, *, store_id=None):
+        store = self._customer_registration_scope(token)
+        if (not isinstance(customer, dict) or set(customer) != {'name', 'phone', 'address', 'is_delivery'}
+                or type(customer['is_delivery']) is not bool):
+            raise UserError(_('Invalid customer request.'))
+        details = self.env['ab_sales_pos_api']._validate_new_customer_payload(
+            **{key: customer[key] for key in ('name', 'phone', 'address')})
+        payload = dict(details, is_delivery=customer['is_delivery'])
+        operation = self._operation(store, token, 'customer')
+        if operation.request_payload and operation.request_payload != payload:
+            raise UserError(_('The customer request token was already used with different data.'))
+        if not operation.request_payload:
+            operation.request_payload = payload
+        if not (operation.result or {}).get('central_customer_id'):
+            self._register_customer_on_central(operation, store, details)
+        observed = self._customer_registration_result(store, db_serial, operation)
+        if observed['status'] == 'replication_pending':
+            receipt = operation.result
+            try:
+                with self.env.cr.savepoint():
+                    self._import_central_customer(receipt['central_customer_id'], receipt['code'], details['phone'],
+                                                  store if receipt.get('registration_status') == 'created' else False)
+            except (UserError, requests.RequestException, ImportError, ValueError) as error:
+                message = str(error) if isinstance(error, UserError) else _('Central customer import could not be verified.')
+                operation.result = dict(receipt, message=message)
+            observed = self._customer_registration_result(store, db_serial, operation)
+        if observed['status'] in ('created', 'found'):
+            operation.write({'state': 'done', 'result': observed})
+        return observed
 
     @api.model
     @api.readonly
@@ -292,7 +356,7 @@ class BranchNativeApi(models.AbstractModel):
                                           'contract_version': 2, 'token': token, 'state': 'not_found',
                                           'status': 'unknown', 'request_revision': 0}) for token in tokens]}
 
-    def _native_choices(self, model, ids, error):
+    def _native_choices(self, model, ids, error, *, allow_archived=False):
         if model not in self.env.registry or any(type(value) is not int or value <= 0 for value in ids):
             raise UserError(error)
         ids = list(dict.fromkeys(ids))
@@ -302,7 +366,7 @@ class BranchNativeApi(models.AbstractModel):
         records.check_access('read')
         store = request_store(self)
         for record in records:
-            if (('active' in record._fields and not record.active)
+            if ((not allow_archived and 'active' in record._fields and not record.active)
                     or ('company_id' in record._fields and record.company_id
                         and record.company_id != store.company_id)
                     or ('store_id' in record._fields and record.store_id
