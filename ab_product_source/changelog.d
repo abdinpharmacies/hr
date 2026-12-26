@@ -1,5 +1,15 @@
 Current changes before commit:
 
+- Search by exact batch ID in all product-source selectors, including Search More.
+- Put exact ID matches first without removing code or barcode matches. Display the batch ID in brackets after the product name.
+
+Files changed:
+
+- ab_product_source/changelog.d
+- ab_product_source/models/ab_product_source.py
+
+5b96497d1 | hossam elsheikh | 2026-11-08 | refactor(ab_product_source): align source units with product UoM
+
 - Convert source prices and costs through canonical product UoM factors.
 
 Files changed:

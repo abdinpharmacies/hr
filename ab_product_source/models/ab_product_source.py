@@ -1,8 +1,12 @@
+from collections.abc import Set
 import re
 
 from odoo import api, fields, models, _
 from dateutil.relativedelta import relativedelta
 from odoo.exceptions import ValidationError
+
+
+_BATCH_SEARCH_OPERATORS = {'=', 'like', '=like', 'ilike', '=ilike'}
 
 
 class AbdinProductsSource(models.Model):
@@ -33,24 +37,63 @@ class AbdinProductsSource(models.Model):
 
     source_model = fields.Char(index=True)
 
+    @api.depends('product_id.display_name')
     def _compute_display_name(self):
-        for rec in self:
-            rec.display_name = f"{rec.product_id.display_name} [{rec.id}]"
+        super()._compute_display_name()
+        for batch in self:
+            if batch.id:
+                batch.display_name = f"{batch.display_name} [{batch.id}]"
 
-    def _name_search(self, name='', domain=None, operator='ilike', limit=None, order=None):
-        domain = fields.Domain(domain or [])
-        pattern = r"\*|  "
-        new_name = re.sub(pattern, "%", name) + '%'
-        name_domain = fields.Domain('product_id.name', '=ilike', new_name)
-        if name:
-            product_domain = (
-                fields.Domain('product_id.barcode_ids', '=ilike', name)
-                | fields.Domain('product_id.code', '=ilike', name)
-            )
-            product_ids = self.search(product_domain)
-            if product_ids:
-                name_domain = fields.Domain('id', 'in', product_ids.ids)
-        return self._search(domain & name_domain, limit=limit, order=order)
+    def _batch_search_id(self, value):
+        if not isinstance(value, str):
+            return False
+        value = value.strip()
+        if value.startswith('[') and value.endswith(']'):
+            value = value[1:-1]
+        if re.fullmatch(r'[0-9]{1,10}', value):
+            batch_id = int(value)
+            if 0 < batch_id < 2**31:
+                return batch_id
+        return False
+
+    @api.model
+    @api.readonly
+    def name_search(self, name='', domain=None, operator='ilike', limit=100):
+        batch_id = self._batch_search_id(name)
+        if not batch_id or operator not in _BATCH_SEARCH_OPERATORS or name.strip().startswith('['):
+            return super().name_search(name, domain, operator, limit)
+        # Numeric product codes and barcodes still work, but the batch ID comes first.
+        exact = super().name_search(f'[{batch_id}]', domain, '=', 1)
+        if not exact:
+            return super().name_search(name, domain, operator, limit)
+        if limit == 1:
+            return exact
+        remaining = fields.Domain(domain or fields.Domain.TRUE) & fields.Domain('id', '!=', batch_id)
+        return exact + super().name_search(name, remaining, operator, limit - 1 if limit else limit)
+
+    @api.model
+    def _search_display_name(self, operator, value):
+        if operator in ('in', 'not in') and isinstance(value, (list, tuple, Set)):
+            domain = fields.Domain.OR(self._search_display_name('=', item) for item in value)
+            return ~domain if operator == 'not in' else domain
+        positive = {'!=': '=', 'not like': 'like', 'not ilike': 'ilike'}.get(operator)
+        if positive:
+            return ~self._search_display_name(positive, value)
+        if operator not in _BATCH_SEARCH_OPERATORS or not isinstance(value, str) or not value.strip():
+            return super()._search_display_name(operator, value)
+        term = value.strip()
+        batch_id = self._batch_search_id(term)
+        batch_domain = fields.Domain('id', '=', batch_id) if batch_id else fields.Domain.FALSE
+        if batch_id and term.startswith('['):
+            return batch_domain
+        match = f'={operator}' if operator in ('like', 'ilike') else operator
+        name = re.sub(r'\*|  ', '%', term) + '%' if operator in ('like', 'ilike') else term
+        return (
+            batch_domain
+            | fields.Domain('product_id.name', match, name)
+            | fields.Domain('product_id.code', match, term)
+            | fields.Domain('product_id.barcode_ids.name', match, term)
+        )
 
     def _compute_unit_cost(self):
         for rec in self:
