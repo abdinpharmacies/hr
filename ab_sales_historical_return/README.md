@@ -27,6 +27,11 @@ Without evidence of the unfulfilled quantity, a flagged legacy line cannot be
 split. A non-stock service does not require a batch. The paid amount and line
 amounts must agree before a historical refund can be submitted.
 
+For non-contract bills with a single original fixed-price or order percentage
+offer on explicit products, the return uses the original line discounts if
+the offer is unchanged since the bill was created and its allocation matches
+the saved gross, discount and paid totals. Unverified discounts need review.
+
 Submission commits the Pending return, saved stock credits and delivery queue
 together. Central receives an audit receipt for the new return, followed by
 its saved movements through the usual inventory queue. Financial-only returns

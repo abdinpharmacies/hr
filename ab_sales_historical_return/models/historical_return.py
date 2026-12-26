@@ -100,9 +100,38 @@ class HistoricalReturnUi(models.TransientModel):
                 raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
             net = line.ab_customer_amount if contract else line.net_amount
             facts[line.id] = dict(product=line.product_id.code, qty=qty, factor=factor, net=rounded(numeric(net)))
-        if not facts or sum(line['net'] for line in facts.values()) != amount:
+        line_total = sum(line['net'] for line in facts.values())
+        if not facts or (contract and line_total != amount):
             raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
+        if line_total != amount:
+            facts = self._historical_promo_nets(sale, facts, line_total, amount)
         return facts, amount
+
+    @api.model
+    def _historical_promo_nets(self, sale, facts, gross, paid):
+        """Reconcile the original saved offer without repricing the returned cart."""
+        error = self.env._('Historical return quantities or amounts could not be verified.')
+        programs = getattr(sale, 'applied_program_ids', ())
+        if len(programs) != 1:
+            raise ValidationError(error)
+        program, = programs
+        bill_date = sale.create_date
+        # These two offer types on explicit products only need the bill's
+        # prices and quantities, not today's product domains or unit conversions.
+        if (program.apply_disc_on not in ('fixed_price', 'on_order') or not program.product_ids
+                or not bill_date or not program.write_date or program.write_date > bill_date
+                or (program.rule_date_from and bill_date < program.rule_date_from)
+                or (program.rule_date_to and bill_date > program.rule_date_to)):
+            raise ValidationError(error)
+        discount = rounded(numeric(sale.promo_discount_amount))
+        if not discount or gross - paid != discount or rounded(numeric(sale.amount_total)) != gross:
+            raise ValidationError(error)
+
+        discounts = {line.id: rounded(numeric(value)) for line, value in sale._promotion_discounts_by_line().items()}
+        if (discounts.keys() != facts.keys() or sum(discounts.values()) != discount
+                or any(discounts[key] > fact['net'] for key, fact in facts.items())):
+            raise ValidationError(error)
+        return {key: dict(fact, net=fact['net'] - discounts[key]) for key, fact in facts.items()}
 
     @api.model
     def _historical_legacy_sale_line(self, sale, line, facts, candidates, quantity, factor):
