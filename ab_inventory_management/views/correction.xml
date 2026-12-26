@@ -8,6 +8,7 @@
                 <field name="line_ids" string="Corrected Reference"
                        filter_domain="[('line_ids.corrected_reference', 'ilike', self)]"/>
                 <field name="state"/>
+                <field name="correction_type"/>
             </search>
         </field>
     </record>
@@ -19,6 +20,7 @@
                 <field name="source_id"/>
                 <field name="company_id" groups="base.group_multi_company"/>
                 <field name="requested_by"/>
+                <field name="correction_type"/>
                 <field name="state"/>
             </list>
         </field>
@@ -31,6 +33,8 @@
                 <header>
                     <button name="action_request_hold" type="object" string="Request Hold"
                             class="oe_highlight" invisible="state != 'draft'"/>
+                    <button name="action_find_recount_stores" type="object" string="Find Affected Stores"
+                            invisible="state != 'draft' or correction_type != 'recount' or not source_id"/>
                     <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
                             invisible="state != 'active'"/>
                     <field name="state" widget="statusbar"/>
@@ -40,6 +44,10 @@
                         <field name="source_id" readonly="state != 'draft'" options="{'no_create': True}"/>
                         <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
                         <field name="reason" readonly="state != 'draft'"/>
+                        <field name="correction_type" readonly="state != 'draft'"/>
+                        <field name="recount_uom_id" invisible="correction_type != 'recount'"
+                               readonly="state != 'draft'" options="{'no_create': True}"/>
+                        <field name="recount_delta" invisible="correction_type != 'recount' or state == 'draft'"/>
                         <field name="requested_by" invisible="state == 'draft'"/>
                     </group>
                     <field name="company_store_ids" invisible="1"/>
@@ -51,6 +59,9 @@
                             <field name="acknowledged_at" optional="hide"/>
                             <field name="decision"/>
                             <field name="counted_pieces"/>
+                            <field name="recount_balance" column_invisible="parent.correction_type != 'recount'"/>
+                            <field name="recount_delta" column_invisible="parent.correction_type != 'recount'"/>
+                            <field name="recount_status" column_invisible="parent.correction_type != 'recount'"/>
                             <field name="discrepancy"/>
                             <field name="in_transit_count" optional="hide"/>
                             <field name="reservation_reference" optional="hide"/>

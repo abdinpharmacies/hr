@@ -1000,3 +1000,11 @@ msgstr "سطر التحويل"
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_transfer_form
 msgid "Transfer Route"
 msgstr "مسار التحويل"
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid ""
+"The sending and receiving stores must apply the same batch correction before"
+" dispatch."
+msgstr "يجب أن يطبق مخزنا الإرسال والاستلام نفس تصحيح الدفعة قبل الإرسال."

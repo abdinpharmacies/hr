@@ -911,3 +911,298 @@ msgstr "مخازن الشركة"
 #: code:addons/ab_inventory_management/models/correction.py:0
 msgid "Select stores in the correction company."
 msgstr "حدد مخازن تابعة لشركة التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "A different recount adjustment is already staged."
+msgstr "تم تجهيز تسوية جرد مختلفة بالفعل."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "A staged recount must be resolved before withdrawing the hold."
+msgstr "يجب تسوية الجرد المجهز قبل رفع الإيقاف."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Applied"
+msgstr "تم التطبيق"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Awaiting Branch Acknowledgement"
+msgstr "بانتظار تأكيد الفرع"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Awaiting Verified Count"
+msgstr "بانتظار الجرد الفعلي المؤكد"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Batch revisions are maintained by Inventory Management."
+msgstr "تتم إدارة إصدارات الدفعات من خلال إدارة المخزون."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_uom_id
+msgid "Correct Stock Unit"
+msgstr "وحدة المخزون الصحيحة"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__correction_type__recount
+msgid "Correct Unit and Recount"
+msgstr "تصحيح الوحدة وإعادة الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__correction_type
+msgid "Correction Type"
+msgstr "نوع التصحيح"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Enter a non-negative whole physical count."
+msgstr "أدخل كمية جرد فعلية صحيحة لا تقل عن صفر."
+
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Find Affected Stores"
+msgstr "البحث عن المخازن المتأثرة"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Find all affected stores before requesting the hold."
+msgstr "حدد جميع المخازن المتأثرة قبل طلب الإيقاف."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__correction_type__hold
+msgid "Hold and Replace"
+msgstr "إيقاف واستبدال"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "No affected stores were found for this batch."
+msgstr "لم يتم العثور على مخازن متأثرة بهذه الدفعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Ready to Receive"
+msgstr "جاهز للاستلام"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Receive the adjustment through Inventory Management."
+msgstr "استلم التسوية من خلال إدارة المخزون."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__recount_balance
+msgid "Recorded Stock"
+msgstr "الرصيد المسجل"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__recount_delta
+msgid "Recount Adjustment"
+msgstr "تسوية إعادة الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__recount_applied
+msgid "Recount Applied at Branch"
+msgstr "تم تطبيق تسوية الجرد في الفرع"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__recount_receipt
+msgid "Recount Receipt"
+msgstr "استلام تسوية الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__recount_received
+msgid "Recount Received at Central"
+msgstr "تم استلام تسوية الجرد في المركز"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__recount_request_ids
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_purchase_line__recount_request_ids
+msgid "Recount Request"
+msgstr "طلب إعادة الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_revision
+msgid "Recount Revision"
+msgstr "إصدار تصحيح الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__recount_staged
+msgid "Recount Staged"
+msgstr "تم تجهيز تسوية الجرد"
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__recount_status
+msgid "Recount Status"
+msgstr "حالة إعادة الجرد"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Refresh the batch recount before continuing."
+msgstr "حدّث تسوية جرد الدفعة قبل المتابعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Resolve in-transit stock for this batch before starting its recount."
+msgstr "سوِّ المخزون قيد النقل لهذه الدفعة قبل بدء إعادة الجرد."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Resolve pending stock for this batch before starting its recount."
+msgstr "سوِّ المخزون المعلّق لهذه الدفعة قبل بدء إعادة الجرد."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_product_source__revision_history
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_purchase_line__revision_history
+msgid "Revision History"
+msgstr "سجل الإصدارات"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Select an active stock unit in the batch product’s unit category."
+msgstr "اختر وحدة مخزون نشطة ضمن فئة وحدات صنف الدفعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Select the original batch on a draft recount correction."
+msgstr "اختر الدفعة الأصلية في مسودة تصحيح الجرد."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Stock changed after the recount. Review before receiving."
+msgstr "تغير الرصيد بعد إعادة الجرد. راجع التسوية قبل الاستلام."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The receiving employee is required."
+msgstr "يجب تحديد الموظف المستلِم."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The recorded batch revision is unavailable."
+msgstr "الإصدار المسجل للدفعة غير متاح."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The recount has not been received at Central."
+msgstr "لم يتم استلام تسوية الجرد في المركز."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The recount movement does not match the approved adjustment."
+msgstr "حركة الجرد لا تطابق التسوية المعتمدة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The store balance cannot be verified."
+msgstr "تعذر التحقق من رصيد المخزن."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"The store balance differs or needs a positive adjustment. Review before "
+"receiving."
+msgstr "رصيد المخزن مختلف أو يحتاج إلى تسوية بالزيادة. راجعه قبل الاستلام."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The store recount has not been staged."
+msgstr "لم يتم تجهيز تسوية جرد المخزن."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "This batch already has an unfinished recount correction."
+msgstr "يوجد بالفعل تصحيح جرد غير مكتمل لهذه الدفعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "This recount correction does not belong to the selected store."
+msgstr "تصحيح الجرد لا يخص المخزن المحدد."
+
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_delta
+msgid "Total Recount Adjustment"
+msgstr "إجمالي تسوية إعادة الجرد"
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Use the recount correction action for this batch."
+msgstr "استخدم إجراء تصحيح الجرد لهذه الدفعة."
+
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Wait for Central to request a new recount."
+msgstr "انتظر طلب إعادة الجرد من المركز."

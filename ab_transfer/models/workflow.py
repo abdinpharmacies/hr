@@ -126,9 +126,10 @@ class Header(models.Model):
             'stock_move_reason': doc.stock_move_reason,
             'return_receipt': doc.db_serial == 0,
             'lines': [dict(batch=l.batch_reference, pieces=l.qty_sent, product=l.product_name,
-                           product_code=l.product_code, expiry=fields.Date.to_string(l.expiry_date),
-                           line=l.line_uuid, reference_per_piece=scale, rejected=l.qty_rejected,
-                           reason=l.rejected_reason, note=l.rejection_note)
+                            product_code=l.product_code, expiry=fields.Date.to_string(l.expiry_date),
+                            line=l.line_uuid, reference_per_piece=scale, rejected=l.qty_rejected,
+                            reason=l.rejected_reason, note=l.rejection_note,
+                            **({'batch_revision': l._dispatch_batch_revision()} if l._dispatch_batch_revision() != 1 else {}))
                       for l, scale in doc._transfer_batch_info()],
         }
 
@@ -136,14 +137,18 @@ class Header(models.Model):
         self.ensure_one()
         sources = self.env['ab_product_source'].browse(self.line_ids.mapped('batch_reference'))
         by_id = {source.id: source for source in sources}
-        sales = self.env['ab_sales_sync_request']
-        return [(line, sales._reference_per_piece(by_id[line.batch_reference]))
-                for line in self.line_ids]
+        return [(line, by_id[line.batch_reference]._stock_batch_revision(
+            self.from_store_id, line._dispatch_batch_revision())['reference_per_piece'])
+                 for line in self.line_ids]
 
 
 class Line(models.Model):
     _name = 'ab_transfer_line'
     _inherit = ['ab_transfer_line', 'ab_transfer_report_mixin']
+
+    def _dispatch_batch_revision(self):
+        self.ensure_one()
+        return (self.sudo().json_metadata or {}).get('_batch_revision', 1)
 
 
 class TransferEvent(models.Model):
@@ -572,6 +577,13 @@ class SalesReceiver(models.Model):
             if (line_id in ids or line_uuid in uuids or not batch
                     or batch.product_id.code != row.get('product_code')):
                 raise _invalid()
+            version = row.get('batch_revision', 1)
+            if type(version) is not int or version <= 0:
+                raise _invalid()
+            terms = batch._stock_batch_revision(sender)
+            target = batch._stock_batch_revision(destination)
+            if terms['version'] != version or target['version'] != version:
+                raise ValidationError(_('The sending and receiving stores must apply the same batch correction before dispatch.'))
             if (batch.exp_date and batch.exp_date < fields.Date.context_today(self)
                     or balances.get(batch.id, 0) < qty):
                 return {'state': 'refused'}
@@ -588,6 +600,7 @@ class SalesReceiver(models.Model):
                 product_code=row['product_code'], product_name=_text(row.get('product_name'), 256),
                 expiry_date=row.get('expiry') or False, qty_sent=qty,
                 unit_price=price, unit_cost=cost, line_price=extended_price, line_cost=extended_cost,
+                **({'json_metadata': {'_batch_revision': version}} if version != 1 else {}),
             )))
         optional = dict(event.get('json_metadata', {}))
         for name in ('description', 'delivery_name'):
@@ -694,6 +707,8 @@ class SalesReceiver(models.Model):
                 product_code=line.product_code, product_name=line.product_name,
                 expiry_date=line.expiry_date, qty_sent=line.qty_sent, unit_price=line.unit_price,
                 unit_cost=line.unit_cost, line_price=line.line_price, line_cost=line.line_cost,
+                **({'json_metadata': {'_batch_revision': line._dispatch_batch_revision()}}
+                   if line._dispatch_batch_revision() != 1 else {}),
             )) for line in doc.line_ids],
         ))
         ref = 'transfer/' + key
