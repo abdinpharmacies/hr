@@ -7,6 +7,8 @@ Dispatch operators can still review legacy server drafts and transfers
 already queued for dispatch. New browser drafts are visible in Transfer POS,
 not on the dashboard. The cards open the
 existing Transfer POS, incoming Pending Stock, and Transfer History screens.
+**New Transfer** starts with the selected dashboard store. You can change
+**From Store** to another authorized store before adding transfer lines.
 The dashboard itself does not reconcile or post stock.
 
 Incoming counts come from Central. **Unavailable** means Central could not

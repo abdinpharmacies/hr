@@ -197,6 +197,7 @@ export class TransferWindow extends Component {
     static props = {
         close: Function,
         storeId: {type: Number, optional: true},
+        initialStoreId: {type: Number, optional: true},
         openOutgoing: {type: Boolean, optional: true},
         transferKey: {type: String, optional: true},
         sessionToken: {type: String, optional: true},
@@ -242,8 +243,9 @@ export class TransferWindow extends Component {
         onWillStart(() => this.run(async () => {
             this.s.stores = this.props.storeId ? [{id: this.props.storeId, name: ""}]
                 : await this.call(TRANSFER, "pending_stock_stores", []);
-            if (this.s.stores.length) {
-                await this.loadStore(this.s.stores[0].id, this.props.openOutgoing);
+            const store = this.s.stores.find(({id}) => id === this.props.initialStoreId) || this.s.stores[0];
+            if (store) {
+                await this.loadStore(store.id, this.props.openOutgoing);
                 if (this.props.prefill && this.s.rights.dispatch) {
                     await this.applyPrefill();
                 }
