@@ -18,12 +18,19 @@ class TransferPrinting(models.Model):
         self.ensure_one()
         self.check_access('read')
         sources = self._transfer_slip_sources()
+        store = self.to_store_id if self.is_incoming_copy else self.from_store_id
+        local_header = self._transfer_local_header(store, self.transfer_uuid)
+        versions = (local_header.transfer_outbox or {}).get('batch_revisions', {})
         lines = []
         for line in self.line_ids:
             source = sources.get(line.batch_reference)
             quantity, unit = line.qty_sent, self.env._('Pieces')
             if source and source.product_id.code == line.product_code:
-                if 'basis_box_factor' in source._fields:
+                if line.line_uuid in versions:
+                    terms = source._stock_batch_revision(store, versions[line.line_uuid])
+                    quantity = line.qty_sent * terms['reference_per_piece'] / terms['unit_factor']
+                    unit = terms['unit']
+                elif 'basis_box_factor' in source._fields:
                     factors = (source.basis_box_factor, source.basis_physical_per_box, source.basis_unit_factor)
                     if all(isfinite(value) and value > 0 for value in factors):
                         quantity = source._from_physical(line.qty_sent)

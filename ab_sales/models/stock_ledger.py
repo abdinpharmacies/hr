@@ -48,6 +48,19 @@ class StockSource(models.Model):
     sales_inventory_move_ids = fields.One2many('ab_inventory', 'source_id', groups='base.group_system')
     _receipt_source_res_id_unique = models.UniqueIndex('(res_id) WHERE res_id > 0')
 
+    def _stock_batch_revision(self, store, version=None):
+        """Operational terms, separate from the original receipt."""
+        self.ensure_one()
+        if version not in (None, 1):
+            raise ValidationError(_('The recorded batch revision is unavailable.'))
+        batch = self.sudo().with_context(lang='en_US')
+        factor = batch.uom_id.factor
+        return dict(version=1, uom_id=batch.uom_id.id, unit=batch.uom_id.name, unit_factor=factor,
+                    reference_per_piece=batch.sales_reference_per_piece,
+                    reference_price=batch.price / factor if factor > 0 else 0,
+                    price=batch.price, unit_cost=batch.unit_cost,
+                    expiry=fields.Date.to_string(batch.exp_date))
+
     def _from_physical(self, quantity):
         self.ensure_one()
         if self.sudo().sales_reference_per_piece and self.uom_id.factor:
@@ -66,6 +79,10 @@ class InventoryMove(models.Model):
     _inherit = 'ab_inventory'
 
     sync_state = fields.Selection(SYNC_STATES, readonly=True, copy=False, index=True)
+
+    def _sales_batch_revision(self):
+        self.ensure_one()
+        return 1
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -324,16 +341,16 @@ class StockCache(models.Model):
 
     @api.model
     def _sales_local_batches(self, store, products):
-        today = fields.Date.context_today(self)
-        return [
-            dict(source=ref, product=source.product_id.code, pieces=stock_piece_payload(qty),
-                 reference_per_piece=source.sales_reference_per_piece,
-                 reference_price=source.price / source.uom_id.factor,
-                 expiry=fields.Date.to_string(source.exp_date))
-            for ref, (source, qty) in self._sales_local_sources(store, products).items()
-            if qty > 0 and source.sales_reference_per_piece > 0 and source.uom_id.factor > 0
-            and (not source.exp_date or source.exp_date >= today)
-        ]
+        today = fields.Date.to_string(fields.Date.context_today(self))
+        rows = []
+        for ref, (source, qty) in self._sales_local_sources(store, products).items():
+            terms = source._stock_batch_revision(store)
+            if (qty > 0 and terms['reference_per_piece'] > 0 and terms['unit_factor'] > 0
+                    and (not terms['expiry'] or terms['expiry'] >= today)):
+                rows.append(dict(source=ref, product=source.product_id.code, pieces=stock_piece_payload(qty),
+                                 reference_per_piece=terms['reference_per_piece'],
+                                 reference_price=terms['reference_price'], expiry=terms['expiry']))
+        return rows
 
     def _sales_local_sellable_balances(self, store, products, *, all_products=False):
         self._sales_stock_scope(store)
@@ -353,7 +370,7 @@ class StockCache(models.Model):
             product = source.product_id
             factor = product.uom_id.factor
             if qty > 0 and product.id in visible_ids and factor > 0:
-                result[product.id] += qty * source.sales_reference_per_piece / factor
+                result[product.id] += qty * source._stock_batch_revision(store)['reference_per_piece'] / factor
         return result
 
     @api.model
@@ -486,7 +503,7 @@ class StockSale(models.Model):
             pieces = min(qty, batch['pieces'])
             rate = batch['reference_per_piece']
             if (pieces > 0 and source.product_id == products[code] and rate > 0
-                    and abs(source.sales_reference_per_piece - rate) <= 1e-8):
+                    and abs(source._stock_batch_revision(self.store_id)['reference_per_piece'] - rate) <= 1e-8):
                 factor = products[code].uom_id.factor
                 quantities[code][round(batch['reference_price'] * factor, 8)] += pieces * rate / factor
         options = {
@@ -505,7 +522,7 @@ class StockSale(models.Model):
                                             or (group['expiry'] and group['expiry'] < today)):
                 return None
             source = local[ref][0]
-            rate = Decimal(str(source.sales_reference_per_piece))
+            rate = Decimal(str(source._stock_batch_revision(self.store_id)['reference_per_piece']))
             if (source.product_id.code != row['product'] or rate <= 0
                     or abs(rate - Decimal(str(batch['reference_per_piece']))) > Decimal('0.00000001')):
                 raise ValidationError(_('The local sales batch does not match Central.'))
@@ -543,11 +560,11 @@ class StockSale(models.Model):
                     except (ValueError, TypeError):
                         raise ValidationError(_('Invalid stock group.'))
                 stock_price = round(group['stock_price'], 8)
-                if not any(source.product_id == products[code]
-                        and (fields.Date.to_string(source.exp_date) or False) == group['expiry']
-                        and source.uom_id.factor > 0 and isclose(
-                            source.price * product_factor / source.uom_id.factor, stock_price, rel_tol=1e-12)
-                        for source, _qty in local.values()):
+                candidate_terms = (source._stock_batch_revision(self.store_id)
+                                   for source, _qty in local.values() if source.product_id == products[code])
+                if not any(terms['expiry'] == group['expiry'] and terms['unit_factor'] > 0
+                           and isclose(terms['reference_price'] * product_factor, stock_price, rel_tol=1e-12)
+                           for terms in candidate_terms):
                     raise ValidationError(_('Invalid stock group.'))
                 highest = max(quantities[code], default=stock_price)
                 expected = stock_price if products[code]._pos_uses_batch_prices() else max(
@@ -570,15 +587,16 @@ class StockSale(models.Model):
                     # A reserved batch may now have zero free pieces. It is
                     # valid for the original allocation, not for another line.
                     source = local[ref][0]
-                    if source.uom_id.factor > 0:
+                    terms = source._stock_batch_revision(self.store_id)
+                    if terms['unit_factor'] > 0:
                         batches[ref] = dict(
-                            product=source.product_id.code, reference_price=source.price / source.uom_id.factor,
-                            reference_per_piece=source.sales_reference_per_piece,
-                            expiry=fields.Date.to_string(source.exp_date),
+                            product=source.product_id.code, reference_price=terms['reference_price'],
+                            reference_per_piece=terms['reference_per_piece'], expiry=terms['expiry'],
                         )
                 source = local[ref][0] if ref in local else None
-                original_price = (round(source.price * product_factor / source.uom_id.factor, 8)
-                                  if source and source.uom_id.factor > 0 else None)
+                terms = source._stock_batch_revision(self.store_id) if source else None
+                original_price = (round(terms['reference_price'] * product_factor, 8)
+                                  if terms and terms['unit_factor'] > 0 else None)
                 if reserved_price is None:
                     reserved_price = original_price
                 rate = verified_rate(ref, row, reserved_price)
@@ -602,7 +620,9 @@ class StockSale(models.Model):
                 rate = verified_rate(ref, row, stock_prices[row['line']])
                 if not rate:
                     continue
-                wanted = ((quantity + Decimal('0.00000001')) / rate).quantize(step, rounding=ROUND_DOWN)
+                revision = local[ref][0]._stock_batch_revision(self.store_id)['version']
+                piece_step = Decimal(1) if revision != 1 else step
+                wanted = ((quantity + Decimal('0.00000001')) / rate).quantize(piece_step, rounding=ROUND_DOWN)
                 take = min(available[ref], wanted)
                 if take <= 0:
                     continue
@@ -683,7 +703,8 @@ class StockSale(models.Model):
     def _outstanding_stock(self, rows):
         refs = {batch['source'] for row in rows for batch in row['batches']}
         sources = self.env['ab_product_source'].sudo().search(fields.Domain('res_id', 'in', list(refs)))
-        rates = {source.res_id: Decimal(str(source.sales_reference_per_piece)) for source in sources}
+        rates = {source.res_id: Decimal(str(source._stock_batch_revision(self.store_id)['reference_per_piece']))
+                 for source in sources}
         outstanding = {}
         for row in rows:
             required = Decimal(str(row['qty'])) * Decimal(str(row['factor']))
@@ -982,6 +1003,7 @@ class StockReturn(models.Model):
                 or any(line.qty <= 0 for line in selected)):
             raise ValidationError(_('Select positive quantities on a draft stock return.'))
         eligible_sources = self._sales_return_batches_by_line(issued, original)
+        revisions = self._return_batch_versions(original, issued)
         postings = []
         gross = 0
         original_lines = {line.id: line for line in original.line_ids}
@@ -1022,7 +1044,8 @@ class StockReturn(models.Model):
                 if needed <= Decimal('0.000001'):
                     break
                 movement=(sold.id,source.id)
-                rate=Decimal(str(source.sales_reference_per_piece))
+                terms = source._stock_batch_revision(store, revisions.get(movement, 1))
+                rate = Decimal(str(terms['reference_per_piece']))
                 count=min(issued.get(movement,Decimal(0)),needed/rate)
                 step=STOCK_PIECE_STEP if self.env['ab_inventory']._fractional_quantity_reports_ready() else Decimal(1)
                 count=count.quantize(step,rounding=ROUND_DOWN)
@@ -1088,6 +1111,24 @@ class StockReturn(models.Model):
                     and source.sales_reference_per_piece > 0):
                 available[line_id].append(source_id)
         return {line_id: sources.browse(ids) for line_id, ids in available.items()}
+
+    @api.model
+    def _return_batch_versions(self, sale, issued):
+        """Read the version attached to the original stock debit, not today's batch."""
+        sources = self.env['ab_inventory'].sudo().search([
+            ('store_id', '=', sale.store_id.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
+            ('res_id', 'in', sale.line_ids.ids), ('source_id', 'in', list({source for _, source in issued})),
+            ('qty', '<', 0),
+        ])
+        versions = {}
+        for move in sources:
+            key = (move.res_id, move.source_id.id)
+            if key not in issued or issued[key] <= 0:
+                continue
+            version = move._sales_batch_revision()
+            if versions.setdefault(key, version) != version:
+                raise ValidationError(_('The original sale has mixed batch revisions. Review the stock return.'))
+        return versions
 
     def _can_settle_return_stock(self):
         self.ensure_one()

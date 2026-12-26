@@ -2917,3 +2917,9 @@ msgstr "استخدم عمودي Code وQty. الكميات بوحدة البيع
 #: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
 msgid "Use one Code column and one Qty column when pasting extra columns."
 msgstr "استخدم عمود Code واحدًا وعمود Qty واحدًا عند لصق أعمدة إضافية."
+
+#. module: ab_transfer
+#. odoo-python
+#: code:addons/ab_transfer/models/workflow.py:0
+msgid "Apply the batch correction before receiving this transfer."
+msgstr "طبّق تصحيح الدفعة قبل استلام هذا التحويل."

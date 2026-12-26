@@ -156,6 +156,7 @@ class AbSalesReturnUiApi(models.TransientModel):
         Return = self.env['ab_sales_return_header']
         issued, previous = Return._sales_return_batch_evidence(sale)
         batches = Return._sales_return_batches_by_line(issued, sale)
+        revisions = Return._return_batch_versions(sale, issued)
         returned = self._return_posted_quantities(previous)
         outstanding = sale.sudo().without_stock_json or {}
         sale_lines = sale.line_ids.sudo()
@@ -193,7 +194,9 @@ class AbSalesReturnUiApi(models.TransientModel):
                 continue
             factor = row['source_factor']
             for source in batches.get(sold.id, ()):
-                quantity = float(issued.get((sold.id, source.id), 0)) * source.sales_reference_per_piece / factor
+                version = revisions.get((sold.id, source.id), 1)
+                terms = source._stock_batch_revision(sale.store_id, version)
+                quantity = float(issued.get((sold.id, source.id), 0)) * terms['reference_per_piece'] / factor
                 if quantity > 0:
                     expanded.append(dict(
                         row, id=f"{sold.id}:{source.id}", fixed_batch_id=source.id,
