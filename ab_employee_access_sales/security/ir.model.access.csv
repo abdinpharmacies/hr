@@ -1,2 +1,3 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_job_role_mapping_system,Employee sales job role mapping,model_ab_employee_access_sales_job_role_mapping,base.group_system,1,1,1,1
+access_job_role_mapping_shared_master,Shared master job role mapping reader,model_ab_employee_access_sales_job_role_mapping,ab_sales.group_shared_master_models_reader,1,0,0,0
