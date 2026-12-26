@@ -113,9 +113,9 @@ class BranchClient(models.AbstractModel):
 
     @api.model
     def _sale_customer_reference(self, customer):
-        customer.check_access('read')
-        if not customer or not customer.active:
+        if not customer:
             raise UserError(_('Invalid source relation for branch submission.'))
+        customer.check_access('read')
         return {'branch_customer_id': customer.id}
 
     def _master_record(self, model, value, error):

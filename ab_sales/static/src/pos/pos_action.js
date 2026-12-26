@@ -242,6 +242,7 @@ class AbSalesPosSubmitDialog extends Component {
         onDraft: {type: Function, optional: true},
         onCustomerApply: {type: Function, optional: true},
         onCustomerDetails: Function,
+        sessionToken: {type: String, optional: true},
         close: Function,
     };
 
@@ -274,9 +275,9 @@ class AbSalesPosSubmitDialog extends Component {
             customer_insurance_name: header.customer_insurance_name || "",
             customer_insurance_number: header.customer_insurance_number || "",
             description: header.description || "",
-            is_delivery: !!header.customer_id && (this.props.bill?.lines || []).some(
+            is_delivery: !!header.is_delivery || (!!header.customer_id && (this.props.bill?.lines || []).some(
                 (line) => String(line.product_code || "").trim().startsWith("00")
-            ),
+            )),
             eplus_employee: Number.isFinite(employeeId) && employeeId > 0
                 ? {id: employeeId, display_name: employeeName || ""}
                 : false,
@@ -381,6 +382,8 @@ class AbSalesPosSubmitDialog extends Component {
     openCustomerLookup() {
         const header = this.props.bill?.header || {};
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
+            isDelivery: !!this.state.is_delivery,
+            sessionToken: this.props.sessionToken,
             defaultPhone: this.state.new_customer_phone,
             defaultName: this.state.new_customer_name,
             defaultAddress: this.state.new_customer_address,
@@ -587,6 +590,8 @@ class AbSalesPosCustomerLookupDialog extends Component {
         defaultPhone: {type: String, optional: true},
         defaultName: {type: String, optional: true},
         defaultAddress: {type: String, optional: true},
+        isDelivery: {type: Boolean, optional: true},
+        sessionToken: {type: String, optional: true},
         onSelect: {type: Function, optional: true},
         onUseDetails: Function,
         close: Function,
@@ -605,6 +610,9 @@ class AbSalesPosCustomerLookupDialog extends Component {
             loading: false,
             errors: {},
             pendingBconnect: false,
+            registrationStatus: "",
+            hasRegistration: false,
+            registrationDetails: null,
         });
 
         this.phoneRef = useRef("customerPhone");
@@ -641,6 +649,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
     onBranchUpdate(value) {
         this.state.customer = null;
         this.state.mode = "search";
+        this._clearRegistration();
         if (value && value.id) {
             this.state.branch = value;
         } else {
@@ -666,6 +675,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
         this.state.phone = ev.target.value || "";
         this.state.customer = null;
         this.state.mode = "search";
+        this._clearRegistration();
     }
 
     onPhoneKeydown(ev) {
@@ -713,6 +723,7 @@ class AbSalesPosCustomerLookupDialog extends Component {
             return;
         }
         const branchId = this._branchId();
+        this._clearRegistration();
         this.state.loading = true;
         this.state.customer = null;
         this.state.mode = "search";
@@ -740,10 +751,6 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.mode = "create";
                 this.state.customer = null;
                 this.state.message = _t("Customer not found. Enter details to create.");
-            } else if (result?.status === "replication_pending") {
-                this._details = result.details;
-                this.state.mode = "central_unavailable";
-                this.state.message = result.message || _t("Central customer import is pending. Retry customer selection.");
             } else {
                 this.state.message = result?.message || _t("No customer found.");
             }
@@ -792,35 +799,79 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 address,
             });
             if (branchId !== this._branchId() || phone !== (this.state.phone || "").trim()) return;
-            const result = await this.orm.call("ab_sales_pos_api", "pos_customer_create", [], {
+            const request = {
                 phone,
                 name,
                 address,
                 store_id: branchId,
-            });
-            if (branchId !== this._branchId() || phone !== (this.state.phone || "").trim()) return;
-            if (result?.customer) {
-                this.state.customer = result.customer;
-                this.state.mode = "found";
-                this.state.message = result?.status === "created"
-                    ? _t("Customer created on Central and imported to the branch.")
-                    : _t("Customer found on Central and imported to the branch.");
-            } else if (result?.status === "central_unavailable") {
-                this._details = result.details;
-                this.state.mode = "central_unavailable";
-                this.state.message = _t("Central is unavailable. Customer details will be saved on the bill.");
-            } else if (result?.status === "replication_pending") {
-                this._details = result.details;
-                this.state.mode = "central_unavailable";
-                this.state.message = result.message || _t("Central customer import is pending. Retry customer selection.");
-            } else {
-                this.state.message = result?.message || _t("Customer creation failed.");
-            }
+                is_delivery: !!this.props.isDelivery,
+                pos_hr_session_token: this.props.sessionToken || false,
+            };
+            this._registration = request;
+            this.state.hasRegistration = true;
+            await this._sendRegistration(request, "pos_customer_create");
         } catch (err) {
             this.state.message = this._getRpcErrorMessage(err, _t("Customer creation failed."));
         } finally {
             this.state.loading = false;
         }
+    }
+
+    _clearRegistration() {
+        this._registration = null;
+        this.state.registrationDetails = null;
+        this.state.hasRegistration = false;
+        this.state.registrationStatus = "";
+    }
+
+    async _sendRegistration(request, method) {
+        try {
+            const result = await this.orm.call("ab_sales_pos_api", method, [], request);
+            if (this._registration !== request) return;
+            if (result?.customer) {
+                this.state.customer = result.customer;
+                this.state.mode = "found";
+                this.state.message = result.status === "created"
+                    ? _t("Customer created on Central and imported to the branch.")
+                    : _t("Customer found on Central and imported to the branch.");
+                return;
+            }
+            this.state.registrationDetails = result?.details || null;
+            this.state.registrationStatus = result?.status || "not_found";
+            this.state.mode = "registration";
+            const messages = {
+                registration_queued: _t("Customer request saved on Branch. Retry registration when Central is available."),
+                confirmation_pending: _t("Customer request saved on Branch. Central confirmation is pending."),
+                replication_pending: _t("Customer registered on Central. Waiting for Branch replication."),
+                callcenter_replication_pending: _t("Customer is on Branch. Waiting for Call Center replication."),
+                not_found: _t("No customer registration was found on Branch."),
+            };
+            this.state.message = [messages[this.state.registrationStatus], result?.message]
+                .filter(Boolean).join(" ") || _t("Customer creation failed.");
+        } catch (error) {
+            if (this._registration !== request) return;
+            this.state.mode = "registration";
+            this.state.message = this._getRpcErrorMessage(error, _t("Customer creation failed."));
+        }
+    }
+
+    async _resumeRegistration(method) {
+        if (!this._registration || this.state.loading) return;
+        this.state.loading = true;
+        this.state.message = "";
+        try {
+            await this._sendRegistration(this._registration, method);
+        } finally {
+            this.state.loading = false;
+        }
+    }
+
+    checkRegistration() {
+        return this._resumeRegistration("pos_customer_registration_status");
+    }
+
+    retryRegistration() {
+        return this._resumeRegistration("pos_customer_create");
     }
 
     useCustomer() {
@@ -831,8 +882,8 @@ class AbSalesPosCustomerLookupDialog extends Component {
     }
 
     useDetails() {
-        if (this._details && this.props.onUseDetails) {
-            this.props.onUseDetails(this._details);
+        if (this.state.registrationDetails && !this.props.isDelivery && this.props.onUseDetails) {
+            this.props.onUseDetails(this.state.registrationDetails);
         }
         this.close();
     }
@@ -2194,6 +2245,8 @@ class AbSalesPosAction extends Component {
         );
         const defaultPhone = typedPhone || fallbackPhone || "";
         this.dialog.add(AbSalesPosCustomerLookupDialog, {
+            isDelivery: !!bill.header.is_delivery,
+            sessionToken: this._posDraftSessionToken() || "",
             defaultPhone,
             defaultBranch: bill.header.store_id
                 ? {id: bill.header.store_id, display_name: bill.header.store_name
@@ -2785,6 +2838,7 @@ class AbSalesPosAction extends Component {
         }
         const defaultEmployee = this._submitDialogDefaultEmployee(bill);
         this.dialog.add(AbSalesPosSubmitDialog, {
+            sessionToken: this._posDraftSessionToken() || "",
             bill,
             preferredBillName: this.state.customerInsights?.customer?.name || "",
             preferredBillAddress: this.state.customerInsights?.customer?.last_address || "",

@@ -20,6 +20,17 @@ An existing customer's default store is a preference; Branch still authorizes
 the sale destination and checks access and applicable scopes for each record.
 Missing or inaccessible IDs reject the request; POS never creates a replacement
 customer. Explicit new-customer registration remains Central-first.
+Phone lookup checks the local customer copy so registration can start even if
+Central is down. The selected Branch durably accepts a new-customer request before contacting
+Central. The request includes the invoice's delivery flag. **Check for
+customer** reads the original request without registering again. **Retry
+registration** sends the same request if Central has not confirmed it; **Retry
+replication** uses the confirmed customer ID. Call Center pulls that same ID
+after Branch can verify it. A queued request is not a customer and does not
+enable posting a delivery invoice.
+Phone lookup includes archived customers. A unique match can be selected on a
+bill by its existing ID without unarchiving it. Ambiguous matches require
+review; this does not change the rules for new-customer registration.
 Branch cashiers use their existing payment and refund
 screens. A Branch-posted bill is **Pending** until the cashier posts the payment
 or refund. **Saved** includes the corresponding cashier journal entry ID.

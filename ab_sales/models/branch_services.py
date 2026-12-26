@@ -371,18 +371,6 @@ class ApiPosServices(models.TransientModel):
         result['_refreshed_at'] = fields.Datetime.to_string(fields.Datetime.now())
         return result
 
-    def _local_customer_result(self, customer_id, details):
-        if type(customer_id) is not int or customer_id <= 0:
-            raise UserError(_('The customer reference is ambiguous.'))
-        Customer = self.env['ab_customer']
-        Customer.check_access('read')
-        record = Customer.with_context(active_test=False).browse(customer_id).exists()
-        record.check_access('read')
-        if record and record.active:
-            return {'status': 'found', 'customer': self._customer_payload(record)}
-        return {'status': 'replication_pending', 'details': details,
-                'message': _('Central customer import is pending. Retry customer selection.')}
-
     @api.model
     def pos_customer_lookup(self, phone=None, store_id=None):
         if not store_id:
@@ -392,43 +380,108 @@ class ApiPosServices(models.TransientModel):
         phone = self._normalize_phone(phone)
         if not phone:
             raise UserError(_('Enter a phone number.'))
-        rows = self.env['ab_sales_central_balance']._central_read(
-            'ab_customer', 'search_read',
-            domain=['|', '|', ['mobile_phone', '=', phone], ['work_phone', '=', phone],
-                    ['delivery_phone', '=', phone]],
-            fields=['id', 'name', 'address'], limit=2)
-        if not isinstance(rows, list) or len(rows) > 1:
+        # Discovery must work when Central is already down. Registration on
+        # Central will still resolve an existing customer or reject a conflict.
+        customers = self.env['ab_customer'].with_context(active_test=False).search(
+            fields.Domain('mobile_phone', '=', phone)
+            | fields.Domain('work_phone', '=', phone)
+            | fields.Domain('delivery_phone', '=', phone), limit=2)
+        if len(customers) > 1:
             raise UserError(_('The customer reference is ambiguous.'))
-        if not rows:
+        if not customers:
             return {'status': 'not_found', 'customer': False}
-        row = rows[0]
-        if not isinstance(row, dict) or not isinstance(row.get('name'), str):
-            raise UserError(_('The customer reference is ambiguous.'))
-        details = {'name': row['name'], 'phone': phone, 'address': row.get('address') or ''}
-        return self._local_customer_result(row.get('id'), details)
+        return {'status': 'found', 'customer': dict(self._customer_payload(customers), archived=not customers.active)}
 
-    @api.model
-    def pos_customer_create(self, phone=None, name=None, address=None, store_id=None):
+    def _customer_registration_request(self, phone, name, address, store_id, is_delivery, pos_hr_session_token):
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
         config = self.env['ab_sales_branch_client']._config(store)
+        session = self._pos_require_sales_session(pos_hr_session_token)
+        if session:
+            self.env['ab_employee_access_sales_pos_api']._require_scoped_store(
+                store.id, profile=session._get_pos_profile())
+        if type(is_delivery) is not bool:
+            raise UserError(_('Invalid customer request.'))
         validated = self._validate_new_customer_payload(phone=phone, name=name, address=address)
-        digest = hashlib.sha256(json.dumps([self.env.cr.dbname, self.env.uid, store.code, validated],
+        payload = dict(validated, is_delivery=is_delivery)
+        digest = hashlib.sha256(json.dumps([self.env.cr.dbname, self.env.uid,
+                                           session.employee_id.id if session else False, store.id, payload],
                                           sort_keys=True).encode()).hexdigest()
-        token = 'customer-' + digest
-        result = config._native_call('register_customer_v2', token=token, customer=validated)
-        if result.get('status') == 'central_unavailable':
-            return {'status': 'central_unavailable', 'details': validated}
-        if result.get('status') == 'replication_pending':
-            return {'status': 'replication_pending', 'details': validated,
-                    'message': _('Central customer import is pending. Retry customer selection.')}
-        if result.get('status') not in ('created', 'found'):
+        return config, 'customer-' + digest, payload
+
+    def _pull_registered_customer(self, customer_id, code):
+        if 'ab_odoo_replication' not in self.env.registry:
+            return
+        replication = self.env['ab_odoo_replication'].sudo()
+        Customer = replication.env['ab_customer'].with_context(active_test=False)
+        occupied = Customer.browse(customer_id).exists()
+        if occupied and occupied.code != code:
+            return
+        if Customer.search_count(fields.Domain('code', '=', code) & fields.Domain('id', '!=', customer_id), limit=1):
+            return
+        rows = self.env['ab_sales_central_balance']._central_read(
+            'ab_customer', 'search_read', domain=[['id', '=', customer_id]], fields=['id', 'code', 'active'], limit=1)
+        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
+                or rows[0].get('id') != customer_id
+                or rows[0].get('code') != code or not rows[0].get('active')):
+            return
+        Cursor = replication.env['ab_odoo_replication_log']
+        cursor = Cursor.search(fields.Domain('model_name', '=', 'ab_customer'), limit=1)
+        if cursor:
+            cursor.lock_for_update()
+            checkpoint = {name: cursor[name] for name in ('last_write_date', 'last_id', 'last_run')}
+        replication.replicate_model('ab_customer', commit=False, replicate_all=True,
+                                    extra_domain=[('id', '=', customer_id)])
+        imported = Customer.browse(customer_id).exists()
+        if not imported or not imported.active or imported.code != code:
+            raise UserError(_('Central customer import is pending. Retry customer selection.'))
+        if cursor:
+            cursor.write(checkpoint)
+        else:
+            Cursor.search(fields.Domain('model_name', '=', 'ab_customer')).unlink()
+
+    def _pos_customer_registration_result(self, result, payload, pull=False):
+        status = result.get('status')
+        details = {name: payload[name] for name in ('phone', 'name', 'address')}
+        if status in ('not_found', 'registration_rejected'):
+            return {'status': status, 'message': result.get('message', '')}
+        if status in ('registration_queued', 'confirmation_pending', 'replication_pending'):
+            return {'status': status, 'details': details, 'message': result.get('message', '')}
+        customer_id, code = result.get('central_customer_id'), result.get('code')
+        if (status not in ('created', 'found') or type(customer_id) is not int or customer_id <= 0
+                or customer_id != result.get('branch_customer_id') or not isinstance(code, str) or not code):
             raise UserError(_('The branch returned an invalid customer registration response.'))
-        if result.get('central_customer_id') != result.get('branch_customer_id'):
-            raise UserError(_('The branch returned an invalid customer registration response.'))
-        selected = self._local_customer_result(result.get('branch_customer_id'), validated)
-        if selected['status'] == 'found':
-            selected['status'] = result['status']
-        return selected
+        Customer = self.env['ab_customer'].with_context(active_test=False)
+        record = Customer.browse(customer_id).exists()
+        record.check_access('read')
+        if pull and not (record and record.active and record.code == code):
+            try:
+                with self.env.cr.savepoint():
+                    self._pull_registered_customer(customer_id, code)
+            except Exception as error:
+                _logger.warning('Scoped Call Center customer replication did not complete: %s', type(error).__name__)
+            record = Customer.browse(customer_id).exists()
+            record.check_access('read')
+        if record and record.active and record.code == code:
+            return {'status': status, 'customer': self._customer_payload(record)}
+        return {'status': 'callcenter_replication_pending', 'details': details}
+
+    @api.model
+    def pos_customer_create(self, phone=None, name=None, address=None, store_id=None, is_delivery=False,
+                            pos_hr_session_token=None):
+        config, token, payload = self._customer_registration_request(
+            phone, name, address, store_id, is_delivery, pos_hr_session_token)
+        result = config._native_call('register_customer_v2', token=token, customer=payload,
+                                     request_timeout=(5, max(45, config.connection_timeout)))
+        return self._pos_customer_registration_result(result, payload, pull=True)
+
+    @api.model
+    @api.readonly
+    def pos_customer_registration_status(self, phone=None, name=None, address=None, store_id=None, is_delivery=False,
+                                         pos_hr_session_token=None):
+        config, token, payload = self._customer_registration_request(
+            phone, name, address, store_id, is_delivery, pos_hr_session_token)
+        result = config._native_call('get_customer_registration_v2', token=token, request_timeout=(2, 4))
+        return self._pos_customer_registration_result(result, payload)
 
 
 class ApiProductBalances(models.Model):

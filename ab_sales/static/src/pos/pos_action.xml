@@ -677,6 +677,7 @@
                         <div class="o_ab_sales_pos_customer_row">
                             <span class="label">Name</span>
                             <span t-esc="state.customer.name or '-'"/>
+                            <span t-if="state.customer.archived" class="badge text-bg-warning">Archived</span>
                         </div>
                         <div class="o_ab_sales_pos_customer_row">
                             <span class="label">Phone</span>
@@ -731,10 +732,19 @@
                         </button>
                     </div>
                 </t>
-                <t t-elif="state.mode == 'central_unavailable'">
+                <t t-elif="state.mode == 'registration'">
                     <div class="d-flex justify-content-end gap-2">
                         <button class="btn btn-secondary" type="button" t-on-click="close">Close</button>
-                        <button class="btn btn-primary" type="button" t-on-click="useDetails">Use</button>
+                        <button t-if="state.hasRegistration" class="btn btn-secondary" type="button"
+                                t-on-click="checkRegistration" t-att-disabled="state.loading">Check for customer</button>
+                        <button t-if="state.hasRegistration and state.registrationStatus != 'registration_rejected'"
+                                class="btn btn-secondary" type="button" t-on-click="retryRegistration"
+                                t-att-disabled="state.loading">
+                            <t t-if="['replication_pending', 'callcenter_replication_pending'].includes(state.registrationStatus)">Retry replication</t>
+                            <t t-else="">Retry registration</t>
+                        </button>
+                        <button t-if="!props.isDelivery and state.registrationDetails" class="btn btn-primary" type="button"
+                                t-on-click="useDetails" t-att-disabled="state.loading">Use invoice details</button>
                     </div>
                 </t>
                 <t t-else="">
