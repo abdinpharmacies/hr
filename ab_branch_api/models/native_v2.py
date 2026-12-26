@@ -38,34 +38,15 @@ class BranchNativeApi(models.AbstractModel):
                 raise UserError(_('Native branch stock and cashier must be ready before posting.'))
         return store
 
-    def _native_unique(self, model, field, value, active=True):
-        if not isinstance(value, str) or not value.strip():
-            raise UserError(_('A stable branch reference is required.'))
-        records = self.env[model].with_context(active_test=False).search(
-            fields.Domain(field, '=', value.strip()), limit=2,
-        )
-        if len(records) != 1 or (active and 'active' in records._fields and not records.active):
-            raise UserError(_('Branch reference is missing or ambiguous: %s') % model)
-        records.check_access('read')
-        return records
-
     def _native_customer(self, reference):
-        if not reference:
+        if reference is False:
             return self.env['ab_customer']
-        if not isinstance(reference, dict) or len(reference) != 1:
+        if not isinstance(reference, dict) or set(reference) != {'branch_customer_id'}:
             raise UserError(_('A stable customer reference is required.'))
-        key, value = next(iter(reference.items()))
-        store = request_store(self)
-        if key == 'branch_customer_id' and type(value) is int and value > 0:
-            customer = self.env['ab_customer'].browse(value).exists()
-            customer.check_access('read')
-            if customer and customer.active and (not customer.default_store_id or customer.default_store_id == store):
-                return customer
-        elif key == 'code':
-            customer = self._native_unique('ab_customer', 'code', value)
-            if not customer.default_store_id or customer.default_store_id == store:
-                return customer
-        raise UserError(_('The customer is missing or ambiguous on this branch.'))
+        # Default store is a preference for an existing customer, not the
+        # authorization to post a sale. That belongs to the requested store.
+        return self._native_choices('ab_customer', [reference['branch_customer_id']],
+                                    _('The customer is missing or ambiguous on this branch.'))
 
     def _native_stock_ready(self, store):
         inventory = self.env['ab_sales_inventory']
@@ -94,21 +75,8 @@ class BranchNativeApi(models.AbstractModel):
             self.env.cr.execute('SELECT pg_advisory_xact_lock(%s)', (lock,))
 
     def _native_employee(self, reference):
-        Employee = self.env['ab_hr_employee']
-        if not isinstance(reference, dict) or set(reference) - {'accid', 'costcenter_code', 'operator'}:
-            raise UserError(_('A stable employee reference is required.'))
-        if not reference.get('operator') or any(
-                not isinstance(value, str) or not value.strip() or len(value) > 250
-                for value in reference.values()):
-            raise UserError(_('A stable employee reference is required.'))
-        domain = fields.Domain('active', '=', True)
-        matches = Employee
-        for key, field in (('accid', 'accid'), ('costcenter_code', 'costcenter_id.code')):
-            if reference.get(key):
-                matches = Employee.search(domain & fields.Domain(field, '=', reference[key]), limit=2)
-                if len(matches) == 1:
-                    return matches
-        return Employee
+        return self._native_choices('ab_hr_employee', [reference],
+                                    _('A stable employee reference is required.'))
 
     def _native_cashier_entry(self, header, entry_type):
         field = 'sale_id' if entry_type == 'payment' else 'return_id'
@@ -160,24 +128,18 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def get_stock_snapshot_v2(self, db_serial, product_codes, *, store_code=None):
+    def get_stock_snapshot_v2(self, db_serial, product_ids, *, store_id=None):
         store = self._native_store()
         if not self._native_local_stock_ready(store):
             raise UserError(_('Native branch stock and cashier must be ready before posting.'))
-        if not isinstance(product_codes, list) or len(product_codes) > 200 or any(
-            not isinstance(code, str) or not code.strip() for code in product_codes
-        ):
-            raise UserError(_('Provide at most 200 product codes.'))
-        codes = sorted(set(product_codes))
-        products = self.env['ab_product'].search(fields.Domain('code', 'in', codes))
-        if len(products) != len(codes) or set(products.mapped('code')) != set(codes):
-            raise UserError(_('A product code is missing or ambiguous on this branch.'))
-        products.check_access('read')
+        if not isinstance(product_ids, list) or len(product_ids) > 200:
+            raise UserError(_('Invalid native sale line.'))
+        products = self._native_choices('ab_product', product_ids, _('Invalid native sale line.'))
         payloads = self.env['ab_sales_inventory']._sales_stock_payloads(store, products)
         rows = []
         for product in products:
             data = payloads[product.id]['data']
-            rows.append({'product_code': product.code, 'balance': sum(row['qty'] for row in data),
+            rows.append({'product_id': product.id, 'balance': sum(row['qty'] for row in data),
                          'unit_factor': product.uom_id.factor, 'batches': [
                              {'branch_batch_id': row['source_id'], 'qty': row['qty'],
                               'price': row['price'], 'expires_on': row['exp_date']}
@@ -188,96 +150,24 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def get_sale_options_v2(self, db_serial, requested=None, *, store_code=None):
+    def get_sale_options_v2(self, db_serial, requested=None, *, store_id=None):
         store = self._native_store()
         requested = requested or {}
         if not isinstance(requested, dict) or set(requested) - {
                 'ab_contract', 'ab_doctor', 'ab_promo_program', 'ab_sales_channel'}:
             raise UserError(_('Invalid branch sale option.'))
-        options = {}
-        for model, reference in requested.items():
-            if not isinstance(reference, dict) or set(reference) != {'field', 'value'}:
-                raise UserError(_('Invalid branch sale option.'))
-            field, value = reference['field'], reference['value']
-            if field not in ('code', 'name') or not isinstance(value, str) or not value.strip():
-                raise UserError(_('Invalid branch sale option.'))
-            if model not in self.env.registry:
-                options[model] = []
-                continue
-            Model = self.env[model]
-            if field not in Model._fields:
-                options[model] = []
-                continue
-            domain = fields.Domain(field, '=', value.strip())
-            if 'company_id' in Model._fields:
-                domain &= fields.Domain('company_id', 'in', [False, store.company_id.id])
-            if 'store_id' in Model._fields:
-                domain &= fields.Domain('store_id', 'in', [False, store.id])
-            if 'store_ids' in Model._fields:
-                domain &= fields.Domain('store_ids', 'in', [False, store.id])
-            records = Model.search(domain, limit=2)
-            records.check_access('read')
-            options[model] = [{'branch_id': row.id, 'name': row.display_name,
-                               'code': row.code if 'code' in row._fields else False}
-                              for row in records]
+        options = {model: [{'branch_id': self._native_choice(model, record_id).id}]
+                   for model, record_id in requested.items()}
         return {**self._identity(store, db_serial), 'contract_version': 2, 'options': options}
 
     @api.model
     @api.readonly
     @api_request
-    def lookup_customer_v2(self, db_serial, code=False, phone=False, *, store_code=None):
+    def lookup_customer_v2(self, db_serial, customer_id, *, store_id=None):
         store = self._native_store()
-        if bool(code) == bool(phone):
-            raise UserError(_('A stable customer reference is required.'))
-        if code and (not isinstance(code, str) or not code.strip()):
-            raise UserError(_('A stable customer reference is required.'))
-        if phone and (not isinstance(phone, str) or not phone.strip()):
-            raise UserError(_('A stable customer reference is required.'))
-        domain = fields.Domain('code', '=', code.strip()) if code else (
-            fields.Domain('mobile_phone', '=', phone.strip())
-            | fields.Domain('work_phone', '=', phone.strip())
-            | fields.Domain('delivery_phone', '=', phone.strip()))
-        domain &= (fields.Domain('default_store_id', '=', False)
-                   | fields.Domain('default_store_id', '=', store.id))
-        matches = self.env['ab_customer'].with_context(active_test=False).search(domain, limit=2)
-        if len(matches) > 1 or (matches and not matches.active):
-            raise UserError(_('The customer is missing or ambiguous on this branch.'))
-        matches.check_access('read')
+        customer = self._native_customer({'branch_customer_id': customer_id})
         return {**self._identity(store, db_serial), 'contract_version': 2,
-                'customer': {'branch_customer_id': matches.id, 'code': matches.code,
-                             'name': matches.name, 'phone': matches.mobile_phone or matches.work_phone or matches.delivery_phone or '',
-                             'address': matches.address or ''} if matches else False}
-
-    @api.model
-    @api_request
-    def ensure_customer_v2(self, db_serial, token, customer, *, store_code=None):
-        store = self._native_store(write=True)
-        if not isinstance(customer, dict) or not isinstance(token, str) or not 16 <= len(token) <= 128:
-            raise UserError(_('Invalid customer request.'))
-        if (set(customer) != {'name', 'phone', 'address'}
-                or any(not isinstance(customer[key], str) for key in customer)
-                or not customer['name'].strip() or not customer['phone'].strip()):
-            raise UserError(_('Invalid customer request.'))
-        code = 'CC' + hashlib.sha256(token.encode()).hexdigest()[:14].upper()
-        self._lock_operation('customer-registration:' + store.code)
-        self._retain_operation_locks()
-        Customer = self.env['ab_customer']
-        Customer.check_access('create')
-        matches = Customer.with_context(active_test=False).search(fields.Domain('code', '=', code), limit=2)
-        if matches:
-            if len(matches) != 1 or not matches.active or (
-                matches.name != customer['name'] or matches.mobile_phone != customer['phone']
-                or (matches.address or '') != (customer['address'] or '')
-                or (matches.default_store_id and matches.default_store_id != store)
-            ):
-                raise UserError(_('The customer request token was already used with different data.'))
-            record = matches
-        else:
-            record = Customer.create({'code': code, 'name': customer['name'],
-                                      'mobile_phone': customer['phone'], 'address': customer['address'],
-                                      'default_store_id': store.id})
-        return {**self._identity(store, db_serial), 'contract_version': 2,
-                'branch_customer_id': record.id, 'code': record.code}
+                'customer': {'branch_customer_id': customer.id}}
 
     def _import_central_customer(self, central_id, code, phone, store):
         if 'ab_odoo_replication' not in self.env.registry:
@@ -330,7 +220,7 @@ class BranchNativeApi(models.AbstractModel):
 
     @api.model
     @api_request
-    def register_customer_v2(self, db_serial, token, customer, *, store_code=None):
+    def register_customer_v2(self, db_serial, token, customer, *, store_id=None):
         store = self._native_store()
         if not (self.env.user.has_group('ab_sales.group_call_center')
                 or self.env.user.has_group('ab_sales.group_sales_stock_operator')
@@ -384,7 +274,7 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def get_document_statuses_v2(self, db_serial, tokens, *, store_code=None):
+    def get_document_statuses_v2(self, db_serial, tokens, *, store_id=None):
         store = self._native_store()
         if not isinstance(tokens, list) or len(tokens) > 200 or any(
             not isinstance(token, str) or not 16 <= len(token) <= 128 for token in tokens
@@ -402,24 +292,28 @@ class BranchNativeApi(models.AbstractModel):
                                           'contract_version': 2, 'token': token, 'state': 'not_found',
                                           'status': 'unknown', 'request_revision': 0}) for token in tokens]}
 
-    def _native_choice(self, model, branch_id):
-        if not branch_id:
-            return self.env[model]
-        if type(branch_id) is not int or branch_id <= 0 or model not in self.env.registry:
-            raise UserError(_('Invalid branch sale option.'))
-        record = self.env[model].browse(branch_id).exists()
-        record.check_access('read')
-        if not record or ('active' in record._fields and not record.active):
-            raise UserError(_('Invalid branch sale option.'))
+    def _native_choices(self, model, ids, error):
+        if model not in self.env.registry or any(type(value) is not int or value <= 0 for value in ids):
+            raise UserError(error)
+        ids = list(dict.fromkeys(ids))
+        records = self.env[model].browse(ids).exists()
+        if len(records) != len(ids):
+            raise UserError(error)
+        records.check_access('read')
         store = request_store(self)
-        if (('company_id' in record._fields and record.company_id
-             and record.company_id != store.company_id)
-                or ('store_id' in record._fields and record.store_id
-                    and record.store_id != store)
-                or ('store_ids' in record._fields and record.store_ids
-                    and store not in record.store_ids)):
-            raise UserError(_('Invalid branch sale option.'))
-        return record
+        for record in records:
+            if (('active' in record._fields and not record.active)
+                    or ('company_id' in record._fields and record.company_id
+                        and record.company_id != store.company_id)
+                    or ('store_id' in record._fields and record.store_id
+                        and record.store_id != store)
+                    or ('store_ids' in record._fields and record.store_ids
+                        and store not in record.store_ids)):
+                raise UserError(error)
+        return records
+
+    def _native_choice(self, model, branch_id):
+        return self._native_choices(model, [branch_id], _('Invalid branch sale option.'))
 
     def _native_sale_header_values(self, payload, store, token):
         required = {'header', 'lines', 'customer', 'employee', 'choices'}
@@ -432,7 +326,8 @@ class BranchNativeApi(models.AbstractModel):
                    'bill_customer_phone', 'bill_customer_address', 'total_invoice_discount',
                    'customer_insurance_name', 'customer_insurance_number', 'is_doctor_prescription',
                    'delivery_notify', 'delivery_instructions'}
-        if set(source) - allowed or set(payload['choices']) - {'contract_id', 'doctor_id', 'promotion_id', 'sales_channel_id'}:
+        if set(source) - allowed or set(payload['choices']) - {
+                'contract_id', 'doctor_id', 'promotion_id', 'sales_channel_id', 'employee_delivery_id'}:
             raise UserError(_('Unsupported native sale field.'))
         customer = self._native_customer(payload['customer'])
         employee = self._native_employee(payload['employee'])
@@ -446,8 +341,8 @@ class BranchNativeApi(models.AbstractModel):
                        'pos_client_token': token, 'customer_id': customer.id or False,
                        'employee_id': employee.id, 'status': 'prepending'})
         for field, model in (('contract_id', 'ab_contract'), ('doctor_id', 'ab_doctor'),
-                             ('sales_channel_id', 'ab_sales_channel')):
-            if payload['choices'].get(field):
+                             ('sales_channel_id', 'ab_sales_channel'), ('employee_delivery_id', 'ab_hr_employee')):
+            if field in payload['choices']:
                 if field not in self.env['ab_sales_header']._fields:
                     raise UserError(_('Branch module does not support field: %s') % field)
                 values[field] = self._native_choice(model, payload['choices'][field]).id
@@ -455,32 +350,27 @@ class BranchNativeApi(models.AbstractModel):
 
     def _native_sale_lines(self, payload, header):
         sources = payload['lines']
-        if not isinstance(sources, list) or not sources or len(sources) > 200:
+        if (not isinstance(sources, list) or not sources or len(sources) > 200
+                or any(not isinstance(row, dict) for row in sources)):
             raise UserError(_('Provide sale lines for the branch request.'))
-        codes = [row.get('product_code') for row in sources if isinstance(row, dict)]
-        if len(codes) != len(sources) or any(not isinstance(code, str) or not code for code in codes):
-            raise UserError(_('Invalid native sale line.'))
-        products = self.env['ab_product'].search(fields.Domain('code', 'in', codes))
-        if len(products) != len(set(codes)):
-            raise UserError(_('A product code is missing or ambiguous on this branch.'))
-        products.check_access('read')
-        by_code = {product.code: product for product in products}
+        products = self._native_choices('ab_product', [row.get('product_id') for row in sources],
+                                        _('Invalid native sale line.'))
+        units = self._native_choices('ab_product_uom', [row.get('uom_id') for row in sources],
+                                     _('Branch product unit is missing or ambiguous.'))
+        by_product = {product.id: product for product in products}
+        by_unit = {unit.id: unit for unit in units}
         payloads = self.env['ab_sales_inventory']._sales_stock_payloads(header.store_id, products)
         values = []
         for source in sources:
-            if set(source) - {'product_code', 'uom_factor', 'qty_str', 'sell_price',
+            if set(source) - {'product_id', 'uom_id', 'qty_str', 'sell_price',
                               'target_sell_price', 'unavailable_reason', 'unavailable_reason_other',
                               'is_doctor_prescription_product'}:
                 raise UserError(_('Unsupported native sale line field.'))
-            product = by_code[source['product_code']]
-            factor = source.get('uom_factor')
-            if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
-                raise UserError(_('Branch product unit is missing or ambiguous.'))
-            units = self.env['ab_product_uom'].search(
-                fields.Domain('category_id', '=', product.uom_category_id.id)
-                & fields.Domain('factor', '=', factor), limit=2,
-            )
-            if len(units) != 1 or (product.only_default_sales_uom and units != product.uom_id):
+            product = by_product[source['product_id']]
+            unit = by_unit[source['uom_id']]
+            if (unit.category_id != product.uom_category_id
+                    or not math.isfinite(unit.factor) or unit.factor <= 0
+                    or (product.only_default_sales_uom and unit != product.uom_id)):
                 raise UserError(_('Branch product unit is missing or ambiguous.'))
             price = source.get('sell_price')
             if type(price) not in (int, float) or not math.isfinite(price) or price < 0:
@@ -488,7 +378,7 @@ class BranchNativeApi(models.AbstractModel):
             if not isinstance(source.get('qty_str'), str) or not source['qty_str'].strip():
                 raise UserError(_('Invalid native sale quantity.'))
             values.append({**{key: value for key, value in source.items() if key in self.env['ab_sales_line']._fields},
-                           'header_id': header.id, 'product_id': product.id, 'uom_id': units.id,
+                           'header_id': header.id, 'product_id': product.id, 'uom_id': unit.id,
                            'inventory_json': payloads[product.id]})
         return values
 
@@ -521,16 +411,15 @@ class BranchNativeApi(models.AbstractModel):
         if (not isinstance(audit, dict) or set(audit) - {'pos_hr_device_uid', 'pos_hr_device_name', 'pos_hr_device_ip'}
                 or any(not isinstance(value, str) or len(value) > 250 for value in audit.values())):
             raise UserError(_('Invalid sale metadata context.'))
-        header._write_sale_metadata({'callcenter_operator': payload['employee'], **audit})
+        header._write_sale_metadata({'callcenter_operator': {'employee_id': payload['employee']}, **audit})
         self.env['ab_sales_line'].create(self._native_sale_lines(payload, header))
         if values.get('contract_id'):
             header._ab_contract_validate()
             header._ab_contract_validate_store_allowed(check_status=False)
-        program_id = payload['choices'].get('promotion_id')
-        if program_id:
+        if 'promotion_id' in payload['choices']:
             if 'applied_program_ids' not in header._fields:
                 raise UserError(_('Branch promotions are unavailable.'))
-            program = self._native_choice('ab_promo_program', program_id)
+            program = self._native_choice('ab_promo_program', payload['choices']['promotion_id'])
             header.applied_program_ids = [fields.Command.set(program.ids)]
             header.btn_apply_promotion()
             if program not in header.applied_program_ids:
@@ -539,7 +428,7 @@ class BranchNativeApi(models.AbstractModel):
 
     @api.model
     @api_request
-    def submit_stock_sale(self, db_serial, token, payload, request_revision=1, *, store_code=None):
+    def submit_stock_sale(self, db_serial, token, payload, request_revision=1, *, store_id=None):
         store = self._native_store(write=True)
         if type(request_revision) is not int or request_revision < 1:
             raise UserError(_('A positive request revision is required.'))
@@ -596,6 +485,8 @@ class BranchNativeApi(models.AbstractModel):
         Return = self.env['ab_sales_return_header']
         Return.check_access('read')
         sale.line_ids.check_access('read')
+        sale.line_ids.product_id.check_access('read')
+        sale.line_ids.uom_id.check_access('read')
         issued, previous = Return._sales_return_batch_evidence(sale)
         batches_by_line = Return._sales_return_batches_by_line(issued, sale)
         ui = self.env['ab_sales_return_ui_api']
@@ -623,7 +514,7 @@ class BranchNativeApi(models.AbstractModel):
             elif without_stock:
                 batches.append({'branch_batch_source_id': 0, 'remaining_qty': without_stock / factor,
                                 'expires_on': False})
-            lines.append({'branch_sale_line_id': line.id, 'product_code': facts['product'],
+            lines.append({'branch_sale_line_id': line.id, 'product_id': line.product_id.id, 'uom_id': line.uom_id.id,
                           'unit_factor': factor, 'unit': facts['unit'], 'price': facts['price'],
                           'remaining_qty': ui._remaining_source_qty(line, factor, returned[line.id]),
                           'qty_sold': line.qty, 'batches': batches})
@@ -633,7 +524,7 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def prepare_stock_return(self, db_serial, branch_sale_id, *, store_code=None):
+    def prepare_stock_return(self, db_serial, branch_sale_id, *, store_id=None):
         store = self._native_store(kind='return')
         sale = self._native_original_sale(store, branch_sale_id)
         return self._native_return_preview(sale, db_serial)
@@ -641,7 +532,7 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api_request
     def submit_stock_return(self, db_serial, branch_sale_id, token, lines, employee,
-                            notes='', request_revision=1, *, store_code=None):
+                            notes='', request_revision=1, *, store_id=None):
         store = self._native_store(write=True, kind='return')
         if (not isinstance(notes, str) or len(notes) > 4000 or not isinstance(lines, list) or not lines or len(lines) > 200
                 or type(request_revision) is not int or request_revision < 1):
@@ -677,24 +568,28 @@ class BranchNativeApi(models.AbstractModel):
                 auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
                 Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
                 issued, previous = Return._sales_return_batch_evidence(sale)
-                units = self.env['ab_product_uom'].search(
-                    fields.Domain('category_id', 'in', sale.line_ids.product_id.uom_category_id.ids))
+                units = self._native_choices('ab_product_uom',
+                    [row.get('uom_id') if isinstance(row, dict) else None for row in lines],
+                    _('Branch product unit is missing or ambiguous.'))
+                units_by_id = {unit.id: unit for unit in units}
                 originals = {line.id: line for line in sale.line_ids}
                 rows = []
                 for row in lines:
                     if (not isinstance(row, dict) or set(row) != {
-                            'branch_sale_line_id', 'branch_batch_source_id', 'qty', 'unit_factor'}
+                            'branch_sale_line_id', 'branch_batch_source_id', 'qty', 'uom_id', 'unit_factor'}
                             or type(row['branch_sale_line_id']) is not int
                             or type(row['branch_batch_source_id']) is not int
                             or row['branch_batch_source_id'] < 0
-                            or type(row['unit_factor']) not in (int, float)):
+                            or type(row['unit_factor']) not in (int, float)
+                            or not math.isfinite(row['unit_factor']) or row['unit_factor'] <= 0):
                         raise UserError(_('Invalid native return line.'))
                     line = originals.get(row['branch_sale_line_id'])
-                    matching = units.filtered(lambda unit: line and unit.category_id == line.product_id.uom_category_id
-                                              and unit.factor == row['unit_factor'])
-                    if len(matching) != 1:
+                    unit = units_by_id[row['uom_id']]
+                    # The factor is a quantity consistency check, never a lookup key.
+                    if (not line or unit.category_id != line.product_id.uom_category_id
+                            or not math.isclose(unit.factor, row['unit_factor'], rel_tol=0, abs_tol=1e-5)):
                         raise UserError(_('Branch product unit is missing or ambiguous.'))
-                    rows.append({'line_id': line.id, 'uom_id': matching.id, 'qty': row['qty'],
+                    rows.append({'line_id': line.id, 'uom_id': unit.id, 'qty': row['qty'],
                                  'batch_id': row['branch_batch_source_id'] or False})
                 values = self.env['ab_sales_return_ui_api']._browser_return_lines(sale, rows, previous)
                 header = Return._create_callcenter_order({
@@ -719,7 +614,7 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def get_sales_day_v2(self, db_serial, sale_date, after=0, *, store_code=None):
+    def get_sales_day_v2(self, db_serial, sale_date, after=0, *, store_id=None):
         store = self._native_store()
         day = fields.Date.to_date(sale_date)
         timezone = ZoneInfo('Africa/Cairo')
@@ -736,11 +631,12 @@ class BranchNativeApi(models.AbstractModel):
             & fields.Domain('header_id.posted_at', '<', stop.astimezone(utc).replace(tzinfo=None)),
             order='id', limit=501)
         rows = []
+        records[:500].product_id.check_access('read')
         for line in records[:500].sudo():
             facts = line.stock_evidence_json
             if not facts or not facts.get('product') or not facts.get('factor'):
                 raise ValidationError(_('The original sale has no verified stock history.'))
-            rows.append({'branch_line_id': line.id, 'product_code': facts['product'],
+            rows.append({'branch_line_id': line.id, 'product_id': line.product_id.id,
                          'quantity': line.qty * facts['factor']})
         return {**self._identity(store, db_serial), 'contract_version': 2, 'sale_date': str(day),
                 'data': rows, 'next_after': rows[-1]['branch_line_id'] if len(records) > 500 else False}

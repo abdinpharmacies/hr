@@ -13,6 +13,20 @@ administrators, access administrators and an active superuser. Inactive and
 portal/public users cannot connect.
 Business ACLs and record rules remain in force; no users or mappings are created.
 
+## Native Call Center contract
+
+Pass the shared Odoo integer `store_id` to native sale, return, stock, customer,
+and status methods. `get_capabilities` returns `master_id_references: true` for
+the ID route. Sales use the shared customer, employee, contract, doctor, and
+promotion IDs, plus `product_id` and `uom_id` on lines. Stock snapshots and
+completed sales days use `product_id`; returns keep the original Branch sale
+and line identities plus the exact shared unit ID.
+
+Branch validates the original record and applicable scope before posting.
+An existing customer's default store is a preference, not a sale destination
+ACL. An unrecognized or inaccessible record never triggers local creation or
+substitution. Explicit registration still goes through Central.
+
 ## Technical metadata from callcenter
 
 Optional descriptive fields do not require their addons on the receiving branch.
