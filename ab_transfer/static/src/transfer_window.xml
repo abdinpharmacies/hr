@@ -245,6 +245,8 @@
                 <div class="d-flex gap-3 align-items-center mb-2">
                     <strong t-esc="view.receipt.number"/>
                     <span t-esc="view.receipt.date"/><span t-esc="view.receipt.store"/>
+                    <button type="button" class="btn btn-outline-primary btn-sm"
+                            t-att-disabled="!canPasteReturn" t-on-click="() => this.openPaste(true)">Add from Excel / CSV</button>
                     <button class="btn btn-outline-secondary btn-sm" type="button"
                             t-att-disabled="s.busy || view.submitted"
                             t-on-click="() => view.receipt = null">Change Receipt</button>
@@ -463,6 +465,9 @@
             <section class="ab_transfer_panel ab_transfer_line_panel">
                 <div class="ab_transfer_line_heading">
                     <h3>Transfer Lines</h3>
+                    <button t-if="draft.mode === 'transfer' &amp;&amp; !draft.fromPrefill" type="button"
+                            class="btn btn-outline-primary btn-sm"
+                            t-att-disabled="!canPasteTransfer" t-on-click="() => this.openPaste(false)">Add from Excel / CSV</button>
                     <button type="button" class="btn btn-outline-primary btn-sm ms-auto"
                             t-att-disabled="s.busy || draftLocked || !focusedLine?.product.code || focusedLine.receiptLine"
                             t-on-click="() => this.distribute(focusedLine)">Distribute Stock</button>

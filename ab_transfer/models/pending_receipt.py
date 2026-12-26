@@ -201,6 +201,7 @@ class PendingReceipt(models.AbstractModel):
             rows.append(dict(
                 id=product.id, code=product.code, product=product.display_name,
                 default_price=product.default_price, uom=product.uom_id.display_name,
+                sales_unit_id=product.uom_id.id,
                 stock_uom=stock_unit.display_name,
                 cached_uom_ratio=product.uom_id.factor / stock_unit.factor if stock_unit.factor else 0,
                 current_stock=sum(batch['stock_pieces'] * batch['reference_per_piece'] for batch in batches)

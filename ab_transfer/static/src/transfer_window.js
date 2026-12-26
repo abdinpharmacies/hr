@@ -19,12 +19,14 @@ import {PendingTransferReceipt} from "./pending_stock";
 import {printTransferSlip} from "./transfer_slip";
 import {stockMoveReasonLabel, stockMoveReasons} from "./stock_move_reason";
 import {batchPlan, normalizeTransferQuantity, parseTransferQuantity, quantityInUnit, transferPieces} from "./transfer_batch_tools";
+import {savePaste, TransferPasteDialog} from "./transfer_paste_dialog";
+import {expiryOrder, MAX_TRANSFER_PIECES, planTransferPaste, returnPieceStep} from "./transfer_paste_tools";
 
 const TRANSFER = "ab_transfer_header";
 const RECEIPT = "ab_transfer_pending_receipt";
 const SETTINGS = "ab_transfer.window.layout.v2";
 const SLOTS = Array.from({length: 10}, (_, index) => index + 1);
-const DEFAULT_FILTERS = {item_type: "all", in_stock: false, price_from: "", price_to: "", custom_domain: []};
+const EMPTY_FILTERS = {item_type: "all", in_stock: false, price_from: "", price_to: "", custom_domain: []};
 const openWindows = new Set();
 // Register before the Sales action mounts its window-capture shortcuts.
 window.addEventListener("keydown", (event) => {
@@ -47,7 +49,7 @@ class TransferAdvancedSearch extends Component {
     get title() { return _t("Advanced Search"); }
 
     clearFilters() {
-        Object.assign(this.s, {filters: {...DEFAULT_FILTERS}, expression: "[]", error: ""});
+        Object.assign(this.s, {filters: {...EMPTY_FILTERS}, expression: "[]", error: ""});
     }
 
     async apply() {
@@ -215,7 +217,7 @@ export class TransferWindow extends Component {
             reservationAvailable: false, legacyMoveReason: "",
             confirmation: "", receiptReturn: null, storeName: "", operator: "", showCost: false, destinations: [],
             products: [], query: "", searching: false, searchError: "", searchDirty: false,
-            filters: {...DEFAULT_FILTERS}, filterExpression: "[]", refreshingProducts: {},
+            filters: {...EMPTY_FILTERS, in_stock: true}, filterExpression: "[]", refreshingProducts: {},
             barcode: false, productIndex: -1, lineFocus: null, slot: 1, drafts: {},
             busy: false, error: "", available: true, minimized: false, maximized: true, collapsed: true,
             x: 0, y: 0, w: 1150, h: 720,
@@ -515,6 +517,7 @@ export class TransferWindow extends Component {
         if (this.draftScope) {
             const key = `${this.draftScope}:${this.s.slot}`;
             await browserStorage.removeItem(key);
+            await savePaste(this.pasteKey(`slot:${this.s.slot}`)).catch(() => this.storageWarning());
             this.snapshots.delete(key);
             delete this.s.drafts[this.s.slot];
         }
@@ -581,7 +584,7 @@ export class TransferWindow extends Component {
                     if (!used.has(line.batch)) {
                         used.add(line.batch);
                         draft.lines.push({
-                            ...this.returnLine({...line, maximum: Math.min(line.maximum, line.available)}),
+                            ...this.returnLine({...line, maximum: Math.min(line.maximum, line.available)}, null, true),
                             uid: this.nextLineId(),
                             product: {product: line.product, code: line.code, batches: []},
                             batch: line.batch, available: line.available, expiry: line.expiry,
@@ -716,8 +719,10 @@ export class TransferWindow extends Component {
         return rounded;
     }
 
-    returnLine(row, previous = null) {
-        const line = {...row, units: row.units || [], unitId: row.default_unit_id || false, quantity: 0, unitMessage: ""};
+    returnLine(row, previous = null, preferSalesUnit = false) {
+        const units = row.units || [];
+        const sales = preferSalesUnit && units.find(unit => unit.id === row.sales_unit_id);
+        const line = {...row, units, unitId: sales?.id || row.default_unit_id || false, quantity: 0, unitMessage: ""};
         if (previous && row.units?.some((unit) => unit.id === Number(previous.unitId))) {
             line.unitId = previous.unitId;
         }
@@ -794,6 +799,9 @@ export class TransferWindow extends Component {
                 view.changed = true;
                 view.submitted = false;
                 return;
+            }
+            if (this.draftScope) {
+                await savePaste(this.pasteKey(`receipt:${view.receipt.id}`)).catch(() => this.storageWarning());
             }
             this.s.receiptReturn = null;
             this.s.tab = "outgoing";
@@ -1123,11 +1131,144 @@ export class TransferWindow extends Component {
 
     assignBatch(line, batch, pieces) {
         const units = batch.units || [];
-        const unitId = units.some(unit => unit.id === line.unitId) ? line.unitId : batch.default_unit_id || 0;
+        const selected = units.find(unit => unit.id === Number(line.unitId));
+        const sales = units.find(unit => unit.id === line.product.sales_unit_id);
+        const unitId = selected?.id || sales?.id || batch.default_unit_id || 0;
         Object.assign(line, {batch: batch.batch, available: batch.pieces, stock_pieces: batch.stock_pieces ?? batch.pieces,
             expiry: batch.expiry,
             price: batch.price, cost: batch.cost, units, unitId});
         this.keepLinePieces(line, pieces);
+    }
+
+    pasteKey(suffix) {
+        return `ab.transfer.paste.v1:${this.draftScope}:${suffix}`;
+    }
+
+    get canPasteTransfer() {
+        const draft = this.s.draft;
+        return Boolean(this.draftScope && this.s.rights.dispatch && this.s.tab === "editor"
+            && draft?.mode === "transfer" && !draft.fromPrefill && !this.draftLocked && !this.s.busy);
+    }
+
+    get canPasteReturn() {
+        const view = this.s.receiptReturn;
+        return Boolean(this.draftScope && this.s.rights.dispatch && this.s.tab === "return"
+            && view?.receipt && !view.submitted && !view.attempt && !this.s.busy);
+    }
+
+    openPaste(returning) {
+        if (this.closeStockDialog || this.closeReceiptPicker || !(returning ? this.canPasteReturn : this.canPasteTransfer)) return;
+        const {storeId, draft, slot, receiptReturn: view} = this.s;
+        const receiptId = view?.receipt?.id;
+        const checkContext = () => {
+            const valid = returning
+                ? this.canPasteReturn && this.s.receiptReturn === view && view.receipt.id === receiptId
+                : this.canPasteTransfer && this.s.draft === draft && this.s.slot === slot;
+            if (this.s.storeId !== storeId || !valid) throw new Error(_t("The transfer or receipt changed. Reopen the paste dialog."));
+        };
+        this.closeStockDialog = this.dialog.add(TransferPasteDialog, {
+            cacheKey: this.pasteKey(returning ? `receipt:${receiptId}` : `slot:${slot}`),
+            returning,
+            preview: async rows => {
+                checkContext();
+                const codes = [...new Set(rows.filter(row => !row.issue).map(row => row.code))];
+                if (!codes.length) return planTransferPaste(rows, new Map());
+                if (returning) {
+                    const {rows: fresh} = await this.call(TRANSFER, "return_receipt_lines", [storeId, receiptId]);
+                    checkContext();
+                    return planTransferPaste(rows, this.pasteReturnProducts(view, fresh, codes));
+                }
+                const products = await this.call(RECEIPT, "desk_catalog", [storeId], {codes});
+                checkContext();
+                return planTransferPaste(rows, this.pasteTransferProducts(draft, products), 100 - draft.lines.length);
+            },
+            apply: lines => {
+                checkContext();
+                if (returning) {
+                    for (const {data: {row, target, previous, used}, pieces} of lines) {
+                        Object.assign(previous, row, {unitId: target.id, unitMessage: "",
+                            quantity: Math.round((used + pieces) / target.pieces_per_unit)});
+                    }
+                } else {
+                    let first;
+                    for (const {data: {product, batchInfo, previous, used}, pieces} of lines) {
+                        const line = previous || {uid: this.nextLineId(), product};
+                        line.product = product;
+                        this.assignBatch(line, batchInfo, used + pieces);
+                        if (!previous) draft.lines.push(line);
+                        first ||= line;
+                    }
+                    if (first) this.focusLine(first);
+                }
+            },
+        }, {onClose: () => { this.closeStockDialog = null; }});
+    }
+
+    pasteTransferProducts(draft, products) {
+        const existing = new Map(draft.lines.map(line => [line.batch, line]));
+        const byCode = new Map();
+        for (const product of products) {
+            const candidates = [];
+            let convertible = !product.batches.length && product.sales_unit_id;
+            for (const batch of product.batches) {
+                const sales = batch.units.find(unit => unit.id === product.sales_unit_id);
+                if (!sales) continue;
+                convertible = true;
+                const previous = existing.get(batch.batch);
+                const used = previous ? this.linePieces(previous) : 0;
+                if (previous?.receiptLine || used === null) continue;
+                candidates.push({id: batch.batch, batch: batch.batch, batchInfo: batch, product, previous, used,
+                    expiry: batch.expiry, createsLine: !previous, factor: sales.pieces_per_unit,
+                    capacity: Math.min(batch.pieces, MAX_TRANSFER_PIECES) - used,
+                    revision: [previous?.uid, used, sales.id, sales.pieces_per_unit]});
+            }
+            byCode.set(product.code, {unit: product.uom, candidates: candidates.sort(expiryOrder),
+                issue: byCode.has(product.code) ? "missing" : !convertible ? "unit" : ""});
+        }
+        return byCode;
+    }
+
+    pasteReturnProducts(view, fresh, codes) {
+        const wanted = new Set(codes);
+        const byId = new Map(), usedByBatch = new Map(), usedByProduct = new Map();
+        const products = new Map();
+        for (const line of view.lines) {
+            if (!wanted.has(line.code)) continue;
+            const pieces = this.returnPieces(line);
+            byId.set(line.id, {line, pieces});
+            usedByBatch.set(line.batch, (usedByBatch.get(line.batch) || 0) + pieces);
+            usedByProduct.set(line.code, (usedByProduct.get(line.code) || 0) + pieces);
+        }
+        for (const row of fresh) {
+            if (!wanted.has(row.code)) continue;
+            if (!products.has(row.code)) {
+                products.set(row.code, {unit: "", issue: "unit", candidates: [],
+                    room: row.product_available - (usedByProduct.get(row.code) || 0)});
+            }
+            const product = products.get(row.code);
+            const sales = row.units.find(unit => unit.id === row.sales_unit_id);
+            if (!sales) continue;
+            product.unit = sales.name;
+            const current = byId.get(row.id);
+            if (!current || current.line.batch !== row.batch) continue;
+            const {line: previous, pieces: used} = current;
+            const target = used ? row.units.find(unit => unit.id === Number(previous.unitId)) : sales;
+            const step = returnPieceStep(target?.pieces_per_unit);
+            if (!step) continue;
+            const fits = pieces => {
+                const total = used + pieces;
+                const qty = Math.round(total / target.pieces_per_unit);
+                return Number.isSafeInteger(qty) && Math.abs(qty * target.pieces_per_unit - total) <= 1e-8;
+            };
+            if (!fits(0)) continue;
+            product.issue = "";
+            product.candidates.push({id: row.id, batch: row.batch, row, target, previous, used, step, fits,
+                expiry: row.expiry, factor: sales.pieces_per_unit, capacity: Math.min(row.maximum, MAX_TRANSFER_PIECES) - used,
+                batchRoom: row.available - (usedByBatch.get(row.batch) || 0),
+                revision: [row.batch, used, target.id, target.pieces_per_unit, sales.id, sales.pieces_per_unit]});
+        }
+        for (const product of products.values()) product.candidates.sort(expiryOrder);
+        return products;
     }
 
     addProduct(product) {

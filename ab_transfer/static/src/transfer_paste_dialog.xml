@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_transfer.TransferPasteDialog">
+        <Dialog title="title" size="'xl'">
+            <label class="form-label d-block">
+                Paste Excel cells or CSV text
+                <textarea class="form-control mt-1" rows="4" t-att-value="s.text"
+                          t-on-paste="onPaste" t-on-input="onInput"/>
+            </label>
+            <p class="text-muted">Use Code and Qty columns. Quantities are in the product's default sales unit.</p>
+            <p t-if="s.busy" role="status">Checking availability…</p>
+            <p t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
+            <p t-if="s.cacheError" class="alert alert-warning" role="alert" t-esc="s.cacheError"/>
+            <p t-if="s.applied" class="alert alert-info" role="status">Available quantities applied. Review any remaining warnings below.</p>
+            <div t-if="s.rows.length" class="table-responsive">
+                <table class="table table-sm align-middle">
+                    <thead>
+                        <tr><th>Code</th><th>Sales Unit</th><th>Requested</th><th>Can Add</th><th>Shortfall</th><th>Status</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="s.rows" t-as="row" t-key="row.index" t-att-class="{'table-warning': row.issue}">
+                            <td t-esc="row.code"/>
+                            <td t-esc="row.unit"/>
+                            <td t-esc="row.qty"/>
+                            <td t-esc="number(row.allocated)"/>
+                            <td t-esc="row.requested ? number(row.remaining) : '—'"/>
+                            <td t-esc="status(row.issue)"/>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-att-disabled="!canApply" t-on-click="apply" t-esc="applyLabel"/>
+                <button type="button" class="btn btn-outline-secondary" t-on-click="clear">Clear Pasted Data</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

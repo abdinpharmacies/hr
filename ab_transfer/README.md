@@ -18,7 +18,8 @@ from Sales POS without leaving the current bill. Select an authorized store
 in the backend. From Sales POS, the origin and operator come from the active
 employee session. Select an authorized destination, then find products by
 name, code, or barcode. **Advanced Search** contains quick price, product
-type and source-stock filters alongside Odoo's custom filter editor. Click a
+type and source-stock filters alongside Odoo's custom filter editor. The
+catalog opens with **In Stock Only** enabled; clear it to see all products. Click a
 product card to add the next unused in-stock batch as a new line. Clicking
 again never changes an existing line's quantity. Use **F2** to focus search,
 **↑/↓** to select a result and **Enter** to add it. **F9** opens exact barcode
@@ -29,7 +30,8 @@ The cart and refresh icons check live stock at the source store. The cubes
 icon shows the cached total and opens the Sales POS store balance breakdown.
 Hover over the icons for descriptions. Cached balances never authorize an
 allocation. Each transfer line shows one exact source batch, its expiry, and
-available stock in its largest unit. Quantity entry defaults to the largest
+available stock in its largest unit. Quantity entry defaults to the product's
+sales unit when it is valid for the batch, otherwise to the largest available
 unit. Enter a number, a decimal, or a division such as `1/2`. Typed decimals
 are rounded to two places before validation (`0.499` becomes `0.50`;
 `0.49` stays `0.49`). Explicit divisions retain their precision. The UoM
@@ -40,6 +42,16 @@ Switching units preserves the number of physical pieces. **Duplicate Line**
 requires another unused in-stock batch. Use **F8 / Distribute Stock**
 to review and allocate requested pieces across source batches. The same batch
 cannot be submitted twice in one new Transfer POS dispatch.
+
+Use **Add from Excel / CSV** to paste `Code` and `Qty` as tab-separated Excel
+cells or comma-separated text. Extra columns are ignored when `Code` and `Qty`
+headers identify the columns. Quantities are in the product's default sales
+unit. The preview splits them across eligible batches by earliest expiry and
+shows shortfalls on the same rows. **Add Available Lines** updates the draft
+without submitting it. On **Return via Existing Route**, select a receipt first:
+the same dialog fills return quantities only from that receipt and within its
+current return limits. **Clear Pasted Data** clears the preview and its browser
+IndexedDB cache without removing quantities already added to either workflow.
 
 The numbered slots and **Save Draft** keep ordinary drafts only in this
 browser's IndexedDB, scoped to the database, operator and source store. Drafts

@@ -115,6 +115,8 @@ msgstr "اختر كل دفعة مرة واحدة وأدخل كمية متاحة 
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/pending_stock.xml:0
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
 msgid "Close"
 msgstr "إغلاق"
 
@@ -692,8 +694,10 @@ msgid "Source"
 msgstr "المصدر"
 
 #. module: ab_transfer
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_transfer.field_ab_inventory__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_header__status model:ir.model.fields,field_description:ab_transfer.field_ab_transfer_line__header_status
 #: model_terms:ir.ui.view,arch_db:ab_transfer.view_inventory_header_report_form
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
 msgid "Status"
 msgstr "الحالة"
 
@@ -2379,6 +2383,7 @@ msgstr "تسجيل التشغيلة في انتظار تأكيد المركز."
 #. module: ab_transfer
 #. odoo-javascript
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
 msgid "A transfer can contain at most 100 lines."
 msgstr "يمكن أن يحتوي التحويل على 100 سطر كحد أقصى."
 
@@ -2730,3 +2735,185 @@ msgstr ""
 #: code:addons/ab_transfer/static/src/transfer_window.js:0
 msgid "Transferable: %s %s"
 msgstr "القابل للتحويل: %s %s"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Add Available Lines"
+msgstr "إضافة الكميات المتاحة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+#: code:addons/ab_transfer/static/src/transfer_window.xml:0
+msgid "Add from Excel / CSV"
+msgstr "الإضافة من Excel / CSV"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Availability changed. Review the table before applying."
+msgstr "تغيّرت الكميات المتاحة. راجع الجدول قبل التطبيق."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Available quantities applied. Review any remaining warnings below."
+msgstr "تم تطبيق الكميات المتاحة. راجع التحذيرات المتبقية أدناه."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Can Add"
+msgstr "القابل للإضافة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Checking availability…"
+msgstr "جارٍ التحقق من الكميات المتاحة…"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Clear Pasted Data"
+msgstr "مسح البيانات الملصقة"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Code"
+msgstr "الكود"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Code not found on this receipt."
+msgstr "الكود غير موجود في هذا المستند."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Could not check pasted quantities."
+msgstr "تعذر التحقق من الكميات الملصقة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Could not update the paste cache in this browser."
+msgstr "تعذر تحديث ذاكرة التخزين المؤقت للبيانات الملصقة في هذا المتصفح."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Enter a positive quantity."
+msgstr "أدخل كمية أكبر من صفر."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Enter a valid product code."
+msgstr "أدخل كود صنف صالحًا."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Fill Return Quantities"
+msgstr "تعبئة كميات المرتجع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid ""
+"Insufficient returnable stock or quantity cannot be expressed in whole "
+"return units."
+msgstr ""
+"الرصيد القابل للإرجاع غير كافٍ أو الكمية لا تعادل عددًا صحيحًا من وحدات "
+"الإرجاع."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid ""
+"Insufficient stock or quantity cannot be expressed in whole stock pieces."
+msgstr "الرصيد غير كافٍ أو الكمية لا تعادل عددًا صحيحًا من قطع المخزون."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "No product rows found."
+msgstr "لم يتم العثور على صفوف أصناف."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "No valid sales-unit conversion for an eligible batch."
+msgstr "لا يوجد تحويل صالح لوحدة البيع في أي دُفعة مؤهلة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Paste Excel cells or CSV text"
+msgstr "الصق خلايا Excel أو نص CSV"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Paste at most %s rows at a time."
+msgstr "الصق %s صفًا كحد أقصى في كل مرة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Product code not found."
+msgstr "لم يتم العثور على كود الصنف."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Ready"
+msgstr "جاهز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Requested"
+msgstr "المطلوب"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Sales Unit"
+msgstr "وحدة البيع"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid "Shortfall"
+msgstr "العجز"
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "The pasted text is not valid comma- or tab-separated data."
+msgstr "البيانات الملصقة ليست مفصولة بفواصل أو بعلامات جدولة بطريقة صحيحة."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_window.js:0
+msgid "The transfer or receipt changed. Reopen the paste dialog."
+msgstr "تغيّر التحويل أو مستند الاستلام. أعد فتح نافذة اللصق."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.xml:0
+msgid ""
+"Use Code and Qty columns. Quantities are in the product's default sales "
+"unit."
+msgstr "استخدم عمودي Code وQty. الكميات بوحدة البيع الافتراضية للصنف."
+
+#. module: ab_transfer
+#. odoo-javascript
+#: code:addons/ab_transfer/static/src/transfer_paste_dialog.js:0
+msgid "Use one Code column and one Qty column when pasting extra columns."
+msgstr "استخدم عمود Code واحدًا وعمود Qty واحدًا عند لصق أعمدة إضافية."
