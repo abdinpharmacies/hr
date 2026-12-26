@@ -352,7 +352,7 @@ class AbSalesBillWizardAction extends Component {
         }
     }
 
-    async loadBills({page = null, refreshStatus = true, preserveOnError = false} = {}) {
+    async loadBills({page = null, refreshStatus = false, preserveOnError = false} = {}) {
         if (this._destroyed) return;
         const request = this._listRequest = (this._listRequest || 0) + 1;
         const payload = this._searchPayload(page);
@@ -405,7 +405,7 @@ class AbSalesBillWizardAction extends Component {
 
     onItemTypeChange(itemType) {
         this.state.filters.itemType = ["medicine", "non_medicine"].includes(itemType) ? itemType : "all";
-        this.applyFilters();
+        void this.loadBills({page: 1});
     }
 
     onProductSelectionUpdate(value) {
@@ -424,7 +424,7 @@ class AbSalesBillWizardAction extends Component {
             return;
         }
         ev.preventDefault();
-        this.applyFilters();
+        void this.loadBills({page: 1});
     }
 
     async applyFilters() {

@@ -273,6 +273,9 @@ class LocalSales(models.Model):
         native_ids = records.sudo().filtered(lambda bill:
             (bill.branch_submission_payload or {}).get('_branch_contract_version') == 2).ids
         records = records.browse(native_ids)
+        records = records.filtered(lambda bill: not bill._branch_submission_in_progress())
+        if not records:
+            return {'unavailable_branches': []}
         return {'unavailable_branches': records._refresh_local_bill_statuses()}
 
     def _refresh_local_bill_statuses(self):

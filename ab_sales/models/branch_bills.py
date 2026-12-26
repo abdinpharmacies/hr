@@ -53,10 +53,12 @@ class LocalBills(models.TransientModel):
         errors = []
         if refresh_status:
             sale_ids = [record.id for kind, record in visible
-                        if kind == 'sale' and record.is_callcenter_order]
+                        if kind == 'sale' and record.is_callcenter_order
+                        and not record._branch_submission_in_progress()]
             return_ids = [record.id for kind, record in visible
                           if kind == 'return' and record.is_callcenter_order
-                          and record.branch_contract_version == 2]
+                          and record.branch_contract_version == 2
+                          and not record._branch_submission_in_progress()]
             if sale_ids:
                 errors.extend(Header.refresh_bill_statuses([('id', 'in', sale_ids)])['unavailable_branches'])
             if return_ids:

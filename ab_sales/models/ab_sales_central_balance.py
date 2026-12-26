@@ -58,6 +58,40 @@ class CentralBalance(models.AbstractModel):
             return False
         return url.rstrip('/'), database, serial, token
 
+    def _replication_settings(self):
+        params = self.env['ir.config_parameter'].sudo()
+        url = (params.get_param('ab_odoo_replication.central_url') or '').rstrip('/')
+        database = params.get_param('ab_odoo_replication.central_db') or ''
+        secret = params.get_param('ab_odoo_replication.central_api_key') or ''
+        if secret.startswith('fernet:'):
+            key = config.get('decryption_key')
+            try:
+                secret = Fernet(key.encode()).decrypt(secret[7:].encode()).decode() if key else ''
+            except (ValueError, TypeError, InvalidToken):
+                secret = ''
+        parsed = urlparse(url)
+        if (parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password
+                or parsed.path or parsed.query or parsed.fragment or not database or not secret):
+            raise UserError(self.env._('Central balance is unavailable.'))
+        return url, database, secret
+
+    def _central_read(self, model, method, **parameters):
+        if method not in ('search_read', 'read_group'):
+            raise ValueError('Central read method is unavailable')
+        url, database, secret = self._replication_settings()
+        try:
+            response = requests.post(
+                f'{url}/json/2/{model}/{method}', json=parameters,
+                headers={'Authorization': 'bearer ' + secret, 'X-Odoo-Database': database},
+                timeout=15, allow_redirects=False, verify=self._tls_verification(),
+            )
+            response.raise_for_status()
+            if response.is_redirect:
+                raise ValueError('Central redirected the request')
+            return response.json()
+        except (requests.RequestException, ValueError):
+            raise UserError(self.env._('Central balance is unavailable.')) from None
+
     def _store_codes(self):
         stored = self.env['ir.config_parameter'].sudo().get_param('ab_sales.central_store_codes') or '[]'
         try:
@@ -95,22 +129,42 @@ class CentralBalance(models.AbstractModel):
     def popup_rows(self, product, store):
         product.ensure_one()
         product.check_access('read')
-        settings = self._settings()
-        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid') or ''
-        if not settings or not origin or not product.code or not store.code:
+        if not product.code or not store.code:
             raise UserError(self.env._('Central balance is unavailable.'))
-        try:
-            response = requests.post(
-                settings[0] + '/json/2/ab_sales_sync_request/store_totals_all_branches',
-                json={'serial': settings[2], 'origin': origin, 'store': store.code, 'codes': [product.code]},
-                headers={'Authorization': 'bearer ' + settings[3], 'X-Odoo-Database': settings[1]},
-                timeout=15, allow_redirects=False, verify=self._tls_verification())
-            if not response.ok or response.is_redirect:
-                raise UserError(self.env._('Central balance is unavailable.'))
-            data = response.json()
-        except (requests.RequestException, ValueError):
-            raise UserError(self.env._('Central balance is unavailable.')) from None
-        return self._validated_popup_rows(data, product, store.code)
+        invalid = self.env._('Central returned invalid balance data.')
+        products = self._central_read('ab_product', 'search_read',
+                                      domain=[['code', '=', product.code]], fields=['id', 'code'], limit=2)
+        if not isinstance(products, list) or len(products) != 1 or products[0].get('code') != product.code:
+            raise UserError(invalid)
+        stores = self._central_read('ab_store', 'search_read', domain=[['active', '=', True]],
+                                    fields=['id', 'code', 'name'], limit=1000)
+        if (not isinstance(stores, list) or not stores or any(
+                not isinstance(row, dict) or type(row.get('id')) is not int or row['id'] <= 0
+                or not isinstance(row.get('code'), str) or not row['code']
+                or not isinstance(row.get('name'), str) or not row['name'] for row in stores)):
+            raise UserError(invalid)
+        ids = [row['id'] for row in stores]
+        codes = [row['code'] for row in stores]
+        if len(ids) != len(set(ids)) or len(codes) != len(set(codes)) or store.code not in codes:
+            raise UserError(invalid)
+        groups = self._central_read('ab_sales_inventory', 'read_group',
+                                    domain=[['product_id', '=', products[0]['id']], ['store_id', 'in', ids]],
+                                    fields=['store_id', 'balance:sum'], groupby=['store_id'], lazy=False)
+        if not isinstance(groups, list):
+            raise UserError(invalid)
+        balances = {}
+        for row in groups:
+            pair = row.get('store_id') if isinstance(row, dict) else None
+            amount = row.get('balance') if isinstance(row, dict) else None
+            if (not isinstance(pair, (list, tuple)) or type(pair[0]) is not int or pair[0] not in ids
+                    or pair[0] in balances or type(amount) not in (int, float) or not math.isfinite(amount)):
+                raise UserError(invalid)
+            balances[pair[0]] = max(0.0, float(amount))
+        stamp = fields.Datetime.to_string(fields.Datetime.now())
+        return [dict(store_id=row['code'], store_code=row['code'], store_name=row['name'],
+                     balance=balances.get(row['id'], 0.0), source='central', refreshed_at=stamp,
+                     can_refresh=False, cached_fallback=False, unavailable_reason=False)
+                for row in stores]
 
     def _validated_popup_rows(self, data, product, selected_code):
         invalid = self.env._('Central returned invalid balance data.')

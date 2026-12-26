@@ -1,7 +1,7 @@
 """Callcenter adapters for the versioned ab_branch_api provider."""
 import math
 from contextlib import contextmanager
-from uuid import NAMESPACE_URL, uuid4, uuid5
+from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
 
@@ -156,22 +156,9 @@ class BranchClient(models.AbstractModel):
             if not customer.code:
                 raise UserError(_('A stable customer code is required.'))
             found = config._native_call('lookup_customer_v2', code=customer.code)
-            if found['customer']:
+            if (found.get('customer') and found['customer'].get('code') == customer.code
+                    and found['customer'].get('branch_customer_id') == customer.id):
                 customer_ref = {'branch_customer_id': found['customer']['branch_customer_id']}
-            else:
-                identity = str(uuid5(NAMESPACE_URL, 'branch-customer/%s/%s/%s' % (
-                    self.env.cr.dbname, store.code, customer.code)))
-                created = config._native_call('ensure_customer_v2', token=identity, customer={
-                    'name': customer.name, 'phone': customer.mobile_phone or '',
-                    'address': customer.address or ''})
-                customer_ref = {'branch_customer_id': created['branch_customer_id']}
-        elif values.get('new_customer_name'):
-            identity = str(uuid5(NAMESPACE_URL, 'branch-new-customer/%s/%s' % (
-                self.env.cr.dbname, token)))
-            created = config._native_call('ensure_customer_v2', token=identity, customer={
-                'name': values['new_customer_name'], 'phone': values.get('new_customer_phone') or '',
-                'address': values.get('new_customer_address') or ''})
-            customer_ref = {'branch_customer_id': created['branch_customer_id']}
         employee_id = values.get('pos_hr_employee_id') or values.get('employee_id')
         if isinstance(employee_id, (list, tuple)):
             employee_id = employee_id[0] if employee_id else False
@@ -537,6 +524,16 @@ class BranchReturn(models.Model):
             if row.get('request_revision') == self.branch_request_revision:
                 self._apply_branch_return_status(row)
 
+    def _branch_submission_in_progress(self):
+        self.ensure_one()
+        self.check_access('read')
+        with self.env.registry.cursor() as lock_cr:
+            lock_cr.execute('SELECT pg_try_advisory_lock(%s, %s)', (190811, self.id))
+            acquired = lock_cr.fetchone()[0]
+            if acquired:
+                lock_cr.execute('SELECT pg_advisory_unlock(%s, %s)', (190811, self.id))
+            return not acquired
+
     @api.model
     def refresh_return_statuses(self, domain=None):
         domain = fields.Domain(domain or []).optimize(self).map_conditions(
@@ -545,7 +542,8 @@ class BranchReturn(models.Model):
                    & (fields.Domain('status', 'in', ('unknown', 'pending'))
                       | (fields.Domain('status', '=', 'saved')
                          & fields.Domain('branch_stock_sync_state', 'in', ('queued', 'attention')))))
-        headers = self.search(domain & pending)
+        headers = self.search(domain & pending).filtered(
+            lambda header: not header._branch_submission_in_progress())
         errors = []
         for header in headers:
             config = self.env['ab_sales_branch_rpc_config'].sudo().search(

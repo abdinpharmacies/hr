@@ -740,6 +740,10 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this.state.mode = "create";
                 this.state.customer = null;
                 this.state.message = _t("Customer not found. Enter details to create.");
+            } else if (result?.status === "replication_pending") {
+                this._details = result.details;
+                this.state.mode = "central_unavailable";
+                this.state.message = result.message || _t("Central customer import is pending. Retry customer selection.");
             } else {
                 this.state.message = result?.message || _t("No customer found.");
             }
@@ -805,6 +809,10 @@ class AbSalesPosCustomerLookupDialog extends Component {
                 this._details = result.details;
                 this.state.mode = "central_unavailable";
                 this.state.message = _t("Central is unavailable. Customer details will be saved on the bill.");
+            } else if (result?.status === "replication_pending") {
+                this._details = result.details;
+                this.state.mode = "central_unavailable";
+                this.state.message = result.message || _t("Central customer import is pending. Retry customer selection.");
             } else {
                 this.state.message = result?.message || _t("Customer creation failed.");
             }

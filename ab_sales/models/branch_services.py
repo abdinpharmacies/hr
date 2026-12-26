@@ -370,45 +370,40 @@ class ApiPosServices(models.TransientModel):
         result['_refreshed_at'] = fields.Datetime.to_string(fields.Datetime.now())
         return result
 
-    def _api_customer(self, store, result):
-        config = self.env['ab_sales_branch_client']._config(store)
-        config._validate_identity(result)
-        customer = result.get('customer')
-        if not customer:
-            return {'status': 'not_found', 'customer': False}
-        code = customer.get('code')
-        branch_id = customer.get('branch_customer_id')
-        if not isinstance(code, str) or not code or type(branch_id) is not int or branch_id <= 0:
-            raise UserError(_('The branch returned an invalid customer.'))
+    def _local_customer_result(self, customer_id, code, details):
+        if type(customer_id) is not int or customer_id <= 0 or not isinstance(code, str) or not code:
+            raise UserError(_('The customer reference is ambiguous.'))
         Customer = self.env['ab_customer']
         Customer.check_access('read')
-        matches = Customer.with_context(active_test=False).search(fields.Domain('code', '=', code), limit=2)
-        if len(matches) > 1 or (matches and not matches.active):
-            raise UserError(_('The customer reference is ambiguous.'))
-        if matches:
-            record = matches
-            if (record.default_store_id and record.default_store_id != store
-                    or record.mobile_phone and customer.get('phone') and record.mobile_phone != customer['phone']):
-                raise UserError(_('The customer reference is ambiguous.'))
-        else:
-            record = Customer.sudo().create({'code': code, 'name': customer['name'],
-                                             'mobile_phone': customer.get('phone') or False,
-                                             'address': customer.get('address') or False,
-                                             'default_store_id': store.id})
-        return {'status': 'found', 'customer': self._customer_payload(record),
-                'branch_customer_id': branch_id}
+        record = Customer.with_context(active_test=False).browse(customer_id).exists()
+        if record and record.active and record.code == code:
+            return {'status': 'found', 'customer': self._customer_payload(record)}
+        return {'status': 'replication_pending', 'details': details,
+                'message': _('Central customer import is pending. Retry customer selection.')}
 
     @api.model
     def pos_customer_lookup(self, phone=None, store_id=None):
         if not store_id:
             return {'status': 'need_store', 'message': _('Select a branch to search customers.')}
         store = self.env['ab_store'].browse(int(store_id or 0)).exists()
-        config = self.env['ab_sales_branch_client']._config(store)
+        self.env['ab_sales_branch_client']._config(store)
         phone = self._normalize_phone(phone)
         if not phone:
             raise UserError(_('Enter a phone number.'))
-        result = config._native_call('lookup_customer_v2', phone=phone)
-        return self._api_customer(store, result)
+        rows = self.env['ab_sales_central_balance']._central_read(
+            'ab_customer', 'search_read',
+            domain=['|', '|', ['mobile_phone', '=', phone], ['work_phone', '=', phone],
+                    ['delivery_phone', '=', phone]],
+            fields=['id', 'code', 'name', 'mobile_phone', 'work_phone', 'address'], limit=2)
+        if not isinstance(rows, list) or len(rows) > 1:
+            raise UserError(_('The customer reference is ambiguous.'))
+        if not rows:
+            return {'status': 'not_found', 'customer': False}
+        row = rows[0]
+        if not isinstance(row, dict) or not isinstance(row.get('name'), str):
+            raise UserError(_('The customer reference is ambiguous.'))
+        details = {'name': row['name'], 'phone': phone, 'address': row.get('address') or ''}
+        return self._local_customer_result(row.get('id'), row.get('code'), details)
 
     @api.model
     def pos_customer_create(self, phone=None, name=None, address=None, store_id=None):
@@ -422,14 +417,13 @@ class ApiPosServices(models.TransientModel):
         if result.get('status') == 'central_unavailable':
             return {'status': 'central_unavailable', 'details': validated}
         if result.get('status') == 'replication_pending':
-            return {'status': 'replication_pending', 'message': _('Central customer import is pending. Retry customer selection.')}
+            return {'status': 'replication_pending', 'details': validated,
+                    'message': _('Central customer import is pending. Retry customer selection.')}
         if result.get('status') not in ('created', 'found'):
             raise UserError(_('The branch returned an invalid customer registration response.'))
-        customer = config._native_call('lookup_customer_v2', code=result.get('code'))
-        if (not customer.get('customer') or customer['customer'].get('branch_customer_id') != result.get('branch_customer_id')):
-            raise UserError(_('The branch returned an invalid customer.'))
-        selected = self._api_customer(store, customer)
-        selected['status'] = result['status']
+        selected = self._local_customer_result(result.get('branch_customer_id'), result.get('code'), validated)
+        if selected['status'] == 'found':
+            selected['status'] = result['status']
         return selected
 
 
