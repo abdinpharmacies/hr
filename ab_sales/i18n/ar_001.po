@@ -6141,6 +6141,11 @@ msgid "Import Warnings"
 msgstr "تحذيرات الاستيراد"
 
 #. module: ab_sales
+#: model:res.groups,name:ab_sales.group_sales_stock_operator
+msgid "Sales Stock Operator"
+msgstr "مشغّل مخزون المبيعات"
+
+#. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__pos_hr_employee_id
 msgid "POS Operator"
 msgstr "مشغّل نقطة البيع"

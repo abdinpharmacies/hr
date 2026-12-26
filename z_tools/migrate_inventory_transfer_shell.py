@@ -14,23 +14,41 @@ from migrate_inventory_worker import (
 )
 
 
-def references(group, senders):
-    result = {}
+def references(cur, group, senders):
+    docs = {}
+    legacy_routes = defaultdict(dict)
     for header in group['headers']:
-        legacy = header['legacy_id']
-        sender = senders.get(header['sender_serial'])
-        ref = f'bconnect-pending/{group["store_serial"]}/{legacy}'
-        if ref in result or not sender or sender == group['store_id'] or not header['rows']:
+        sender_serial = header['sender_serial']
+        sender = senders.get(sender_serial)
+        legacy_ref = f'bconnect-pending/{group["store_serial"]}/{header["legacy_id"]}'
+        ref = f'{legacy_ref}/{sender_serial}'
+        if ref in docs or not sender or sender == group['store_id'] or not header['rows']:
             raise CheckError(f'{ref}: duplicate transfer, invalid sender, or missing lines')
-        result[ref] = dict(header, sender=sender)
-    return result
+        docs[ref] = dict(header, sender=sender)
+        legacy_routes[legacy_ref][sender] = ref
+
+    # Preserve older receipt references for their exact sending store only.
+    # Keep both targeted spellings in the evidence check to reject duplicates
+    # or orphan movements instead of treating either as a new receipt.
+    all_refs = docs.keys() | legacy_routes.keys()
+    cur.execute('SELECT header_ref, store_id FROM ab_inventory_header WHERE header_ref = ANY(%s)',
+                (sorted(legacy_routes),))
+    for legacy_ref, sender in cur.fetchall():
+        ref = legacy_routes[legacy_ref].get(sender)
+        if not ref or legacy_ref in docs:
+            raise CheckError(f'{legacy_ref}: existing legacy reference has a different or ambiguous sending store')
+        docs[legacy_ref] = docs.pop(ref)
+    return docs, all_refs - docs.keys()
 
 
-def existing_headers(cur, store, docs, *, after_insert=False):
+def existing_headers(cur, store, docs, *, after_insert=False, alternate_refs=()):
+    refs = sorted(docs.keys() | set(alternate_refs))
     cur.execute('''SELECT id, header_ref, store_id, to_store_id, model_ref, res_id
-                   FROM ab_inventory_header WHERE header_ref = ANY(%s)''', (list(docs),))
+                   FROM ab_inventory_header WHERE header_ref = ANY(%s)''', (refs,))
     existing = {}
     for id_, ref, sender, destination, model, legacy in cur.fetchall():
+        if ref not in docs:
+            raise CheckError(f'{ref}: existing header under a conflicting alternate reference')
         doc = docs[ref]
         if ref in existing or (sender, destination, model, legacy) != (doc['sender'], store, None, doc['legacy_id']):
             raise CheckError(f'{ref}: existing header has a different source or route')
@@ -39,7 +57,7 @@ def existing_headers(cur, store, docs, *, after_insert=False):
                           m.res_id, m.qty::text, m.db_serial, m.product_id, s.product_id, p.eplus_serial
                    FROM ab_inventory m LEFT JOIN ab_product_source s ON s.id = m.source_id
                    LEFT JOIN ab_product p ON p.id = s.product_id
-                   WHERE m.header_id = ANY(%s) OR m.header_ref = ANY(%s)''', (list(existing.values()), list(docs)))
+                    WHERE m.header_id = ANY(%s) OR m.header_ref = ANY(%s)''', (list(existing.values()), refs))
     by_header = defaultdict(Counter)
     for id_, ref, target, status, model, res_id, qty, db_serial, product, source_product, legacy_product in cur.fetchall():
         # Odoo decodes PostgreSQL numeric values as floats. Read text to compare
@@ -142,6 +160,7 @@ def process(env, request):
         if store.code != group['store_code']:
             raise CheckError('Central and Branch destination store codes differ')
         receiver = receipt_model(env, store, group['replica_serial'])
+        alternate_refs = ()
         if kind == 'opening':
             ref = f'bconnect-opening/{group["store_serial"]}'
             # An opening is a standalone credit, not a transfer from another store.
@@ -155,15 +174,16 @@ def process(env, request):
             )
             if len(senders) != len(sender_serials) or len(set(senders.mapped('eplus_serial'))) != len(sender_serials):
                 raise CheckError(f'Store {store.code}: missing or ambiguous BConnect sending store')
-            docs = references(group, {sender.eplus_serial: sender.id for sender in senders})
-        existing = existing_headers(cur, store_id, docs)
+            docs, alternate_refs = references(cur, group, {sender.eplus_serial: sender.id for sender in senders})
+        existing = existing_headers(cur, store_id, docs, alternate_refs=alternate_refs)
         ready = {ref: doc for ref, doc in docs.items() if ref not in existing}
         if ready and kind == 'opening':
             if legacy_opening(cur, store_id, False):
                 raise CheckError(f'Store {store.code}: legacy opening stock already exists; no replacement was staged')
             if issues := blockers(cur, store_id, epoch, None, False):
                 raise CheckError(f'Store {store.code}: ' + '; '.join(issues))
-        ids = [doc['legacy_id'] for doc in ready.values()]
+        ready_keys = ([doc['legacy_id'] for doc in ready.values()] if kind == 'opening' else
+                      [[doc['legacy_id'], doc['sender_serial']] for doc in ready.values()])
         prepared, contract = ({}, None)
         if ready:
             rows = [row for doc in ready.values() for row in doc['rows']]
@@ -173,14 +193,14 @@ def process(env, request):
             if any(row['product'] not in products or products[row['product']][1] != row['product_code'] for row in rows):
                 raise CheckError(f'Store {store.code}: BConnect and Central active product codes do not match')
             prepared, contract = pending_catalog(cur, {'rows': rows}, False)
-        report = dict(existing=existing, ready=ids, contract=contract)
+        report = dict(existing=existing, ready=ready_keys, contract=contract)
         if kind == 'opening':
             report['price_adjustments'] = {str(item['row']): item['price_adjustment']
                                            for item in prepared.values() if 'price_adjustment' in item}
         result['stores'][str(group['store_serial'])] = report
         result['existing'] += len(existing)
         if action == 'apply':
-            if sorted(ids) != sorted(group.get('ready', [])) or contract != group.get('contract'):
+            if sorted(ready_keys) != sorted(group.get('ready', [])) or contract != group.get('contract'):
                 raise CheckError(f'Store {store.code}: Odoo preflight no longer matches; no new stock was committed')
             if not ready:
                 continue

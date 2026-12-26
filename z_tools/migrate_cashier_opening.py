@@ -9,8 +9,9 @@ import shlex
 import subprocess
 import sys
 
-from migrate_inventory_central import DATA_ROOT, SSH, MigrationError, create_once, positive_int, source_cursor
-from migrate_odoo_sales import shell
+from migrate_inventory_central import (
+    BRANCH_CONFIG, DATA_ROOT, SSH, MigrationError, create_once, odoo_shell, positive_int, source_cursor,
+)
 
 
 QUERY = '''
@@ -169,8 +170,8 @@ def branch_shell(server, action, **params):
         'print(json.dumps(result))\n'
     )
     try:
-        run = subprocess.run([*SSH, alias, shlex.join(shell(db))], input=script, text=True, capture_output=True,
-                             timeout=180, check=False)
+        command = [*SSH, alias, shlex.join(odoo_shell(db, BRANCH_CONFIG))]
+        run = subprocess.run(command, input=script, text=True, capture_output=True, timeout=180, check=False)
     except subprocess.TimeoutExpired:
         raise OpeningConnectionError(f'{alias}: Branch Odoo shell timed out.', uncertain=uncertain) from None
     except OSError:

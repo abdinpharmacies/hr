@@ -3,6 +3,7 @@
 
 Run as root on vps-erp19. Running this script applies changes immediately.
 Optional: --branches abdin-1 abdin-54 (default: configured abdin-N aliases).
+Use --since to replace the default UTC cutoff. Results are saved as CSV on Central.
 Uses a transient read-only Python process over SSH; installs nothing on Branch.
 Only existing Central reporting records are updated, one batch per transaction.
 """
@@ -11,6 +12,7 @@ import argparse
 from collections import Counter, defaultdict
 from contextlib import contextmanager
 import csv
+from datetime import datetime, timezone
 import fcntl
 import hashlib
 import json
@@ -34,12 +36,16 @@ BRANCH_CONFIG = '/opt/odoo19/odoo19.conf'
 BRANCH_DB = 'abdin_replica19'
 PYTHON = '/opt/odoo19/venv19/bin/python3'
 SINCE = '2026-12-19 21:59:59'  # UTC; strictly greater than.
+REPORT_DIR = Path('/opt/odoo19/backfill_reports')
 NATIVE = 'branch-record-1'
 HISTORICAL = ('branch-historical-sale-1', 'branch-historical-sale-review-1')
 MODELS = {
     'sale': ('ab_sales_header', 'ab_sales_line'),
     'return': ('ab_sales_return_header', 'ab_sales_return_line'),
 }
+COUNT_FIELDS = (*MODELS['sale'], *MODELS['return'], 'skipped_documents', 'missing_documents',
+                'unmatched_lines', 'unresolved_references', 'metadata_only')
+CSV_FIELDS = ('branch', 'replica_serial', 'status', 'error', 'since_utc', 'run_cutoff_utc', *COUNT_FIELDS)
 ALIAS = re.compile(r'abdin-[1-9][0-9]*(?:-wan)?\Z')
 MAX_HEADERS = 100
 MAX_LINES = 1000
@@ -59,6 +65,16 @@ def verify(test, message):
 
 def positive_id(value):
     return type(value) is int and 0 < value < 2**31
+
+
+def parse_since(value):
+    try:
+        parsed = datetime.strptime(value, '%Y-%m-%d %H:%M:%S')
+        if parsed.isoformat(sep=' ') == value:
+            return value
+    except ValueError:
+        pass
+    raise argparse.ArgumentTypeError('Use a UTC timestamp in YYYY-MM-DD HH:MM:SS format.')
 
 
 def digest_origin(origin):
@@ -182,7 +198,7 @@ def central_page(env, identity, request):
     replica, stores = central_replica(env, identity)
     model = env[MODELS[request['kind']][0]]
     domain = (fields.Domain('replica_id', '=', replica.id) & fields.Domain('store_id', 'in', stores.ids)
-              & fields.Domain('occurred_at', '>', SINCE) & fields.Domain('create_date', '<', request['before'])
+              & fields.Domain('occurred_at', '>', request['since']) & fields.Domain('create_date', '<', request['before'])
               & fields.Domain('id', '>', request['after']))
     docs = model.search(domain, order='id', limit=request['limit'])
     items = []
@@ -284,7 +300,7 @@ def central_apply(env, identity, request):
     docs = header_model.search(
         fields.Domain('id', 'in', [expected[key]['id'] for key in supplied])
         & fields.Domain('replica_id', '=', replica.id) & fields.Domain('store_id', 'in', stores.ids)
-        & fields.Domain('occurred_at', '>', SINCE) & fields.Domain('create_date', '<', request['before']),
+        & fields.Domain('occurred_at', '>', request['since']) & fields.Domain('create_date', '<', request['before']),
         order='id',
     )
     docs.lock_for_update(allow_referencing=True)
@@ -363,8 +379,6 @@ def central_apply(env, identity, request):
 
 
 def worker(role):
-    from datetime import datetime, timezone
-
     verify(os.geteuid() == pwd.getpwnam('odoo19').pw_uid, 'Workers must run as the Odoo service user.')
     central = role == '--central-worker'
     verify(not central or socket.gethostname().split('.')[0] == CENTRAL_HOST, 'Not the production Central host.')
@@ -473,11 +487,11 @@ def branch_aliases():
     return aliases
 
 
-def run_branch(local, remote, identity, before, limit, totals):
+def run_branch(local, remote, identity, since, before, limit, totals):
     for kind in MODELS:
         after = 0
         while True:
-            page = local.call({'op': 'page', 'identity': identity, 'kind': kind, 'before': before,
+            page = local.call({'op': 'page', 'identity': identity, 'kind': kind, 'since': since, 'before': before,
                                'after': after, 'limit': limit})
             totals['skipped_documents'] += page['skipped_documents']
             if page['after'] == after:
@@ -490,7 +504,7 @@ def run_branch(local, remote, identity, before, limit, totals):
                                    'documents': [{key: value for key, value in row.items() if key != 'id'}
                                                  for row in expected]})
             request = {'op': 'apply', 'identity': identity, 'kind': kind, 'expected': expected,
-                       'payload': payload, 'before': before}
+                       'payload': payload, 'since': since, 'before': before}
             for attempt in range(3):
                 try:
                     counts = local.call(request)['counts']
@@ -503,9 +517,73 @@ def run_branch(local, remote, identity, before, limit, totals):
 
 
 def summary(counts):
-    names = (*MODELS['sale'], *MODELS['return'], 'skipped_documents', 'missing_documents',
-             'unmatched_lines', 'unresolved_references', 'metadata_only')
-    return ', '.join(f'{key}={counts[key]}' for key in names)
+    return ', '.join(f'{key}={counts[key]}' for key in COUNT_FIELDS)
+
+
+def flush_report(stream):
+    stream.flush()
+    os.fsync(stream.fileno())
+
+
+@contextmanager
+def open_report(directory=REPORT_DIR):
+    directory.mkdir(mode=0o750, parents=True, exist_ok=True)
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
+    path = directory / f'branch-reporting-{stamp}.csv'
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, 'w', encoding='utf-8', newline='') as stream:
+        writer = csv.DictWriter(stream, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        flush_report(stream)
+        yield path, stream, writer
+
+
+def save_branch_report(stream, writer, alias, serial, status, error, since, before, totals):
+    writer.writerow({
+        'branch': alias, 'replica_serial': serial, 'status': status, 'error': error,
+        'since_utc': since, 'run_cutoff_utc': before,
+        **{key: totals[key] for key in COUNT_FIELDS},
+    })
+    flush_report(stream)
+
+
+def process_branches(local, aliases, branch_command, since, limit):
+    before = local.call({'op': 'start'})['before']
+    verify(since < before, 'The strict UTC cutoff must be earlier than the start of the run.')
+    all_counts = Counter()
+    seen = set()
+    failed = []
+    with open_report() as (report_path, stream, writer):
+        print(f'Applying reporting backfill after {since} UTC; fixed run cutoff {before} UTC.', flush=True)
+        print(f'CSV report: {report_path}', flush=True)
+        for alias in aliases:
+            totals = Counter()
+            status, error, serial = 'completed', '', None
+            try:
+                with launch([*SSH, alias, branch_command]) as remote:
+                    identity = remote.call({'op': 'identify'})
+                    local.call({'op': 'identify', 'identity': identity})
+                    serial = identity['serial']
+                    verify(serial not in seen, 'Duplicate replica in this run.')
+                    seen.add(serial)
+                    run_branch(local, remote, identity, since, before, limit, totals)
+            except (BackfillError, OSError) as exc:
+                status = 'incomplete'
+                error = str(exc) if isinstance(exc, BackfillError) else type(exc).__name__
+                failed.append(alias)
+            except KeyboardInterrupt:
+                save_branch_report(stream, writer, alias, serial, 'interrupted',
+                                   'Interrupted; verify any in-flight batch on rerun.', since, before, totals)
+                raise BackfillError(f'Interrupted. Partial CSV report: {report_path}') from None
+            save_branch_report(stream, writer, alias, serial, status, error, since, before, totals)
+            label = status if not error else f'{status} ({error}); previously committed batches kept'
+            print(f'{alias}: {label}; {summary(totals)}', flush=True)
+            all_counts.update(totals)
+    print(f'Total: {summary(all_counts)}', flush=True)
+    if failed:
+        print('Incomplete branches: ' + ', '.join(failed), flush=True)
+    print(f'CSV report saved: {report_path}', flush=True)
+    return int(bool(failed))
 
 
 def main():
@@ -516,6 +594,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--branches', nargs='+', help='Only these enabled aliases from serv-prod.csv.')
     parser.add_argument('--batch-size', type=int, default=60, help='Maximum headers per batch (1–100).')
+    parser.add_argument('--since', type=parse_since, default=SINCE, metavar='"YYYY-MM-DD HH:MM:SS"',
+                        help=f'Process records strictly after this UTC timestamp (default: {SINCE}).')
     args = parser.parse_args(argv)
     verify(os.geteuid() == 0 and socket.gethostname().split('.')[0] == CENTRAL_HOST,
            'Run as root on vps-erp19 only.')
@@ -527,37 +607,13 @@ def main():
     source = Path(__file__).resolve().read_text(encoding='utf-8')
     service = ('runuser', '-u', 'odoo19', '--', PYTHON, '-u')
     branch_command = shlex.join((*service, '-c', source, '--branch-worker'))
-    all_counts = Counter()
-    seen = set()
-    failed = []
     with open('/run/lock/abdin-branch-reporting-backfill.lock', 'a') as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise BackfillError('Another Central reporting backfill is running.') from None
         with launch([*service, str(Path(__file__).resolve()), '--central-worker']) as local:
-            before = local.call({'op': 'start'})['before']
-            print(f'Applying reporting backfill after {SINCE} UTC; fixed run cutoff {before} UTC.', flush=True)
-            for alias in aliases:
-                totals = Counter()
-                label = 'completed'
-                try:
-                    with launch([*SSH, alias, branch_command]) as remote:
-                        identity = remote.call({'op': 'identify'})
-                        local.call({'op': 'identify', 'identity': identity})
-                        verify(identity['serial'] not in seen, 'Duplicate replica in this run.')
-                        seen.add(identity['serial'])
-                        run_branch(local, remote, identity, before, args.batch_size, totals)
-                except (BackfillError, OSError) as exc:
-                    detail = str(exc) if isinstance(exc, BackfillError) else type(exc).__name__
-                    failed.append(alias)
-                    label = f'incomplete ({detail}); previously committed batches kept'
-                print(f'{alias}: {label}; {summary(totals)}', flush=True)
-                all_counts.update(totals)
-    print(f'Total: {summary(all_counts)}', flush=True)
-    if failed:
-        print('Incomplete branches: ' + ', '.join(failed), flush=True)
-    return int(bool(failed))
+            return process_branches(local, aliases, branch_command, args.since, args.batch_size)
 
 
 if __name__ == '__main__':

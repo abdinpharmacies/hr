@@ -23,7 +23,7 @@
                     <sheet>
                         <group>
                             <field name="name"/>
-                            <field name="db_serial" readonly="1"/>
+                            <field name="db_serial" readonly="0"/>
                             <field name="return_allowed_days"/>
                             <field name="active"/>
                         </group>

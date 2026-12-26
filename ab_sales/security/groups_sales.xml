@@ -39,6 +39,11 @@
             <field name="privilege_id" ref="privilege_ab_sales"/>
             <field name="implied_ids" eval="[Command.link(ref('group_sales_stock_api_reader'))]"/>
         </record>
+        <!-- Matched by XML ID on Branch; this group grants no Central permissions. -->
+        <record id="group_sales_stock_operator" model="res.groups">
+            <field name="name">Sales Stock Operator</field>
+            <field name="privilege_id" ref="privilege_ab_sales"/>
+        </record>
         <record id="base.group_system" model="res.groups">
             <field name="implied_ids" eval="[
                 Command.link(ref('group_ab_sales_manager')),
