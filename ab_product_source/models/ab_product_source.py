@@ -1,3 +1,4 @@
+from collections.abc import Set
 from decimal import ROUND_FLOOR, Decimal
 import re
 
@@ -16,6 +17,7 @@ _PURCHASE_PACKAGE_BANDS = {
     8: (Decimal('0.13'), Decimal('0.14')),
 }
 _STOCK_COUNT_TOLERANCE = Decimal('0.00000001')
+_BATCH_SEARCH_OPERATORS = {'=', 'like', '=like', 'ilike', '=ilike'}
 
 
 class AbdinProductsSource(models.Model):
@@ -46,44 +48,63 @@ class AbdinProductsSource(models.Model):
 
     source_model = fields.Char(index=True)
 
-    def name_get(self):
-        return [(rec.id, f"{rec.product_id.name} [{rec.id}]") for rec in self]
-
-    @api.depends('product_id')
+    @api.depends('product_id.display_name')
     def _compute_display_name(self):
-        """Keep the existing label format on the Odoo 19 display-name API."""
-        names = dict(self.name_get())
-        for record in self:
-            record.display_name = names.get(record.id, False)
+        super()._compute_display_name()
+        for batch in self:
+            if batch.id:
+                batch.display_name = f"{batch.display_name} [{batch.id}]"
+
+    def _batch_search_id(self, value):
+        if not isinstance(value, str):
+            return False
+        value = value.strip()
+        if value.startswith('[') and value.endswith(']'):
+            value = value[1:-1]
+        if re.fullmatch(r'[0-9]{1,10}', value):
+            batch_id = int(value)
+            if 0 < batch_id < 2**31:
+                return batch_id
+        return False
 
     @api.model
-    def _name_search(self, name, args=None, operator='ilike', limit=100, name_get_uid=None):
-        args = args or []
-        # products = self.env['ab_product']
-        pattern = r"\*|  "
-        new_name = re.sub(pattern, "%", name) + '%'
-        domain = [('product_id.name', '=ilike', new_name)] + args
-        if name:
-            product_ids = self.search(
-                ['|', ('product_id.barcode_ids', '=ilike', name), ('product_id.code', '=ilike', name)])
-            if product_ids:
-                domain = [('product_id.id', 'in', product_ids.ids)] + args
-        return (self.with_user(name_get_uid) if name_get_uid else self).search(domain, limit=limit).ids
-
-    @api.model
-    def name_search(self, name="", domain=None, operator="ilike", limit=100):
-        """Expose the existing search order through the Odoo 19 public API."""
-        ids = self._name_search(name, args=domain, operator=operator, limit=limit)
-        return [(record.id, record.display_name) for record in self.browse(ids)]
+    @api.readonly
+    def name_search(self, name='', domain=None, operator='ilike', limit=100):
+        batch_id = self._batch_search_id(name)
+        if not batch_id or operator not in _BATCH_SEARCH_OPERATORS or name.strip().startswith('['):
+            return super().name_search(name, domain, operator, limit)
+        # Numeric product codes and barcodes still work, but the batch ID comes first.
+        exact = super().name_search(f'[{batch_id}]', domain, '=', 1)
+        if not exact:
+            return super().name_search(name, domain, operator, limit)
+        if limit == 1:
+            return exact
+        remaining = fields.Domain(domain or fields.Domain.TRUE) & fields.Domain('id', '!=', batch_id)
+        return exact + super().name_search(name, remaining, operator, limit - 1 if limit else limit)
 
     @api.model
     def _search_display_name(self, operator, value):
-        """Keep code/barcode/name matching in relational search domains too."""
-        if operator in ('in', 'not in') and isinstance(value, (list, tuple)):
+        if operator in ('in', 'not in') and isinstance(value, (list, tuple, Set)):
             domain = fields.Domain.OR(self._search_display_name('=', item) for item in value)
-            return list(~domain if operator == 'not in' else domain)
-        ids = self._name_search(value or '', operator=operator, limit=None)
-        return [('id', 'in', ids)]
+            return ~domain if operator == 'not in' else domain
+        positive = {'!=': '=', 'not like': 'like', 'not ilike': 'ilike'}.get(operator)
+        if positive:
+            return ~self._search_display_name(positive, value)
+        if operator not in _BATCH_SEARCH_OPERATORS or not isinstance(value, str) or not value.strip():
+            return super()._search_display_name(operator, value)
+        term = value.strip()
+        batch_id = self._batch_search_id(term)
+        batch_domain = fields.Domain('id', '=', batch_id) if batch_id else fields.Domain.FALSE
+        if batch_id and term.startswith('['):
+            return batch_domain
+        match = f'={operator}' if operator in ('like', 'ilike') else operator
+        name = re.sub(r'\*|  ', '%', term) + '%' if operator in ('like', 'ilike') else term
+        return (
+            batch_domain
+            | fields.Domain('product_id.name', match, name)
+            | fields.Domain('product_id.code', match, term)
+            | fields.Domain('product_id.barcode_ids.name', match, term)
+        )
 
     @api.depends('purchase_price', 'extra_discount_percentage', 'unit_taxes_value')
     def _compute_unit_cost(self):
