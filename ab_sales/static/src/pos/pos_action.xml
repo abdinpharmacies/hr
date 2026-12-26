@@ -530,7 +530,9 @@
                                                                           t-esc="formatMoney2(p.price)"/>
                                                                     <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep">:</span>
                                                                     <span class="o_ab_sales_pos_badge_qty ab_pos_line_price_badge_qty"
-                                                                          t-esc="formatQty(p.qty)"/>
+                                                                           t-esc="formatQty(p.qty)"/>
+                                                                    <span t-if="p.exp_date"
+                                                                          t-esc="' · ' + p.exp_date.split('-').reverse().join('/')"/>
                                                                 </button>
                                                             </t>
                                                         </t>

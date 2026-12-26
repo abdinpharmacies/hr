@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+from math import isfinite
+
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -571,7 +573,7 @@ class AbSalesPosApi(models.TransientModel):
 
     @api.model
     def _available_prices_from_inventory(self, product, inventory_json):
-        """Build display badges without creating or modifying a sales line."""
+        """Build display badges by stock price and expiry without editing the line."""
         payload = inventory_json or {}
         if not isinstance(payload, dict):
             payload = {}
@@ -586,31 +588,29 @@ class AbSalesPosApi(models.TransientModel):
             if price is None:
                 continue
             try:
-                price = float(price)
-                qty = float(qty or 0.0)
-            except Exception:
+                price = round(float(price), 8)
+                qty = float(qty)
+            except (TypeError, ValueError):
                 continue
-            if qty < 0.01:
+            if not isfinite(price) or not isfinite(qty) or qty < 0.01:
                 continue
-            price_qty[price] = price_qty.get(price, 0.0) + qty
+            key = (price, row.get("exp_date") or "")
+            price_qty[key] = price_qty.get(key, 0.0) + qty
 
-        default_price = float(product.default_price or 0.0)
-        default_qty = price_qty.pop(default_price, 0.0) if price_qty else 0.0
+        default_price = round(float(product.default_price or 0.0), 8)
+        if not any(price == default_price for price, _expiry in price_qty):
+            price_qty[default_price, ""] = 0.0
 
-        items = [{
-            "price": default_price,
-            "qty": default_qty,
-            "is_default": True,
-            "badge_key": "default",
-        }]
-
-        for price in sorted(price_qty.keys()):
-            items.append({
+        items = [
+            {
                 "price": price,
-                "qty": price_qty[price],
-                "is_default": False,
-                "badge_key": "price-%s" % price,
-            })
+                "qty": price_qty[price, expiry],
+                "exp_date": expiry or False,
+                "is_default": price == default_price,
+                "badge_key": f"price-{price}:{expiry}",
+            }
+            for price, expiry in sorted(price_qty, key=lambda key: (key[0] != default_price, key))
+        ]
 
         if not product.is_priced and items:
             highest_price = max(float(item.get("price") or 0.0) for item in items)
