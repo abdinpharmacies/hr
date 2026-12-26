@@ -20,7 +20,12 @@ class TransferPrinting(models.Model):
             source = sources.get(line.batch_reference)
             quantity, unit = line.qty_sent, self.env._('Pieces')
             if source and source.product_id.code == line.product_code:
-                if 'basis_box_factor' in source._fields:
+                if line._dispatch_batch_revision() != 1:
+                    terms = source._stock_batch_revision(self.from_store_id, line._dispatch_batch_revision())
+                    scale = terms.get('stock_reference_per_piece', terms['reference_per_piece'])
+                    quantity = line.qty_sent * scale / terms['unit_factor']
+                    unit = terms['unit']
+                elif 'basis_box_factor' in source._fields:
                     factors = (source.basis_box_factor, source.basis_physical_per_box, source.basis_unit_factor)
                     if all(isfinite(value) and value > 0 for value in factors):
                         quantity = source._from_physical(line.qty_sent)
