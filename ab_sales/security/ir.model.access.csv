@@ -9,3 +9,9 @@ access_sales_stock_api_header,Sales stock API header,ab_inventory.model_ab_inven
 access_sales_sync_request_admin,Sales sync request administrator,model_ab_sales_sync_request,base.group_system,1,0,0,0
 access_sales_stock_revision_admin,Sales stock revision administrator,model_ab_sales_stock_revision,base.group_system,1,0,0,0
 access_ab_doctor_reader,ab_doctor reader,model_ab_doctor,group_sales_receiver_reader,1,0,0,0
+access_sales_manager_customer,Sales manager customer reader,ab_customer.model_ab_customer,group_ab_sales_manager,1,0,0,0
+access_sales_manager_customer_contact,Sales manager customer contact reader,ab_customer.model_ab_customer_contact,group_ab_sales_manager,1,0,0,0
+access_sales_manager_contact_method,Sales manager contact method reader,ab_customer.model_ab_customer_contact_way,group_ab_sales_manager,1,0,0,0
+access_sales_manager_tax,Sales manager tax reader,ab_taxes.model_ab_taxes,group_ab_sales_manager,1,0,0,0
+access_sales_manager_inventory,Sales manager inventory movement reader,ab_inventory.model_ab_inventory,group_ab_sales_manager,1,0,0,0
+access_sales_manager_product_source,Sales manager product source reader,ab_product_source.model_ab_product_source,group_ab_sales_manager,1,0,0,0

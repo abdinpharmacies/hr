@@ -168,6 +168,62 @@
         ]"/>
     </record>
 
+    <record id="sales_product_source_list" model="ir.ui.view">
+        <field name="name">ab_product_source.sales_configuration.list</field>
+        <field name="model">ab_product_source</field>
+        <field name="arch" type="xml">
+            <list create="0" edit="0" delete="0">
+                <field name="id"/>
+                <field name="product_code"/>
+                <field name="product_id"/>
+                <field name="uom_id"/>
+                <field name="qty"/>
+                <field name="purchase_price"/>
+                <field name="unit_cost"/>
+                <field name="price"/>
+                <field name="exp_date"/>
+            </list>
+        </field>
+    </record>
+    <record id="sales_product_source_form" model="ir.ui.view">
+        <field name="name">ab_product_source.sales_configuration.form</field>
+        <field name="model">ab_product_source</field>
+        <field name="arch" type="xml">
+            <form create="0" edit="0" delete="0" duplicate="0">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="product_code"/>
+                            <field name="product_id"/>
+                            <field name="uom_id"/>
+                            <field name="recorded_unit_name"/>
+                            <field name="qty"/>
+                            <field name="exp_date"/>
+                        </group>
+                        <group>
+                            <field name="purchase_price"/>
+                            <field name="taxes_ids" widget="many2many_tags"/>
+                            <field name="unit_cost"/>
+                            <field name="price"/>
+                            <field name="extra_discount_percentage"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+    <record id="sales_product_source_action" model="ir.actions.act_window">
+        <field name="name">Product Sources</field>
+        <field name="res_model">ab_product_source</field>
+        <field name="view_mode">list,form</field>
+        <field name="search_view_id" ref="ab_product_source.ab_product_source_view_search"/>
+        <field name="view_ids" eval="[
+            Command.clear(),
+            Command.create({'view_mode': 'list', 'view_id': ref('sales_product_source_list')}),
+            Command.create({'view_mode': 'form', 'view_id': ref('sales_product_source_form')}),
+        ]"/>
+    </record>
+
     <menuitem id="config_sub_menu" name="Configuration" parent="sales_menu_root" sequence="500"/>
     <menuitem id="sales_config_commercial" name="Customers and Sales" parent="config_sub_menu" sequence="1"/>
     <menuitem id="ab_customer_menu" name="Customers" parent="sales_config_commercial" action="ab_customer_action" sequence="10"/>
@@ -177,11 +233,11 @@
     <menuitem id="ab_doctor_menu" name="Doctors" parent="sales_config_commercial"
               action="ab_doctor_action" sequence="40" groups="group_sales_receiver_reader"/>
     <menuitem id="sales_customer_contact_menu" name="Customer Contacts" parent="sales_config_commercial"
-              action="sales_customer_contact_action" sequence="50" groups="base.group_system"/>
+              action="sales_customer_contact_action" sequence="50" groups="base.group_system,group_ab_sales_manager"/>
     <menuitem id="sales_contact_method_menu" name="Contact Methods" parent="sales_config_commercial"
-              action="sales_contact_method_action" sequence="60" groups="base.group_system"/>
+              action="sales_contact_method_action" sequence="60" groups="base.group_system,group_ab_sales_manager"/>
     <menuitem id="sales_odoo_contact_menu" name="Odoo Contacts" parent="sales_config_commercial"
-              action="base.action_partner_form" sequence="70" groups="base.group_system"/>
+              action="base.action_partner_form" sequence="70" groups="base.group_system,group_ab_sales_manager"/>
 
     <menuitem id="sales_config_products" name="Product Catalog" parent="config_sub_menu" sequence="2"/>
     <menuitem id="ab_product_card_menu" name="Product Cards" parent="sales_config_products"
@@ -210,6 +266,12 @@
               action="ab_product.ab_usage_manner_action" sequence="120"/>
     <menuitem id="sales_tax_menu" name="Tax Definitions" parent="sales_config_products"
               action="ab_taxes.ab_taxes_action" sequence="130"/>
+    <menuitem id="sales_product_source_menu" name="Product Sources" parent="sales_config_products"
+              action="sales_product_source_action" sequence="140" groups="group_ab_sales_manager"/>
+
+    <record id="ab_inventory.menu_inventory_movements" model="ir.ui.menu">
+        <field name="group_ids" eval="[Command.link(ref('group_ab_sales_manager'))]"/>
+    </record>
 
     <menuitem id="sales_config_organization" name="Organization" parent="config_sub_menu" sequence="3"/>
     <menuitem id="ab_store_menu" name="Stores" parent="sales_config_organization" action="ab_store.ab_store_action" sequence="10"/>

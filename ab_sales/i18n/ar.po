@@ -3913,3 +3913,9 @@ msgstr "دواعي الاستعمال"
 #: model:ir.ui.menu,name:ab_sales.sales_usage_manner_menu
 msgid "Usage Methods"
 msgstr "طرق الاستعمال"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.sales_product_source_action
+#: model:ir.ui.menu,name:ab_sales.sales_product_source_menu
+msgid "Product Sources"
+msgstr "مصادر الأصناف"
