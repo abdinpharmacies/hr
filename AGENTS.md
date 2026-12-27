@@ -18,21 +18,26 @@ Development guide for Odoo 19 custom addons in this repository. Addon paths are 
 
 ## Standalone scripts
 
-- Distinguish where a script is edited, where it runs, and which hosts it targets. Unless the user explicitly requests a host-specific script, make it runnable on other compatible hosts without source edits. For example, an SSH loop written on `demo-erp` should also run on `production-my-erp-server` with that environment's branch targets. Building a portable script does not authorize running it on other hosts.
+- Distinguish where a script is edited, where it runs, and which hosts it targets. Unless the user explicitly requests a host-specific script, make it runnable on other compatible hosts without source edits. For example, an SSH loop written on `vps-demo-erp19` should also run on `vps-erp19` with that environment's branch targets. Building a portable script does not authorize running it on other hosts.
 - Treat environment-specific values such as SSH targets, paths, and database names as overridable defaults, not restrictions. Document the defaults, prerequisites, and command-line options. For example, use `--config /opt/odoo19/conf-erp19.conf` to override the default `/opt/odoo19/odoo19.conf`. If the selected file is missing or unreadable, stop before making changes, name the attempted path, and explain how to override it: `/opt/odoo19/odoo19.conf does not exist. Use --config to specify the correct Odoo configuration file.`
 - When run without arguments in an interactive terminal, prompt for each input and show its default where available: `Enter Odoo config file path, Enter to use default [/opt/odoo19/odoo19.conf]:` Pressing Enter accepts the displayed default. With command-line arguments or no interactive terminal, do not prompt: use explicit values first, then defaults, and report any missing required inputs.
 - For scripts that take a date range, provide documented defaults and accept overrides such as `--from 2026-12-25 --to 2026-12-26`. Include both full calendar dates, even when filtering timestamps. Reject invalid dates or reversed ranges with a clear error.
 
-## Development environment
+## Demo and production environments
 
-| Odoo instance | Developer SSH command | HTTPS base URL | Development API key for this destination |
+The demo mirrors the production Odoo 19 topology with two branches. Use the SSH targets below for server administration; Odoo integrations use HTTPS.
+
+| Role | Demo SSH target(s) | Production SSH target(s) |
 |---|---|---|---|
-| Central | `ssh vps-demo-erp19` | `https://demoerp.abdinpharmacies.com` | `304c42a19da89679e00bdc3b3c7e2df222d93b9c` |
-| Branch 1 | `ssh proxmox-3` | `https://branch1.abdinpharmacies.com` | `a054835bf15f1036f27714908b4ff9fff835635b` |
+| Central ERP | `vps-demo-erp19` | `vps-erp19` |
+| Branches | `proxmox-1`, `proxmox-2` | `abdin-N` |
+| CRM / Call Center | `proxmox-crm` | `vps-crm19` |
 
-Use SSH for server administration. The addons communicate over HTTPS.
+`abdin-N` is a naming pattern: use the actual SSH target for the intended production branch. Central owns shared master data and stages stock; branches run store sales, returns, cashier settlement, and local sellable stock. CRM handles customer-facing work and routes requests to the branch that serves the order.
 
-### How Branch 1 communicates with Central
+The Demo Central HTTPS base URL is `https://demoerp.abdinpharmacies.com`. For other instances, confirm the configured HTTPS URL and database on the intended host rather than inferring them from the SSH name. Keep Demo and Production connections separate. Provision API keys for the intended destination and environment; store them in the integration configuration, not in repository files.
+
+### How branches communicate with Central
 
 1. **Configure the destination on Branch.** In **Settings → Technical → Parameters → System Parameters**, set `ab_sales.central_url` to the Central HTTPS URL, `ab_sales.central_db` to the actual Central Odoo database name (confirm it on Central), and `ab_sales.central_api_key` to the Central-issued Inventory Writer key. Configure `decryption_key` in the Branch server configuration before saving the key. The Branch key is for requests addressed to Branch; it is not used for a Central callback in this flow.
 2. **Identify the branch.** Match the replica serial and **Allowed Sales Stores** on both instances. Branch sends the Central key as a bearer token, the Central database in `X-Odoo-Database`, and its replica serial in `X-Branch-Replica`. The existing Branch database UUID identifies the origin. Central validates the identity and enforces store and company scope. Never change `database.uuid` to enroll a branch.
@@ -43,6 +48,10 @@ Use SSH for server administration. The addons communicate over HTTPS.
 Configure direct master-data replication separately using `ab_odoo_replication.central_url`, `ab_odoo_replication.central_db`, and `ab_odoo_replication.central_api_key`. Both flows may use the same encrypted credential if the Central user is authorized for both.
 
 See [Branch synchronization](ab_branch_sync/README.md) and [Branch model gateway](ab_branch_gateway/README.md) for module-specific setup and recovery.
+
+### How CRM communicates with branches
+
+CRM uses the [Branch API](ab_branch_api/README.md) over HTTPS to check stock and, where supported, submit Call Center sales and returns for the selected store. The receiving branch validates store scope and posts through its native workflow; CRM does not keep a separate stock ledger. New customer registration goes through Central via the branch integration.
 
 ### Branch pending inventory and saved stock
 
