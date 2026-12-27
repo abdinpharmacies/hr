@@ -56,7 +56,6 @@
                             <field name="purchase_header_num"/>
                             <field name="source_id_domain" invisible="1"/>
                             <field name="source_id" domain="source_id_domain"/>
-                            <field name="batch_number"/>
                             <field name="product_id"/>
                             <field name="available_qty"/>
                             <field name="qty"/>

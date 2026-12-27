@@ -120,7 +120,6 @@
                                         <field name="header_status" invisible="1"/>
                                         <field name="product_code" width="75px"/>
                                         <field name="product_id" width="120px"/>
-                                        <field name="batch_number" optional="show"/>
                                         <field name="exp_date"
                                                optional="hide"/>
                                         <field name="qty" string="Quantity" width="75px" options="{'minDigits': 2}"/>
@@ -155,7 +154,6 @@
                                         <field name="header_status" invisible="1"/>
                                         <field name="product_code" readonly="True" width="75px"/>
                                         <field name="product_id" readonly="parent.status != 'prepending' and not can_edit_submitted_line" width="120px"/>
-                                        <field name="batch_number" readonly="parent.status != 'prepending' and not can_edit_submitted_line" optional="show"/>
                                         <field name="exp_date" readonly="parent.status != 'prepending' and not can_edit_submitted_line"
                                                optional="hide"/>
                                         <field name="qty" readonly="parent.status != 'prepending' and not can_edit_submitted_line" string="Quantity" width="75px" options="{'minDigits': 2}"/>

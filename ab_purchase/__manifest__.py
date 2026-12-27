@@ -23,7 +23,6 @@
         'security/record_rules_purchase_claim.xml',
         'security/ir.model.access.csv',
         'views/menus.xml',
-        'views/ab_product_source_batch.xml',
         'views/ab_inventory_header_inherit.xml',
         'views/ab_product_supplier_origin.xml',
         'views/ab_purchase_header.xml',

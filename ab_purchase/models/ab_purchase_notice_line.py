@@ -76,11 +76,11 @@ class PurchaseNoticeLine(models.Model):
             else:
                 rec.purchase_header_num = 0
 
-    @api.depends('header_id.store_id', 'header_id.purchase_header_id', 'header_id.line_ids.source_id')
+    @api.depends('header_id.purchase_header_id', 'header_id.line_ids.source_id')
     def _compute_source_id_domain(self):
         for header, lines in self.grouped('header_id').items():
             eligible = []
-            if header.store_id or header.purchase_header_id.store_id:
+            if header:
                 candidates = header._notice_candidate_sources()
                 available = header._notice_availability(candidates)
                 entered = set(header.line_ids.source_id.ids)
@@ -89,24 +89,12 @@ class PurchaseNoticeLine(models.Model):
             for line in lines:
                 line.source_id_domain = json.dumps(list(fields.Domain('id', 'in', eligible)))
 
-    @api.depends('source_id', 'header_id.store_id', 'header_id.purchase_header_id.store_id')
+    @api.depends('source_id', 'header_id.purchase_header_id.store_id')
     def _compute_last_inventory_id(self):
-        for rec in self:
-            store = (rec.header_id.store_id or rec.header_id.purchase_header_id.store_id)
-            if self.env['ab_purchase_header']._uses_store_ledger(store):
-                rec.last_inventory_id = self.env['ab_inventory'].sudo().search([
-                    ('source_id', '=', rec.source_id.id), ('store_id', '=', store.id), ('status', '=', 'saved'),
-                    ('model_ref', '=', 'ab_purchase_line'), ('native_source_unit_id', '!=', False)], limit=1)
-                continue
-            last_inventory = self.env['ab_inventory'].search([
-                ('source_id', '=', rec.source_id.id),
-                ('status', '=', 'pending_main'),
-                ('store_id', '=', store.id),
-            ],
-                limit=1,
-                order='id desc')
-
-            rec.last_inventory_id = last_inventory.id
+        for header, lines in self.grouped('header_id').items():
+            inventories = header._notice_source_inventories(lines.source_id) if header else {}
+            for line in lines:
+                line.last_inventory_id = inventories.get(line.source_id.id, False)
 
     @api.depends('source_id', 'source_id.qty', 'source_id.bonus', 'source_id.unit_taxes_value',
                  'source_id.unit_cost', 'source_id.price')

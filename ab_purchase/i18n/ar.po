@@ -1016,9 +1016,6 @@ msgstr "تكلفة الوحدة"
 #. module: ab_purchase
 #. odoo-javascript
 #: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__batch_number
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__batch_number
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__batch_number
 msgid "Batch Number"
 msgstr "رقم الباتش"
 
