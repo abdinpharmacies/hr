@@ -17,6 +17,15 @@ The JSON-2 methods on `ab_sales_sync_request` are `stock_status`,
 and `post_stock_state`. Requests are checked against the enrolled replica,
 the authenticated user, store, company, units and stock sources.
 
+For store-balance displays, `store_totals_for_stock_readers` accepts only
+`codes` (up to 200 product codes) from a user or API key with **Sales Stock API
+Reader**. It returns aggregate sellable stock for all active stores, including
+non-sales locations, without a replica, origin, selected store, or company
+filter. It does not return batch records or accept inventory changes. Pending
+and expired stock are excluded. A JSON `null` means an amount could not be
+verified; a numeric zero is a verified zero. The existing Branch endpoints,
+including `store_totals_all_branches`, retain their enrollment checks.
+
 The optional purchase receipt methods require the installed Purchase addon.
 They confirm already-released purchase movements for the authorized store;
 they do not grant generic Purchase or Accounting write access, create a
