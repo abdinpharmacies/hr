@@ -524,13 +524,14 @@
                                                                t-key="p.badge_key || priceIdx">
                                                                 <button type="button"
                                                                         class="btn btn-outline-secondary o_ab_sales_pos_price_badge ab_pos_line_price_badge_btn"
-                                                                        t-attf-class="#{p.is_default ? 'btn-outline-primary' : 'btn-outline-secondary'}"
-                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => onAvailablePriceSelect(line, p.price)">
+                                                                        t-att-class="{'active': _activeStockBadge(line, p), 'btn-outline-primary': p.is_default}"
+                                                                        t-att-aria-pressed="p.group ? (_activeStockBadge(line, p) ? 'true' : 'false') : undefined"
+                                                                        t-att-disabled="!billEditable(currentBill)" t-on-click="() => selectStockPriceBadge(line, p)">
                                                                     <span class="o_ab_sales_pos_badge_price ab_pos_line_price_badge_value"
                                                                           t-esc="formatMoney2(p.price)"/>
                                                                     <span class="o_ab_sales_pos_badge_sep ab_pos_line_price_badge_sep">:</span>
                                                                     <span class="o_ab_sales_pos_badge_qty ab_pos_line_price_badge_qty"
-                                                                           t-esc="formatQty(p.qty)"/>
+                                                                           t-esc="formatQty(_remainingStockBadgeQty(line, p))"/>
                                                                     <span t-if="p.exp_date"
                                                                           t-esc="' · ' + p.exp_date.split('-').reverse().join('/')"/>
                                                                 </button>
@@ -543,7 +544,19 @@
                                                 </td>
                                                 <td class="ab_pos_line_cell_balance" t-esc="formatQty(line.balance)"/>
                                                 <td class="ab_pos_line_cell_net" t-esc="formatMoney2(line.net_amount)"/>
-                                                <td class="text-end ab_pos_line_cell_actions">
+                                                <td class="text-end ab_pos_line_cell_actions text-nowrap">
+                                                    <button t-if="billEditable(currentBill)"
+                                                            class="btn btn-sm btn-outline-secondary" type="button"
+                                                            title="Duplicate" aria-label="Duplicate"
+                                                            t-on-click="() => duplicateLine(line)">
+                                                        <i class="fa fa-clone" aria-hidden="true"/>
+                                                    </button>
+                                                    <button t-if="_canDistributeItem(line)"
+                                                            class="btn btn-sm btn-outline-secondary" type="button"
+                                                            title="Distribute stock" aria-label="Distribute stock"
+                                                            t-on-click="() => distributeItem(line)">
+                                                        <i class="fa fa-random" aria-hidden="true"/>
+                                                    </button>
                                                     <button class="btn btn-sm btn-outline-danger ab_pos_line_btn_remove"
                                                             type="button"
                                                             t-att-disabled="!billEditable(currentBill)" t-on-click="() => removeLine(line)">

@@ -424,7 +424,8 @@ class LocalSubmission(models.TransientModel):
         values = self._pos_editable_header_vals(payload.get('header') or {})
         values['pos_client_token'] = token
         payload['header'] = values
-        payload['lines'] = [self._pos_editable_line_vals(line) for line in payload.get('lines') or []]
+        payload['lines'] = [dict(self._pos_editable_line_vals(line), **self._pos_native_stock_intent(line))
+                            for line in payload.get('lines') or []]
         existing = self.env['ab_sales_header'].search(fields.Domain('pos_client_token', '=', token), limit=1)
         if not existing or not existing.branch_submission_started:
             self._validate_submission_promotion(payload)
@@ -454,7 +455,7 @@ class LocalSubmission(models.TransientModel):
                         return header._branch_result()
                 if '_branch_store_id' not in stored:
                     raise UserError(_('This historical request requires manual reconciliation on the branch.'))
-            config._require_native_write()
+            capabilities = config._require_native_write()
             first_attempt = not stored
             if stored and payload.get('correction'):
                 stored = self._prepare_bill_correction(header, payload)
@@ -469,6 +470,9 @@ class LocalSubmission(models.TransientModel):
                 # Audit metadata is server-derived only for a newly frozen attempt.
                 values.update(self._pos_submission_header_vals(payload))
                 wire = client._sale_payload(payload)
+                if (capabilities.get('sales_stock_groups') is not True
+                        and any('selected_group' in line or 'stock_mode' in line for line in wire['lines'])):
+                    raise UserError(_('The selected branch does not support stock groups yet.'))
                 if duplicate:
                     with self.env.cr.savepoint():
                         self._replace_branch_bill(header, payload)

@@ -38,7 +38,7 @@ class CentralBalance(models.AbstractModel):
         params.set_param('ab_sales.central_api_key', 'fernet:' + encrypted)
         return True
 
-    def _settings(self):
+    def _reader_settings(self):
         params = self.env['ir.config_parameter'].sudo()
         url = params.get_param('ab_sales.central_url') or ''
         database = params.get_param('ab_sales.central_db') or ''
@@ -47,15 +47,24 @@ class CentralBalance(models.AbstractModel):
             return False
         encrypted = shared.removeprefix('fernet:')
         try:
-            serial = int(config.get('db_serial', 0) or 0)
             key = config.get('decryption_key')
             token = Fernet(key.encode()).decrypt(encrypted.encode()).decode() if key and encrypted else ''
         except (ValueError, TypeError, InvalidToken):
             return False
         parsed = urlparse(url)
-        if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment or not database or serial <= 0 or not token:
+        if parsed.scheme != 'https' or not parsed.hostname or parsed.username or parsed.password or parsed.path not in ('', '/') or parsed.query or parsed.fragment or not database or not token:
             return False
-        return url.rstrip('/'), database, serial, token
+        return url.rstrip('/'), database, token
+
+    def _settings(self):
+        settings = self._reader_settings()
+        if not settings:
+            return False
+        try:
+            serial = int(config.get('db_serial', 0) or 0)
+        except (TypeError, ValueError):
+            return False
+        return (settings[0], settings[1], serial, settings[2]) if serial > 0 else False
 
     def _replication_settings(self):
         params = self.env['ir.config_parameter'].sudo()
@@ -131,20 +140,43 @@ class CentralBalance(models.AbstractModel):
         except (requests.RequestException, ValueError):
             raise UserError(self.env._('Central balance is unavailable.')) from None
 
-    def popup_rows(self, product, store):
-        product.ensure_one()
-        product.check_access('read')
-        store.check_access('read')
-        settings = self._settings()
-        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid') or ''
-        if not settings or not origin or not product.code or not store.code:
-            raise UserError(self.env._('Central balance is unavailable.'))
-        report = self._request(settings, origin, [product.code], store_code=store.code)
-        return self._validated_popup_rows(report, product, store.code)
+    def stock_reader_reports(self, products, selected_code=None):
+        """Return live display-only totals without using the CRM replica identity."""
+        products.check_access('read')
+        reports = {product.id: dict(state='unavailable', total=None, rows=[], product=product.display_name)
+                   for product in products}
+        by_code = {product.code: product for product in products if product.code}
+        if not by_code:
+            return reports
+        if len(by_code) != len(products.filtered('code')):
+            raise UserError(self.env._('Central returned invalid balance data.'))
+        settings = self._reader_settings()
+        if not settings:
+            return reports
+        url, database, token = settings
+        try:
+            response = requests.post(
+                f'{url}/json/2/ab_sales_sync_request/store_totals_for_stock_readers',
+                json={'codes': list(by_code)},
+                headers={'Authorization': 'bearer ' + token, 'X-Odoo-Database': database},
+                timeout=(5, 15), allow_redirects=False, verify=self._tls_verification(),
+            )
+            if response.status_code in (401, 403):
+                for report in reports.values():
+                    report['state'] = 'denied'
+                return reports
+            if not response.ok or response.is_redirect:
+                return reports
+            data = response.json()
+        except (requests.RequestException, ValueError):
+            return reports
+        self._apply_reader_report(data, by_code, reports, selected_code)
+        return reports
 
-    def _validated_popup_rows(self, data, product, selected_code):
+    def _apply_reader_report(self, data, products, reports, selected_code):
         invalid = self.env._('Central returned invalid balance data.')
-        if not isinstance(data, dict) or not isinstance(data.get('at'), str) or not isinstance(data.get('stores'), list) or not isinstance(data.get('products'), list):
+        if (not isinstance(data, dict) or not isinstance(data.get('at'), str)
+                or not isinstance(data.get('stores'), list) or not isinstance(data.get('products'), list)):
             raise UserError(invalid)
         try:
             stamp = fields.Datetime.to_datetime(data['at'])
@@ -152,34 +184,51 @@ class CentralBalance(models.AbstractModel):
             raise UserError(invalid) from None
         if not stamp or stamp > datetime.utcnow() + timedelta(minutes=5) or stamp < datetime.utcnow() - timedelta(days=7):
             raise UserError(invalid)
-        stores = data['stores']
-        if not stores or len(stores) > 1000 or any(
-                not isinstance(row, dict) or not isinstance(row.get('code'), str) or not row['code']
-                or not isinstance(row.get('name'), str) or not row['name'] for row in stores):
-            raise UserError(invalid)
-        codes = [row['code'] for row in stores]
-        if len(codes) != len(set(codes)) or selected_code not in codes:
-            raise UserError(invalid)
-        products = data['products']
-        if len(products) > 1:
-            raise UserError(invalid)
-        quantities = None
-        if products:
-            entry = products[0]
-            if not isinstance(entry, dict) or entry.get('code') != product.code or entry.get('unit') != product.uom_id.with_context(lang='en_US').name:
+        stores = {}
+        for location in data['stores']:
+            if (not isinstance(location, dict) or type(location.get('id')) is not int or location['id'] <= 0
+                    or location['id'] in stores or not isinstance(location.get('code'), str)
+                    or not isinstance(location.get('name'), str) or not location['name']):
                 raise UserError(invalid)
-            quantities = entry.get('quantities')
-            if not isinstance(quantities, list) or len(quantities) != len(stores) or any(
-                    type(qty) not in (int, float) or not math.isfinite(qty) or abs(qty) > 10**12
-                    for qty in quantities):
+            stores[location['id']] = dict(id=location['id'], code=location['code'], name=location['name'],
+                                          current=bool(selected_code and location['code'] == selected_code), qty=None)
+        for report in reports.values():
+            report['rows'] = list(stores.values())
+        seen = set()
+        for row in data['products']:
+            if not isinstance(row, dict) or not isinstance(row.get('code'), str):
                 raise UserError(invalid)
-        return [dict(store_id=row['code'], store_code=row['code'], store_name=row['name'],
-                     balance=float(quantities[index]) if quantities is not None else False,
-                     source='central' if quantities is not None else 'unavailable',
-                     refreshed_at=fields.Datetime.to_string(stamp) if quantities is not None else False,
+            code, quantities, unit = row['code'], row.get('quantities'), row.get('unit')
+            if (code not in products or code in seen or not isinstance(unit, str)
+                    or not isinstance(quantities, list) or len(quantities) != len(stores)
+                    or any(qty is not None and (type(qty) not in (int, float) or abs(qty) > 10**12 or not math.isfinite(qty))
+                           for qty in quantities)):
+                raise UserError(invalid)
+            seen.add(code)
+            product = products[code]
+            if unit != product.uom_id.with_context(lang='en_US').name:
+                continue
+            reports[product.id].update(
+                state='known', total=round(sum(quantities), 8) if None not in quantities else None,
+                rows=[dict(store, qty=qty, unit=unit, at=data['at'])
+                      for store, qty in zip(stores.values(), quantities)],
+            )
+
+    def popup_rows(self, product, store):
+        """Keep the older balance wizard compatible with the Reader service."""
+        product.ensure_one()
+        store.check_access('read')
+        report = self.stock_reader_reports(product, store.code)[product.id]
+        if report['state'] == 'denied':
+            raise AccessError(self.env._('Central balance is unavailable.'))
+        if not report['rows'] and report['state'] == 'unavailable':
+            raise UserError(self.env._('Central balance is unavailable.'))
+        return [dict(store_id=row['id'], store_code=row['code'], store_name=row['name'],
+                     balance=row['qty'] if row['qty'] is not None else False,
+                     source='central' if row['qty'] is not None else 'unavailable', refreshed_at=row.get('at', False),
                      can_refresh=False, cached_fallback=False,
-                     unavailable_reason=False if quantities is not None else self.env._('Central balance is unavailable.'))
-                for index, row in enumerate(stores)]
+                     unavailable_reason=False if row['qty'] is not None else self.env._('Central balance is unavailable.'))
+                for row in report['rows']]
 
     def _validated(self, response, codes, products):
         invalid = self.env._('Central returned invalid balance data.')

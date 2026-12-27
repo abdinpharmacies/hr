@@ -142,7 +142,8 @@ class BillCorrectionApi(models.TransientModel):
             raise UserError(_('Only quantities and the promotion can change in a correction.'))
         for line, before in zip(lines, original['lines']):
             if any((line.get(key) or False) != (before.get(key) or False)
-                   for key in ('product_id', 'sell_price', 'target_sell_price', 'uom_id')):
+                   for key in ('product_id', 'sell_price', 'target_sell_price', 'uom_id',
+                               'selected_group', 'stock_mode')):
                 raise UserError(_('Only quantities and the promotion can change in a correction.'))
 
     def _prepare_bill_correction(self, header, incoming):

@@ -32,7 +32,7 @@ class BranchClient(models.AbstractModel):
         return config
 
     @api.model
-    def _stock(self, store, products):
+    def _stock(self, store, products, *, include_group_support=False):
         products.check_access('read')
         local_factors = {product.id: product.uom_id.factor for product in products}
         if any(not math.isfinite(factor) or factor <= 0 for factor in local_factors.values()):
@@ -40,9 +40,11 @@ class BranchClient(models.AbstractModel):
         ids = sorted(local_factors)
         config = self._config(store)
         rows = []
+        group_support = bool(ids)
         for offset in range(0, len(ids), 200):
             batch = ids[offset:offset + 200]
             response = config._native_call('get_stock_snapshot_v2', product_ids=batch)
+            group_support &= response.get('sales_stock_groups') is True
             if not isinstance(response.get('data'), list):
                 raise UserError(_('The branch returned invalid stock data.'))
             seen = set()
@@ -64,10 +66,11 @@ class BranchClient(models.AbstractModel):
                         raise UserError(_('The branch returned invalid stock data.'))
                     rows.append({'product_id': product_id, 'source_id': item.get('branch_batch_id'),
                                  'qty': qty * ratio, 'qty_in_small_unit': qty * factor, 'price': price / ratio,
-                                 'cost': 0.0, 'exp_date': item.get('expires_on')})
+                                 'cost': 0.0, 'exp_date': item.get('expires_on') or False,
+                                 'branch_price': price})
             if seen != set(batch):
                 raise UserError(_('The branch returned incomplete stock data.'))
-        return rows
+        return (rows, group_support) if include_group_support else rows
 
     @api.model
     def _sale_relation_ids(self, field, value, allow_inactive=False):
@@ -193,6 +196,7 @@ class BranchClient(models.AbstractModel):
                          'unavailable_reason', 'unavailable_reason_other'):
                 if name in vals:
                     line[name] = vals[name]
+            line.update(pos._pos_native_stock_intent(item))
             lines.append(line)
         audit = {name: values[name] for name in ('pos_hr_device_uid', 'pos_hr_device_name', 'pos_hr_device_ip')
                  if values.get(name)}
@@ -207,10 +211,13 @@ class BranchStockLine(models.Model):
         client = self.env['ab_sales_branch_client']
         for store in self.header_id.store_id:
             lines = self.filtered(lambda line: line.header_id.store_id == store)
-            rows = client._stock(store, lines.product_id)
+            rows, group_support = client._stock(store, lines.product_id, include_group_support=True)
+            by_product = {}
+            for row in rows:
+                by_product.setdefault(row['product_id'], []).append(dict(row, store_id=store.id))
             for line in lines:
-                line.inventory_json = {'data': [dict(row, store_id=store.id, product_id=line.product_id.id)
-                    for row in rows if row['product_id'] == line.product_id.id]}
+                line.inventory_json = {'data': by_product.get(line.product_id.id, []),
+                                       'sales_stock_groups': group_support}
 
 
 class BranchPos(models.TransientModel):

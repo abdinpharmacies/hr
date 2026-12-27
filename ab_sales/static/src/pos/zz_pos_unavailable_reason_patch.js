@@ -96,6 +96,8 @@ if (PosAction) {
         },
 
         isUnavailableLine(line) {
+            if (line.stock_mode === "shortage") return true;
+            if (line.selected_group) return false;
             const bill = (this.state?.bills || []).find((bill) => (bill.lines || []).includes(line));
             if (this.branchShortageFeedback(bill)?.lines.includes(line)) return true;
             const posBalance = Number.isFinite(line?.pos_balance) ? line.pos_balance : parseFloat(line?.pos_balance || NaN);

@@ -350,7 +350,7 @@ class ApiPosServices(models.TransientModel):
         if include_sync_metadata:
             # Use the existing validated branch API, including successful empty
             # snapshots. These display reads never change the cashier's line.
-            stock_rows = client._stock(store, products)
+            stock_rows, group_support = client._stock(store, products, include_group_support=True)
             stock_by_product = {}
             for row in stock_rows:
                 stock_by_product.setdefault(row['product_id'], []).append(row)
@@ -362,11 +362,11 @@ class ApiPosServices(models.TransientModel):
                     continue
                 details = dict(metadata[product.id], refresh_success=True, **totals[product.id])
                 result[product.id] = details
-                payload = {'data': [dict(row, store_id=store.id, product_id=product.id)
-                                    for row in stock_by_product.get(product.id, [])]}
+                payload = {'data': [dict(row, store_id=store.id) for row in stock_by_product.get(product.id, [])],
+                           'sales_stock_groups': group_support}
                 details.update(inventory_json=payload,
                                available_prices=self._available_prices_from_inventory(product, payload),
-                               is_priced=bool(product.is_priced))
+                               is_priced=bool(product.is_priced), is_service=bool(product.is_service))
             return result
         result['_refreshed_at'] = fields.Datetime.to_string(fields.Datetime.now())
         return result

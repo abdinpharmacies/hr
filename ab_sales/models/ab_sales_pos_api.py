@@ -33,6 +33,28 @@ class AbSalesPosApi(models.TransientModel):
         return session
 
     @api.model
+    @api.readonly
+    def pos_all_branch_totals(self, product_ids, store_id=None, include_rows=False, pos_hr_session_token=None):
+        if (not isinstance(product_ids, list) or not 0 < len(product_ids) <= 200
+                or any(type(pid) is not int or pid <= 0 for pid in product_ids)
+                or (store_id is not None and (type(store_id) is not int or store_id <= 0))
+                or type(include_rows) is not bool):
+            raise ValidationError(_("Central returned invalid balance data."))
+
+        self.env['ab_product_balance_wizard'].check_access('read')
+        if 'ab_employee_access_sales_pos_api' in self.env.registry:
+            self._require_pos_operation_session(pos_hr_session_token)
+        products = self.env['ab_product'].browse(list(dict.fromkeys(product_ids))).exists()
+        products.check_access('read')
+        # The selected store, when visible in CRM, only highlights a card.
+        store = self.env['ab_store'].search(fields.Domain('id', '=', store_id), limit=1) if store_id else self.env['ab_store']
+        reports = self.env['ab_sales_central_balance'].stock_reader_reports(products, store.code if store else None)
+        if not include_rows:
+            for report in reports.values():
+                report['rows'] = []
+        return reports
+
+    @api.model
     def pos_default_employee(self):
         """
         Return the employee linked to the current user for POS defaults.
@@ -105,6 +127,33 @@ class AbSalesPosApi(models.TransientModel):
             name: value for name, value in (values or {}).items()
             if name in allowed and name in fields_map and not fields_map[name].readonly
         }
+
+    @api.model
+    def _pos_native_stock_intent(self, line):
+        """Accept stock identity and shortage intent, never a browser stock snapshot."""
+        result = {}
+        if 'stock_mode' in line:
+            if line['stock_mode'] not in ('stock', 'shortage'):
+                raise UserError(_("Invalid stock group."))
+            result['stock_mode'] = line['stock_mode']
+        if 'selected_group' in line:
+            group = line['selected_group']
+            if (result.get('stock_mode') == 'shortage' or not isinstance(group, dict)
+                    or set(group) != {'stock_price', 'expiry'} or type(group['stock_price']) not in (int, float)):
+                raise UserError(_("Invalid stock group."))
+            try:
+                price = float(group['stock_price'])
+                expiry = group['expiry']
+                if not isfinite(price) or price < 0 or (expiry is not False and (
+                    not isinstance(expiry, str) or fields.Date.to_string(fields.Date.to_date(expiry)) != expiry
+                )):
+                    raise ValueError()
+            except (ValueError, OverflowError):
+                raise UserError(_("Invalid stock group.")) from None
+            result['selected_group'] = {'stock_price': price, 'expiry': expiry}
+        if result and (not isinstance(line.get('qty_str'), str) or not line['qty_str'].strip()):
+            raise UserError(_("Enter a positive quantity for every item."))
+        return result
 
     @api.model
     def _pos_submission_header_vals(self, payload):
@@ -406,6 +455,8 @@ class AbSalesPosApi(models.TransientModel):
                 "cost": line.cost or 0.0,
                 "sell_price": store_default_price,
                 "available_prices": self._available_prices_list(line),
+                "inventory_json": line.inventory_json,
+                "is_service": bool(line.product_id.is_service),
                 "is_priced": bool(line.product_id.is_priced),
                 "inventory_table_html": line.inventory_table_html or "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
@@ -440,6 +491,7 @@ class AbSalesPosApi(models.TransientModel):
                 "cost": 0.0,
                 "sell_price": self._store_default_price(store_id, line.product_id),
                 "available_prices": [],
+                "is_service": bool(line.product_id.is_service),
                 "is_priced": bool(line.product_id.is_priced),
                 "inventory_table_html": "",
                 "uom_id": line.product_id.uom_id.id if line.product_id.uom_id else False,
@@ -578,6 +630,8 @@ class AbSalesPosApi(models.TransientModel):
         if not isinstance(payload, dict):
             payload = {}
         rows = payload.get("data") or []
+        if payload.get("sales_stock_groups") and not product.is_service:
+            return self._pos_stock_group_badges(product, rows)
 
         price_qty = {}
         for row in rows:
@@ -618,6 +672,34 @@ class AbSalesPosApi(models.TransientModel):
                 item["price"] = highest_price
 
         return items
+
+    @api.model
+    def _pos_stock_group_badges(self, product, rows):
+        groups = {}
+        for row in rows:
+            if row['qty'] <= 0:
+                continue
+            key = (round(row['branch_price'], 8), row['exp_date'] or '')
+            if key not in groups:
+                groups[key] = [round(row['price'], 8), 0.0]
+            groups[key][1] += row['qty']
+
+        default = round(product.default_price or 0.0, 8)
+        if not groups:
+            return [dict(price=default, qty=0.0, is_default=True, badge_key='default')]
+
+        highest = max(price for price, _qty in groups.values())
+        badges = []
+        for (stock_price, expiry), (price, qty) in sorted(groups.items()):
+            if not product.is_priced:
+                prices = [max(default, highest)]
+            else:
+                prices = [price, default] if price == highest and default > highest else [price]
+            for billed in prices:
+                badges.append(dict(price=billed, qty=qty, exp_date=expiry or False,
+                                   group=dict(stock_price=stock_price, expiry=expiry or False),
+                                   is_default=billed == default, badge_key=f'{billed}:{stock_price}:{expiry}'))
+        return badges
 
     @api.model
     def _pos_fill_inventory_json_for_price_validation(self, header, vals_list):
