@@ -83,6 +83,11 @@ class NoticeBatches(models.Model):
     def _notice_availability(self, sources):
         self.ensure_one()
         sources.check_access('read')
+        result = {source.id: (0.0, 0.0) for source in sources}
+        sources = sources.filtered(
+            lambda source: source.product_id and source.uom_id and source._has_purchase_stock_basis())
+        if not sources:
+            return result
         inventories = self._notice_source_inventories(sources)
         movements = self.env['ab_inventory'].browse([move.id for move in inventories.values()])
         stores = self._notice_allowed_stores(movements.store_id)
@@ -103,7 +108,6 @@ class NoticeBatches(models.Model):
             sign = 1 if line.header_id.notice_type == 'credit_notice' else -1
             returned[line.source_id.id][0] += sign * line._notice_billed_quantity(postings)
             returned[line.source_id.id][1] += sign * line.bonus
-        result = {}
         for source in sources:
             movement = inventories.get(source.id)
             stages = (balances[(source.id, movement.store_id.id)]
