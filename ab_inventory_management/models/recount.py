@@ -1,14 +1,16 @@
+from collections import defaultdict
+from fractions import Fraction
 from math import isfinite
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools.misc import format_amount
 
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
 from odoo.addons.ab_transfer.models.workflow import _uuid
 
 
-RECOUNT_PREFIX = 'batch-recount/'
-_RECOUNT = object()
+from .stock import RECOUNT_PREFIX, RECOUNT_ENGINE as _RECOUNT
 
 
 class Batch(models.Model):
@@ -21,7 +23,8 @@ class Batch(models.Model):
     def _compute_recount_history(self):
         for source in self:
             history, stores, store_versions = {}, {}, {}
-            for request in source.sudo().recount_request_ids.sorted('id'):
+            for request in source.sudo().recount_request_ids.sorted(
+                    lambda request: (request.recount_revision or {}).get('version', 0)):
                 revision = request.recount_revision or {}
                 if 'version' not in revision:
                     continue
@@ -183,12 +186,19 @@ class Correction(models.Model):
         self._check_manager_scope()
         if self.state != 'draft' or self.correction_type != 'recount' or not self.source_id:
             raise ValidationError(_('Select the original batch on a draft recount correction.'))
-        stores = self.env['ab_store'].browse([store.id for store, _status, qty in self._recount_stock() if qty])
+        stores = self._recount_movements().store_id
         self._check_store_company(stores)
         if not stores:
             raise ValidationError(_('No affected stores were found for this batch.'))
         self.write({'line_ids': [fields.Command.create({'store_id': store.id})
                                  for store in stores - self.line_ids.store_id]})
+
+    def _recount_movements(self):
+        self.ensure_one()
+        return self.env['ab_inventory'].sudo().search(
+            fields.Domain('source_id', '=', self.source_id.id)
+            & fields.Domain('status', 'in', ('saved', 'pending_main', 'pending_store')), order='id',
+        )
 
     def _prepare_recount_revision(self):
         self.ensure_one()
@@ -197,10 +207,6 @@ class Correction(models.Model):
         category = self.recount_uom_category_id
         if not unit or unit not in self._recount_category_units(category):
             raise ValidationError(_('Select an active unit in the selected unit category.'))
-        if any(self.line_ids.mapped('in_transit_count')):
-            raise ValidationError(_('Resolve in-transit stock for this batch before starting its recount.'))
-        if any(status != 'saved' and qty for _store, status, qty in self._recount_stock()):
-            raise ValidationError(_('Resolve pending stock for this batch before starting its recount.'))
         history = source._recount_history()
         original = history.get('1') or source._stock_batch_revision(self.line_ids.store_id[:1], 1)
         version = max((int(key) for key in history if key.isdecimal()), default=1) + 1
@@ -222,7 +228,12 @@ class Correction(models.Model):
         return dict(original, version=version, uom_id=unit.id,
                     unit=unit.with_context(lang='en_US').name, unit_factor=unit.factor,
                     reference_per_piece=reference_per_piece, reference_price=original['price'] / reference_per_piece,
-                    original=original, **references)
+                    original=original, **references) | self._recount_preserved_value(original, reference_per_piece)
+
+    def _recount_preserved_value(self, original, rate):
+        scale = rate / original['unit_factor']
+        return dict(value_preserved=True, reference_price=original['reference_price'],
+                    price=original['price'] * scale, unit_cost=original['unit_cost'] * scale)
 
     def _prepare_hold(self):
         result = super()._prepare_hold()
@@ -235,7 +246,10 @@ class Correction(models.Model):
             ], limit=1)
             if open_recounts:
                 raise ValidationError(_('This batch already has an unfinished recount correction.'))
-            if any(qty and store not in self.line_ids.store_id for store, _status, qty in self._recount_stock()):
+            movements = self._recount_movements()
+            movements.lock_for_update(allow_referencing=True)
+            movements.invalidate_recordset(['status', 'store_id'])
+            if movements.store_id - self.line_ids.store_id:
                 raise ValidationError(_('Find all affected stores before requesting the hold.'))
             self._set_request_workflow({'recount_revision': self._prepare_recount_revision()})
         return result
@@ -255,16 +269,133 @@ class CorrectionStore(models.Model):
     recount_balance = fields.Float(string='Recorded Stock', compute='_compute_recount_receipt')
     recount_status = fields.Char(string='Recount Status', compute='_compute_recount_receipt')
 
-    @api.depends('recount_receipt', 'closed', 'decision')
+    @api.depends('recount_receipt', 'closed', 'decision', 'correction_id.correction_type')
     def _compute_recount_receipt(self):
         for line in self:
             details = line.recount_receipt or {}
+            is_recount = line.correction_id.correction_type == 'recount'
             line.recount_delta = details.get('delta', 0)
             line.recount_balance = details.get('balance', 0)
-            line.recount_status = (line.env._('Applied') if line.closed else
+            line.recount_status = (False if not is_recount else
+                                   line.env._('Corrected Before Receipt') if details.get('pre_receipt') else
+                                   line.env._('Applied') if line.closed else
                                    line.env._('Awaiting Branch Acknowledgement') if details.get('committed') else
-                                   line.env._('Ready to Receive') if details else
-                                   line.env._('Awaiting Verified Count'))
+                                   line.env._('Awaiting Branch Confirmation') if details and not details.get('draft') else
+                                   line.env._('Rejected by Branch') if line.decision == 'disputed' else
+                                   line.env._('Awaiting Central Quantity'))
+            impact = details.get('value_impact') or {}
+            if impact:
+                currency = line.company_id.currency_id
+                line.recount_status += ' — ' + line.env._(
+                    'Value difference: purchase %(purchase)s, selling %(selling)s',
+                    purchase=format_amount(line.env, impact['purchase'], currency),
+                    selling=format_amount(line.env, impact['selling'], currency))
+
+    def _lock_recount_draft(self):
+        self.check_access('write')
+        self._lock_correction_stock()
+        if any(line.closed or line.correction_id.correction_type != 'recount'
+               or line.decision not in ('awaiting', 'disputed')
+               or line.recount_receipt and not line.recount_receipt.get('draft') for line in self):
+            raise ValidationError(_('Only an unsent batch fix can be edited.'))
+
+    def _recount_plan(self):
+        self.ensure_one()
+        request = self.correction_id
+        moves = request._recount_movements().filtered(lambda move: move.store_id == self.store_id)
+        moves.lock_for_update(allow_referencing=True)
+        moves.invalidate_recordset(['status', 'qty'])
+        saved = moves.filtered(lambda move: move.status == 'saved')
+        pending = moves - saved
+        if any(move.qty < 0 for move in pending):
+            raise ValidationError(_('Resolve pending stock offsets before proposing a quantity.'))
+        pending = pending.filtered('qty')
+        if any(not move._batch_fix_receipt() for move in pending):
+            raise ValidationError(_('Review the source receipt for this pending movement.'))
+        balance = self._recount_line_balance() if saved else stock_piece_quantity(round(sum(pending.mapped('qty')), 6))
+        if balance < 0:
+            raise ValidationError(_('Review the negative stock balance before proposing a quantity.'))
+        original = request.source_id._stock_batch_revision(self.store_id)
+        old = Fraction(str(original['reference_per_piece']))
+        new = Fraction(str(request.recount_revision['reference_per_piece']))
+        return bool(saved), balance, pending, old / new
+
+    def _recount_draft_values(self, balance, quantity, ratio):
+        details = dict(draft=True, balance=stock_piece_payload(balance), delta=stock_piece_payload(quantity - balance),
+                       rejections=(self.recount_receipt or {}).get('rejections', []))
+        difference = Fraction(quantity) - Fraction(balance) * ratio
+        if difference:
+            revision = self.correction_id.recount_revision
+            original = revision['original']
+            scale = revision['reference_per_piece'] / original['unit_factor']
+            details['value_impact'] = dict(purchase=float(difference) * original['purchase_price'] * scale,
+                                           selling=float(difference) * original['price'] * scale)
+        return details
+
+    def action_suggest_recount_quantity(self):
+        self.ensure_one()
+        self._lock_recount_draft()
+        _saved, balance, _pending, ratio = self._recount_plan()
+        qty = Fraction(balance) * ratio
+        if qty.denominator != 1 or not 0 <= qty < 2**31:
+            raise ValidationError(_('The suggestion is not a whole quantity. Enter the verified whole quantity instead.'))
+        qty = int(qty)
+        self._set_workflow({'counted_pieces': qty, 'recount_receipt': self._recount_draft_values(balance, qty, ratio)})
+
+    def write(self, vals):
+        if set(vals) != {'counted_pieces'}:
+            return super().write(vals)
+        self._lock_recount_draft()
+        quantity = vals['counted_pieces']
+        if type(quantity) is not int or not 0 <= quantity < 2**31:
+            raise ValidationError(_('Enter a non-negative whole physical count.'))
+        for line in self:
+            _saved, balance, _pending, ratio = line._recount_plan()
+            line._set_workflow(dict(vals, recount_receipt=line._recount_draft_values(balance, quantity, ratio)))
+        return True
+
+    def action_send_recount_quantity(self):
+        self.ensure_one()
+        self._lock_recount_draft()
+        draft = self.recount_receipt or {}
+        saved, balance, pending, ratio = self._recount_plan()
+        if not draft.get('draft') or stock_piece_quantity(draft['balance']) != balance:
+            raise ValidationError(_('Set the corrected quantity again using the current balance.'))
+        qty = self.counted_pieces
+        delta = qty - balance
+        plan = {}
+        for item in pending:
+            before = stock_piece_quantity(item.qty)
+            after = Fraction(qty) if not saved and len(pending) == 1 else Fraction(before) * ratio
+            if after.denominator != 1 or not 0 <= after < 2**31:
+                raise ValidationError(_('Pending receipts must split into exact whole quantities. Review the source receipts.'))
+            plan[str(item.id)] = dict(before=stock_piece_payload(before), after=int(after))
+        active = self.env['ab_inventory_correction_line'].sudo().search([
+            ('id', '!=', self.id), ('store_id', '=', self.store_id.id),
+            ('correction_id.source_id', '=', self.correction_id.source_id.id), ('closed', '=', True),
+        ])
+        if any(set(plan).intersection((line.recount_receipt or {}).get('pending', {})) for line in active):
+            raise ValidationError(_('An approved fix already covers a pending receipt. Complete that receipt first.'))
+        if not saved and sum(item['after'] for item in plan.values()) != qty:
+            raise ValidationError(_('A pending quantity override must belong to one verified receipt movement.'))
+        version = self.version + 1
+        move = self._create_recount_move(delta, 'pending_store') if saved and delta else self.env['ab_inventory']
+        self._set_workflow(dict(version=version, decision='approved', discrepancy=False,
+                                recount_receipt=dict(self._recount_draft_values(balance, qty, ratio),
+                                                     draft=False, pending_only=not saved, pending=plan, hold_version=version,
+                                                     movement=move.id or False, committed=False)))
+        self._log_stock_event('recount_staged', delta, move, self.env.user.display_name)
+
+    def _create_recount_move(self, delta, status, origin=False):
+        self.ensure_one()
+        receiver = self.env['ab_sales_sync_request']
+        ref = RECOUNT_PREFIX + self.hold_key
+        header = receiver._transfer_engine('ab_inventory_header').create(dict(
+            header_ref=ref, store_id=self.store_id.id, to_store_id=self.store_id.id, model_ref=self._name, res_id=self.id))
+        return receiver._transfer_engine('ab_inventory').with_context(_batch_recount=_RECOUNT).create(dict(
+            header_id=header.id, header_ref=ref, store_id=self.store_id.id,
+            source_id=self.correction_id.source_id.id, res_id=origin or self.id,
+            qty=stock_piece_payload(delta), status=status))
 
     def _recount_line_balance(self):
         self.ensure_one()
@@ -279,8 +410,10 @@ class CorrectionStore(models.Model):
         category = self.env['ab_product_uom_category'].browse(revision.get('category_id') or [])
         return dict(key=self.hold_key, version=self.version, batch=request.source_id.id,
                     product=request.source_id.product_id.code, reason=request.reason,
-                    state=self.decision, acknowledged=self.delivered, ready=bool(details),
-                    counted=self.counted_pieces, balance=details.get('balance'), delta=details.get('delta'),
+                    state=self.decision, acknowledged=self.delivered,
+                    ready=self.delivered and self.decision == 'approved' and bool(details) and not details.get('draft'),
+                    committed=bool(details.get('committed')), pending=bool(details.get('pending_only')),
+                    rejection=self.discrepancy or '', counted=self.counted_pieces if details and not details.get('draft') else None, balance=details.get('balance'), delta=details.get('delta'),
                     unit=revision.get('unit', ''), category_id=category.id or False,
                     category=category.name or False)
 
@@ -310,8 +443,10 @@ class CorrectionEvent(models.Model):
 
     action = fields.Selection(selection_add=[
         ('recount_staged', 'Recount Staged'), ('recount_received', 'Recount Received at Central'),
-        ('recount_applied', 'Recount Applied at Branch'),
-    ], ondelete={key: 'cascade' for key in ('recount_staged', 'recount_received', 'recount_applied')})
+        ('recount_applied', 'Recount Applied at Branch'), ('fixed_before_receipt', 'Fixed Before Receipt'),
+    ], ondelete={key: 'cascade' for key in (
+        'recount_staged', 'recount_received', 'recount_applied', 'fixed_before_receipt',
+    )})
 
 
 class RecountReceiver(models.Model):
@@ -330,6 +465,96 @@ class RecountReceiver(models.Model):
         _store, lines = self._recount_scope(serial, origin, store)
         lines = lines.filtered(lambda line: line.correction_id.state == 'active' and not line.closed)
         return {'store': store, 'rows': [line._recount_view() for line in lines]}
+
+    def _pre_receipt_fixes(self, replica, store, batches):
+        lines = self.env['ab_inventory_correction_line'].sudo().search(
+            fields.Domain('replica_id', '=', replica.id) & fields.Domain('store_id', '=', store.id)
+            & fields.Domain('closed', '=', True) & fields.Domain('correction_id.state', '=', 'active')
+            & fields.Domain('correction_id.correction_type', '=', 'recount')
+            & fields.Domain('correction_id.source_id', 'in', batches),
+        )
+        fixes = {}
+        for line in lines.filtered(lambda row: (row.recount_receipt or {}).get('pre_receipt')).sorted(
+                lambda row: row.correction_id.recount_revision['version']):
+            source = line.correction_id.source_id
+            terms = dict(line.correction_id.recount_revision)
+            fixes[source.id] = dict(batch=source.id, product_id=source.product_id.id,
+                                    original=terms.pop('original'), revision=terms)
+        return list(fixes.values())
+
+    @api.model
+    @api.readonly
+    def inventory_management_receipt_fixes(self, serial, origin, store, batches, receipt=None):
+        replica, stores = self._scope(serial, origin, write=True)
+        selected = stores.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        if (not isinstance(batches, list) or not 0 < len(batches) <= 100
+                or any(type(batch) is not int or not 0 < batch < 2**31 for batch in batches)):
+            raise ValidationError(_('Invalid receipt batch fix request.'))
+        received = self.env['ab_inventory'].sudo()._read_group(
+            fields.Domain('store_id', '=', selected.id) & fields.Domain('source_id', 'in', batches)
+            & fields.Domain('status', '=', 'saved') & fields.Domain('qty', '>=', 0), ['source_id'],
+        )
+        result = dict(store=store, fixes=self._pre_receipt_fixes(replica, selected, [source.id for source, in received]))
+        if receipt is not None:
+            if (not isinstance(receipt, dict) or set(receipt) != {'kind', 'key'}
+                    or receipt['kind'] not in ('transfer', 'purchase', 'standalone')
+                    or not isinstance(receipt['key'], str) or not 0 < len(receipt['key']) <= 36):
+                raise ValidationError(_('Invalid receipt batch fix request.'))
+            result['adjustments'] = self._receipt_recount_adjustments(replica, selected, batches, receipt)
+        return result
+
+    @api.model
+    @api.readonly
+    def inventory_management_pending_previews(self, serial, origin, store, receipts):
+        replica, stores = self._scope(serial, origin, write=True)
+        selected = stores.filtered(lambda record: record.code == store)
+        if len(selected) != 1:
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        if (not isinstance(receipts, list) or len(receipts) > 100 or any(
+                not isinstance(item, dict) or set(item) != {'kind', 'key'}
+                or item['kind'] not in ('purchase', 'transfer', 'standalone')
+                or not isinstance(item['key'], str) or not 0 < len(item['key']) <= 36 for item in receipts)):
+            raise ValidationError(_('Invalid receipt batch fix request.'))
+        lines = self._correction_lines(replica, selected).filtered(lambda line: (
+            line.correction_id.state == 'active' and (line.recount_receipt or {}).get('committed')))
+        planned = {int(origin): (line, qty) for line in lines
+                   for origin, qty in (line.recount_receipt or {}).get('pending', {}).items()}
+        result = {}
+        for movement in self.env['ab_inventory'].sudo().browse(list(planned)).exists():
+            if movement.status != 'pending_store' or movement.store_id != selected:
+                continue
+            receipt = movement._batch_fix_receipt()
+            if receipt not in receipts:
+                continue
+            line, qty = planned[movement.id]
+            key = (receipt['kind'], receipt['key'], movement.source_id.id)
+            row = result.setdefault(key, dict(receipt=receipt['key'], kind=receipt['kind'], batch=key[2],
+                                              quantity=0, unit=line.correction_id.recount_revision['unit']))
+            row['quantity'] += qty['after']
+        return dict(store=store, rows=list(result.values()))
+
+    def _receipt_recount_adjustments(self, replica, store, batches, receipt):
+        lines = self.env['ab_inventory_correction_line'].sudo().search([
+            ('store_id', '=', store.id), ('replica_id', '=', replica.id),
+            ('correction_id.state', '=', 'active'), ('correction_id.source_id', 'in', batches),
+        ])
+        posted = [(line, int(origin), item) for line in lines
+                  for origin, item in (line.recount_receipt or {}).get('pending', {}).items() if item.get('adjustment')]
+        source_moves = self.env['ab_inventory'].sudo().browse({origin for _line, origin, _item in posted}).exists()
+        by_id = {move.id: move for move in source_moves}
+        return [dict(batch=line.correction_id.source_id.id, movement=item['adjustment'],
+                     quantity=item['after'] - item['before'], key=line.hold_key)
+                for line, origin, item in posted if origin in by_id and by_id[origin]._batch_fix_receipt() == receipt]
+
+    @api.model
+    @api.readonly
+    def transfer_receipt_sources(self, serial, origin, store, key):
+        result = super().transfer_receipt_sources(serial, origin, store, key)
+        replica, selected = self._transfer_scope(serial, origin, store, write=True)
+        fixes = self._pre_receipt_fixes(replica, selected, [batch['batch'] for batch in result['batches']])
+        return dict(result, fixes=fixes) if fixes else result
 
     @api.model
     def inventory_management_decide(self, serial, origin, store, key, version, quantity, reason, operator):
@@ -353,60 +578,44 @@ class RecountReceiver(models.Model):
         return move
 
     @api.model
-    def inventory_management_recount_count(self, serial, origin, store, key, version, balance, counted, operator,
-                                           category_id=None):
+    def inventory_management_reject_recount(self, serial, origin, store, key, version, reason, operator):
         key = _uuid(key)
         selected, line = self._recount_scope(serial, origin, store, key)
-        if (type(version) is not int or type(counted) is not int or not 0 <= counted < 2**31
+        if (type(version) is not int or not isinstance(reason, str) or not 0 < len(reason.strip()) <= 4000
                 or not isinstance(operator, str) or not 0 < len(operator.strip()) <= 512):
-            raise ValidationError(_('Enter a non-negative whole physical count.'))
-        try:
-            balance = stock_piece_quantity(balance)
-        except ValueError:
-            raise ValidationError(_('The store balance cannot be verified.')) from None
+            raise ValidationError(_('Enter a rejection reason.'))
         self._transfer_lock(selected)
         line.invalidate_recordset()
-        line._recount_validate_line(version)
-        line._require_recount_category(category_id)
-        if line.recount_receipt:
-            if line.counted_pieces == counted and line.recount_receipt['balance'] == stock_piece_payload(balance):
-                return line._recount_view()
-            raise ValidationError(_('A different recount adjustment is already staged.'))
-        if line.decision != 'awaiting':
-            raise ValidationError(_('Wait for Central to request a new recount.'))
-        delta = counted - balance
-        if balance != line._recount_line_balance() or delta > 0 or line.in_transit_count:
-            line._set_workflow({'decision': 'disputed', 'counted_pieces': counted,
-                                'discrepancy': _('The store balance differs or needs a positive adjustment. Review before receiving.')})
-            line._record_event('disputed', operator.strip(), counted)
-            return line._recount_view()
-        source = line.correction_id.source_id
-        move = self.env['ab_inventory']
-        if delta:
-            ref = RECOUNT_PREFIX + key
-            header = self._transfer_engine('ab_inventory_header').create(dict(
-                header_ref=ref, store_id=selected.id, to_store_id=selected.id, model_ref=line._name, res_id=line.id))
-            move = self._transfer_engine('ab_inventory').with_context(_batch_recount=_RECOUNT).create(dict(
-                header_id=header.id, header_ref=ref, store_id=selected.id,
-                source_id=source.id, res_id=line.id, qty=stock_piece_payload(delta), status='pending_store'))
-        line._set_workflow({'decision': 'approved', 'counted_pieces': counted,
-                            'recount_receipt': dict(balance=stock_piece_payload(balance), delta=stock_piece_payload(delta),
-                                                    hold_version=version,
-                                                    movement=move.id or False, committed=False)})
-        line._log_stock_event('recount_staged', stock_piece_payload(delta), move, operator.strip())
-        return line._recount_view()
+        details = line.recount_receipt or {}
+        if (line.decision == 'disputed' and line.version == version + 1
+                and line.discrepancy == reason.strip() and details.get('rejected_version') == version):
+            return {'store': store, 'key': key, 'state': 'rejected'}
+        self._recount_offer(line, version)
+        if details.get('committed'):
+            raise ValidationError(_('Central has already confirmed this fix. Retry confirmation.'))
+        if not details.get('pending_only'):
+            move = self._recount_pending_move(line)
+            move.with_context(_batch_recount=_RECOUNT).write({'status': 'cancelled'})
+        rejections = [*details.get('rejections', []), dict(version=version, reason=reason.strip(),
+                      operator=operator.strip(), at=fields.Datetime.to_string(fields.Datetime.now()))]
+        line._set_workflow(dict(version=version + 1, decision='disputed', discrepancy=reason.strip(),
+                                recount_receipt=dict(draft=True, rejected_version=version, rejections=rejections,
+                                                     balance=details['balance'], delta=details['delta'])))
+        line._record_event('disputed', operator.strip(), line.counted_pieces)
+        return {'store': store, 'key': key, 'state': 'rejected'}
 
     def _recount_offer(self, line, version):
         line._recount_validate_line(version)
         details = line.recount_receipt
-        if not details:
+        if not details or details.get('draft') or details.get('hold_version') != version:
             raise ValidationError(_('The store recount has not been staged.'))
         source = line.correction_id.source_id
         revision = dict(line.correction_id.recount_revision)
         original = revision.pop('original')
         return dict(store=line.store_id.code, key=line.hold_key, version=version, batch=source.id,
                     product_id=source.product_id.id, balance=details['balance'], delta=details['delta'],
-                    movement=details['movement'], original=original, revision=revision)
+                    movement=details['movement'], original=original, revision=revision,
+                    pending=bool(details.get('pending_only')), counted=line.counted_pieces)
 
     @api.model
     def inventory_management_recount_snapshot(self, serial, origin, store, key, version):
@@ -423,13 +632,24 @@ class RecountReceiver(models.Model):
         line.invalidate_recordset()
         offer = self._recount_offer(line, version)
         line._require_recount_category(category_id)
-        if not line.recount_receipt['committed']:
-            if line._recount_line_balance() != stock_piece_quantity(offer['balance']):
-                raise ValidationError(_('Stock changed after the recount. Review before receiving.'))
-            move = self._recount_pending_move(line)
-            move.sudo().with_context(_batch_recount=_RECOUNT).write({'status': 'saved'})
-            line._set_workflow({'recount_receipt': dict(line.recount_receipt, committed=True)})
-            line._log_stock_event('recount_received', offer['delta'], move, operator.strip())
+        details = line.recount_receipt
+        if not details['committed']:
+            if offer['pending']:
+                saved, balance, pending, _ratio = line._recount_plan()
+                original = {str(move.id): stock_piece_payload(move.qty) for move in pending}
+                if saved or balance != stock_piece_quantity(offer['balance']) or original != {
+                        key: item['before'] for key, item in details['pending'].items()}:
+                    raise ValidationError(_('Stock changed after Central proposed the fix. Reject it for review.'))
+                line._set_workflow(dict(closed=True, version=line.version + 1,
+                                        recount_receipt=dict(details, committed=True, pre_receipt=True)))
+                line._record_event('fixed_before_receipt', operator.strip(), offer['delta'])
+            else:
+                if line._recount_line_balance() != stock_piece_quantity(offer['balance']):
+                    raise ValidationError(_('Stock changed after Central proposed the fix. Reject it for review.'))
+                move = self._recount_pending_move(line)
+                move.with_context(_batch_recount=_RECOUNT).write({'status': 'saved'})
+                line._set_workflow({'recount_receipt': dict(details, committed=True)})
+                line._log_stock_event('recount_received', offer['delta'], move, operator.strip())
         return dict(offer, state='received')
 
     @api.model
@@ -466,11 +686,60 @@ class RecountMovement(models.Model):
                 raise ValidationError(_('Stock notices for a batch recounted in another unit category require review.'))
         return super().create(vals_list)
 
+    def _batch_fix_receipt(self):
+        self.ensure_one()
+        if self.model_ref == 'ab_purchase_line':
+            line = self.env['ab_purchase_line'].sudo().browse(self.res_id).exists()
+            return dict(kind='purchase', key=str(line.header_id.id)) if line else False
+        if self.model_ref == 'ab_transfer_line' and (self.header_ref or '').startswith('transfer/'):
+            return dict(kind='transfer', key=self.header_ref.removeprefix('transfer/'))
+        if self.model_ref == 'ab_inventory' and self.header_id:
+            return dict(kind='standalone', key=str(self.header_id))
+        return False
+
     def write(self, vals):
         if (self.filtered(lambda move: (move.header_ref or '').startswith(RECOUNT_PREFIX))
                 and self.env.context.get('_batch_recount') is not _RECOUNT):
             raise AccessError(_('Receive the adjustment through Inventory Management.'))
-        return super().write(vals)
+        receiving = self.filtered(lambda move: move.status == 'pending_store' and move.qty > 0) if (
+            vals.get('status') == 'saved' and self.env.context.get('_batch_recount') is not _RECOUNT) else self.browse()
+        result = super().write(vals)
+        if receiving:
+            receiving._post_receipt_batch_deltas()
+        return result
+
+    def _post_receipt_batch_deltas(self):
+        lines = self.env['ab_inventory_correction_line'].sudo().search([
+            ('store_id', 'in', self.store_id.ids), ('correction_id.source_id', 'in', self.source_id.ids),
+            ('correction_id.correction_type', '=', 'recount'), ('correction_id.state', '=', 'active'),
+        ], order='id')
+        pending = defaultdict(list)
+        for line in lines:
+            details = line.recount_receipt or {}
+            if details.get('committed'):
+                for origin in details.get('pending', {}):
+                    pending[origin].append(line)
+        for origin in self:
+            candidates = pending.get(str(origin.id), [])
+            if not candidates:
+                continue
+            if len(candidates) != 1:
+                raise ValidationError(_('More than one fix targets this pending movement. Review it before receipt.'))
+            line = candidates[0]
+            if origin.store_id != line.store_id or origin.source_id != line.correction_id.source_id:
+                raise ValidationError(_('The pending movement no longer matches the approved fix.'))
+            details = line.recount_receipt
+            entries = dict(details['pending'])
+            key = str(origin.id)
+            entry = entries[key]
+            if entry['before'] != origin.qty:
+                raise ValidationError(_('The pending movement no longer matches the approved fix.'))
+            delta = entry['after'] - entry['before']
+            if delta and not entry.get('adjustment'):
+                move = line._create_recount_move(delta, 'saved', origin.id)
+                line._log_stock_event('recount_received', delta, move)
+                entries[key] = dict(entry, adjustment=move.id)
+                line._set_workflow({'recount_receipt': dict(details, pending=entries)})
 
     @api.ondelete(at_uninstall=False)
     def _keep_recount_moves(self):

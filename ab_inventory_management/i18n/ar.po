@@ -1294,3 +1294,217 @@ msgstr "تتطلب الإشعارات المؤثرة في مخزون دفعة أ
 #: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
 msgid "Remove Store"
 msgstr "إزالة المخزن"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Apply Before Receipt"
+msgstr "تطبيق التصحيح قبل الاستلام"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Branch sales stock access is unavailable."
+msgstr "الوصول إلى مخزون مبيعات الفرع غير متاح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Corrected Before Receipt"
+msgstr "تم التصحيح قبل الاستلام"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_event__action__fixed_before_receipt
+msgid "Fixed Before Receipt"
+msgstr "تم التصحيح قبل الاستلام"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Invalid receipt batch fix request."
+msgstr "طلب تصحيح دفعة الاستلام غير صالح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"Only an unreceived batch without a staged recount can be fixed before "
+"receipt."
+msgstr "لا يمكن التصحيح قبل الاستلام إلا لدفعة لم تُستلم ولم يُجهّز لها جرد."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Start Batch Fix"
+msgstr "بدء تصحيح الدفعة"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Unreceived stock gets the corrected unit before receipt. Stores that already"
+" received the batch must verify a count and apply the fix in Inventory "
+"Management."
+msgstr ""
+"تُصحح وحدة المخزون غير المستلم قبل الاستلام. على المخازن التي استلمت الدفعة "
+"التحقق من الجرد وتطبيق التصحيح من إدارة المخزون."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Verify the piece counts for stock not yet received. The fix changes its unit"
+" without changing those counts."
+msgstr ""
+"تحقق من عدد قطع المخزون غير المستلم. يغيّر التصحيح وحدته دون تغيير تلك "
+"الأعداد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"A pending quantity override must belong to one verified receipt movement."
+msgstr "يجب أن يخص تجاوز الكمية المعلقة حركة استلام واحدة تم التحقق منها."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"An approved fix already covers a pending receipt. Complete that receipt "
+"first."
+msgstr "يوجد تصحيح معتمد لهذا الاستلام المعلق. أكمل الاستلام أولاً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Awaiting Branch Confirmation"
+msgstr "بانتظار تأكيد الفرع"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Awaiting Central Quantity"
+msgstr "بانتظار الكمية من النظام المركزي"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Central has already confirmed this fix. Retry confirmation."
+msgstr "أكد النظام المركزي هذا التصحيح بالفعل. أعد محاولة التأكيد."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Central sets the corrected quantity in Store Details. Branch confirms the "
+"proposal or rejects it with a reason."
+msgstr ""
+"يحدد النظام المركزي الكمية المصححة في تفاصيل المخزن. يؤكد الفرع المقترح أو "
+"يرفضه مع ذكر السبب."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Corrected Quantity"
+msgstr "الكمية المصححة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Enter a rejection reason."
+msgstr "أدخل سبب الرفض."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"More than one fix targets this pending movement. Review it before receipt."
+msgstr "توجد عدة تصحيحات لهذه الحركة المعلقة. راجعها قبل الاستلام."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Only an unsent batch fix can be edited."
+msgstr "يمكن تعديل تصحيح الدفعة قبل إرساله فقط."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"Pending receipts must split into exact whole quantities. Review the source "
+"receipts."
+msgstr ""
+"يجب تقسيم الاستلامات المعلقة إلى كميات صحيحة مطابقة. راجع مستندات الاستلام "
+"الأصلية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Rejected by Branch"
+msgstr "رفضه الفرع"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Resolve pending stock offsets before proposing a quantity."
+msgstr "سوِّ قيود المخزون المعلقة قبل اقتراح الكمية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Review the negative stock balance before proposing a quantity."
+msgstr "راجع رصيد المخزون السالب قبل اقتراح الكمية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Review the source receipt for this pending movement."
+msgstr "راجع مستند الاستلام الأصلي لهذه الحركة المعلقة."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Send for Branch Confirmation"
+msgstr "إرسال لتأكيد الفرع"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Send this corrected quantity to Branch for confirmation?"
+msgstr "هل تريد إرسال هذه الكمية المصححة إلى الفرع للتأكيد؟"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Set the corrected quantity again using the current balance."
+msgstr "أعد تحديد الكمية المصححة وفق الرصيد الحالي."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Start the fix? Review and send the corrected quantity from Store Details."
+msgstr "هل تريد بدء التصحيح؟ راجع الكمية المصححة وأرسلها من تفاصيل المخزن."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Stock changed after Central proposed the fix. Reject it for review."
+msgstr "تغير المخزون بعد اقتراح التصحيح. ارفض التصحيح لمراجعته."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_store_form
+msgid "Suggest Quantity"
+msgstr "اقتراح الكمية"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "The pending movement no longer matches the approved fix."
+msgstr "لم تعد الحركة المعلقة مطابقة للتصحيح المعتمد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid ""
+"The suggestion is not a whole quantity. Enter the verified whole quantity "
+"instead."
+msgstr ""
+"الكمية المقترحة ليست عددًا صحيحًا. أدخل الكمية الصحيحة بعد التحقق منها."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/recount.py:0
+msgid "Value difference: purchase %(purchase)s, selling %(selling)s"
+msgstr "فرق القيمة: الشراء %(purchase)s، البيع %(selling)s"

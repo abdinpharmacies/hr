@@ -4,6 +4,10 @@ from odoo.exceptions import ValidationError
 from .release import CORRECTION_PREFIX
 
 
+RECOUNT_PREFIX = 'batch-recount/'
+RECOUNT_ENGINE = object()
+
+
 class CorrectionBatch(models.Model):
     _inherit = 'ab_product_source'
 
@@ -56,7 +60,9 @@ class CorrectionInventoryMovement(models.Model):
 
     def write(self, vals):
         if vals.get('status') in ('saved', 'pending_store'):
-            credits = self.filtered(lambda move: move.qty > 0 and move.status != vals['status'])
+            credits = self.filtered(lambda move: move.qty > 0 and move.status != vals['status'] and not (
+                self.env.context.get('_batch_recount') is RECOUNT_ENGINE
+                and (move.header_ref or '').startswith(RECOUNT_PREFIX)))
             held = {(line.store_id.id, line.correction_id.source_id.id)
                     for line in self.env['ab_inventory_correction_line']._active_batch_holds(credits.store_id)}
             if any((move.store_id.id, move.source_id.id) in held for move in credits):

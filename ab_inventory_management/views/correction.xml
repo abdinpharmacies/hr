@@ -32,11 +32,10 @@
             <form delete="false" duplicate="false">
                 <header>
                     <button name="action_request_hold" type="object" string="Request Hold"
-                            class="oe_highlight" invisible="state != 'draft' or (correction_type == 'recount' and recount_uom_category_id != recount_product_category_id)"/>
-                    <button name="action_request_hold" type="object" string="Request Hold"
-                            class="oe_highlight"
-                            invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_id or recount_uom_category_id == recount_product_category_id"
-                            confirm="Confirm that one corrected stock unit is the same intact package as one original sales unit."/>
+                            class="oe_highlight" invisible="state != 'draft' or correction_type == 'recount'"/>
+                    <button name="action_request_hold" type="object" string="Start Batch Fix"
+                            class="oe_highlight" invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_id"
+                            confirm="Start the fix? Review and send the corrected quantity from Store Details."/>
                     <button name="action_find_recount_stores" type="object" string="Find Affected Stores"
                             invisible="state != 'draft' or correction_type != 'recount' or not source_id"/>
                     <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
@@ -63,6 +62,9 @@
                         <field name="recount_delta" invisible="correction_type != 'recount' or state == 'draft'"/>
                         <field name="requested_by" invisible="state == 'draft'"/>
                     </group>
+                    <div class="alert alert-info" role="status" invisible="correction_type != 'recount'">
+                        Central sets the corrected quantity in Store Details. Branch confirms the proposal or rejects it with a reason.
+                    </div>
                     <div class="alert alert-warning" role="alert"
                          invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_category_id or recount_uom_category_id == recount_product_category_id">
                         Verify that one corrected stock unit is the same intact package as one original sales unit. The product's default sales unit will not change.
@@ -100,8 +102,13 @@
         <field name="arch" type="xml">
             <form create="false" delete="false" duplicate="false">
                 <header>
+                    <button name="action_suggest_recount_quantity" type="object" string="Suggest Quantity"
+                            invisible="not recount_status or closed or decision not in ('awaiting', 'disputed')"/>
+                    <button name="action_send_recount_quantity" type="object" string="Send for Branch Confirmation" class="oe_highlight"
+                            invisible="not recount_status or closed or decision not in ('awaiting', 'disputed')"
+                            confirm="Send this corrected quantity to Branch for confirmation?"/>
                     <button name="action_request_recount" type="object" string="Request Recount"
-                            invisible="decision not in ('disputed', 'zero')"/>
+                            invisible="recount_status or decision not in ('disputed', 'zero')"/>
                     <button name="action_convert_reservation" type="object" string="Create Corrected Batch"
                             invisible="decision != 'reserved' or reservation_converted"/>
                     <button name="action_request_reservation_cancellation" type="object" string="Request Reservation Cancellation"
@@ -116,7 +123,12 @@
                         <field name="store_id" readonly="1"/>
                         <field name="delivered"/>
                         <field name="decision"/>
-                        <field name="counted_pieces"/>
+                        <field name="recount_status" invisible="not recount_status"/>
+                        <field name="recount_balance" invisible="not recount_status"/>
+                        <field name="counted_pieces" invisible="recount_status"/>
+                        <field name="counted_pieces" string="Corrected Quantity" invisible="not recount_status"
+                               readonly="closed or decision not in ('awaiting', 'disputed')"/>
+                        <field name="recount_delta" invisible="not recount_status"/>
                         <field name="discrepancy"/>
                         <field name="in_transit_count"/>
                         <field name="reservation_reference"/>
