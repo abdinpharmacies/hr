@@ -13,7 +13,6 @@ class PurchaseNoticeHeader(models.Model):
                 'mail.thread', 'mail.activity.mixin', 'ab_inventory_process']
 
     active = fields.Boolean(default=True)
-    store_id = fields.Many2one('ab_store', ondelete='restrict', tracking=True)
 
     supplier_id = fields.Many2one("ab_supplier", required=True, tracking=True)
 

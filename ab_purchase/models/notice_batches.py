@@ -29,12 +29,11 @@ class NoticeBatches(models.Model):
                 & fields.Domain('res_id', 'in', changing.line_ids.ids))
             if moved or any(row.status != 'pending' or row.sudo().je_header_id.is_posted for row in changing):
                 raise ValidationError(_('Only unsubmitted notices without stock movements can be archived or restored.'))
-        if {'store_id', 'purchase_header_id'} & vals.keys():
+        if 'purchase_header_id' in vals:
             for record in self:
-                changed = (vals.get('store_id', record.store_id.id) != record.store_id.id
-                           or vals.get('purchase_header_id', record.purchase_header_id.id) != record.purchase_header_id.id)
+                changed = vals['purchase_header_id'] != record.purchase_header_id.id
                 if changed and (record.status != 'pending' or record.line_ids):
-                    raise ValidationError(_('Remove draft lines before changing the store or invoice.'))
+                    raise ValidationError(_('Remove draft lines before changing the invoice.'))
         return super().write(vals)
 
     @api.constrains('purchase_header_id', 'supplier_id')

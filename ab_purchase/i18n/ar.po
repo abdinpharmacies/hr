@@ -1024,3 +1024,9 @@ msgstr "رقم الباتش"
 #: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 msgid "Batch number or product code"
 msgstr "رقم الباتش أو كود الصنف"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Remove draft lines before changing the invoice."
+msgstr "أزل بنود المسودة قبل تغيير الفاتورة."
