@@ -47,6 +47,8 @@
                                 invisible="status == 'saved'"/>
                     </header>
                     <sheet>
+                        <field name="active" invisible="1"/>
+                        <widget name="web_ribbon" title="Archived" bg_color="text-bg-danger" invisible="active"/>
                         <div class="oe_button_box"
                              name="button_box">
                             <button name="compute_totals"
@@ -123,8 +125,9 @@
                                        readonly="status == 'saved'">
                                     <list editable="bottom">
                                         <field name="source_id_domain" invisible="1"/>
-                                        <field name="source_id"
-                                               domain="source_id_domain"
+                                        <field name="source_id" domain="source_id_domain"
+                                               options="{'no_create': True}"
+                                               placeholder="Batch number, product code, barcode or name"
                                                optional="show"/>
                                         <field name="product_id" optional="hide"/>
                                         <field name="qty"/>
@@ -165,6 +168,7 @@
             <field name="model">ab_purchase_notice_header</field>
             <field name="arch" type="xml">
                 <search string="ab_purchase_notice_header_search">
+                    <filter name="archived" string="Archived" domain="[('active', '=', False)]"/>
                     <field name="supplier_id"/>
                     <field name="invoice_number"/>
                     <field name="eplus_serial_calc"/>

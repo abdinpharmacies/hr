@@ -54,7 +54,10 @@
                             <field name="invoice_number"/>
                             <field name="related_claim_id"/>
                             <field name="purchase_header_num"/>
-                            <field name="source_id"/>
+                            <field name="source_id_domain" invisible="1"/>
+                            <field name="source_id" domain="source_id_domain"
+                                   options="{'no_create': True}"
+                                   placeholder="Batch number, product code, barcode or name"/>
                             <field name="product_id"/>
                             <field name="available_qty"/>
                             <field name="qty"/>
