@@ -68,7 +68,7 @@ class NoticeBatches(models.Model):
             allowed = allowed.browse(allowed_ids)
         return allowed
 
-    def _notice_candidate_sources(self, query=''):
+    def _notice_candidate_sources(self):
         self.ensure_one()
         domain = (fields.Domain('product_id', '!=', False) & fields.Domain('uom_id', '!=', False)
                   & fields.Domain('basis_box_factor', '>', 0) & fields.Domain('basis_unit_factor', '>', 0)
@@ -76,11 +76,6 @@ class NoticeBatches(models.Model):
         if self.purchase_header_id:
             self.purchase_header_id.check_access('read')
             domain &= fields.Domain('id', 'in', self.purchase_header_id.line_ids.source_id.ids)
-        if query:
-            batch_id = self.env['ab_product_source']._batch_search_id(query)
-            batch_domain = fields.Domain('id', '=', batch_id) if batch_id else fields.Domain.FALSE
-            domain &= (batch_domain if batch_id and query.startswith('[') else
-                       batch_domain | fields.Domain('product_id.code', 'ilike', query))
         inventories = self._notice_source_inventories(source_domain=domain)
         return self.env['ab_product_source'].search(
             domain & fields.Domain('id', 'in', list(inventories)), order='exp_date, id')
@@ -119,45 +114,6 @@ class NoticeBatches(models.Model):
             paid = min(max(0, quantity - bonus), max(0, source.qty - returned[source.id][0]))
             result[source.id] = (paid, bonus)
         return result
-
-    @api.model
-    def get_return_batch_candidates(self, query='', invoice_id=False, exclude_ids=None, offset=0):
-        self.check_access('create')
-        if (type(offset) is not int or offset < 0 or offset > 100000
-                or (invoice_id and type(invoice_id) is not int)):
-            raise ValidationError(_('Invalid batch search request.'))
-        invoice = self.env['ab_purchase_header'].browse(invoice_id).exists()
-        if invoice:
-            invoice.check_access('read')
-        notice = self.new({'purchase_header_id': invoice.id})
-        query = str(query or '').strip()[:200]
-        sources = notice._notice_candidate_sources(query)
-        available = notice._notice_availability(sources)
-        excluded = set(exclude_ids or [])
-        eligible = sources.filtered(lambda source: source.id not in excluded and sum(available[source.id]) > 0)
-        batch_id = self.env['ab_product_source']._batch_search_id(query)
-        if batch_id in eligible.ids:
-            exact = eligible.filtered(lambda source: source.id == batch_id)
-            eligible = exact | (eligible - exact)
-        selected = eligible[offset:offset + 40]
-        origins = self.env['ab_purchase_line'].search(fields.Domain('source_id', 'in', selected.ids))
-        by_source = origins.grouped('source_id')
-        opening_sources = self.env['ab_inventory']._read_group(
-            fields.Domain('source_id', 'in', selected.ids)
-            & fields.Domain('model_ref', '=', 'ab_purchase_ob_line'), ['source_id'])
-        opening_ids = {source.id for (source,) in opening_sources}
-        rows = []
-        for source in selected:
-            origin = by_source.get(source, self.env['ab_purchase_line'])
-            rows.append(dict(source_id=source.id, label=source.display_name,
-                batch_number=source.id,
-                product_code=source.product_id.code, expiry=str(source.exp_date or ''),
-                unit=source.uom_id.display_name, price=source.price, cost=source.unit_cost,
-                available_qty=available[source.id][0], available_bonus=available[source.id][1],
-                origin=(', '.join(origin.header_id.mapped('doc_code'))
-                        or (_('Opening Balance') if source.id in opening_ids else _('Stock Source'))),
-                supplier=', '.join(origin.header_id.supplier_id.mapped('name'))))
-        return {'rows': rows, 'has_more': len(eligible) > offset + 40}
 
     def _validate_notice(self):
         self.constrains_ab_purchase_header()

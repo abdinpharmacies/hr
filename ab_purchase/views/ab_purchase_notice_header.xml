@@ -125,7 +125,9 @@
                                        readonly="status == 'saved'">
                                     <list editable="bottom">
                                         <field name="source_id_domain" invisible="1"/>
-                                        <field name="source_id" widget="ab_notice_batch_picker"
+                                        <field name="source_id" domain="source_id_domain"
+                                               options="{'no_create': True}"
+                                               placeholder="Batch number, product code, barcode or name"
                                                optional="show"/>
                                         <field name="product_id" optional="hide"/>
                                         <field name="qty"/>

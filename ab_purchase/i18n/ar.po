@@ -1030,3 +1030,9 @@ msgstr "رقم الباتش أو كود الصنف"
 #: code:addons/ab_purchase/models/notice_batches.py:0
 msgid "Remove draft lines before changing the invoice."
 msgstr "أزل بنود المسودة قبل تغيير الفاتورة."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_form
+msgid "Batch number, product code, barcode or name"
+msgstr "رقم الباتش أو كود الصنف أو الباركود أو الاسم"

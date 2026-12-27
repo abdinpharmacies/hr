@@ -1,5 +1,5 @@
 {
-    'version': '19.0.1.0.6',
+    'version': '19.0.1.0.7',
     'name': 'Abdin Purchase',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
@@ -9,8 +9,6 @@
                 'ab_inventory'],
     'assets': {
         'web.assets_backend': [
-            'ab_purchase/static/lib/notice_batches/picker.js',
-            'ab_purchase/static/src_notice_batches/picker.xml',
             'ab_purchase/static/src/price_confirmation.js',
             'ab_purchase/static/src/price_confirmation.xml',
             'ab_purchase/static/src/draft_line_navigation.js',
