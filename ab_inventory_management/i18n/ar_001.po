@@ -1508,3 +1508,491 @@ msgstr ""
 #: code:addons/ab_inventory_management/models/recount.py:0
 msgid "Value difference: purchase %(purchase)s, selling %(selling)s"
 msgstr "فرق القيمة: الشراء %(purchase)s، البيع %(selling)s"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"A submitted correction must be resolved through the correction workflow."
+msgstr "يجب معالجة التصحيح المقدّم من خلال سير عمل التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Applied at Branch by %s."
+msgstr "طبّق التصحيح في الفرع %s."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Apply this request through Correction Requests."
+msgstr "طبّق هذا الطلب من خلال طلبات التصحيح."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__approved_by
+msgid "Approved By"
+msgstr "اعتمد بواسطة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__submission_status__awaiting
+msgid "Awaiting Branch"
+msgstr "في انتظار الفرع"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__batch_label
+msgid "Batch"
+msgstr "الدفعة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__batch_number
+msgid "Batch ID"
+msgstr "معرّف الدفعة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction_line__submission_status__pending
+msgid "Central Applied"
+msgstr "تم التطبيق في المركز"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__state__done
+msgid "Completed"
+msgstr "مكتمل"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__correction_type__price
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__new_type__price
+msgid "Correct Price"
+msgstr "تصحيح سعر البيع"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__pending_count
+msgid "Corrected Pending Quantity"
+msgstr "الكمية المعلقة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__saved_count
+msgid "Corrected Saved Quantity"
+msgstr "الكمية المحفوظة المصححة"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__selling_price
+msgid "Corrected Selling Price"
+msgstr "سعر البيع المصحح"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__product_category
+msgid "Corrected Unit Category"
+msgstr "فئة الوحدات المصححة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Correction submission is unavailable during the upgrade."
+msgstr "تقديم التصحيحات غير متاح أثناء الترقية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Correction submitted. Awaiting Branch application."
+msgstr "تم تقديم التصحيح. في انتظار تطبيقه في الفرع."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__purchase_unit
+msgid "Default Purchase Unit"
+msgstr "وحدة الشراء الافتراضية"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__sales_unit
+msgid "Default Sales Unit"
+msgstr "وحدة البيع الافتراضية"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Edit quantities on a draft unit correction."
+msgstr "عدّل الكميات في مسودة تصحيح الوحدة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Enter a reason on a draft correction."
+msgstr "أدخل السبب في مسودة التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Enter a valid corrected selling price."
+msgstr "أدخل سعر بيع مصححاً صالحاً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Every affected store needs one enrolled transfer replica."
+msgstr "يجب أن يرتبط كل مخزن متأثر بفرع مسجّل واحد للتحويلات."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Find Affected Branches"
+msgstr "البحث عن الفروع المتأثرة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Find affected branches on a draft correction."
+msgstr "ابحث عن الفروع المتأثرة في مسودة التصحيح."
+
+#. module: ab_inventory_management
+#: model:res.groups,name:ab_inventory_management.group_inventory_management_moderator
+msgid "Inventory Management Moderator"
+msgstr "مشرف إدارة المخزون"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Inventory Management access is required."
+msgstr "يلزم الحصول على صلاحية إدارة المخزون."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__state__approval
+msgid "Manager Approval"
+msgstr "اعتماد المدير"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Only a manager can approve a unit correction."
+msgstr "يمكن للمدير فقط اعتماد تصحيح الوحدة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Only a manager can return a unit correction to draft."
+msgstr "يمكن للمدير فقط إعادة تصحيح الوحدة إلى المسودة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Only the correction workflow can set request progress."
+msgstr "يمكن تحديث تقدم الطلب من خلال سير عمل التصحيح فقط."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Pending Main"
+msgstr "معلق بالمخزن الرئيسي"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Pending Store"
+msgstr "معلق بالمخزن"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"Receive the stock covered by the earlier correction before submitting "
+"another."
+msgstr "استلم المخزون المشمول بالتصحيح السابق قبل تقديم تصحيح آخر."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"Reconcile the batch revisions across affected stores before correcting its "
+"price."
+msgstr "سوِّ إصدارات الدفعة بين المخازن المتأثرة قبل تصحيح سعرها."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Refresh the correction request."
+msgstr "حدّث طلب التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Resolve other stock or in-flight receipts for this product first."
+msgstr "عالج المخزون الآخر أو الاستلامات قيد التنفيذ لهذا الصنف أولاً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"Resolve pending receipts that cannot be converted into whole quantities."
+msgstr "عالج الاستلامات المعلقة التي لا يمكن تحويلها إلى كميات صحيحة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Resolve the active correction for this product first."
+msgstr "عالج التصحيح النشط لهذا الصنف أولاً."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Return to Draft"
+msgstr "إعادة إلى المسودة"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Review other batches and in-flight receipts before submitting."
+msgstr "راجع الدفعات الأخرى والاستلامات قيد التنفيذ قبل التقديم."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__reviewed_units
+msgid "Reviewed Other Batches and In-Flight Receipts"
+msgstr "تمت مراجعة الدفعات الأخرى والاستلامات قيد التنفيذ"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Save for Manager Approval"
+msgstr "حفظ لاعتماد المدير"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Saved"
+msgstr "محفوظ"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Saved stock changed. Central must review the correction."
+msgstr "تغيّر المخزون المحفوظ. يجب أن يراجع المركز التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Select a batch in the correction company."
+msgstr "اختر دفعة في شركة التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Select a current correction type."
+msgstr "اختر نوعاً متاحاً للتصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"Select active sales, purchase and stock units in the corrected category."
+msgstr "اختر وحدات بيع وشراء ومخزون نشطة في الفئة المصححة."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__stock_snapshot
+msgid "Stock Snapshot"
+msgstr "لقطة المخزون"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__stock_stage
+msgid "Stock Status"
+msgstr "حالة المخزون"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Stock changed. Find affected branches and review the quantities again."
+msgstr "تغيّر المخزون. ابحث عن الفروع المتأثرة وراجع الكميات مجدداً."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__submission_status
+msgid "Submission Status"
+msgstr "حالة الطلب"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Submit Correction"
+msgstr "تقديم التصحيح"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The applying employee is required."
+msgstr "يجب تحديد الموظف الذي يطبّق التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The corrected pending quantity must match the verified receipt split."
+msgstr "يجب أن تطابق الكمية المعلقة المصححة توزيع الاستلام المتحقق منه."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The correction request does not belong to this store."
+msgstr "طلب التصحيح لا يخص هذا المخزن."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The existing sales unit has no valid conversion."
+msgstr "وحدة البيع الحالية ليس لها معامل تحويل صالح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The original correction workflow is preserved for this request."
+msgstr "يظل سير عمل التصحيح الأصلي سارياً لهذا الطلب."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The pending movement no longer matches the approved correction."
+msgstr "لم تعد الحركة المعلقة تطابق التصحيح المعتمد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The staged movement no longer matches the correction."
+msgstr "لم تعد الحركة المجهزة تطابق التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The verified reference unit must be active and have a factor of one."
+msgstr "يجب أن تكون الوحدة المرجعية المتحقق منها نشطة ومعاملها واحداً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"The verified sales package must contain a whole number of reference units."
+msgstr ""
+"يجب أن تحتوي عبوة البيع المتحقق منها على عدد صحيح من الوحدات المرجعية."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Upgrade correction support on every affected Branch before submitting."
+msgstr "رقِّ دعم التصحيحات في كل فرع متأثر قبل التقديم."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/release.py:0
+msgid "Use Correction Requests to apply the submitted correction."
+msgstr "استخدم طلبات التصحيح لتطبيق التصحيح المقدّم."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__counts_confirmed
+msgid "Verified Quantities"
+msgstr "كميات متحقق منها"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__reference_unit
+msgid "Verified Reference Unit"
+msgstr "الوحدة المرجعية المتحقق منها"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"Verify the saved and pending quantities and resolve any ambiguous receipts."
+msgstr "تحقّق من الكميات المحفوظة والمعلقة وعالج الاستلامات غير الواضحة."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Change the shared product defaults? POS quantities and prices for other "
+"batches may change, and older receipts may need reconciliation before "
+"receiving."
+msgstr ""
+"هل تريد تغيير الإعدادات الافتراضية المشتركة للصنف؟ قد تتغير الكميات والأسعار"
+" المعروضة للدفعات الأخرى في نقطة البيع، وقد تحتاج الاستلامات القديمة إلى "
+"تسوية قبل الاستلام."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Confirm the product-wide impact warning before submitting."
+msgstr "أكد تحذير أثر التغيير على الصنف بالكامل قبل التقديم."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__new_type__batch_unit
+msgid "Correct Batch Unit Only"
+msgstr "تصحيح وحدة الدفعة فقط"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Could not load the correction preview."
+msgstr "تعذّر تحميل معاينة التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Current product category"
+msgstr "فئة وحدات الصنف الحالية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Other batches with pending balances"
+msgstr "الدفعات الأخرى ذات الأرصدة المعلقة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Other batches with saved balances"
+msgstr "الدفعات الأخرى ذات الأرصدة المحفوظة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Review Product Impact"
+msgstr "مراجعة أثر التغيير على الصنف"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Search by batch ID or product name"
+msgstr "ابحث بمعرّف الدفعة أو اسم الصنف"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Select an active stock unit in the corrected category."
+msgstr "اختر وحدة مخزون نشطة في فئة الوحدات المصححة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Stores with other affected stock"
+msgstr "المخازن التي تحتوي على مخزون آخر متأثر"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"The existing batch unit must match its current selling package before a "
+"batch-only correction."
+msgstr ""
+"يجب أن تطابق وحدة الدفعة الحالية عبوة البيع الحالية قبل تصحيح الدفعة فقط."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"This changes the selected batch only. Select its intact selling package as the stock unit,\n"
+"                        then enter the number of those packages in the recount."
+msgstr ""
+"يؤثر هذا التغيير على الدفعة المحددة فقط. اختر عبوة البيع الكاملة كوحدة "
+"للمخزون، ثم أدخل عدد هذه العبوات عند إعادة العد."
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"This changes the shared product defaults. POS quantities and prices for other batches may change,\n"
+"                        and older receipts may need reconciliation before receiving."
+msgstr ""
+"يغيّر هذا الإعدادات الافتراضية المشتركة للصنف. قد تتغير الكميات والأسعار "
+"المعروضة للدفعات الأخرى في نقطة البيع، وقد تحتاج الاستلامات القديمة إلى "
+"تسوية قبل الاستلام."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid ""
+"·\n"
+"                    Default sales unit"
+msgstr "· وحدة البيع الافتراضية"

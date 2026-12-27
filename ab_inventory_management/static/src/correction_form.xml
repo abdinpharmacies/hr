@@ -1,0 +1,36 @@
+<templates xml:space="preserve">
+    <t t-name="ab_inventory_management.CorrectionBatch">
+        <span t-if="props.readonly" t-esc="value"/>
+        <AutoComplete t-else="" id="props.id" value="value" sources="sources"
+                      placeholder="placeholder" autoSelect="true" onChange.bind="onChange"/>
+    </t>
+    <t t-name="ab_inventory_management.CorrectionPreview">
+        <div class="mb-2">
+            <button t-if="props.record.data.state === 'draft'" type="button" class="btn btn-secondary me-2"
+                    t-att-disabled="!batchNumber || state.busy" t-on-click="find">Find Affected Branches</button>
+            <button t-if="kind === 'unit'" type="button" class="btn btn-secondary"
+                    t-att-disabled="!batchNumber || state.busy" t-on-click="review">Review Product Impact</button>
+            <div t-if="state.error" class="alert alert-danger mt-2 mb-0" role="alert" t-esc="state.error"/>
+            <div t-if="preview and preview.impact" class="alert alert-warning mt-2 mb-0" role="alert">
+                <p class="mb-1">Current product category <strong t-esc="preview.impact.category"/> ·
+                    Default sales unit <strong t-esc="preview.impact.sales_unit"/></p>
+                <ul class="mb-0">
+                    <li>Other batches with saved balances <strong t-esc="preview.impact.saved"/></li>
+                    <li>Other batches with pending balances <strong t-esc="preview.impact.pending"/></li>
+                    <li>Stores with other affected stock <strong t-esc="preview.impact.stores"/></li>
+                </ul>
+            </div>
+            <table t-if="preview and !preview.impact and preview.stores.length" class="table table-sm mt-2 mb-0">
+                <thead><tr><th>Store</th><th>Stock Status</th></tr></thead>
+                <tbody>
+                    <tr t-foreach="preview.stores" t-as="store" t-key="store.id">
+                        <td t-esc="store.name"/><td t-esc="store.status"/>
+                    </tr>
+                </tbody>
+            </table>
+            <div t-if="preview and !preview.impact and !preview.stores.length" class="alert alert-info mt-2 mb-0" role="status">
+                No affected stores were found for this batch.
+            </div>
+        </div>
+    </t>
+</templates>

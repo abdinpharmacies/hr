@@ -4,7 +4,7 @@
         <field name="model">ab_inventory_correction</field>
         <field name="arch" type="xml">
             <search>
-                <field name="source_id"/>
+                <field name="batch_number" filter_domain="[('source_id', '=', self)]"/>
                 <field name="line_ids" string="Corrected Reference"
                        filter_domain="[('line_ids.corrected_reference', 'ilike', self)]"/>
                 <field name="state"/>
@@ -17,8 +17,7 @@
         <field name="model">ab_inventory_correction</field>
         <field name="arch" type="xml">
             <list delete="false">
-                <field name="source_id"/>
-                <field name="company_id" groups="base.group_multi_company"/>
+                <field name="batch_label"/>
                 <field name="requested_by"/>
                 <field name="correction_type"/>
                 <field name="state"/>
@@ -31,23 +30,59 @@
         <field name="arch" type="xml">
             <form delete="false" duplicate="false">
                 <header>
+                    <button name="action_request_hold" type="object" string="Submit Correction"
+                            groups="ab_inventory_management.group_inventory_management_manager"
+                            invisible="state not in ('draft', 'approval') or new_type not in ('price', 'batch_unit')"
+                            class="oe_highlight"/>
+                    <button name="action_request_hold" type="object" string="Submit Correction"
+                            groups="ab_inventory_management.group_inventory_management_manager"
+                            invisible="state not in ('draft', 'approval') or new_type != 'unit'" class="oe_highlight"
+                            context="{'inventory_confirm_product_effect': True}"
+                            confirm="Change the shared product defaults? POS quantities and prices for other batches may change, and older receipts may need reconciliation before receiving."/>
+                    <button name="action_request_hold" type="object" string="Submit Correction"
+                            groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
+                            invisible="state != 'draft' or new_type != 'price'" class="oe_highlight"/>
+                    <button name="action_request_hold" type="object" string="Save for Manager Approval"
+                            groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
+                            invisible="state != 'draft' or new_type not in ('unit', 'batch_unit')" class="oe_highlight"/>
+                    <button name="action_return_to_draft" type="object" string="Return to Draft"
+                            groups="ab_inventory_management.group_inventory_management_manager" invisible="state != 'approval'"/>
                     <button name="action_request_hold" type="object" string="Request Hold"
-                            class="oe_highlight" invisible="state != 'draft' or correction_type == 'recount'"/>
+                            class="oe_highlight" invisible="state != 'draft' or correction_type != 'hold'"/>
                     <button name="action_request_hold" type="object" string="Start Batch Fix"
                             class="oe_highlight" invisible="state != 'draft' or correction_type != 'recount' or not recount_uom_id"
                             confirm="Start the fix? Review and send the corrected quantity from Store Details."/>
                     <button name="action_find_recount_stores" type="object" string="Find Affected Stores"
                             invisible="state != 'draft' or correction_type != 'recount' or not source_id"/>
                     <button name="action_withdraw_hold" type="object" string="Withdraw Hold"
-                            invisible="state != 'active'"/>
+                            invisible="state != 'active' or new_type"/>
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
                     <group>
-                        <field name="source_id" readonly="state != 'draft'" options="{'no_create': True}"/>
-                        <field name="company_id" readonly="state != 'draft'" groups="base.group_multi_company"/>
+                        <field name="new_type" invisible="not new_type" required="new_type" readonly="state != 'draft'"/>
+                        <field name="correction_type" invisible="new_type" readonly="1"/>
+                        <field name="source_id" invisible="new_type" readonly="state != 'draft'" options="{'no_create': True}"/>
+                        <field name="batch_number" widget="inventory_correction_batch" invisible="not new_type"
+                               required="new_type" readonly="state != 'draft'"/>
+                        <field name="batch_label" invisible="1"/>
                         <field name="reason" readonly="state != 'draft'"/>
-                        <field name="correction_type" readonly="state != 'draft'"/>
+                        <field name="selling_price" invisible="new_type != 'price'" readonly="state != 'draft'"/>
+                        <field name="product_category" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
+                               readonly="state != 'draft'" domain="[('active', '=', True)]" options="{'no_create': True}"/>
+                        <field name="sales_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
+                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                               options="{'no_create': True}"/>
+                        <field name="purchase_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
+                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                               options="{'no_create': True}"/>
+                        <field name="stock_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
+                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                               options="{'no_create': True}"/>
+                        <field name="reference_unit" invisible="new_type != 'unit'" readonly="state != 'draft'"
+                               domain="[('category_id', '=', product_category), ('active', '=', True), ('factor', '=', 1)]"
+                               options="{'no_create': True}"/>
+                        <field name="approved_by" invisible="not approved_by"/>
                         <field name="recount_product_category_id" invisible="correction_type != 'recount'"/>
                         <field name="recount_uom_category_id" invisible="correction_type != 'recount'"
                                readonly="state != 'draft'" domain="[('active', '=', True)]"
@@ -70,7 +105,28 @@
                         Verify that one corrected stock unit is the same intact package as one original sales unit. The product's default sales unit will not change.
                     </div>
                     <field name="company_store_ids" invisible="1"/>
-                    <field name="line_ids" readonly="state != 'draft'">
+                    <div class="alert alert-warning" role="alert" invisible="new_type != 'unit' or state not in ('draft', 'approval')">
+                        This changes the shared product defaults. POS quantities and prices for other batches may change,
+                        and older receipts may need reconciliation before receiving.
+                    </div>
+                    <div class="alert alert-info" role="status" invisible="new_type != 'batch_unit' or state not in ('draft', 'approval')">
+                        This changes the selected batch only. Select its intact selling package as the stock unit,
+                        then enter the number of those packages in the recount.
+                    </div>
+                    <widget name="inventory_correction_preview" invisible="not new_type or state not in ('draft', 'approval')"/>
+                    <field name="line_ids" invisible="not new_type" readonly="state != 'draft'">
+                        <list editable="bottom" create="false" delete="false">
+                            <field name="store_id" readonly="1"/>
+                            <field name="stock_stage"/>
+                            <field name="saved_count" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="pending_count" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="counts_confirmed" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="submission_status"/>
+                            <button name="action_open_correction_store" type="object" string="Store Details"
+                                    invisible="parent.state in ('draft', 'approval')"/>
+                        </list>
+                    </field>
+                    <field name="line_ids" invisible="new_type" readonly="state != 'draft'">
                         <list editable="bottom" delete="false">
                             <field name="store_id" domain="[('id', 'in', parent.company_store_ids)]"
                                    options="{'no_create': True}"/>
@@ -103,24 +159,28 @@
             <form create="false" delete="false" duplicate="false">
                 <header>
                     <button name="action_suggest_recount_quantity" type="object" string="Suggest Quantity"
-                            invisible="not recount_status or closed or decision not in ('awaiting', 'disputed')"/>
+                            invisible="submission_status or not recount_status or closed or decision not in ('awaiting', 'disputed')"/>
                     <button name="action_send_recount_quantity" type="object" string="Send for Branch Confirmation" class="oe_highlight"
-                            invisible="not recount_status or closed or decision not in ('awaiting', 'disputed')"
+                            invisible="submission_status or not recount_status or closed or decision not in ('awaiting', 'disputed')"
                             confirm="Send this corrected quantity to Branch for confirmation?"/>
                     <button name="action_request_recount" type="object" string="Request Recount"
-                            invisible="recount_status or decision not in ('disputed', 'zero')"/>
+                            invisible="submission_status or recount_status or decision not in ('disputed', 'zero')"/>
                     <button name="action_convert_reservation" type="object" string="Create Corrected Batch"
-                            invisible="decision != 'reserved' or reservation_converted"/>
+                            invisible="submission_status or decision != 'reserved' or reservation_converted"/>
                     <button name="action_request_reservation_cancellation" type="object" string="Request Reservation Cancellation"
-                            invisible="decision != 'reserved' or reservation_converted or closed"/>
+                            invisible="submission_status or decision != 'reserved' or reservation_converted or closed"/>
                     <button name="action_stage_correction" type="object" string="Stage for Receipt"
-                            invisible="not reservation_converted or closed"/>
+                            invisible="submission_status or not reservation_converted or closed"/>
                     <button name="action_close_correction" type="object" string="Close Correction"
-                            invisible="not corrected_source_id or closed"/>
+                            invisible="submission_status or not corrected_source_id or closed"/>
                 </header>
                 <sheet>
                     <group>
                         <field name="store_id" readonly="1"/>
+                        <field name="submission_status" invisible="not submission_status"/>
+                        <field name="stock_stage" invisible="not submission_status"/>
+                        <field name="saved_count" readonly="1" invisible="not submission_status"/>
+                        <field name="pending_count" readonly="1" invisible="not submission_status"/>
                         <field name="delivered"/>
                         <field name="decision"/>
                         <field name="recount_status" invisible="not recount_status"/>
@@ -168,6 +228,7 @@
                         </list>
                     </field>
                 </sheet>
+                <chatter/>
             </form>
         </field>
     </record>

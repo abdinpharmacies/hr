@@ -58,6 +58,8 @@ class InventoryCorrectionRelease(models.Model):
     def _lock_correction_stock(self):
         self.check_access('read')
         self.correction_id._check_manager_scope()
+        if self.filtered('submission_status'):
+            raise UserError(_('Use Correction Requests to apply the submitted correction.'))
         self.env['ab_sales_sync_request']._transfer_lock(self.store_id)
         self.invalidate_recordset()
         self.correction_id.invalidate_recordset()

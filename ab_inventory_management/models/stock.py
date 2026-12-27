@@ -23,7 +23,7 @@ class CorrectionStockScope(models.Model):
     def _active_batch_holds(self, stores):
         return self.sudo().search([
             ('store_id', 'in', stores.ids), ('correction_id.state', '=', 'active'),
-            '|', ('correction_id.correction_type', '!=', 'recount'), ('closed', '=', False),
+            '|', ('correction_id.correction_type', '=', 'hold'), ('closed', '=', False),
         ])
 
 
@@ -35,7 +35,7 @@ class CorrectionInventoryHeader(models.Model):
         held = {(line.store_id.id, line.correction_id.source_id.id)
                 for line in self.env['ab_inventory_correction_line']._active_batch_holds(moves.store_id)}
         return moves.filtered(lambda move: (move.store_id.id, move.source_id.id) not in held
-                              and not (move.header_ref or '').startswith(CORRECTION_PREFIX))
+                              and not (move.header_ref or '').startswith((CORRECTION_PREFIX, RECOUNT_PREFIX)))
 
 
 class CorrectionTransferStock(models.Model):

@@ -538,7 +538,7 @@ class RecountReceiver(models.Model):
     def _receipt_recount_adjustments(self, replica, store, batches, receipt):
         lines = self.env['ab_inventory_correction_line'].sudo().search([
             ('store_id', '=', store.id), ('replica_id', '=', replica.id),
-            ('correction_id.state', '=', 'active'), ('correction_id.source_id', 'in', batches),
+            ('correction_id.state', 'in', ('active', 'done')), ('correction_id.source_id', 'in', batches),
         ])
         posted = [(line, int(origin), item) for line in lines
                   for origin, item in (line.recount_receipt or {}).get('pending', {}).items() if item.get('adjustment')]
@@ -682,6 +682,7 @@ class RecountMovement(models.Model):
         for source in notice_sources:
             history = source._recount_history()
             if any(history[str(version)].get('stock_reference_per_piece')
+                   or history[str(version)].get('corrected_sale_unit_id')
                    for version in history.get('stores', {}).values()):
                 raise ValidationError(_('Stock notices for a batch recounted in another unit category require review.'))
         return super().create(vals_list)
