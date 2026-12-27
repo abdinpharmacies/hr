@@ -9,8 +9,7 @@ from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, st
 from odoo.addons.ab_transfer.models.workflow import _key
 
 
-RECOUNT_PREFIX = 'batch-recount/'
-_RECOUNT = object()
+from .holds import RECOUNT_PREFIX, _RECOUNT
 
 
 class Batch(models.Model):

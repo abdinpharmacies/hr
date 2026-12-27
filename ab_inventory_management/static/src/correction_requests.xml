@@ -1,0 +1,54 @@
+<templates xml:space="preserve">
+    <t t-inherit="ab_transfer.TransferWindowLauncher" t-inherit-mode="extension">
+        <xpath expr="//button[hasclass('ab_pos_stock_button')]" position="after">
+            <button t-if="props.sessionToken" type="button" class="btn ab_pos_stock_button"
+                    t-on-pointerdown.stop="() => {}"
+                    t-on-click.stop="() => this.env.services.ab_inventory_management_correction_requests.open(props.storeId, props.sessionToken, props.onPosted)">
+                <i class="fa fa-list-alt" aria-hidden="true"/><span>Correction Requests</span>
+            </button>
+        </xpath>
+    </t>
+    <t t-name="ab_inventory_management.CorrectionRequests">
+        <Dialog title="title" size="'lg'">
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <div t-if="!state.synced" class="alert alert-warning" role="status">
+                Central is unavailable. Refresh when the connection returns.
+            </div>
+            <p t-if="state.synced and !state.rows.length and !state.error">No correction requests for this store.</p>
+            <article t-foreach="state.rows" t-as="row" t-key="row.key" class="border rounded p-3 mb-3">
+                <header class="d-flex flex-wrap gap-2 align-items-center mb-2">
+                    <strong t-esc="row.product"/>
+                    <span>Batch <t t-esc="row.batch"/></span>
+                    <span class="ms-auto" t-esc="label(row.state)"/>
+                </header>
+                <p t-esc="row.reason"/>
+                <dl class="row mb-2">
+                    <t t-if="row.kind === 'price'">
+                        <dt class="col-6">Previous Selling Price</dt><dd class="col-6" t-esc="row.old_price"/>
+                        <dt class="col-6">Corrected Selling Price</dt><dd class="col-6" t-esc="row.price"/>
+                    </t>
+                    <t t-else="">
+                        <dt t-if="row.kind === 'batch_unit'" class="col-6">Scope</dt>
+                        <dd t-if="row.kind === 'batch_unit'" class="col-6">Selected Batch Only</dd>
+                        <dt class="col-6">Previous Stock Unit</dt><dd class="col-6" t-esc="row.old_unit"/>
+                        <dt class="col-6">Corrected Stock Unit</dt><dd class="col-6" t-esc="row.unit"/>
+                        <dt class="col-6">Quantity Adjustment</dt><dd class="col-6" t-esc="row.delta"/>
+                    </t>
+                </dl>
+                <details t-if="row.chatter.length" class="mb-2">
+                    <summary>Activity</summary>
+                    <ul class="mb-0">
+                        <li t-foreach="row.chatter" t-as="entry" t-key="entry_index" t-esc="entry.body"/>
+                    </ul>
+                </details>
+                <button t-if="row.state === 'awaiting'" type="button" class="btn btn-primary"
+                        t-att-disabled="state.busy || !state.synced" t-on-click="() => this.apply(row.key)">Apply</button>
+            </article>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-secondary"
+                        t-att-disabled="state.busy" t-on-click="refresh">Refresh</button>
+                <button type="button" class="btn btn-secondary" t-on-click="props.close">Close</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

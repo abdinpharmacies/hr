@@ -3,7 +3,7 @@ from odoo.exceptions import ValidationError
 
 from odoo.addons.ab_transfer.models.workflow import STANDALONE_RECEIPT_PREFIX
 
-from .holds import _CORRECTION_RESERVATION
+from .holds import _CORRECTION_RESERVATION, RECOUNT_PREFIX, _RECOUNT
 
 
 class CorrectionSalesStock(models.Model):
@@ -50,6 +50,9 @@ class CorrectionStockMovement(models.Model):
         moves = super().create(vals_list)
         held = self.env['ab_inventory_batch_hold']._blocked_batches(moves.store_id)
         for move in moves.sudo():
+            if (self.env.context.get('_batch_recount') is _RECOUNT
+                    and (move.header_ref or '').startswith(RECOUNT_PREFIX)):
+                continue
             if (move.store_id.id, move.source_id.res_id) not in held:
                 continue
             if ((move.qty > 0 and move.status == 'saved') or

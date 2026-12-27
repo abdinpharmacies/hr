@@ -7,6 +7,8 @@ from odoo.exceptions import AccessError, LockError, UserError, ValidationError
 
 
 _CORRECTION_RESERVATION = object()
+RECOUNT_PREFIX = 'batch-recount/'
+_RECOUNT = object()
 
 
 class InventoryBatchHold(models.Model):

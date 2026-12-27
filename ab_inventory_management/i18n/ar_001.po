@@ -612,3 +612,195 @@ msgstr "لا يمكن إرسال دفعة موقوفة."
 #: code:addons/ab_inventory_management/models/recount.py:0
 msgid "Synchronize the corrected unit category before confirming the recount."
 msgstr "زامن فئة وحدة القياس المصححة قبل تأكيد الجرد."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Activity"
+msgstr "النشاط"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.js:0
+msgid "Applied"
+msgstr "تم التطبيق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Apply"
+msgstr "تطبيق"
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__apply_data
+msgid "Apply Data"
+msgstr "بيانات التطبيق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.js:0
+msgid "Awaiting Branch"
+msgstr "في انتظار الفرع"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central confirmed application."
+msgstr "أكد المركز تطبيق التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central is unavailable. Refresh and retry the correction."
+msgstr "المركز غير متاح. حدّث الصفحة وأعد محاولة التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Central is unavailable. Refresh when the connection returns."
+msgstr "المركز غير متاح. حدّث الصفحة عند عودة الاتصال."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central returned a conflicting correction request."
+msgstr "أعاد المركز طلب تصحيح غير مطابق."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central returned a correction for another store."
+msgstr "أعاد المركز تصحيحاً يخص مخزناً آخر."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central returned an invalid correction acknowledgement."
+msgstr "أعاد المركز تأكيداً غير صالح للتصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central returned an invalid correction list."
+msgstr "أعاد المركز قائمة تصحيحات غير صالحة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Corrected Selling Price"
+msgstr "سعر البيع المصحح"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Corrected Stock Unit"
+msgstr "وحدة المخزون المصححة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.js:0
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Correction Requests"
+msgstr "طلبات التصحيح"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Correction applied by %s. Waiting for Central confirmation."
+msgstr "طبّق التصحيح %s. في انتظار تأكيد المركز."
+
+#. module: ab_inventory_management
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_batch_hold__is_submission
+msgid "Is Submission"
+msgstr "طلب تصحيح مقدّم"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "No correction requests for this store."
+msgstr "لا توجد طلبات تصحيح لهذا المخزن."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Previous Selling Price"
+msgstr "سعر البيع السابق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Previous Stock Unit"
+msgstr "وحدة المخزون السابقة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Quantity Adjustment"
+msgstr "تسوية الكمية"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Resolve outstanding stock operations before applying the correction."
+msgstr "عالج عمليات المخزون المعلقة قبل تطبيق التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Synchronize the corrected unit category and units before applying."
+msgstr "زامن فئة الوحدات المصححة ووحداتها قبل التطبيق."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The batch terms do not match the approved correction."
+msgstr "بيانات الدفعة لا تطابق التصحيح المعتمد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The correction is no longer waiting for this store."
+msgstr "لم يعد التصحيح في انتظار هذا المخزن."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.js:0
+msgid "The correction request could not be updated."
+msgstr "تعذّر تحديث طلب التصحيح."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"The local correction request does not match Central. Refresh and try again."
+msgstr "طلب التصحيح المحلي لا يطابق بيانات المركز. حدّث الصفحة وحاول مجدداً."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "This correction action requires stock receive permission."
+msgstr "يتطلب إجراء التصحيح صلاحية استلام المخزون."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "This correction request does not belong to the selected store."
+msgstr "طلب التصحيح لا يخص المخزن المحدد."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.js:0
+msgid "Waiting for Central Confirmation"
+msgstr "في انتظار تأكيد المركز"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Scope"
+msgstr "النطاق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
+msgid "Selected Batch Only"
+msgstr "الدفعة المحددة فقط"
