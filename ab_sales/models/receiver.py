@@ -2,6 +2,7 @@ import hashlib
 import json
 from collections import defaultdict
 from decimal import Decimal, InvalidOperation
+from math import isfinite
 from uuid import UUID, uuid5
 
 from odoo import api, fields, models, _
@@ -347,6 +348,56 @@ class SalesReceiver(models.Model):
         return {
             'at': fields.Datetime.to_string(fields.Datetime.now()),
             'stores': [dict(code=location.code, name=location.name) for location in stores],
+            'products': rows,
+        }
+
+    @api.model
+    @api.readonly
+    def store_totals_for_stock_readers(self, codes):
+        """Read aggregate sellable stock without a replica or selected-store scope."""
+        if not self.env.user.has_group('ab_sales.group_sales_stock_api_reader'):
+            raise AccessError(_('Branch sales stock access is unavailable.'))
+        self._validate_codes(codes)
+
+        # The Reader role authorizes this aggregate across all active stores,
+        # not unrestricted inventory records or posting through this service.
+        reader = self.sudo().with_context(active_test=True, lang='en_US')
+        stores = reader.env['ab_store'].search([('active', '=', True)], order='code, id')
+        products = reader.env['ab_product'].search([('code', 'in', codes)])
+        by_code = {product.code: product for product in products}
+        if len(by_code) != len(products):
+            raise _invalid()
+
+        totals = defaultdict(float)
+        unknown = set()
+        today = fields.Date.context_today(reader)
+        if products:
+            for store, source, qty in reader._balances(stores, list(by_code)):
+                if not qty or (source.exp_date and source.exp_date < today):
+                    continue
+                key = (source.product_id.code, store.id)
+                try:
+                    if not isfinite(qty):
+                        raise _invalid()
+                    totals[key] += qty * reader._reference_per_piece(source)
+                except ValidationError:
+                    unknown.add(key)
+
+        rows = []
+        for code, product in by_code.items():
+            quantities = []
+            try:
+                factor = float(_number(product.uom_id.factor, True))
+            except ValidationError:
+                factor = 0
+            for store in stores:
+                key = (code, store.id)
+                qty = totals[key] / factor if factor and key not in unknown else None
+                quantities.append(round(qty, 8) if qty is not None and isfinite(qty) else None)
+            rows.append(dict(code=code, unit=product.uom_id.name or '', quantities=quantities))
+        return {
+            'at': fields.Datetime.to_string(fields.Datetime.now()),
+            'stores': [dict(id=store.id, code=store.code or '', name=store.name) for store in stores],
             'products': rows,
         }
 
