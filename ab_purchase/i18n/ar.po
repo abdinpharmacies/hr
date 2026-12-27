@@ -20,6 +20,7 @@ msgstr "بنود إشعار الشراء"
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/ab_purchase_header.py:0
+#: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid ""
 "Purchase quantities and bonuses must be nonnegative, with a positive total "
 "on every line."
@@ -134,7 +135,7 @@ msgstr ""
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_account_guide__internal_type
 msgid "Internal Type"
-msgstr "نوع الحساب (دفع - قبض - سيولة - ...)"
+msgstr "النوع الداخلي"
 
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__branch_receipt_key
@@ -172,7 +173,7 @@ msgstr "هذه الفاتورة غير متاحة للاستلام."
 msgid ""
 "The submitted purchase is locked. Record a correction with a purchase "
 "notice."
-msgstr "فاتورة الشراء المرسلة مقفلة. سجّل التصحيح بإشعار مشتريات."
+msgstr "فاتورة الشراء المعتمدة مقفلة. سجّل التصحيح بإشعار مشتريات."
 
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__branch_receipt_confirmation
@@ -196,11 +197,11 @@ msgstr "وحدة الشراء"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__purchase_unit_name
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_unit_name
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__purchase_unit_name
-#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
 msgid "Recorded Unit"
 msgstr "الوحدة المسجلة"
 
 #. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_unit_category_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_unit_category_id
 msgid "UoM Category"
 msgstr "فئة وحدة القياس"
@@ -208,7 +209,6 @@ msgstr "فئة وحدة القياس"
 #. module: ab_purchase
 #. odoo-javascript
 #: code:addons/ab_purchase/static/src/price_confirmation.xml:0
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_tree
@@ -257,7 +257,7 @@ msgstr "وحدة الشراء ووحدة المخزون تمثلان كميتي�
 #: code:addons/ab_purchase/models/ab_purchase_line.py:0
 #: code:addons/ab_purchase/models/purchase_unit.py:0
 msgid "The unit of a submitted purchase cannot be changed."
-msgstr "لا يمكن تغيير وحدة فاتورة شراء تم إرسالها."
+msgstr "لا يمكن تغيير وحدة فاتورة شراء معتمدة."
 
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__basis_box_factor
@@ -356,7 +356,6 @@ msgstr "إجمالي خصم الفاتورة في النظام الخارجي"
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_header__je_eplus_serial
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__je_eplus_serial
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_recon_header__je_eplus_serial
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_eplus_serial
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__je_eplus_serial
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__je_eplus_serial
@@ -516,23 +515,23 @@ msgstr "اعتماد"
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "%(total)s must remain unchanged after editing submitted lines."
-msgstr "يجب أن تظل قيمة %(total)s دون تغيير بعد تعديل السطور المقدمة."
+msgstr "يجب أن تظل قيمة %(total)s دون تغيير بعد تعديل البنود المعتمدة."
 
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__can_edit_submitted_line
 msgid "Can Edit Submitted Line"
-msgstr "يمكن تعديل السطر المقدم"
+msgstr "يمكن تعديل البند المعتمد"
 
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__can_edit_submitted_lines
 msgid "Can Edit Submitted Lines"
-msgstr "يمكن تعديل السطور المقدمة"
+msgstr "يمكن تعديل البنود المعتمدة"
 
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Edit one submitted invoice at a time."
-msgstr "عدّل فاتورة مقدمة واحدة في كل مرة."
+msgstr "عدّل فاتورة معتمدة واحدة في كل مرة."
 
 #. module: ab_purchase
 #. odoo-python
@@ -558,25 +557,25 @@ msgstr "يمكن تعديل السطور التي لا تزال معلقة با�
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Only ordinary purchase line fields may be edited after submission."
-msgstr "يمكن تعديل حقول سطر الشراء العادية فقط بعد التقديم."
+msgstr "يمكن تعديل حقول بند الشراء العادية فقط بعد الاعتماد."
 
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Save submitted line changes together from the purchase invoice."
-msgstr "احفظ تعديلات السطور المقدمة معًا من فاتورة الشراء."
+msgstr "احفظ تعديلات البنود المعتمدة معًا من فاتورة الشراء."
 
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Submitted invoice header amounts and details cannot be changed."
-msgstr "لا يمكن تغيير مبالغ وبيانات رأس الفاتورة المقدمة."
+msgstr "لا يمكن تغيير مبالغ وبيانات رأس الفاتورة المعتمدة."
 
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Submitted invoice lines cannot be deleted, moved or replaced."
-msgstr "لا يمكن حذف سطور الفاتورة المقدمة أو نقلها أو استبدالها."
+msgstr "لا يمكن حذف بنود الفاتورة المعتمدة أو نقلها أو استبدالها."
 
 #. module: ab_purchase
 #. odoo-python
@@ -611,7 +610,7 @@ msgstr "إضافة سطر"
 #. odoo-python
 #: code:addons/ab_purchase/models/submitted_edit.py:0
 msgid "Submitted invoice lines cannot be added or deleted."
-msgstr "لا يمكن إضافة سطور الفاتورة أو حذفها بعد التقديم."
+msgstr "لا يمكن إضافة بنود الفاتورة أو حذفها بعد الاعتماد."
 
 #. module: ab_purchase
 #. odoo-python
@@ -652,10 +651,10 @@ msgstr ""
 #. module: ab_purchase
 #. odoo-javascript
 #: code:addons/ab_purchase/static/src/price_confirmation.xml:0
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__product_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__product_id
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_id
 msgid "Product"
 msgstr "الصنف"
 
@@ -821,16 +820,15 @@ msgstr "مصدر مخزون"
 
 #. module: ab_purchase
 #. odoo-javascript
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__available_bonus
 msgid "Available Bonus"
 msgstr "البونص المتاح"
 
 #. module: ab_purchase
 #. odoo-javascript
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__available_qty
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__available_qty
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source__available_qty
 msgid "Available Qty"
 msgstr "الكمية المتاحة"
 
@@ -866,8 +864,8 @@ msgstr "إغلاق"
 
 #. module: ab_purchase
 #. odoo-javascript
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_code
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_code
 msgid "Code"
 msgstr "الكود"
 
@@ -886,7 +884,6 @@ msgstr "طلب البحث عن الباتشات غير صالح."
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
-#: code:addons/ab_purchase/models/notice_batches.py:0
 msgid "Invoice supplier is not same as Notice Supplier!"
 msgstr "مورد الفاتورة مختلف عن مورد الإشعار!"
 
@@ -938,10 +935,10 @@ msgstr "السابق"
 
 #. module: ab_purchase
 #. odoo-javascript
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__price
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__price
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__price
 msgid "Price"
 msgstr "السعر"
 
@@ -1007,9 +1004,9 @@ msgstr "يجب أن يتبع مخزن المرتجع شركة مسموحًا ب�
 
 #. module: ab_purchase
 #. odoo-javascript
-#: code:addons/ab_purchase/static/src_notice_batches/picker.xml:0
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__unit_cost
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__unit_cost
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__unit_cost
 msgid "Unit Cost"
 msgstr "تكلفة الوحدة"
 
@@ -1036,3 +1033,2105 @@ msgstr "أزل بنود المسودة قبل تغيير الفاتورة."
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_form
 msgid "Batch number, product code, barcode or name"
 msgstr "رقم الباتش أو كود الصنف أو الباركود أو الاسم"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid ""
+"<br/>Previous Balance is less than 0.1 LE, may be this bill is fully "
+"returned!"
+msgstr ""
+"<br/>الرصيد السابق أقل من 0.1 جنيه، ربما تم إرجاع هذه الفاتورة بالكامل!"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "<br/>Supplier Balance is not enough. <br/>"
+msgstr "<br/>رصيد المورد غير كافٍ. <br/>"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "<br/>This is a partial payment. "
+msgstr "<br/>هذه دفعة جزئية. "
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "<span class=\"h2\"> -----------)</span>"
+msgstr "<span class=\"h2\"> -----------)</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "<span class=\"h2\">(----------- </span>"
+msgstr "<span class=\"h2\">(----------- </span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.balance_dist
+msgid ""
+"<span class=\"m-4 text-danger\">\n"
+"                                To\n"
+"                            </span>"
+msgstr ""
+"<span class=\"m-4 text-danger\">\n"
+"                                إلى\n"
+"                            </span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.balance_dist
+msgid ""
+"<span class=\"mr-4 text-danger\">\n"
+"                                From\n"
+"                            </span>"
+msgstr ""
+"<span class=\"mr-4 text-danger\">\n"
+"                                من\n"
+"                            </span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "<span class=\"o_stat_text\">Lines Count:</span>"
+msgstr "<span class=\"o_stat_text\">عدد البنود:</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid ""
+"<span class=\"o_stat_text\">Product:</span>\n"
+"                                    <span class=\"o_stat_text\">Lines:</span>"
+msgstr ""
+"<span class=\"o_stat_text\">الأصناف:</span>\n"
+"                                    <span class=\"o_stat_text\">البنود:</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "<span class=\"o_stat_text\">∑ Cost:</span>"
+msgstr "<span class=\"o_stat_text\">∑ التكلفة:</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid ""
+"<span class=\"o_stat_text\">∑ Cost:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ Taxes:</span>"
+msgstr ""
+"<span class=\"o_stat_text\">∑ التكلفة:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ الضرائب:</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid ""
+"<span class=\"o_stat_text\">∑ Selling Price:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ Purchase Price:</span>"
+msgstr ""
+"<span class=\"o_stat_text\">∑ سعر البيع:</span>\n"
+"                                    <span class=\"o_stat_text\">∑ سعر الشراء:</span>"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "<span class=\"o_stat_text\">∑ Taxes:</span>"
+msgstr "<span class=\"o_stat_text\">∑ الضرائب:</span>"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_claim_action
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_claim_instant_cash_action
+msgid "Ab accounting supplier claim"
+msgstr "مطالبة المورد المحاسبية"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_product_supplier_origin_action
+msgid "Ab product supplier origin"
+msgstr "مصدر الصنف لدى المورد"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_line_action
+msgid "Ab purchase line"
+msgstr "بند الشراء"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_notice_line_action
+msgid "Ab purchase notice line"
+msgstr "بند إشعار الشراء"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_report_wizard_action
+msgid "Ab purchase report wizard"
+msgstr "معالج تقارير المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_product
+msgid "Abdin Product"
+msgstr "أصناف عابدين"
+
+#. module: ab_purchase
+#: model:ir.module.category,name:ab_purchase.ab_purchase_category
+#: model:res.groups.privilege,name:ab_purchase.privilege_ab_purchase_category
+msgid "Abdin Purchase"
+msgstr "مشتريات عابدين"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_line
+msgid "Abdin Purchase Details"
+msgstr "تفاصيل مشتريات عابدين"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_header
+msgid "Abdin Purchase Header"
+msgstr "فاتورة مشتريات عابدين"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_notice_header
+msgid "Abdin Purchase Notice Header"
+msgstr "إشعار مشتريات عابدين"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_notice_line
+msgid "Abdin Purchase Notice Line"
+msgstr "بند إشعار مشتريات عابدين"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__account_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__account_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__account_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__account_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__account_id
+msgid "Account"
+msgstr "الحساب"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "Account Must Be 'Supplier Account'"
+msgstr "يجب أن يكون الحساب من نوع «حساب مورد»"
+
+#. module: ab_purchase
+#: model:ir.actions.report,name:ab_purchase.action_print_supplier_balances_pdf
+msgid "Account Statement Report"
+msgstr "تقرير كشف الحساب"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Accounting Data"
+msgstr "البيانات المحاسبية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_needaction
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_needaction
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_needaction
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_needaction
+msgid "Action Needed"
+msgstr "إجراء مطلوب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_ids
+msgid "Activities"
+msgstr "الأنشطة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_exception_decoration
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_exception_decoration
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_exception_decoration
+msgid "Activity Exception Decoration"
+msgstr "تمييز استثناء النشاط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_state
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_state
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_state
+msgid "Activity State"
+msgstr "حالة النشاط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_type_icon
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_type_icon
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_type_icon
+msgid "Activity Type Icon"
+msgstr "أيقونة نوع النشاط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__actual_supplier_id
+msgid "Actual Supplier"
+msgstr "المورد الفعلي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Add"
+msgstr "إضافة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__all_confirmed
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__all_confirmed
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__all_confirmed
+msgid "All Confirmed"
+msgstr "تم تأكيد الكل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__always_show_account
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__always_show_account
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__always_show_account
+msgid "Always Show Account"
+msgstr "إظهار الحساب دائمًا"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Are you sure"
+msgstr "هل أنت متأكد؟"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Are you sure?"
+msgstr "هل أنت متأكد؟"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_attachment_count
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_attachment_count
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_attachment_count
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_attachment_count
+msgid "Attachment Count"
+msgstr "عدد المرفقات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__att_file_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__att_file_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__att_file_ids
+msgid "Attachments"
+msgstr "المرفقات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__auto_link_claim
+msgid "Auto Link Claim"
+msgstr "ربط المطالبة تلقائيًا"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__available_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__available_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__available_balance
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__available_balance
+msgid "Available Balance"
+msgstr "الرصيد المتاح"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__balance
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Balance"
+msgstr "الرصيد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__balance_confirmed
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__balance_confirmed
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__balance_confirmed
+msgid "Balance Confirmed"
+msgstr "تم تأكيد الرصيد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__has_costcenter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__has_costcenter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_costcenter
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__has_costcenter
+msgid "Balance on Costcenter"
+msgstr "الرصيد حسب مركز التكلفة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__has_store
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__has_store
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_store
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__has_store
+msgid "Balance on Store"
+msgstr "الرصيد حسب المخزن"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__balance_with_type
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__balance_with_type
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__balance_with_type
+msgid "Balance(Type)"
+msgstr "الرصيد (النوع)"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Basic Data"
+msgstr "البيانات الأساسية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__bonus
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__bonus
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__invoice_type__bonus
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__bonus
+msgid "Bonus"
+msgstr "البونص"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_branch_user
+msgid "Branch user"
+msgstr "مستخدم الفرع"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_report_wizard_view_form
+msgid "Browse"
+msgstr "استعراض"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_je_header_delegate_common.py:0
+msgid "CLAIM"
+msgstr "مطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_supplier_origin__origin__cash
+msgid "Cash"
+msgstr "نقدي"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__other_type__cash_compensation
+msgid "Cash Compensation"
+msgstr "تعويض نقدي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_accounting_je_line_view_tree_check_inv_inherit
+msgid "Check Invoice"
+msgstr "التحقق من الفاتورة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Choose Supplier"
+msgstr "اختر المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__claim_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line_qry__claim_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__claim_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__claim_id
+msgid "Claim"
+msgstr "المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__claim_deliver_date
+msgid "Claim Deliver Date"
+msgstr "تاريخ تسليم المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__claim_deliver_day
+msgid "Claim Deliver Day"
+msgstr "يوم تسليم المطالبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Claim Detail"
+msgstr "تفاصيل المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__claim_month
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__claim_month
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__claim_month
+msgid "Claim Month"
+msgstr "شهر المطالبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid ""
+"Claim Rest =\n"
+"                                        <span class=\"h6 text-success\">Total Credit</span>\n"
+"                                        -\n"
+"                                        <span class=\"h6 text-danger\">Total Debit</span>"
+msgstr ""
+"باقي المطالبة =\n"
+"                                        <span class=\"h6 text-success\">إجمالي الدائن</span>\n"
+"                                        -\n"
+"                                        <span class=\"h6 text-danger\">إجمالي المدين</span>"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__claim_supplier_id
+msgid "Claim Supplier"
+msgstr "مورد المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__claim_value
+msgid "Claim Value"
+msgstr "قيمة المطالبة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid ""
+"Claim is Frozen!\n"
+"Ask 'Reviewer' to unfreeze it."
+msgstr ""
+"المطالبة مجمّدة!\n"
+"اطلب من المراجع إلغاء تجميدها."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "Claim is not balanced!"
+msgstr "المطالبة غير متوازنة!"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "Claim is not balanced, you can delay claim for future closing."
+msgstr "المطالبة غير متوازنة، يمكنك تأجيلها لإقفالها لاحقًا."
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_claim_menu
+msgid "Claims"
+msgstr "المطالبات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Close Claim"
+msgstr "إقفال المطالبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Closed"
+msgstr "مقفل"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.configuration_menu
+msgid "Configuration"
+msgstr "الإعدادات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__confirm
+msgid "Confirm"
+msgstr "تأكيد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__contains_account
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__contains_account
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__contains_account
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__contains_account
+msgid "Contains Account"
+msgstr "يتضمن الحساب"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__invoice_type__cosmetics
+msgid "Cosmetics"
+msgstr "مستحضرات تجميل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__costcenter_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__costcenter_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__costcenter_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__costcenter_id
+msgid "Costcenter"
+msgstr "مركز التكلفة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__costcenter_id_domain
+msgid "Costcenter Id Domain"
+msgstr "نطاق مراكز التكلفة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "Costcenter in JE lines must be same as Claim Costcenter"
+msgstr "يجب أن يطابق مركز التكلفة في بنود القيد مركز تكلفة المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__create_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__create_uid
+msgid "Created by"
+msgstr "أنشئ بواسطة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__create_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__create_date
+msgid "Created on"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__credit_days
+msgid "Credit Days"
+msgstr "مدة الائتمان بالأيام"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__notice_type__credit_notice
+msgid "Credit Notice"
+msgstr "إشعار دائن"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__credit_val
+msgid "Credit Val"
+msgstr "القيمة الدائنة"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_data_entry
+msgid "Data Entry"
+msgstr "إدخال البيانات"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__notice_type__debit_notice
+msgid "Debit Notice"
+msgstr "إشعار مدين"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__debit_val
+msgid "Debit Val"
+msgstr "القيمة المدينة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Delay Claim Rest"
+msgstr "ترحيل باقي المطالبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__description
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__description
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__description
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Description"
+msgstr "الوصف"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__disc_tax_no_effect_value
+msgid "Disc Tax No Effect Value"
+msgstr "قيمة الخصم غير المؤثر على الضريبة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__discount
+msgid "Discount"
+msgstr "الخصم"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__discount_value
+msgid "Discount Value"
+msgstr "قيمة الخصم"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_account_guide__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_header__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line_qry__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_process__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_header_delegate_common__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_line_data__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_store__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_supplier__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_excel_writer__display_name
+#: model:ir.model.fields,field_description:ab_purchase.field_report_ab_supplier_balances_excel__display_name
+msgid "Display Name"
+msgstr "اسم العرض"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__distribution_line_ids
+msgid "Distribution Line"
+msgstr "بند التوزيع"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__doc_auto_code
+msgid "Doc Auto Code"
+msgstr "الترقيم التلقائي للمستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__doc_code
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__doc_code
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__doc_code
+msgid "Doc Code"
+msgstr "رقم المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__doc_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__doc_date
+msgid "Doc Date"
+msgstr "تاريخ المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__doc_date_end
+msgid "Doc Date End"
+msgstr "تاريخ نهاية المستندات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__doc_date_start
+msgid "Doc Date Start"
+msgstr "تاريخ بداية المستندات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__doc_type
+msgid "Doc Type"
+msgstr "نوع المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim__find_by__doc_code_and_value
+msgid "Document Code And Value"
+msgstr "رقم المستند وقيمته"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__doctype_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__doctype_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__doctype_id
+msgid "Document Type"
+msgstr "نوع المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__due_date
+msgid "Due Date"
+msgstr "تاريخ الاستحقاق"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.balance_dist
+msgid "End Balance:"
+msgstr "الرصيد الختامي:"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__event_month
+msgid "Event Month"
+msgstr "شهر العملية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__excel_notes
+msgid "Excel Notes"
+msgstr "ملاحظات Excel"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__excel_text
+msgid "Excel Text"
+msgstr "نص Excel"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__exp_date
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__exp_date
+msgid "Exp Date"
+msgstr "تاريخ الصلاحية"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_report_wizard_view_form
+msgid "Export Excel"
+msgstr "تصدير إلى Excel"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_report_wizard_view_form
+msgid "Export PDF"
+msgstr "تصدير إلى PDF"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Extra Discount %"
+msgstr "الخصم الإضافي %"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__extra_discount_percentage
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__extra_discount_percentage
+msgid "Extra Discount Percentage"
+msgstr "نسبة الخصم الإضافي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Filter Lines"
+msgstr "تصفية البنود"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__find_by
+msgid "Find By"
+msgstr "البحث حسب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__find_what
+msgid "Find What"
+msgstr "قيمة البحث"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_follower_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_follower_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_follower_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_follower_ids
+msgid "Followers"
+msgstr "المتابعون"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_partner_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_partner_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_partner_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_partner_ids
+msgid "Followers (Partners)"
+msgstr "المتابعون (جهات الاتصال)"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__activity_type_icon
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__activity_type_icon
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__activity_type_icon
+msgid "Font awesome icon e.g. fa-tasks"
+msgstr "أيقونة Font Awesome، مثل fa-tasks"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__other_type__former_goods_compensation
+msgid "Former Goods Compensation"
+msgstr "تعويض بضاعة سابق"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Freeze"
+msgstr "تجميد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__from_excel
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__from_excel
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__from_excel
+msgid "From Excel"
+msgstr "من Excel"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Frozen"
+msgstr "مجمّد"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim__find_what__gen_notice
+msgid "General Notices"
+msgstr "إشعارات عامة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Generate Auto JEs"
+msgstr "إنشاء القيود التلقائية"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Get All Lines"
+msgstr "جلب جميع البنود"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__has_due_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__has_due_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_due_date
+msgid "Has Due Date"
+msgstr "له تاريخ استحقاق"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__has_due_date
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__has_due_date
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__has_due_date
+msgid "Has Due Date Different Than Today's Date"
+msgstr "له تاريخ استحقاق مختلف عن تاريخ اليوم"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__has_message
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__has_message
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__has_message
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_message
+msgid "Has Message"
+msgstr "يحتوي على رسالة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__header_id
+msgid "Header"
+msgstr "رأس المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__header_credit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__header_credit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__header_credit_val
+msgid "Header Credit Val"
+msgstr "القيمة الدائنة للمستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__header_debit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__header_debit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__header_debit_val
+msgid "Header Debit Val"
+msgstr "القيمة المدينة للمستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__header_store_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__header_store_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__header_store_id
+msgid "Header Store"
+msgstr "مخزن المستند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__html
+msgid "Html"
+msgstr "محتوى HTML"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_account_guide__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_header__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_accounting_je_line_qry__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_process__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_header_delegate_common__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_line_data__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_store__id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_supplier__id
+#: model:ir.model.fields,field_description:ab_purchase.field_excel_writer__id
+#: model:ir.model.fields,field_description:ab_purchase.field_report_ab_supplier_balances_excel__id
+msgid "ID"
+msgstr "المعرّف"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "INVOICES SERIAL MUST BE DIGITS."
+msgstr "يجب أن تتكون الأرقام التسلسلية للفواتير من أرقام فقط."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_exception_icon
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_exception_icon
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_exception_icon
+msgid "Icon"
+msgstr "الأيقونة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__activity_exception_icon
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__activity_exception_icon
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__activity_exception_icon
+msgid "Icon to indicate an exception activity."
+msgstr "أيقونة تشير إلى نشاط به استثناء."
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_inventory_header__message_needaction
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__message_needaction
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__message_needaction
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__message_needaction
+msgid "If checked, new messages require your attention."
+msgstr "إذا تم تحديد هذا الخيار، فهناك رسائل جديدة تتطلب انتباهك."
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_inventory_header__message_has_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_inventory_header__message_has_sms_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__message_has_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__message_has_sms_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__message_has_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__message_has_sms_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__message_has_error
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__message_has_sms_error
+msgid "If checked, some messages have a delivery error."
+msgstr "إذا تم تحديد هذا الخيار، فقد تعذر تسليم بعض الرسائل."
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_supplier_origin__origin__imported
+msgid "Imported"
+msgstr "مستورد"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_excel_writer
+msgid "Inherit this to call excel functions"
+msgstr "توريث وظائف Excel"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__instant_cash
+msgid "Instant Cash"
+msgstr "دفع نقدي فوري"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_claim_instant_cash_menu
+msgid "Instant Cash Claims"
+msgstr "مطالبات الدفع النقدي الفوري"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__purchase_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__purchase_header_id
+msgid "Invoice"
+msgstr "الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__invoice_bonus
+msgid "Invoice Bonus"
+msgstr "بونص الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__invoice_number
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__invoice_number
+msgid "Invoice Number"
+msgstr "رقم الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__invoice_number_search
+msgid "Invoice Number Search"
+msgstr "البحث برقم الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__purchase_header_ids
+msgid "Invoice Numbers"
+msgstr "أرقام الفواتير"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__invoice_qty
+msgid "Invoice Qty"
+msgstr "كمية الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__invoice_type
+msgid "Invoice Type"
+msgstr "نوع الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__is_closed
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__is_closed
+msgid "Is Closed"
+msgstr "مقفل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_is_follower
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_is_follower
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_is_follower
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_is_follower
+msgid "Is Follower"
+msgstr "متابع"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__is_frozen
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__is_frozen
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__is_frozen
+msgid "Is Frozen"
+msgstr "مجمّد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__is_pending
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source__is_pending
+msgid "Is Pending"
+msgstr "معلق"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__is_posted
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__is_posted
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__is_posted
+msgid "Is Posted"
+msgstr "مرحّل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_header_ro_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__je_header_ro_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_header_delegate_common__je_header_ro_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__je_header_ro_id
+msgid "J.E. Header"
+msgstr "رأس القيد المحاسبي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "JE Lines"
+msgstr "بنود القيد المحاسبي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_lines_search_ids
+msgid "JE Search"
+msgstr "البحث عن قيد محاسبي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__je_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_je_header_delegate_common__je_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__je_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__je_header_id
+msgid "Je Header"
+msgstr "رأس القيد المحاسبي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_headers_search
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__je_headers_search
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__je_headers_search
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__je_headers_search
+msgid "Je Headers Search"
+msgstr "البحث عن القيود المحاسبية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__je_line_ids
+msgid "Je Line"
+msgstr "بند القيد المحاسبي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Journal Entries"
+msgstr "القيود المحاسبية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__last_inventory_id
+msgid "Last Inventory"
+msgstr "آخر حركة مخزون"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__last_update_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__last_update_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__last_update_date
+msgid "Last Update Date"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__write_uid
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__write_uid
+msgid "Last Updated by"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__write_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__write_date
+msgid "Last Updated on"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__other_type__later_goods_compensation
+msgid "Later Goods Compensation"
+msgstr "تعويض بضاعة لاحق"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__line_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__line_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__je_line_ids
+msgid "Line"
+msgstr "البند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__line_cost
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__line_cost
+msgid "Line Cost"
+msgstr "تكلفة البند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__line_price
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__line_price
+msgid "Line Price"
+msgstr "سعر بيع البند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__line_purchase_price
+msgid "Line Purchase Price"
+msgstr "سعر شراء البند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__line_taxes_value
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__line_taxes_value
+msgid "Line Taxes Value"
+msgstr "قيمة ضرائب البند"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__lines_count
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__lines_count
+msgid "Lines Count"
+msgstr "عدد البنود"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_supplier_origin__origin__local
+msgid "Local"
+msgstr "محلي"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_supplier_origin__origin__local_45
+msgid "Local 45"
+msgstr "محلي 45"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__other_type__marketing_discount
+msgid "Marketing Discount"
+msgstr "خصم تسويقي"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__invoice_type__medical
+msgid "Medical"
+msgstr "أدوية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_has_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_has_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_has_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_has_error
+msgid "Message Delivery error"
+msgstr "خطأ في تسليم الرسالة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_ids
+msgid "Messages"
+msgstr "الرسائل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory__model_ref
+msgid "Model Ref"
+msgstr "مرجع النموذج"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__line_ids
+msgid "Moves"
+msgstr "الحركات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__my_activity_date_deadline
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__my_activity_date_deadline
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__my_activity_date_deadline
+msgid "My Activity Deadline"
+msgstr "الموعد النهائي لنشاطي"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_je_header_delegate_common.py:0
+msgid "NOTICE"
+msgstr "إشعار"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__name
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__name
+msgid "Name"
+msgstr "الاسم"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__negative_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__negative_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__negative_balance
+msgid "Negative Balance"
+msgstr "رصيد سالب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__net_invoice_eq_total_cost
+msgid "Net Invoice Eq Total Cost"
+msgstr "صافي الفاتورة يساوي إجمالي التكلفة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__net_qty
+msgid "Net Qty"
+msgstr "صافي الكمية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__net_tax
+msgid "Net Tax"
+msgstr "صافي الضريبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Net Value"
+msgstr "صافي القيمة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_date_deadline
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_date_deadline
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_date_deadline
+msgid "Next Activity Deadline"
+msgstr "الموعد النهائي للنشاط التالي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_summary
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_summary
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_summary
+msgid "Next Activity Summary"
+msgstr "ملخص النشاط التالي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_type_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_type_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_type_id
+msgid "Next Activity Type"
+msgstr "نوع النشاط التالي"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_accounting_je_line_search_view_inherit
+msgid "No Claim"
+msgstr "بلا مطالبة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "Not Valid ❌"
+msgstr "غير صحيح ❌"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__notes
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__notes
+msgid "Notes"
+msgstr "ملاحظات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__notice_qty
+msgid "Notice Qty"
+msgstr "كمية الإشعار"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__notice_type
+msgid "Notice Type"
+msgstr "نوع الإشعار"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_notice_header_action
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_notice_header_menu
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_notices_menu
+msgid "Notices"
+msgstr "الإشعارات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__number_of_products
+msgid "Number Of Products"
+msgstr "عدد الأصناف"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_needaction_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_needaction_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_needaction_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_needaction_counter
+msgid "Number of Actions"
+msgstr "عدد الإجراءات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_has_error_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_has_error_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_has_error_counter
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_has_error_counter
+msgid "Number of errors"
+msgstr "عدد الأخطاء"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_inventory_header__message_needaction_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__message_needaction_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__message_needaction_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__message_needaction_counter
+msgid "Number of messages requiring action"
+msgstr "عدد الرسائل التي تتطلب إجراءً"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_inventory_header__message_has_error_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__message_has_error_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__message_has_error_counter
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__message_has_error_counter
+msgid "Number of messages with delivery error"
+msgstr "عدد الرسائل التي تعذر تسليمها"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_je_header_delegate_common.py:0
+msgid "OPENING BALANCE"
+msgstr "رصيد افتتاحي"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim.py:0
+msgid "Operation not supported"
+msgstr "العملية غير مدعومة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__origin
+msgid "Origin"
+msgstr "المصدر"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__doc_type__other
+msgid "Other"
+msgstr "أخرى"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__other_type
+msgid "Other Type"
+msgstr "نوع العملية الأخرى"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_je_header_delegate_common.py:0
+msgid "PURCHASE"
+msgstr "مشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Paste From Excel"
+msgstr "لصق من Excel"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__doc_type__payment
+msgid "Payment"
+msgstr "دفعة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__payment_type_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_line__payment_type_id
+msgid "Payment Type"
+msgstr "نوع الدفع"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__pending
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__status__pending
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Pending"
+msgstr "معلق"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form_pending_inventory
+msgid "Pending Inventory"
+msgstr "المخزون المعلق"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "Pending inventory is not available for this invoice yet."
+msgstr "لا يوجد مخزون معلق متاح لهذه الفاتورة حتى الآن."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Possible Matches"
+msgstr "النتائج المطابقة المحتملة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Post Claim"
+msgstr "ترحيل المطالبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Posted"
+msgstr "مرحّل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__posted_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__posted_date
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__posted_date
+msgid "Posted Date"
+msgstr "تاريخ الترحيل"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__pre_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__pre_balance
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__pre_balance
+msgid "Pre Balance"
+msgstr "الرصيد السابق"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__prepending
+msgid "PrePending"
+msgstr "قبل التعليق"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_product_supplier_origin_menu
+msgid "Product Supplier Origin"
+msgstr "مصدر الصنف لدى المورد"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+msgid "Product is returned before."
+msgstr "تم إرجاع الصنف من قبل."
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_product_source
+msgid "Products Source For Purchasing And Opening Balance"
+msgstr "مصادر الأصناف للمشتريات والرصيد الافتتاحي"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.purchase_sub_menu
+msgid "Purchase"
+msgstr "المشتريات"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_accounting
+msgid "Purchase Accounting"
+msgstr "محاسبة المشتريات"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_accounting_cash
+msgid "Purchase Cash Accounting"
+msgstr "محاسبة المشتريات النقدية"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "Purchase Detail"
+msgstr "تفاصيل المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__purchase_header_num
+msgid "Purchase Header Num"
+msgstr "رقم فاتورة الشراء"
+
+#. module: ab_purchase
+#: model:ir.actions.act_window,name:ab_purchase.ab_purchase_header_action
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_header_menu
+msgid "Purchase Invoices"
+msgstr "فواتير المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_inventory__model_ref__ab_purchase_line
+msgid "Purchase Line"
+msgstr "بند الشراء"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_inventory__model_ref__ab_purchase_notice_line
+msgid "Purchase Notice Line"
+msgstr "بند إشعار الشراء"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_price
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__purchase_price
+msgid "Purchase Price"
+msgstr "سعر الشراء"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim__find_what__pur_and_notice
+msgid "Purchases and Notices"
+msgstr "المشتريات والإشعارات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__qty
+msgid "Qty"
+msgstr "الكمية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__qty_large
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__qty_large
+msgid "Qty Large"
+msgstr "الكمية بالوحدة الكبرى"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__qty
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__qty
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_read_user
+msgid "Read User"
+msgstr "مستخدم للقراءة فقط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__related_claim_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__related_claim_id
+msgid "Related Claim"
+msgstr "المطالبة المرتبطة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Remove"
+msgstr "إزالة"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_purchase_report_wizard_menu
+msgid "Report Wizard"
+msgstr "معالج التقارير"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.reports_menu
+msgid "Reports"
+msgstr "التقارير"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__res_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__res_header_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__res_header_id
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__res_header_id
+msgid "Res Header"
+msgstr "رأس المستند المرتبط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__res_header_ref
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__res_header_ref
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__res_header_ref
+#: model:ir.model.fields,field_description:ab_accounting.field_ab_accounting_je_header__res_header_ref
+msgid "Res Header Ref"
+msgstr "مرجع رأس المستند المرتبط"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__responsibility
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__responsibility
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__responsibility
+msgid "Responsibility"
+msgstr "المسؤولية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__activity_user_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__activity_user_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__activity_user_id
+msgid "Responsible User"
+msgstr "المستخدم المسؤول"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory_header__message_has_sms_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__message_has_sms_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__message_has_sms_error
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__message_has_sms_error
+msgid "SMS Delivery error"
+msgstr "خطأ في تسليم الرسالة النصية"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__saved
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__status__saved
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Saved"
+msgstr "محفوظ"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__source_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__source_id
+msgid "Source"
+msgstr "المصدر"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_notice_header.py:0
+msgid "Source IDs not compatible with Invoice"
+msgstr "معرّفات المصادر لا تتوافق مع الفاتورة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__source_id_domain
+msgid "Source Id Domain"
+msgstr "نطاق المصادر"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__source_model
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__source_model
+msgid "Source Model"
+msgstr "نموذج المصدر"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.balance_dist
+msgid "Start Balance:"
+msgstr "الرصيد الافتتاحي:"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_report_wizard_view_form
+msgid "Statement"
+msgstr "كشف الحساب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_inventory__status
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__status
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__header_status
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__status
+msgid "Status"
+msgstr "الحالة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__activity_state
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__activity_state
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__activity_state
+msgid ""
+"Status based on activities\n"
+"Overdue: Due date is already passed\n"
+"Today: Activity date is today\n"
+"Planned: Future activities."
+msgstr ""
+"الحالة حسب الأنشطة\n"
+"متأخر: انقضى تاريخ الاستحقاق\n"
+"اليوم: تاريخ النشاط هو اليوم\n"
+"مخطط: أنشطة مستقبلية."
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__purchase_stock_display
+msgid "Stock Quantity"
+msgstr "كمية المخزون"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__costcenter_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__supplier_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__supplier_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__supplier_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__supplier_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__supplier_id
+#: model:ir.ui.menu,name:ab_purchase.ab_supplier_menu
+#: model:ir.ui.menu,name:ab_purchase.ab_supplier_sub_menu
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Supplier"
+msgstr "المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__supplier_balance
+msgid "Supplier Balance"
+msgstr "رصيد المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__supplier_bracket_id
+#: model:ir.ui.menu,name:ab_purchase.ab_supplier_bracket_menu
+msgid "Supplier Bracket"
+msgstr "شريحة المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_supplier_origin__supplier_code
+msgid "Supplier Code"
+msgstr "كود المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_accounting_account_guide__internal_type__supplier_je
+msgid "Supplier Deduction"
+msgstr "استقطاع المورد"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_supplier_discount_menu
+msgid "Supplier Discount"
+msgstr "خصم المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__supplier_payment_type_ids
+msgid "Supplier Payment Type"
+msgstr "نوع دفع المورد"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.ab_supplier_payment_type_menu
+msgid "Supplier Payment Types"
+msgstr "أنواع دفع المورد"
+
+#. module: ab_purchase
+#: model:ir.ui.menu,name:ab_purchase.accounting_menu
+msgid "Suppliers Accounting"
+msgstr "حسابات الموردين"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__taxes_ids
+#: model:ir.ui.menu,name:ab_purchase.taxes_menu
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__taxes_ids
+msgid "Taxes"
+msgstr "الضرائب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__termination_day
+msgid "Termination Day"
+msgstr "يوم الإقفال"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_accounting_account_guide__internal_type
+msgid ""
+"The 'Internal Type' is used for features available on different types of "
+"accounts: cash bank accounts, payable/receivable is for vendor/customer "
+"accounts."
+msgstr ""
+"يُستخدم «النوع الداخلي» لتحديد الخصائص المتاحة لأنواع الحسابات المختلفة؛ "
+"فالحسابات النقدية والبنكية للسيولة، والحسابات الدائنة والمدينة للموردين "
+"والعملاء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/ab_purchase_header.py:0
+msgid "The invoice number can contain numbers, letters, or dashes"
+msgstr "يمكن أن يحتوي رقم الفاتورة على أرقام أو حروف أو شرطات"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_claim
+msgid "Total Claim"
+msgstr "إجمالي المطالبة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Total Credit"
+msgstr "إجمالي الدائن"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_credit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_credit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__total_credit_val
+msgid "Total Credit Val"
+msgstr "إجمالي القيمة الدائنة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Total Debit"
+msgstr "إجمالي المدين"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_debit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_debit_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__total_debit_val
+msgid "Total Debit Val"
+msgstr "إجمالي القيمة المدينة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_extra_discount
+msgid "Total Extra Discount"
+msgstr "إجمالي الخصم الإضافي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_extra_discount_percentage
+msgid "Total Extra Discount Percentage"
+msgstr "إجمالي نسبة الخصم الإضافي"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_net_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_net_val
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__total_net_val
+msgid "Total Net Val"
+msgstr "إجمالي صافي القيمة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_purchase_price
+msgid "Total Purchase Price"
+msgstr "إجمالي سعر الشراء"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__total_qty
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_tree
+msgid "Total Qty"
+msgstr "إجمالي الكمية"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_header__total_price
+msgid "Total Selling Price"
+msgstr "إجمالي سعر البيع"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_supplier_credit
+msgid "Total Supplier Credit"
+msgstr "إجمالي دائن المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_supplier_inv_debit
+msgid "Total Supplier Inv Debit"
+msgstr "إجمالي مدين فواتير المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_supplier_je_debit
+msgid "Total Supplier Je Debit"
+msgstr "إجمالي مدين قيود المورد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__total_taxes
+msgid "Total Taxes"
+msgstr "إجمالي الضرائب"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__total_taxes_value
+msgid "Total Taxes Value"
+msgstr "إجمالي قيمة الضرائب"
+
+#. module: ab_purchase
+#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_claim_line__other_type__trade_discount
+msgid "Trade Discount"
+msgstr "خصم تجاري"
+
+#. module: ab_purchase
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_claim__activity_exception_decoration
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_header__activity_exception_decoration
+#: model:ir.model.fields,help:ab_purchase.field_ab_purchase_notice_header__activity_exception_decoration
+msgid "Type of the exception activity on record."
+msgstr "نوع استثناء النشاط في السجل."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "Unfreeze"
+msgstr "إلغاء التجميد"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__unit_taxes_value
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__unit_taxes_value
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__unit_taxes_value
+msgid "Unit Taxes Value"
+msgstr "قيمة ضريبة الوحدة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_uom_ids
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__uom_id
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__uom_id
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__uom_id
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_uom_ids
+msgid "Uom"
+msgstr "وحدة القياس"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim__user_id
+msgid "User"
+msgstr "المستخدم"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_claim_dist_line.py:0
+msgid "VALUE CAN NOT BE NEGATIVE"
+msgstr "لا يمكن أن تكون القيمة سالبة"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "Valid ✔"
+msgstr "صحيح ✔"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_accounting_je_inherit.py:0
+msgid "Valid ✔✔✔"
+msgstr "صحيح ✔✔✔"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_claim_dist_line__value
+msgid "Value"
+msgstr "القيمة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Write your feedback here"
+msgstr "اكتب ملاحظاتك هنا"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "You will permit creator to edit this JE, are you sure?"
+msgstr "ستسمح لمنشئ القيد المحاسبي بتعديله، هل أنت متأكد؟"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "You will prevent creator from editing this JE, are you sure?"
+msgstr "ستمنع منشئ القيد المحاسبي من تعديله، هل أنت متأكد؟"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_accounting_account_guide
+msgid "ab_accounting_account_guide"
+msgstr "دليل الحسابات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_accounting_je_header
+msgid "ab_accounting_je_header"
+msgstr "رأس القيد المحاسبي"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_accounting_je_line
+msgid "ab_accounting_je_line"
+msgstr "بند القيد المحاسبي"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_accounting_je_line_qry
+msgid "ab_accounting_je_line_qry"
+msgstr "استعلام بنود القيود المحاسبية"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_inventory
+msgid "ab_inventory"
+msgstr "المخزون"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_inventory_header
+msgid "ab_inventory_header"
+msgstr "مستند المخزون"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_inventory_process
+msgid "ab_inventory_process"
+msgstr "عملية المخزون"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_product_supplier_origin
+msgid "ab_product_supplier_origin"
+msgstr "مصدر الصنف لدى المورد"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_product_supplier_origin_view_form
+msgid "ab_product_supplier_origin_form"
+msgstr "مصدر الصنف لدى المورد"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_product_supplier_origin_view_pivot
+msgid "ab_product_supplier_origin_pivot"
+msgstr "تحليل مصادر الأصناف لدى الموردين"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_product_supplier_origin_view_search
+msgid "ab_product_supplier_origin_search"
+msgstr "البحث في مصادر الأصناف لدى الموردين"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_product_supplier_origin_view_tree
+msgid "ab_product_supplier_origin_tree"
+msgstr "مصادر الأصناف لدى الموردين"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_claim
+msgid "ab_purchase_claim"
+msgstr "مطالبة المورد"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_claim_dist_line
+msgid "ab_purchase_claim_dist_line"
+msgstr "بند توزيع مطالبة المورد"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_form
+msgid "ab_purchase_claim_form"
+msgstr "مطالبة المورد"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_claim_line
+msgid "ab_purchase_claim_line"
+msgstr "بند مطالبة المورد"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_list
+msgid "ab_purchase_claim_list"
+msgstr "مطالبات الموردين"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_claim_view_search
+msgid "ab_purchase_claim_search"
+msgstr "البحث في مطالبات الموردين"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "ab_purchase_header_form"
+msgstr "فاتورة الشراء"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_search
+msgid "ab_purchase_header_search"
+msgstr "البحث في فواتير المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_tree
+msgid "ab_purchase_header_tree"
+msgstr "فواتير المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_je_header_delegate_common
+msgid "ab_purchase_je_header_delegate_common"
+msgstr "بيانات القيد المحاسبي للمشتريات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_je_line_data
+msgid "ab_purchase_je_line_data"
+msgstr "بيانات بند القيد المحاسبي للمشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_form
+msgid "ab_purchase_line_form"
+msgstr "بند الشراء"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_pivot
+msgid "ab_purchase_line_pivot"
+msgstr "تحليل بنود المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_search
+msgid "ab_purchase_line_search"
+msgstr "البحث في بنود المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_line_view_tree
+msgid "ab_purchase_line_tree"
+msgstr "بنود المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "ab_purchase_notice_header_form"
+msgstr "إشعار الشراء"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_search
+msgid "ab_purchase_notice_header_search"
+msgstr "البحث في إشعارات المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_tree
+msgid "ab_purchase_notice_header_tree"
+msgstr "إشعارات المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_form
+msgid "ab_purchase_notice_line_form"
+msgstr "بند إشعار الشراء"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_pivot
+msgid "ab_purchase_notice_line_pivot"
+msgstr "تحليل بنود إشعارات المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_search
+msgid "ab_purchase_notice_line_search"
+msgstr "البحث في بنود إشعارات المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_tree
+msgid "ab_purchase_notice_line_tree"
+msgstr "بنود إشعارات المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_purchase_report_wizard
+msgid "ab_purchase_report_wizard"
+msgstr "معالج تقارير المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_report_wizard_view_form
+msgid "ab_purchase_report_wizard_form"
+msgstr "معالج تقارير المشتريات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_ab_supplier
+msgid "ab_supplier"
+msgstr "المورد"
+
+#. module: ab_purchase
+#: model:ir.actions.report,name:ab_purchase.action_ab_supplier_balances_excel
+msgid "ab_supplier_balances_excel"
+msgstr "أرصدة الموردين بصيغة Excel"
+
+#. module: ab_purchase
+#: model:res.groups,name:ab_purchase.group_ab_purchase_manager
+msgid "group_ab_purchase_manager"
+msgstr "مدير المشتريات"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models_accounting/ab_purchase_report_wizard.py:0
+msgid "moves_count"
+msgstr "عدد الحركات"
+
+#. module: ab_purchase
+#: model:ir.model,name:ab_purchase.model_report_ab_supplier_balances_excel
+msgid "report.ab_supplier_balances_excel"
+msgstr "تقرير أرصدة الموردين بصيغة Excel"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "∑ Cost"
+msgstr "∑ التكلفة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "∑ Purchase"
+msgstr "∑ المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "∑ Purchase Price"
+msgstr "∑ سعر الشراء"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
+msgid "∑ Taxes"
+msgstr "∑ الضرائب"
