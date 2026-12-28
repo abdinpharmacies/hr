@@ -32,8 +32,10 @@ def _notify_customer_order(record, employee):
         document.sudo().with_context(mail_activity_quick_update=True).activity_schedule(
             "mail.mail_activity_data_todo", user_id=recipient.id, summary=title, note=message,
         )
-        recipient._bus_send("simple_notification", {
-            "title": title, "message": message, "sticky": True, "type": "info",
+        recipient._bus_send("ab_ecommerce_storefront/order_notification", {
+            "title": title, "message": message,
+            "model": record._name, "res_id": record.id,
+            "reference": record.ab_public_reference or record.name,
         })
     record.sudo().ab_call_center_notified = True
 

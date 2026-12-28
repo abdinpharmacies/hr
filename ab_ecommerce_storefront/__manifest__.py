@@ -127,6 +127,9 @@
             "ab_ecommerce_storefront/static/src/js/order_overview.js",
             "ab_ecommerce_storefront/static/src/xml/order_overview.xml",
             "ab_ecommerce_storefront/static/src/scss/order_overview.scss",
+            "ab_ecommerce_storefront/static/src/js/order_notifications.js",
+            "ab_ecommerce_storefront/static/src/xml/order_notifications.xml",
+            "ab_ecommerce_storefront/static/src/scss/order_notifications.scss",
         ],
         "web.assets_frontend": [
             "ab_ecommerce_storefront/static/src/scss/social_contacts.scss",

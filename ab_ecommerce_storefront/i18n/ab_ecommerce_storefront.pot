@@ -14204,6 +14204,7 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
 msgid "Open order"
 msgstr ""
 
@@ -22962,7 +22963,9 @@ msgstr ""
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
 msgid "New Website Order"
 msgstr ""
 
@@ -23042,4 +23045,76 @@ msgstr ""
 msgid ""
 "Only Customer Service and Order Follow-up Managers or administrators can "
 "reassign website orders."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Dismiss order notification"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Enable order alert sound"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Enable sound"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Just received"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Mute order alert sound"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "New order notifications"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "ORDER FOLLOW-UP"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Opening..."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Order alert sound is unavailable in this browser."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Ready for your team's follow-up."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Saved in your activities"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "The order could not be opened. Check your access and try again."
 msgstr ""

@@ -15941,6 +15941,7 @@ msgstr "جارٍ تحميل الطلبات..."
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/xml/order_overview.xml:0
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
 msgid "Open order"
 msgstr "فتح الطلب"
 
@@ -25075,7 +25076,9 @@ msgstr "تم إرسال إشعار الطلب الجديد"
 
 #. module: ab_ecommerce_storefront
 #. odoo-python
+#. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
 msgid "New Website Order"
 msgstr "طلب جديد من الموقع"
 
@@ -25164,3 +25167,75 @@ msgid ""
 msgstr ""
 "يمكن لمديري خدمة العملاء ومتابعة الطلبات أو مسؤولي النظام فقط إعادة إسناد "
 "طلبات الموقع."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Dismiss order notification"
+msgstr "إغلاق إشعار الطلب"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Enable order alert sound"
+msgstr "تفعيل صوت إشعارات الطلبات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Enable sound"
+msgstr "تفعيل الصوت"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Just received"
+msgstr "وصل الآن"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Mute order alert sound"
+msgstr "كتم صوت إشعارات الطلبات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "New order notifications"
+msgstr "إشعارات الطلبات الجديدة"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "ORDER FOLLOW-UP"
+msgstr "متابعة الطلبات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Opening..."
+msgstr "جارٍ الفتح..."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Order alert sound is unavailable in this browser."
+msgstr "صوت إشعارات الطلبات غير متاح في هذا المتصفح."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Ready for your team's follow-up."
+msgstr "طلب جديد جاهز لمتابعة فريقك."
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
+msgid "Saved in your activities"
+msgstr "محفوظ في أنشطتك"
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "The order could not be opened. Check your access and try again."
+msgstr "تعذر فتح الطلب. تحقق من صلاحياتك وحاول مجددًا."
