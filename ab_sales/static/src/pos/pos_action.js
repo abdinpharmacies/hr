@@ -13,7 +13,7 @@ import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
 import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {StockDistributionDialog, distributionPlan, distributionLines, groupKey} from "./stock_distribution";
 import {balanceAgeLabel, refreshPosBalances} from "./pos_balance_refresh";
-import {StoreTotalsDialog} from "./store_totals_dialog";
+import {StoreTotalsDialog, normalizeReport, readCachedReport, saveCachedReport, clearCachedReport} from "./store_totals_dialog";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
 const DEFAULT_QTY = "1";
@@ -3483,13 +3483,16 @@ class AbSalesPosAction extends Component {
                 return;
             }
             for (const product of productResults || []) {
-                product.total_balance_age_label = balanceAgeLabel(product.total_refreshed_at);
+                product.balance = null;
+                product.total_balance_unavailable = true;
+                product.total_balance_cached = false;
             }
             this.state.productResults = productResults;
             this.state.selectionIndex = -1;
             this.state.qtyBuffer = "";
             this.state.qtyBufferProductId = null;
             this.schedulePosBalanceRefresh(this.state.productResults, storeId);
+            this.refreshCentralSearchBalances(this.state.productResults, storeId, requestId);
         } catch (err) {
             if (requestId === this._productSearchRequestId) {
                 this.state.productResults = [];
@@ -3498,6 +3501,47 @@ class AbSalesPosAction extends Component {
         } finally {
             if (requestId === this._productSearchRequestId) {
                 this.state.loadingProducts = false;
+            }
+        }
+    }
+
+    async refreshCentralSearchBalances(results, storeId, searchId = this._productSearchRequestId) {
+        const billId = this.currentBill?.id;
+        const current = () => !this._balanceRefreshUnmounted &&
+            searchId === this._productSearchRequestId && this.currentBill?.id === billId &&
+            this.currentBill?.header?.store_id === storeId;
+        if (!storeId || !results?.length || !current()) return;
+        let reports;
+        try {
+            reports = await this.orm.call("ab_sales_pos_api", "pos_all_branch_totals", [], {
+                product_ids: results.map(row => row.id), store_id: storeId,
+                include_rows: true, pos_hr_session_token: this._posDraftSessionToken() || false,
+            });
+        } catch {
+            return;
+        }
+        if (!current()) return;
+        for (const product of results) {
+            const report = normalizeReport(reports?.[product.id]);
+            if (!report?.scope) continue;
+            product.central_balance_scope = report.scope;
+            if (report.state === "live" && Number.isFinite(report.total)) {
+                product.balance = report.total;
+                product.total_balance_unavailable = false;
+                product.total_balance_cached = false;
+                product.total_refreshed_at = report.refreshed_at;
+                saveCachedReport(product.id, report.scope, report);
+            } else if (report.state === "denied" ||
+                    (report.state !== "live" && !["timeout", "gateway_unavailable", "request_failed"].includes(report.diagnostic))) {
+                clearCachedReport(product.id, report.scope);
+            } else {
+                const saved = readCachedReport(product.id, report.scope);
+                if (saved && Number.isFinite(saved.report.total)) {
+                    product.balance = saved.report.total;
+                    product.total_balance_unavailable = false;
+                    product.total_balance_cached = true;
+                    product.total_refreshed_at = saved.report.refreshed_at;
+                }
             }
         }
     }
@@ -3522,7 +3566,7 @@ class AbSalesPosAction extends Component {
             !this._balanceRefreshUnmounted && requestId === this._posBalanceRequestId &&
             searchId === this._productSearchRequestId && this.currentBill === bill &&
             bill?.header?.store_id === storeId && this.state.productResults === results,
-            {showAge: true, manual, allStores: true});
+            {showAge: true, manual, allStores: true, sessionToken: this._posDraftSessionToken() || false});
     }
 
     refreshProductPosBalance(product) {
@@ -3549,7 +3593,8 @@ class AbSalesPosAction extends Component {
         return refreshPosBalances(this.orm, target?.lines || [], storeId, "product_id", () =>
             !this._balanceRefreshUnmounted && requestId === this._linePosBalanceRequestId &&
             this.currentBill === target && target?.header?.store_id === storeId,
-            {isRowCurrent: (line) => target.lines.includes(line),
+            {sessionToken: this._posDraftSessionToken() || false,
+                isRowCurrent: (line) => target.lines.includes(line),
                 onInventory: (line, details) => this._applyRefreshedLineInventory(line, details)});
     }
 
@@ -3561,7 +3606,8 @@ class AbSalesPosAction extends Component {
         return refreshPosBalances(this.orm, [line], storeId, "product_id", () =>
             !this._balanceRefreshUnmounted && requestId === this._linePosBalanceRequestId &&
             this.currentBill === bill && bill?.header?.store_id === storeId && bill.lines.includes(line),
-            {onInventory: (row, details) => this._applyRefreshedLineInventory(row, details)});
+            {sessionToken: this._posDraftSessionToken() || false,
+                onInventory: (row, details) => this._applyRefreshedLineInventory(row, details)});
     }
 
     _applyRefreshedLineInventory(line, details) {
@@ -4070,14 +4116,19 @@ class AbSalesPosAction extends Component {
     }
 
     _applyBarcodeResults(barcode, products) {
+        const searchId = ++this._productSearchRequestId;
         this.state.productQuery = barcode || "";
         this.state.productResults = Array.isArray(products) ? products : [];
         for (const product of this.state.productResults) {
-            product.total_balance_age_label = balanceAgeLabel(product.total_refreshed_at);
+            product.balance = null;
+            product.total_balance_unavailable = true;
+            product.total_balance_cached = false;
         }
         this.state.selectionIndex = -1;
         this.state.qtyBuffer = "";
         this.state.qtyBufferProductId = null;
+        this.schedulePosBalanceRefresh(this.state.productResults, this.currentBill?.header?.store_id);
+        this.refreshCentralSearchBalances(this.state.productResults, this.currentBill?.header?.store_id, searchId);
     }
 
     _openBarcodeLinkDialog(barcode) {
@@ -4860,11 +4911,17 @@ class AbSalesPosAction extends Component {
 
     openStoresBalance(product) {
         if (!product?.id) return;
+        const bill = this.currentBill;
+        const results = this.state.productResults;
+        const storeId = bill?.header?.store_id;
         this.dialog.add(StoreTotalsDialog, {
             productId: product.id,
-            storeId: this.currentBill?.header?.store_id || undefined,
+            storeId: storeId || undefined,
+            storeName: bill?.header?.store_name || undefined,
+            storeCode: bill?.header?.store_code || undefined,
             sessionToken: this._posDraftSessionToken() || undefined,
-        });
+            scope: product.central_balance_scope || undefined,
+        }, {onClose: () => this.refreshCentralSearchBalances(results, storeId)});
     }
 
     async openBillWizard() {

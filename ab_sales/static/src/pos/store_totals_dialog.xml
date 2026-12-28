@@ -8,47 +8,55 @@
                 <button t-if="state.search" type="button" class="btn btn-outline-secondary text-nowrap"
                         t-on-click="clearSearch">Clear search</button>
             </div>
-            <p t-if="state.error" role="alert" t-esc="state.error"/>
-            <p t-elif="!state.report" role="status">Loading balances…</p>
-            <t t-else="">
+            <p t-if="state.loading" role="status">Loading balances…</p>
+            <t t-elif="state.report">
                 <p t-if="state.report.state === 'denied'" role="alert">Central denied access to store balances.</p>
-                <p t-elif="state.report.state === 'unavailable'">Central balances are unavailable.</p>
+                <p t-elif="state.report.state === 'unavailable'" role="alert">Central balances are unavailable.</p>
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <strong t-esc="state.report.product"/>
-                    <div t-if="state.report.total != null">
-                        <span class="text-muted me-2">Total</span>
+                    <div t-if="state.report.total !== null">
+                        <span class="text-muted me-2">Central total</span>
                         <strong class="o_ab_sales_store_totals_badge">
-                            <t t-esc="state.report.total"/> <t t-esc="state.report.rows[0]?.unit"/>
+                            <t t-esc="formatBalance(state.report.total)"/> <t t-esc="unit"/>
                         </strong>
                     </div>
                 </div>
-                <p t-if="state.report.state === 'cached'" class="text-muted small mb-2">
-                    <strong>Cached</strong>
-                    <span t-if="state.report.rows[0]?.at"> · <t t-esc="state.report.rows[0].at"/> UTC</span>
+                <p t-if="state.report.state === 'live'" class="text-muted small mb-2">Live from Central</p>
+                <p t-elif="state.report.state === 'cached'" class="text-muted small mb-2">
+                    <strong>Cached</strong><span t-if="cachedAge"> · <t t-esc="cachedAge"/></span>
                 </p>
                 <label><input type="checkbox" class="form-check-input me-2" t-att-checked="state.showZero" t-on-change="toggleZero"/>Show zero-stock stores</label>
                 <div class="nav nav-tabs my-2">
-                    <button class="nav-link" t-att-class="{active: state.tab === 'balance'}" t-on-click="() => this.state.tab = 'balance'">Balance</button>
-                    <button t-if="state.showZero" class="nav-link" t-att-class="{active: state.tab === 'zero'}" t-on-click="() => this.state.tab = 'zero'">Zero Stock</button>
+                    <button type="button" class="nav-link" t-att-class="{active: state.tab === 'balance'}" t-on-click="() => this.state.tab = 'balance'">Balance</button>
+                    <button t-if="state.showZero" type="button" class="nav-link" t-att-class="{active: state.tab === 'zero'}" t-on-click="() => this.state.tab = 'zero'">Zero Stock</button>
                 </div>
                 <div class="o_ab_sales_store_totals_grid">
-                    <article t-foreach="rows" t-as="r" t-key="r.id" class="o_ab_sales_store_totals_card">
+                    <article t-foreach="rows" t-as="row" t-key="row.store_id || row.store_code" class="o_ab_sales_store_totals_card">
                         <div class="d-flex justify-content-between align-items-start gap-2">
                             <div>
-                                <div class="fw-semibold" t-esc="r.name"/>
-                                <small class="text-muted" t-esc="r.code"/>
+                                <div class="fw-semibold" t-esc="row.store_name"/>
+                                <small class="text-muted" t-esc="row.store_code"/>
                             </div>
                             <div class="text-end">
-                                <small class="d-block text-muted">Balance</small>
-                                <span t-if="r.qty != null" class="o_ab_sales_store_totals_badge">
-                                    <t t-esc="r.qty"/> <t t-esc="r.unit"/>
+                                <small t-if="row.current &amp;&amp; state.branchBalance !== null" class="d-block text-muted">Live from branch</small>
+                                <small t-else="" class="d-block text-muted">Central balance</small>
+                                <span t-if="row.current &amp;&amp; state.branchBalance !== null" class="o_ab_sales_store_totals_badge">
+                                    <t t-esc="formatBalance(state.branchBalance)"/> <t t-esc="unit"/>
+                                </span>
+                                <span t-elif="row.balance !== false" class="o_ab_sales_store_totals_badge">
+                                    <t t-esc="formatBalance(row.balance)"/> <t t-esc="unit"/>
                                 </span>
                                 <span t-else="" class="text-warning">Unavailable</span>
+                                <small t-if="row.current &amp;&amp; state.branchBalance !== null &amp;&amp; row.balance !== false &amp;&amp; row.balance !== state.branchBalance"
+                                       class="d-block text-muted">
+                                    Central balance: <t t-esc="formatBalance(row.balance)"/> <t t-esc="unit"/>
+                                </small>
                             </div>
                         </div>
                     </article>
                 </div>
                 <p t-if="state.search and !rows.length and state.report.rows.length" class="text-muted">No branches match your search.</p>
+                <p t-elif="!state.report.rows.length" class="text-muted">No Central balances found.</p>
             </t>
         </Dialog>
     </t>

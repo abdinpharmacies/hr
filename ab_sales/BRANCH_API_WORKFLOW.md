@@ -36,14 +36,30 @@ screens. A Branch-posted bill is **Pending** until the cashier posts the payment
 or refund. **Saved** includes the corresponding cashier journal entry ID.
 Central network failures leave delivery queued on Branch.
 
-The **Store Balances** popup uses Central's read-only
-`ab_sales_sync_request.store_totals_all_branches` method, like Branch POS. Set
+The **Store Balances** popup calls `ab_sales_pos_api.pos_all_branch_totals`,
+following the production Call Center POS reader and employee-session checks.
+That API uses Central's read-only
+`ab_sales_sync_request.store_totals_for_stock_readers` method to display the same
+all-branch stock report as Branch POS. Set
 `ab_sales.central_url`, `ab_sales.central_db`, and the encrypted
-`ab_sales.central_api_key` on Call Center. The replica serial comes from
-`db_serial` in the Odoo configuration; the origin is this database's existing
-UUID. Central must enroll that identity and the Sales Stock API Reader for the
-selected stores. The button's inline total still uses the Branch cache, and
-Central totals never drive checkout stock or prices.
+`ab_sales.central_api_key` on Call Center. Central must authorize that key for
+the Sales Stock API Reader. The product card's top balance comes from the
+selected Branch API; its lower all-store total comes from Central. The popup
+shows the selected store's live Branch balance first and keeps Central's value
+visible when they disagree. Other store balances and the labeled all-store
+total come from Central. Display balances never drive checkout stock or prices.
+The popup has no request quantity controls. The product card labels a verified
+stored Central total as **Cached** and shows a dash when none is available.
+The POS dialog displays every branch in Central's validated report, including
+branches without a local Call Center store record. It starts with positive
+balances; operators can search by branch name or code and show zero-stock
+branches. The selected store stays visible even at zero, as in Branch POS.
+The browser saves a fully known Central report for this product and connection
+scope for up to 24 hours. A timeout, connection failure, Central 5xx response,
+or partial live report may show that report with a **Cached** label and age;
+denied access, TLS failure, and malformed data never use it. This browser
+snapshot is not shared across devices and never drives checkout stock. The
+server log records a safe diagnostic category when the live request fails.
 
 Call Center preserves the first submitted endpoint, database, store, integration
 user, token, revision, and payload. It checks status before replaying a frozen

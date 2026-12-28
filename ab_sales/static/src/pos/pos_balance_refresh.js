@@ -67,7 +67,7 @@ export function balanceAgeLabel(timestamp, now = Date.now()) {
     return days === 1 ? _t("since 1 day") : _t("since %s days", days);
 }
 
-export async function refreshPosBalances(orm, rows, storeId, productKey, isCurrent, {showAge = false, manual = false, allStores = false, isRowCurrent = () => true, onInventory = null} = {}) {
+export async function refreshPosBalances(orm, rows, storeId, productKey, isCurrent, {showAge = false, manual = false, allStores = false, sessionToken = false, isRowCurrent = () => true, onInventory = null} = {}) {
     const targets = rows.filter((row) => Number.isInteger(row[productKey]) && row[productKey] > 0);
     if (!storeId || !targets.length || !isCurrent()) {
         return;
@@ -95,6 +95,7 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
         balances = await orm.call("ab_sales_pos_api", allStores ? "pos_refresh_search_balances" : "pos_refresh_pos_balances", [], {
             store_id: storeId,
             product_ids: [...new Set(productIds.values())],
+            pos_hr_session_token: sessionToken,
             ...(allStores ? {} : {include_sync_metadata: true}),
         });
     } catch {
@@ -119,7 +120,7 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             row.pos_balance = metadata.balance;
             row.pos_balance_last_sync_at = metadata.last_sync_at || false;
         }
-        if (latestTotalRefresh.get(row) === token) {
+        if (!allStores && latestTotalRefresh.get(row) === token) {
             const current = productKey === "id" ? row.balance : row.balance_total;
             if (metadata?.total_refresh_success || !Number.isFinite(current)) {
                 applyTotalBalance(row, metadata?.total_balance, productKey);

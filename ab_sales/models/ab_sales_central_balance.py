@@ -154,23 +154,46 @@ class CentralBalance(models.AbstractModel):
         if not settings:
             return reports
         url, database, token = settings
+        origin = self.env['ir.config_parameter'].sudo().get_param('database.uuid') or ''
+        try:
+            serial = int(config.get('db_serial', 0) or 0)
+        except (TypeError, ValueError):
+            serial = 0
+        for product in products:
+            if product.code:
+                reports[product.id]['scope'] = hashlib.sha256(json.dumps([
+                    url, database, serial, token, origin, selected_code or '', product.code,
+                    self.env.uid, sorted(self.env.companies.ids),
+                ]).encode()).hexdigest()
         try:
             response = requests.post(
                 f'{url}/json/2/ab_sales_sync_request/store_totals_for_stock_readers',
                 json={'codes': list(by_code)},
                 headers={'Authorization': 'bearer ' + token, 'X-Odoo-Database': database},
-                timeout=(5, 15), allow_redirects=False, verify=self._tls_verification(),
-            )
+                timeout=(5, 15), allow_redirects=False, verify=self._tls_verification())
             if response.status_code in (401, 403):
                 for report in reports.values():
-                    report['state'] = 'denied'
+                    report.update(state='denied', diagnostic='access_denied')
                 return reports
             if not response.ok or response.is_redirect:
+                diagnostic = 'gateway_unavailable' if response.status_code >= 500 else 'http_unavailable'
+                for report in reports.values():
+                    report['diagnostic'] = diagnostic
                 return reports
             data = response.json()
-        except (requests.RequestException, ValueError):
+        except requests.exceptions.SSLError:
+            diagnostic = 'tls_failure'
+        except requests.exceptions.Timeout:
+            diagnostic = 'timeout'
+        except requests.RequestException:
+            diagnostic = 'request_failed'
+        except ValueError:
+            diagnostic = 'invalid_data'
+        else:
+            self._apply_reader_report(data, by_code, reports, selected_code)
             return reports
-        self._apply_reader_report(data, by_code, reports, selected_code)
+        for report in reports.values():
+            report['diagnostic'] = diagnostic
         return reports
 
     def _apply_reader_report(self, data, products, reports, selected_code):
