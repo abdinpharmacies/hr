@@ -17,7 +17,7 @@ import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
 import {refreshPosBalances} from "./pos_balance_refresh";
 import {StoreTotalsDialog} from "./store_totals_dialog";
 import {PurchaseReceiptTag} from "./purchase_receipt_dialog";
-import {StockDistributionDialog, distributionPlan, distributionLines} from "./stock_distribution";
+import {StockDistributionDialog, distributionPlan, distributionLines, setPackageUnit} from "./stock_distribution";
 import {ShortageReconciliationTag} from "./shortage_reconciliation";
 
 const CACHE_PREFIX = "ab_sales_pos_cache_v1";
@@ -3510,34 +3510,43 @@ class AbSalesPosAction extends Component {
     }
 
     _syncAvailablePricesForUom(line) {
-        const ratio = this._saleUnitRatio(line);
         let prices = line.available_prices_base || [];
         // Restored drafts may contain the former per-batch unpriced badges.
         if (line.product_is_priced === false && prices.length > 1 && !("stock_price" in prices[0])) {
             prices = [{price: Math.max(...prices.map(row => row.price)),
                 qty: prices.reduce((qty, row) => qty + row.qty, 0), is_default: true, badge_key: "default"}];
         }
+        if (prices.length && line.selected_group?.batch_id && !prices.some(p => this._sameStockGroup(p.group, line.selected_group))) {
+            setPackageUnit(line, null);
+            line.selected_group = null;
+            line.group_selection_required = true;
+        }
+        const ratio = this._saleUnitRatio(line);
+        if (prices.some(row => row.group?.batch_id) && !line.selected_group) line.group_selection_required = true;
         if (line.stock_mode !== "shortage" && !line.selected_group && !line.group_selection_required) {
             const matching = prices.filter(row => row.group && this._sameSalePrice(
                 row.price, line.base_sell_price ?? line.sell_price / ratio));
             if (matching.length === 1) line.selected_group = {...matching[0].group};
         }
-        if (line.selected_group && !prices.some(row => this._sameStockGroup(row.group, line.selected_group))) {
+        if (line.selected_group && !line.selected_group.batch_id && !prices.some(row => this._sameStockGroup(row.group, line.selected_group))) {
             prices = [...prices, {price: line.base_sell_price ?? line.sell_price / ratio, qty: 0, stock_qty: 0,
                 stock_price: line.selected_group.stock_price, group: line.selected_group,
                 badge_key: "selected-unavailable"}];
         }
-        line.available_prices = prices.map(row => ({
-            ...row, price: row.price * ratio, qty: row.qty / ratio,
-            ...("stock_price" in row ? {
-                stock_price: row.stock_price === null ? null : row.stock_price * ratio,
-                stock_qty: row.stock_qty / ratio,
-            } : {}),
-        }));
+        line.available_prices = prices.map(row => {
+            const scale = row.group?.batch_id === line.selected_group?.batch_id ? ratio : 1;
+            return {
+                ...row, price: row.price * scale, qty: row.qty / scale,
+                ...("stock_price" in row ? {
+                    stock_price: row.stock_price === null ? null : row.stock_price * scale,
+                    stock_qty: row.stock_qty / scale,
+                } : {}),
+            };
+        });
     }
 
     _availableSaleQty(line, badge, bill = this.currentBill) {
-        const ratio = this._saleUnitRatio(line);
+        const ratio = badge.group?.batch_id === line.selected_group?.batch_id ? this._saleUnitRatio(line) : 1;
         const ledger = "stock_price" in badge;
         if (ledger && badge.stock_price === null) return 0;
         let available = (badge.stock_qty ?? badge.qty) * ratio;
@@ -3582,7 +3591,7 @@ class AbSalesPosAction extends Component {
                 this._syncAvailablePricesForUom(existing);
             }
             const {uomId, uomName, uomFactor} = this._extractUomInfo(product);
-            if (uomId) {
+            if (uomId && !existing.selected_group?.batch_id) {
                 existing.default_uom_id = uomId;
                 existing.default_uom_name = uomName;
                 existing.default_uom_factor = uomFactor || 1;
@@ -4273,7 +4282,7 @@ class AbSalesPosAction extends Component {
     }
 
     _sameStockGroup(a, b) {
-        return !!a && !!b && a.expiry === b.expiry && this._sameSalePrice(a.stock_price, b.stock_price);
+        return !!a && !!b && a.batch_id === b.batch_id && a.revision === b.revision && a.expiry === b.expiry && this._sameSalePrice(a.stock_price, b.stock_price);
     }
 
     _priceGroupActive(line, badge) {
@@ -4312,11 +4321,16 @@ class AbSalesPosAction extends Component {
         if (!this.currentBill?.lines.includes(line) || !this.billEditable(this.currentBill)) return;
         const price = typeof badge?.price === "number" ? badge.price : Number(badge?.price);
         if (!Number.isFinite(price) || badge?.price === null || badge?.price === undefined) return;
+        if (badge.group?.batch_id !== line.selected_group?.batch_id) {
+            setPackageUnit(line, badge.package);
+        }
         this.onAvailablePriceSelect(line, price);
         if (!this._sameSalePrice(line.sell_price, price)) return;
         if (badge.group) {
             line.selected_group = {...badge.group};
             line.group_selection_required = false;
+            this._syncAvailablePricesForUom(line);
+            this.persistCache();
         }
         this._recomputeBill(this.currentBill);
     }
@@ -4591,17 +4605,19 @@ class AbSalesPosAction extends Component {
                 this._uomFactorCache.set(defaultUomId, defaultUomFactor);
             }
             line.only_default_sales_uom = !!details.only_default_sales_uom;
-            line.default_uom_id = line.only_default_sales_uom ? defaultUomId : (line.default_uom_id || defaultUomId);
-            line.default_uom_name = line.only_default_sales_uom
-                ? (details.uom_name || "")
-                : (line.default_uom_name || details.uom_name || "");
-            if (defaultUomFactor > 0) {
-                line.default_uom_factor = defaultUomFactor;
-            } else if (!line.default_uom_factor) {
-                line.default_uom_factor = 1;
-            }
-            if (line.default_uom_id && line.default_uom_factor > 0) {
-                this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
+            if (!line.selected_group?.batch_id) {
+                line.default_uom_id = line.only_default_sales_uom ? defaultUomId : (line.default_uom_id || defaultUomId);
+                line.default_uom_name = line.only_default_sales_uom
+                    ? (details.uom_name || "")
+                    : (line.default_uom_name || details.uom_name || "");
+                if (defaultUomFactor > 0) {
+                    line.default_uom_factor = defaultUomFactor;
+                } else if (!line.default_uom_factor) {
+                    line.default_uom_factor = 1;
+                }
+                if (line.default_uom_id && line.default_uom_factor > 0) {
+                    this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
+                }
             }
             if ("is_service" in details) line.is_service = !!details.is_service;
             if (Number.isFinite(details.default_price)) {
@@ -4611,7 +4627,7 @@ class AbSalesPosAction extends Component {
                 line.available_prices_base = Array.isArray(details.available_prices) ? details.available_prices : [];
             }
             line.inventory_table_html = details.inventory_table_html || "";
-            if (details.uom_id) {
+            if (details.uom_id && !line.selected_group?.batch_id) {
                 if (line.only_default_sales_uom) {
                     line.uom_id = details.uom_id;
                     line.uom_name = details.uom_name || line.uom_name || "";
@@ -4990,6 +5006,15 @@ class AbSalesPosAction extends Component {
         if (!current()) return false;
         const lines = bill.lines.filter(line => line.product_id === productId);
         if (!lines.length) return false;
+        if (lines.some(line => line.selected_group?.batch_id &&
+            !details.available_prices.some(p => this._sameStockGroup(p.group, line.selected_group)))) {
+            for (const line of lines) {
+                line.available_prices_base = details.available_prices;
+                this._syncAvailablePricesForUom(line);
+            }
+            this.notification.add(_t("Stock or pricing changed. Review the bill and submit again."), {type: "warning"});
+            return false;
+        }
         const plan = distributionPlan(lines, details);
         if (plan.valid && !force) return true;
         const updateStockDetails = line => {

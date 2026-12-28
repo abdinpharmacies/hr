@@ -162,17 +162,17 @@ class AbSalesReturnUiApi(models.TransientModel):
         sale_lines = sale.line_ids.sudo()
         by_category = defaultdict(list)
         units = self.env['ab_product_uom'].search([
-            ('category_id', 'in', sale_lines.product_id.uom_category_id.ids), ('factor', '>', 0),
+            ('category_id', 'in', sale_lines.uom_id.category_id.ids), ('factor', '>', 0),
         ], order='factor, id')
         for unit in units:
             by_category[unit.category_id.id].append({'id': unit.id, 'name': unit.display_name, 'factor': unit.factor})
         lines = []
         for line in sale_lines:
             facts = line.stock_evidence_json
-            if not facts or not facts.get('factor') or 'price' not in facts or not by_category[line.product_id.uom_category_id.id]:
+            if not facts or not facts.get('factor') or 'price' not in facts or not by_category[line.uom_id.category_id.id]:
                 raise ValidationError(self.env._('The original sale has no verified stock history.'))
             factor = facts['factor']
-            options = by_category[line.product_id.uom_category_id.id]
+            options = by_category[line.uom_id.category_id.id]
             default_unit = next((unit for unit in options if unit['id'] == line.uom_id.id), options[0])
             lines.append({
                 'id': line.id, 'product_name': line.product_id.display_name, 'item_id': line.product_id.code or 0,
@@ -272,7 +272,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))
         originals = {line.id: line for line in sale.line_ids.sudo()}
         units = {unit.id: unit for unit in self.env['ab_product_uom'].search([
-            ('category_id', 'in', sale.line_ids.product_id.uom_category_id.ids), ('factor', '>', 0),
+            ('category_id', 'in', sale.line_ids.uom_id.category_id.ids), ('factor', '>', 0),
         ])}
         prior = self._return_posted_quantities(previous)
         seen = set()
@@ -284,7 +284,7 @@ class AbSalesReturnUiApi(models.TransientModel):
                                                          or not 0 < row['batch_id'] < 2**31))):
                 raise ValidationError(self.env._('Invalid return draft.'))
             sold, unit, qty = originals.get(row['line_id']), units.get(row['uom_id']), row['qty']
-            if not sold or not unit or unit.category_id != sold.product_id.uom_category_id or (sold.id,row['batch_id']) in seen:
+            if not sold or not unit or unit.category_id != sold.uom_id.category_id or (sold.id,row['batch_id']) in seen:
                 raise ValidationError(self.env._('Invalid return draft.'))
             if type(qty) not in (float, int) or not 0 < qty <= 10**12 or not isfinite(qty):
                 raise ValidationError(self.env._('Select positive quantities on a draft stock return.'))

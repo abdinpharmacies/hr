@@ -5,15 +5,29 @@ import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 
 const EPSILON = 1e-7;
-export const groupKey = group => group ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}` : "";
+export const groupKey = group => group ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}:${group.batch_id || ""}:${group.revision || ""}` : "";
 const unitRatio = line => (line.uom_factor || line.default_uom_factor || 1) / (line.default_uom_factor || 1);
 const samePrice = (left, right) => Math.abs(left - right) <= 1e-8;
+
+export function setPackageUnit(line, pack) {
+    if (pack?.batch_id && !line.catalogUnit) {
+        line.catalogUnit = { id: line.default_uom_id, name: line.default_uom_name,
+            factor: line.default_uom_factor, category: line.uom_category_id };
+    }
+    const unit = pack?.batch_id ? pack : line.catalogUnit;
+    if (!unit) return;
+    Object.assign(line, { uom_category_id: unit.category, default_uom_id: unit.id,
+        default_uom_name: unit.name, default_uom_factor: unit.factor,
+        uom_id: unit.id, uom_name: unit.name, uom_factor: unit.factor });
+    if (!pack?.batch_id) delete line.catalogUnit;
+}
 
 export function distributionPlan(lines, details) {
     const originalSources = new Map();
     for (const source of details.inventory_json?.data || []) {
         if (!(source.qty > 0) || !Number.isFinite(source.source_id)) continue;
-        const key = groupKey({stock_price: source.price, expiry: source.exp_date || false});
+        const key = groupKey({stock_price: source.price, expiry: source.exp_date || false,
+            batch_id: source.package?.batch_id, revision: source.package?.revision});
         originalSources.set(key, Math.min(originalSources.get(key) ?? Infinity, source.source_id));
     }
     const grouped = new Map();
@@ -50,7 +64,7 @@ export function distributionPlan(lines, details) {
     const requestedShortage = lines.filter(line => line.stock_mode === "shortage")
         .reduce((sum, line) => sum + line.qty * unitRatio(line), 0);
     if (Math.abs(requestedShortage - deficit) > EPSILON) valid = false;
-    if (!valid) {
+    if (!valid && !rows.some(row => row.package?.batch_id)) {
         for (const row of rows) {
             const take = Math.min(excess, Math.max(0, row.qty - row.allocated));
             row.allocated += take;
@@ -71,8 +85,11 @@ export function distributionLines(lines, rows, generateId) {
     const result = [];
     const append = (original, row, amount, keepId) => {
         const line = JSON.parse(JSON.stringify(original));
+        if (row.group?.batch_id !== original.selected_group?.batch_id) {
+            setPackageUnit(line, row.package);
+        }
         const ratio = unitRatio(line);
-        const originalPrice = line.sell_price / ratio;
+        const originalPrice = original.sell_price / unitRatio(original);
         const price = !row.shortage && row.allowedPrices?.some(value => samePrice(value, originalPrice))
             ? originalPrice : row.price;
         Object.assign(line, {id: keepId ? original.id : generateId("line"), qty: amount / ratio,
