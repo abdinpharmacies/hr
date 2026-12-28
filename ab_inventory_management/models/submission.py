@@ -28,8 +28,9 @@ class CorrectionRequestHold(models.Model):
 
     def _refresh_holds(self, store):
         synced = super()._refresh_holds(store)
-        if synced:
-            self._deliver_submission_acknowledgements(store)
+        if synced and self._deliver_submission_acknowledgements(store):
+            # Fetch the signed-off hold version before returning updated availability.
+            return super()._refresh_holds(store)
         return synced
 
     def _deliver_submission_acknowledgements(self, store):
@@ -38,19 +39,35 @@ class CorrectionRequestHold(models.Model):
         rows = self.sudo().search(self._hold_domain(store, destination) + [
             ('is_submission', '=', True), ('apply_data', '!=', False),
         ], order='id').filtered(lambda hold: not hold.apply_data.get('acknowledged'))[:100]
+        delivered = False
         for row in rows:
             data = row.apply_data
             try:
                 with self.env.cr.savepoint():
-                    result = transfers._transfer_rpc('inventory_management_request_applied', store,
+                    source = self.env['ab_product_source'].sudo().search([('res_id', '=', row.central_batch)])
+                    if len(source) != 1 or source.product_id.code != row.product_code:
+                        raise ValidationError(_('The store has no verified local batch mapping.'))
+                    terms = source._stock_batch_revision(store)
+                    proof = {}
+                    if terms.get('batch_sales_factor'):
+                        proof['package'] = [terms[name] for name in (
+                            'version', 'sales_uom_id', 'batch_sales_factor', 'uom_id', 'reference_per_piece')]
+                    result = transfers._transfer_rpc('inventory_management_request_applied', store, **proof,
                                                       key=row.hold_key, version=data['version'],
                                                       operator=data['operator'])
                     if result != dict(store=store.code, key=row.hold_key, state='applied'):
                         raise ValidationError(_('Central returned an invalid correction acknowledgement.'))
                     row.apply_data = dict(data, acknowledged=True)
                     row.message_post(body=_('Central confirmed application.'), subtype_xmlid='mail.mt_note')
+                delivered = True
             except (requests.RequestException, AccessError, UserError):
+                if not data.get('confirmation_failed'):
+                    row.apply_data = dict(data, confirmation_failed=True)
+                    row.message_post(body=_('Central confirmation failed. Refresh Correction Requests to retry.'),
+                                     subtype_xmlid='mail.mt_note')
                 continue
+
+        return delivered
 
     def _submission_chatter(self):
         self.ensure_one()
@@ -212,6 +229,20 @@ class CorrectionRequestBatch(models.Model):
         if current['version'] > revision['version']:
             return
         changes = {}
+        if offer['kind'] == 'price' and current.get('batch_sales_factor') and any(
+                current.get(field) != revision.get(field)
+                for field in ('batch_sales_factor', 'sales_uom_id', 'uom_id', 'reference_per_piece')):
+            raise invalid
+        if 'batch_sales_factor' in revision:
+            sales = self.env['ab_product_uom'].sudo().browse(revision['sales_uom_id']).exists()
+            stock = self.env['ab_product_uom'].sudo().browse(revision['uom_id']).exists()
+            if (not revision.get('batch_only') or not sales or not stock or not sales.active or not stock.active
+                    or not sales.category_id.active or sales.category_id != stock.category_id
+                    or sales.category_id.id != revision['category_id'] or sales.factor <= 0 or stock.factor <= 0
+                    or sales.factor != revision['batch_sales_factor'] or stock.factor != revision['reference_per_piece']
+                    or stock.factor != revision['unit_factor'] or stock.factor != revision['stock_reference_per_piece']
+                    or not isclose(revision['reference_price'] * sales.factor, revision['price'])):
+                raise invalid
         if offer['kind'] == 'unit':
             self._apply_submission_product(self.product_id, offer)
             unit = self.env['ab_product_uom'].sudo().browse(revision['uom_id']).exists()
@@ -222,14 +253,14 @@ class CorrectionRequestBatch(models.Model):
             changes = dict(uom_id=unit.id, sales_reference_per_piece=revision['reference_per_piece'])
         elif offer['kind'] == 'batch_unit':
             unit = self.env['ab_product_uom'].sudo().browse(revision['uom_id']).exists()
-            sales_unit = self.product_id.uom_id
+            sales_unit = sales if revision.get('batch_sales_factor') else self.product_id.uom_id
             if (offer['product_values'] != {} or revision.get('batch_only') is not True
                     or not unit.active or not unit.category_id.active
                     or unit.category_id.id != revision.get('category_id')
                     or not sales_unit.active or sales_unit.id != revision.get('sales_uom_id')
                     or not isclose(unit.factor, revision['unit_factor'], rel_tol=0, abs_tol=1e-8)
                     or not isclose(unit.factor, revision['stock_reference_per_piece'], rel_tol=0, abs_tol=1e-8)
-                    or not isclose(sales_unit.factor, revision['reference_per_piece'], rel_tol=0, abs_tol=1e-8)):
+                    or not isclose(sales_unit.factor, revision.get('batch_sales_factor', revision['reference_per_piece']), rel_tol=0, abs_tol=1e-8)):
                 raise invalid
             # Receipts and returns keep their recorded local batch fields; normal sales use the revision.
         elif offer['kind'] == 'price':
@@ -296,7 +327,7 @@ class CorrectionReceiptLedger(models.Model):
                 receipt = dict(kind='standalone', key=str(header.res_id))
             elif header.header_ref.startswith('transfer/'):
                 receipt = dict(kind='transfer', key=header.transfer_key)
-            elif header.sales_purchase_payload.get('key'):
+            elif (header.sales_purchase_payload or {}).get('key'):
                 receipt = dict(kind='purchase', key=header.sales_purchase_payload['key'])
             else:
                 continue

@@ -804,3 +804,10 @@ msgstr "النطاق"
 #: code:addons/ab_inventory_management/static/src/correction_requests.xml:0
 msgid "Selected Batch Only"
 msgstr "الدفعة المحددة فقط"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Central confirmation failed. Refresh Correction Requests to retry."
+msgstr ""
+"تعذر تأكيد التصحيح من المركز الرئيسي. حدّث طلبات التصحيح لإعادة المحاولة."

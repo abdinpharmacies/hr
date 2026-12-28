@@ -28,7 +28,7 @@ class CorrectionSalesStock(models.Model):
             product = scoped.filtered(lambda item: item.code == row['product'])
             if len(product) == 1 and product.uom_id.factor > 0:
                 totals[product.id] = max(0, totals[product.id] -
-                                         row['pieces'] * row['reference_per_piece'] / product.uom_id.factor)
+                                         row['pieces'] * row['reference_per_piece'] / row.get('package', {}).get('factor', product.uom_id.factor))
         return totals
 
 

@@ -219,7 +219,8 @@ class RecountTransfer(models.Model):
             ('store_id', '=', store.id), ('header_ref', '=like', RECOUNT_PREFIX + '%'),
         ])
         destination = self.env['ab_sales_inventory']._offline_destination()
-        for header in headers.filtered(lambda h: h.transfer_outbox.get('recount_ack')
+        for header in headers.filtered(lambda h: isinstance(h.transfer_outbox, dict)
+                                       and h.transfer_outbox.get('recount_ack')
                                        and h.transfer_outbox.get('destination') == destination)[:100]:
             payload = header.transfer_outbox
             try:
