@@ -218,6 +218,7 @@ class AbSalesReturnUiApi(models.TransientModel):
             'status': 'draft', 'status_label': self.env._('Draft'), 'status_class': 'text-bg-info',
             'can_set_pending': can_submit, 'lines': lines,
             'reprice_promotion': Return._stock_return_has_promotion(sale),
+            'reprice_contract': bool(getattr(sale.sudo(), 'contract_id', False)),
             'total_sales_net': sale.posted_net_amount, 'total_sales_gross': sale.posted_gross_amount,
             'remaining_refund': max(0, sale.posted_net_amount - sum(previous.mapped('posted_refund_amount'))),
         }

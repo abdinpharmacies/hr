@@ -34,7 +34,7 @@ class AbSalesReturnUiApiAction extends Component {
         this.saleHeaderId = params.sale_header_id || null;
         this.returnHeaderId = this.saleHeaderId ? null : params.return_header_id || this.props.action?.context?.active_id;
         this.state = useState({
-            loading: true, busy: false, record: null, draft: null, saveStatus: "", storageError: "", promoRefund: null,
+            loading: true, busy: false, record: null, draft: null, saveStatus: "", storageError: "", quotedRefund: null,
         });
         this.refundRevision = 0;
         useExternalListener(window, "focus", () => {
@@ -214,10 +214,15 @@ class AbSalesReturnUiApiAction extends Component {
             : this.state.record?.total_return_qty;
     }
 
+    get needsRefundQuote() {
+        const record = this.state.record;
+        return Boolean(record?.reprice_promotion || record?.reprice_contract);
+    }
+
     get returnValue() {
         const record = this.state.record;
         if (!this.isDraft) return record?.total_return_value;
-        if (record.reprice_promotion) return this.totalQty === 0 ? 0 : this.state.promoRefund;
+        if (this.needsRefundQuote) return this.totalQty === 0 ? 0 : this.state.quotedRefund;
         const gross = this.lines.reduce((sum, line) => sum + line.line_value, 0);
         return record.total_sales_gross > 0
             ? Math.max(0, Math.min(record.remaining_refund, gross * record.total_sales_net / record.total_sales_gross)) : 0;
@@ -232,16 +237,16 @@ class AbSalesReturnUiApiAction extends Component {
     _scheduleRefundPreview() {
         clearTimeout(this.refundTimer);
         const revision = ++this.refundRevision;
-        this.state.promoRefund = null;
+        this.state.quotedRefund = null;
         const record = this.state.record;
-        if (!this.isDraft || !record.reprice_promotion || !record.can_set_pending || this.state.draft?.checking
+        if (!this.isDraft || !this.needsRefundQuote || !record.can_set_pending || this.state.draft?.checking
             || this.lines.some((line) => line.invalid_qty)) return;
         const lines = this._selectedReturnLines();
         if (!lines.length) return;
         this.refundTimer = setTimeout(async () => {
             try {
                 const refund = await this._callReturn("draft_refund_preview", { sale_header_id: this.saleHeaderId, lines });
-                if (revision === this.refundRevision && this.state.record === record) this.state.promoRefund = refund;
+                if (revision === this.refundRevision && this.state.record === record) this.state.quotedRefund = refund;
             } catch (error) {
                 if (revision === this.refundRevision && this.state.record === record) {
                     this.notification.add(this._messageFromError(error, _t("Failed to load sales return.")), { type: "warning" });
@@ -252,7 +257,7 @@ class AbSalesReturnUiApiAction extends Component {
 
     get canSubmit() {
         return this.editable && this.totalQty > 0 && this.lines.every((line) => !line.invalid_qty)
-            && (!this.state.record.reprice_promotion || this.state.promoRefund !== null);
+            && (!this.needsRefundQuote || this.state.quotedRefund !== null);
     }
 
     formatNumber(value, digits = 2) {
