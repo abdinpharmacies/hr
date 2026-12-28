@@ -75,7 +75,7 @@ class StaffDirectory(models.Model):
         employee = self.env.ref("ab_ecommerce_storefront.group_staff_orders", raise_if_not_found=False)
         manager = self.env.ref("ab_ecommerce_storefront.group_staff_call_center_manager", raise_if_not_found=False)
         if employee and manager and any(employee in user.all_group_ids and manager in user.all_group_ids for user in self):
-            raise ValidationError(self.env._("Choose either Follow Up Orders or Call Center Manager, not both."))
+            raise ValidationError(self.env._("Choose either Follow Up Orders or Customer Service and Order Follow-up Manager, not both."))
 
     @api.model_create_multi
     def create(self, vals_list):

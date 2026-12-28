@@ -2,6 +2,26 @@
 
 ## Current changes before commit:
 
+- Rename Call Center Manager to Customer Service and Order Follow-up Manager in staff operations and related validation messages.
+- Show مدير خدمة العملاء ومتابعة الطلبات in both Arabic catalogs; preserve the existing role XML ID, memberships and access rules.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/models/call_center_assignment.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+
+## Recent commit
+
+Commit: `b1e2e43c`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/IMP: assign customer orders to follow-up employees and notify managers`
+
 - Assign submitted customer website orders and prescription requests to active follow-up employees by rotation within the order company; keep carts unassigned until checkout submission.
 - Add the separate Call Center Manager role, automatically replace the alternative follow-up role, restrict employees to their own orders/lines/prescriptions and allow managers to coordinate all website orders in their allowed companies.
 - Notify the responsible employee and company-authorized managers once per new customer order with a live popup and a saved activity; preserve customer prescription identity and synchronize linked order ownership.

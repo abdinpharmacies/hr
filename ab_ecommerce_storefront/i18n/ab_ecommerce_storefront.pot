@@ -23013,3 +23013,32 @@ msgstr ""
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_sale_order_call_center_list
 msgid "Assign Follow-up Employee"
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_call_center_manager
+msgid "Customer Service and Order Follow-up Manager"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_directory.py:0
+msgid ""
+"Choose either Follow Up Orders or Customer Service and Order Follow-up "
+"Manager, not both."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only follow-up employees or Customer Service and Order Follow-up Managers "
+"can create website orders."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only Customer Service and Order Follow-up Managers or administrators can "
+"reassign website orders."
+msgstr ""

@@ -116,7 +116,7 @@ class CallCenterSaleOrder(models.Model):
                     values["user_id"] = False
                 elif not _assignment_manager(self.env):
                     if self.env.user not in employees:
-                        raise AccessError(self.env._("Only follow-up employees or Call Center Managers can create website orders."))
+                        raise AccessError(self.env._("Only follow-up employees or Customer Service and Order Follow-up Managers can create website orders."))
                     values["user_id"] = self.env.uid
                 elif values.get("user_id") not in employees.ids:
                     values["user_id"] = website._ab_call_center_next_employee()
@@ -140,7 +140,7 @@ class CallCenterSaleOrder(models.Model):
                     name in values and values[name] != order[name].id
                     for name in ("user_id", "company_id", "website_id")
                 ):
-                    raise AccessError(self.env._("Only Call Center Managers or administrators can reassign website orders."))
+                    raise AccessError(self.env._("Only Customer Service and Order Follow-up Managers or administrators can reassign website orders."))
                 if website_id:
                     website = self.env["website"].browse(website_id)
                     website.check_access("read")
@@ -160,7 +160,7 @@ class CallCenterSaleOrder(models.Model):
 
     def action_ab_assign_followup(self):
         if not _assignment_manager(self.env):
-            raise AccessError(self.env._("Only Call Center Managers or administrators can reassign website orders."))
+            raise AccessError(self.env._("Only Customer Service and Order Follow-up Managers or administrators can reassign website orders."))
         self.check_access("write")
         for order in self:
             if not order.website_id or order.company_id not in self.env.companies:
@@ -209,7 +209,7 @@ class CallCenterPrescription(models.Model):
                 employees = website._ab_call_center_employees()
                 if not _assignment_manager(self.env):
                     if self.env.user not in employees:
-                        raise AccessError(self.env._("Only follow-up employees or Call Center Managers can create website orders."))
+                        raise AccessError(self.env._("Only follow-up employees or Customer Service and Order Follow-up Managers can create website orders."))
                     values["ab_call_center_user_id"] = self.env.uid
                 elif values.get("ab_call_center_user_id") not in employees.ids:
                     values["ab_call_center_user_id"] = website._ab_call_center_next_employee()
@@ -227,7 +227,7 @@ class CallCenterPrescription(models.Model):
                     name in values and values[name] != prescription[name].id
                     for name in ("ab_call_center_user_id", "website_id", "company_id")
                 ):
-                    raise AccessError(self.env._("Only Call Center Managers or administrators can reassign website orders."))
+                    raise AccessError(self.env._("Only Customer Service and Order Follow-up Managers or administrators can reassign website orders."))
                 website = self.env["website"].browse(values.get("website_id", prescription.website_id.id))
                 if website:
                     website.check_access("read")

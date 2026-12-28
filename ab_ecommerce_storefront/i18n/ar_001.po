@@ -25129,3 +25129,38 @@ msgstr "لا يوجد موظف متابعة نشط متاح في شركة الط
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_sale_order_call_center_list
 msgid "Assign Follow-up Employee"
 msgstr "إسناد موظف متابعة"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_call_center_manager
+msgid "Customer Service and Order Follow-up Manager"
+msgstr "مدير خدمة العملاء ومتابعة الطلبات"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_directory.py:0
+msgid ""
+"Choose either Follow Up Orders or Customer Service and Order Follow-up "
+"Manager, not both."
+msgstr ""
+"اختر إما متابعة الطلبات والعملاء أو مدير خدمة العملاء ومتابعة الطلبات، ولا "
+"تجمع بينهما."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only follow-up employees or Customer Service and Order Follow-up Managers "
+"can create website orders."
+msgstr ""
+"يمكن لموظفي متابعة الطلبات أو مديري خدمة العملاء ومتابعة الطلبات فقط إنشاء "
+"طلبات الموقع."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only Customer Service and Order Follow-up Managers or administrators can "
+"reassign website orders."
+msgstr ""
+"يمكن لمديري خدمة العملاء ومتابعة الطلبات أو مسؤولي النظام فقط إعادة إسناد "
+"طلبات الموقع."
