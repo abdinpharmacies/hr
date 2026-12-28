@@ -7,7 +7,7 @@ import json
 from uuid import NAMESPACE_URL, uuid5
 
 from odoo import api, fields, models, _
-from odoo.exceptions import AccessError
+from odoo.exceptions import AccessError, ValidationError
 
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_quantity
 
@@ -23,6 +23,12 @@ _STORE_ID_PROTOCOL = 'branch-sync-3'
 _STORE_ID_OPERATIONS = frozenset({'sale.submit', 'return.submit', 'inventory.post'})
 _DOCUMENTS = {'sale': 'ab_sales_header', 'return': 'ab_sales_return_header'}
 _LINES = {'sale': 'ab_sales_line', 'return': 'ab_sales_return_line'}
+_REVIEW_SCHEMA = 'branch-delivery-review-1'
+_REVIEW_STOCK = object()
+
+
+def _fingerprint(payload):
+    return sha256(json.dumps(payload, sort_keys=True, allow_nan=False).encode()).hexdigest()
 
 
 def _id(value):
@@ -35,7 +41,7 @@ class RecordSync(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
-    def _record_sync_scope(self, serial, origin, store_identifier):
+    def _record_sync_store(self, serial, origin, store_identifier):
         replica, stores = self._scope(serial, origin, write=True)
         if type(store_identifier) is int:
             store = (stores & stores.browse(_id(store_identifier))).sudo()
@@ -45,11 +51,38 @@ class RecordSync(models.Model):
             raise _invalid()
         if len(store) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
+        return replica, store
+
+    @api.model
+    def _record_sync_scope(self, serial, origin, store_identifier):
+        replica, store = self._record_sync_store(serial, origin, store_identifier)
         # Share the legacy receiver lock so the two protocols cannot create the
         # same document or stock rows concurrently during the transition.
         self._check_exclusive_stock_replica(store, replica)
         store._advance_sales_stock_revision()
         return replica, store
+
+    @api.model
+    def _delivery_review_values(self, replica, store, key, operation, payload, reason, receipt, fingerprint=None):
+        return {
+            'replica_id': replica.id,
+            'source_reference': key,
+            'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
+            'payload_hash': fingerprint or _fingerprint(payload),
+            'snapshot': dict(schema=_REVIEW_SCHEMA, store_id=store.id, operation=operation, payload=payload),
+            'result': dict(receipt, state='needs_review', reason=reason),
+        }
+
+    @api.model
+    def _review_cashier_delivery(self, replica, store, key, operation, payload, reason, receipt):
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        values = self._delivery_review_values(replica, store, key, operation, payload, reason, receipt)
+        prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', key)], limit=1)
+        if prior:
+            if prior.payload_hash != values['payload_hash'] or prior.snapshot.get('schema') != _REVIEW_SCHEMA:
+                raise _invalid()
+        else:
+            journal.create(values)
 
     @api.model
     def _record_sync_document(self, replica, store, kind, source_id):
@@ -95,7 +128,7 @@ class RecordSync(models.Model):
         return {
             'sale.submit': self._sync_sale_document,
             'return.submit': self._sync_return_document,
-            'inventory.post': self._sync_inventory_movements,
+            'inventory.post': self.with_context(_review_stock=_REVIEW_STOCK)._sync_inventory_movements,
         }
 
     @api.model
@@ -162,18 +195,24 @@ class RecordSync(models.Model):
             document = dict(document, store=store.code)
         key = f'{store.code}:{kind}:{number}'
         journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
-        fingerprint = sha256(json.dumps(document, sort_keys=True, allow_nan=False).encode()).hexdigest()
-        prior = journal.search([('replica_id', '=', replica.id), ('source_reference', '=', key)], limit=1)
+        fingerprint = _fingerprint(document)
+        review_key = f'review:{key}'
+        prior = journal.search([('replica_id', '=', replica.id), ('source_reference', 'in', (key, review_key))], limit=1)
         result = dict(state='received', db_serial=serial, res_id=number, kind=kind)
         if prior:
-            if prior.payload_hash != fingerprint or prior.result != result:
+            if prior.payload_hash != fingerprint or (
+                prior.result != result and prior.snapshot.get('schema') != _REVIEW_SCHEMA
+            ):
                 raise _invalid()
-            return prior.result
+            return result
         original = self.env['ab_sales_header']
+        review_reason = None
         if kind == 'return':
             original = self._record_sync_document(replica, store, 'sale', _id(document['original']))
-            if not original or original.status != 'saved':
-                return dict(result, state='waiting_document')
+            if not original:
+                review_reason = 'original_sale_not_received'
+            elif original.status != 'saved':
+                review_reason = 'original_sale_not_settled'
         elif document['original'] is not False:
             raise _invalid()
         amount = float(_number(document['amount']))
@@ -187,7 +226,7 @@ class RecordSync(models.Model):
         for line in previous.line_ids:
             returned[line.sale_line_id.id] += _number(line.qty) * _number(line.factor, True)
         if original and round(amount + sum(previous.mapped('amount')), 4) > round(original.amount, 4):
-            raise _invalid()
+            review_reason = review_reason or 'return_amount_exceeds_sale'
         line_converter = ReportingValues(self.env[_LINES[kind]], store, line_reporting, line_allowed)
         commands = []
         for row, reporting in zip(lines, line_reporting):
@@ -209,10 +248,11 @@ class RecordSync(models.Model):
             if kind == 'return':
                 sold = by_original.get(_id(row['original']))
                 if not sold or sold.product_code != row['product']:
-                    raise _invalid()
+                    review_reason = review_reason or 'original_sale_line_mismatch'
+                    continue
                 returned[sold.id] += qty * factor
                 if returned[sold.id] > _number(sold.qty) * _number(sold.factor, True) + Decimal('0.000001'):
-                    raise _invalid()
+                    review_reason = review_reason or 'return_quantity_exceeds_sale'
                 vals.update(source_line=line_id, sale_line_id=sold.id, sell_price=float(price))
             else:
                 if row['original'] is not False:
@@ -222,6 +262,14 @@ class RecordSync(models.Model):
             if unresolved:
                 vals['json_metadata'] = unresolved
             commands.append(fields.Command.create(vals))
+        if review_reason:
+            # Branch acknowledges delivery independently of Central applying the return.
+            snapshot = dict(document, reporting=header_reporting,
+                            lines=[dict(row, reporting=reporting) for row, reporting in zip(lines, line_reporting)])
+            journal.create(self._delivery_review_values(
+                replica, store, review_key, f'{kind}.submit', snapshot, review_reason, result, fingerprint,
+            ))
+            return result
         request = journal.create({
             'replica_id': replica.id, 'source_reference': key, 'payload_hash': fingerprint, 'snapshot': document,
             'request_id': str(uuid5(NAMESPACE_URL, f'ab-record-sync/{replica.db_serial}/{key}')),
@@ -254,7 +302,7 @@ class RecordSync(models.Model):
         if '_batch_revisions' in optional:
             raise _invalid()
         incoming = {}
-        wanted = defaultdict(set)
+        movement_payloads = {}
         for row in rows:
             required = {'res_id', 'model_ref', 'line', 'source', 'qty'}
             if (not isinstance(row, dict) or set(row) not in (required, required | {'batch_revision'})
@@ -266,36 +314,64 @@ class RecordSync(models.Model):
                 raise _invalid() from None
             if not qty:
                 raise _invalid()
-            move_id, line_id = _id(row['res_id']), _id(row['line'])
+            move_id = _id(row['res_id'])
+            _id(row['line'])
             _id(row['source'])
             if 'batch_revision' in row:
                 _id(row['batch_revision'])
             if move_id in incoming or (row['qty'] < 0) != (row['model_ref'] == 'ab_sales_line'):
                 raise _invalid()
             incoming[move_id] = dict(row, qty=qty)
-            wanted[row['model_ref']].add(line_id)
+            movement_payloads[move_id] = row
+        receipt = dict(state='received', db_serial=serial, res_ids=sorted(incoming))
+        # Only the native inventory.post transport can acknowledge staged movements.
+        review_enabled = self.env.context.get('_review_stock') is _REVIEW_STOCK
+        journal = self.sudo().with_context(_sales_receiver=_RECEIVING)
+        review_keys = {move_id: f'review:{selected.code}:inventory:{move_id}' for move_id in incoming}
+        if review_enabled:
+            reviewed = {item.source_reference: item for item in journal.search([
+                ('replica_id', '=', replica.id), ('source_reference', 'in', list(review_keys.values())),
+            ])}
+            for move_id, key in review_keys.items():
+                prior = reviewed.get(key)
+                if prior:
+                    if (prior.snapshot.get('schema') != _REVIEW_SCHEMA
+                            or prior.payload_hash != _fingerprint(movement_payloads[move_id])):
+                        raise _invalid()
+                    incoming.pop(move_id)
+        if not incoming:
+            return receipt
+        inventory = self.env['ab_inventory'].sudo()
+        already = {move.res_id: move for move in inventory.search([
+            ('db_serial', '=', serial), ('res_id', 'in', list(incoming)),
+        ])}
+        wanted = defaultdict(set)
+        for row in incoming.values():
+            wanted[row['model_ref']].add(row['line'])
+        review = {}
         lines = {}
         for model, line_ids in wanted.items():
             available = self.env[model].sudo().search([
                 ('db_serial', '=', serial), ('res_id', 'in', list(line_ids)), ('header_id.store_id', '=', selected.id),
                 ('header_id.replica_id', '=', replica.id),
             ])
-            if len(available) != len(line_ids):
+            if not review_enabled and len(available) != len(line_ids):
                 return dict(state='waiting_document', db_serial=serial, res_ids=[])
             for line in available:
                 if line.header_id.receipt_id.snapshot.get('schema') != _PROTOCOL:
-                    raise _invalid()
+                    if not review_enabled:
+                        raise _invalid()
+                    continue
                 lines[(model, line.res_id)] = line
-        inventory = self.env['ab_inventory'].sudo()
-        sources = self.env['ab_product_source'].sudo().browse({row['source'] for row in rows}).exists()
+        sources = self.env['ab_product_source'].sudo().browse({row['source'] for row in incoming.values()}).exists()
         source_map = {source.id: source for source in sources}
         released = {source.id for source, in inventory._read_group([
             ('store_id', '=', selected.id), ('source_id', 'in', sources.ids), ('qty', '>', 0), ('status', '=', 'saved'),
         ], ['source_id'])}
         header_model = self.env['ab_inventory_header'].sudo()
         headers = {}
-        for model in wanted:
-            local_ids = [lines[(model, line_id)].id for line_id in wanted[model]]
+        for model, line_ids in wanted.items():
+            local_ids = [lines[model, line_id].id for line_id in line_ids if (model, line_id) in lines]
             for header in header_model.search([
                 ('store_id', '=', selected.id), ('model_ref', '=', model), ('res_id', 'in', local_ids),
             ]):
@@ -303,9 +379,6 @@ class RecordSync(models.Model):
                 if key in headers:
                     raise _invalid()
                 headers[key] = header
-        already = {move.res_id: move for move in inventory.search([
-            ('db_serial', '=', serial), ('res_id', 'in', list(incoming)),
-        ])}
         # Bound the mirrored quantity to the submitted line, independently of
         # whether a sale was delivered with zero or partial stock.
         quantities = defaultdict(Decimal)
@@ -322,38 +395,55 @@ class RecordSync(models.Model):
         vals = []
         touched = header_model.browse()
         updates = defaultdict(dict)
-        for row in incoming.values():
+        for move_id, row in incoming.items():
             model = row['model_ref']
-            line = lines[(model, row['line'])]
+            line = lines.get((model, row['line']))
             source = source_map.get(row['source'])
-            if not source or source.id not in released or source.product_id.code != line.product_code:
-                raise _invalid()
+            existing = already.get(move_id)
+            if not line or not source or source.id not in released or source.product_id.code != line.product_code:
+                if not review_enabled or existing:
+                    raise _invalid()
+                review[move_id] = 'stock_source_unverified' if line else 'stock_document_line_unverified'
+                continue
             key = (model, line.id)
-            header = headers.get(key)
-            if not header:
-                header = headers[key] = header_model.create(dict(
-                    store_id=selected.id, model_ref=model, res_id=line.id,
-                    header_ref=f'Branch {serial}: {model}/{line.res_id}',
-                ))
-            existing = already.get(row['res_id'])
+            header = headers.get(key, header_model.browse())
             version = row.get('batch_revision', 1)
-            prior = (header.json_metadata or {}).get('_batch_revisions', {}).get(str(row['res_id']), 1)
-            if existing and (existing.header_id != header.id or version != prior):
+            revisions = (header.json_metadata or {}).get('_batch_revisions', {}) if header else {}
+            prior = revisions.get(str(move_id), 1)
+            if existing and (not header or existing.header_id != header.id or version != prior):
                 raise _invalid()
             if not existing:
-                touched |= header
-                terms = source._stock_batch_revision(selected, version)
+                try:
+                    terms = source._stock_batch_revision(selected, version)
+                    total = quantities[header] + abs(row['qty']) * _number(terms['reference_per_piece'], True)
+                except ValidationError:
+                    if not review_enabled:
+                        raise
+                    review[move_id] = 'stock_batch_revision_unverified'
+                    continue
                 if terms.get('batch_sales_factor'):
                     units = self.env['ab_product_uom'].sudo().with_context(lang='en_US', active_test=False).browse(
                         terms['sales_uom_id']).category_id.uom_ids
-                    if not any(u.category_id.id == terms['category_id'] and u.name == line.unit
-                               and _number(u.factor, True) == _number(line.factor, True) for u in units):
+                    if not any(unit.category_id.id == terms['category_id'] and unit.name == line.unit
+                               and _number(unit.factor, True) == _number(line.factor, True) for unit in units):
+                        if not review_enabled:
+                            raise _invalid()
+                        review[move_id] = 'stock_batch_unit_mismatch'
+                        continue
+                if total > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
+                    if not review_enabled:
                         raise _invalid()
-                quantities[header] += abs(row['qty']) * _number(terms['reference_per_piece'], True)
-                if quantities[header] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
-                    raise _invalid()
+                    review[move_id] = 'stock_quantity_exceeds_document'
+                    continue
+                if not header:
+                    header = headers[key] = header_model.create(dict(
+                        store_id=selected.id, model_ref=model, res_id=line.id,
+                        header_ref=f'Branch {serial}: {model}/{line.res_id}',
+                    ))
+                quantities[header] = total
+                touched |= header
                 if version != 1:
-                    updates[header][str(row['res_id'])] = version
+                    updates[header][str(move_id)] = version
             vals.append(dict(res_id=row['res_id'], model_ref=model, source_id=source.id,
                              store_id=selected.id, qty=row['qty'], header_id=header.id, header_ref=header.header_ref))
         for header, versions in updates.items():
@@ -361,9 +451,19 @@ class RecordSync(models.Model):
             header.write({'json_metadata': dict(metadata, _batch_revisions={
                 **metadata.get('_batch_revisions', {}), **versions,
             })})
-        inventory._mirror_branch_movements(serial, vals)
+        if vals:
+            inventory._mirror_branch_movements(serial, vals)
+        if review:
+            journal.create([
+                self._delivery_review_values(
+                    replica, selected, review_keys[move_id], 'inventory.post',
+                    dict(movement=movement_payloads[move_id], json_metadata=optional), reason,
+                    dict(db_serial=serial, res_id=move_id), _fingerprint(movement_payloads[move_id]),
+                )
+                for move_id, reason in review.items()
+            ])
         if optional:
             evidence = sync_header_values(self.env['ab_inventory_header'], selected, optional)
             for header in touched:
                 merge_sync_evidence(header, evidence)
-        return dict(state='received', db_serial=serial, res_ids=sorted(incoming))
+        return receipt

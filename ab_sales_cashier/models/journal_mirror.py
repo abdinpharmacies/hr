@@ -49,11 +49,6 @@ def _snapshot(body):
     return payload, sha256(payload.encode()).hexdigest()
 
 
-def _waiting_settlement_document(received):
-    return dict(received, state='waiting_document', settlement_state='waiting_document',
-                settlement_reason='document_not_received')
-
-
 def _lock_cashier_journal(store):
     # Use the same row and revision as the sales/stock receiver. Under repeatable
     # read, a competing writer must retry instead of reconciling a stale snapshot.
@@ -256,7 +251,7 @@ class CashierEntry(models.Model):
                 if current.state == 'draft':
                     current.write({'state': 'posted'})
                     self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
-                return current._link_received_settlement(settlement, received)
+                return current._link_received_settlement(settlement, received, fingerprint_body)
             raise AccessError('conflicting journal entry')
         if self.search_count(self._mirrored_entries(binding.replica_id, store, posted=False)
                              & fields.Domain('entry_serial', '=', serial), limit=1):
@@ -288,11 +283,15 @@ class CashierEntry(models.Model):
                 binding.replica_id, store, 'sale', settlement,
             )
             if not sale:
-                return _waiting_settlement_document(received)
+                return self._review_journal_settlement(
+                    binding.replica_id, store, fingerprint_body, received, 'document_not_received',
+                )
             snapshot = sale.receipt_id.snapshot or {}
             if (sale.status != 'pending' or sale.amount != 0 or snapshot.get('schema') != 'branch-record-1'
                     or _number(snapshot.get('amount')) != 0 or not store.sales_company_id.currency_id):
-                raise _invalid()
+                return self._review_journal_settlement(
+                    binding.replica_id, store, fingerprint_body, received, 'zero_payment_not_verified',
+                )
             # Keep the original journal identity for the sale without moving money.
             lines = []
         else:
@@ -326,7 +325,7 @@ class CashierEntry(models.Model):
         current.write({'state': 'posted'})
         self._finish_journal_closes(binding.replica_id, store, current.entry_serial)
         if record_sync:
-            return current._link_received_settlement(settlement, received)
+            return current._link_received_settlement(settlement, received, fingerprint_body)
         return received
 
     @api.model
@@ -344,7 +343,15 @@ class CashierEntry(models.Model):
         if self.env.cr.fetchone():
             raise AccessError('conflicting journal entry')
 
-    def _link_received_settlement(self, settlement, received):
+    def _review_journal_settlement(self, replica, store, body, received, reason):
+        payload, _digest = _snapshot(body)
+        key = f"review:{store.code}:cashier-journal:{received['reference']}"
+        self.env['ab_sales_sync_request']._review_cashier_delivery(
+            replica, store, key, 'cashier.journal', json.loads(payload), reason, received,
+        )
+        return dict(received, settlement_state='needs_review', settlement_reason=reason)
+
+    def _link_received_settlement(self, settlement, received, body):
         self.ensure_one()
         refund = self.entry_type == 'refund'
         doc = self.env['ab_sales_sync_request']._record_sync_document(
@@ -352,10 +359,12 @@ class CashierEntry(models.Model):
         )
         lookup = getattr(self.env['ab_sales_sync_request'], '_historical_return_receipt', None)
         historical = lookup(self.mirror_replica_id, self.store_id, settlement) if refund and not doc and lookup else False
-        if not doc and not historical:
-            # Preserve the Branch retry to link the document, not to post the journal again.
-            return _waiting_settlement_document(received)
         evidence = {'source_id': settlement}
+        if not doc and not historical:
+            self._write_settlement_evidence(evidence, warning='document_not_received')
+            return self._review_journal_settlement(
+                self.mirror_replica_id, self.store_id, body, received, 'document_not_received',
+            )
         currency = self.store_id.sales_company_id.currency_id
         try:
             due = historical.snapshot['amount'] if historical else doc.amount
@@ -373,8 +382,7 @@ class CashierEntry(models.Model):
                 reason = 'document_not_pending'
         if reason:
             self._write_settlement_evidence(evidence, warning='cashier_settlement_mismatch')
-            # Keep the legacy journal acknowledgement separate from settlement.
-            return dict(received, settlement_state='needs_review', settlement_reason=reason)
+            return self._review_journal_settlement(self.mirror_replica_id, self.store_id, body, received, reason)
         if historical:
             self._write_settlement_evidence(dict(evidence, historical_receipt_id=historical.id))
         else:
@@ -509,16 +517,15 @@ class CashierEntry(models.Model):
         if not isinstance(body['declarations'], dict) or not isinstance(body['branch_issues'], list):
             raise ValueError
         store = store.sudo()
-        _payload, digest = _snapshot(self._close_fingerprint_body(store, body))
+        payload, digest = _snapshot(self._close_fingerprint_body(store, body))
         _lock_cashier_journal(store)
         close = self.search(fields.Domain('reference', '=', reference), limit=1)
         response = dict(state='waiting_journal', reference=reference, shift_serial=shift)
         if not close:
-            # Branch queues the journal entry first. Wait without creating a second copy of it.
             scope = self._mirrored_entries(binding.replica_id, store, posted=False)
             if self.search_count(scope & fields.Domain('entry_serial', '=', serial), limit=1):
                 raise AccessError('conflicting journal close')
-            return response
+            return self._review_handover(binding.replica_id, store, payload, response, 'handover_not_received')
         if (close.mirror_replica_id != binding.replica_id or close.store_id != store
                 or close.origin_uuid != binding.origin):
             raise AccessError('conflicting journal close')
@@ -533,11 +540,24 @@ class CashierEntry(models.Model):
             if report['fingerprint'] != digest:
                 raise AccessError('conflicting journal close')
         else:
-            payload, _digest = _snapshot(body)
-            close._write_close_report('waiting_journal', dict(report, fingerprint=digest, payload=json.loads(payload)))
+            report_payload, _digest = _snapshot(body)
+            close._write_close_report('waiting_journal', dict(report, fingerprint=digest, payload=json.loads(report_payload)))
         if close.close_state == 'waiting_journal':
             self._finish_journal_closes(binding.replica_id, store, 0)
+            if close.close_state == 'waiting_journal':
+                return self._review_handover(binding.replica_id, store, payload, response, 'missing_cutoff')
+        if close.close_state == 'needs_review':
+            reason = (close.close_report or {}).get('review_reason') or 'journal'
+            return self._review_handover(binding.replica_id, store, payload, response, reason)
         return dict(response, state=close.close_state)
+
+    def _review_handover(self, replica, store, payload, response, reason):
+        accepted = dict(response, state='needs_review')
+        key = f"review:{store.code}:cashier-close:{response['reference']}"
+        self.env['ab_sales_sync_request']._review_cashier_delivery(
+            replica, store, key, 'cashier.confirm', json.loads(payload), reason, accepted,
+        )
+        return accepted
 
     @api.model
     def _finish_journal_closes(self, replica, store, entry_serial):

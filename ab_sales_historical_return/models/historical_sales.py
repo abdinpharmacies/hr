@@ -461,10 +461,7 @@ class HistoricalSalesImport(models.Model):
             return_rows = [row for row in rows if isinstance(row, dict)
                            and row.get('model_ref') == 'ab_sales_return_line']
             if return_rows:
-                replica, stores = self._scope(serial, origin, write=True)
-                selected = stores.filtered(lambda candidate: candidate.code == store)
-                if len(selected) != 1:
-                    raise AccessError(self.env._('Branch sales stock access is unavailable.'))
+                replica, selected = self._record_sync_store(serial, origin, store)
                 line_ids = [record_id(row.get('line')) for row in return_rows]
                 refs = {self._historical_line_reference(selected, line): line for line in line_ids}
                 proofs = {refs[receipt.source_reference]: receipt for receipt in self.sudo().search([

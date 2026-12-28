@@ -3986,3 +3986,9 @@ msgstr "تاريخ الحركة"
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Transaction Month"
 msgstr "شهر الحركة"
+
+#. module: ab_sales
+#: model:ir.actions.act_window,name:ab_sales.branch_delivery_review_action
+#: model:ir.ui.menu,name:ab_sales.branch_delivery_review_menu
+msgid "Branch Sync Review"
+msgstr "مراجعة مزامنة الفروع"
