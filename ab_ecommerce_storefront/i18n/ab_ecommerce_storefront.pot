@@ -22931,3 +22931,85 @@ msgid ""
 " add to existing shortages. Restore Availability only restores products in "
 "this file. Physical stock quantities are unchanged."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_call_center_manager
+msgid "Call Center Manager"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/staff_directory.py:0
+msgid "Choose either Follow Up Orders or Call Center Manager, not both."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_website__ab_call_center_last_user_id
+msgid "Last Assigned Follow-up Employee"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_prescription_order__ab_call_center_user_id
+msgid "Responsible Employee"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_prescription_order__ab_call_center_notified
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_sale_order__ab_call_center_notified
+msgid "New Order Notification Sent"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "New Website Order"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "A new customer order is ready for follow-up: %(reference)s"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "The order and website must belong to the same company."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only follow-up employees or Call Center Managers can create website orders."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid ""
+"Only Call Center Managers or administrators can reassign website orders."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "Select an active follow-up employee in the order company."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "Select website orders in your allowed companies."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/call_center_assignment.py:0
+msgid "No active follow-up employee is available in the order company."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.view_sale_order_call_center_list
+msgid "Assign Follow-up Employee"
+msgstr ""

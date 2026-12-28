@@ -2,6 +2,40 @@
 
 ## Current changes before commit:
 
+- Assign submitted customer website orders and prescription requests to active follow-up employees by rotation within the order company; keep carts unassigned until checkout submission.
+- Add the separate Call Center Manager role, automatically replace the alternative follow-up role, restrict employees to their own orders/lines/prescriptions and allow managers to coordinate all website orders in their allowed companies.
+- Notify the responsible employee and company-authorized managers once per new customer order with a live popup and a saved activity; preserve customer prescription identity and synchronize linked order ownership.
+- Add manager assignment controls for selected existing unassigned orders; preserve orders when no eligible employee is available. Validate with 21 passing transaction tests, Arabic runtime checks and two simultaneous assignments with a successful conflict retry. See `changelog.d/2026-12-28-call-center-assignment.md`.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/2026-12-28-call-center-assignment.md`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/controllers/checkout_submission.py`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+- `ab_ecommerce_storefront/models/__init__.py`
+- `ab_ecommerce_storefront/models/call_center_assignment.py`
+- `ab_ecommerce_storefront/models/prescription_order.py`
+- `ab_ecommerce_storefront/models/sale_order.py`
+- `ab_ecommerce_storefront/models/staff_directory.py`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/security/call_center_rules.xml`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/views/call_center_order_views.xml`
+- `ab_ecommerce_storefront/views/prescription_order_views.xml`
+- `ab_ecommerce_storefront/views/staff_operation_views.xml`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
+
+## Recent commit
+
+Commit: `27d55c20`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/IMP: add separate staff SEO editing and review permissions`
+
 - Add independent Add and Edit SEO Records and Review SEO Records choices to the staff operation checkboxes, translated into Arabic in both catalogs.
 - Let addition users create/edit drafts and review users review existing records; creating a record requires addition, while either role permits SEO/product reference reads within native company rules.
 - Keep publication, forced publication and automatic publishing optimization restricted to the native SEO Manager role. Preserve administrator/manager access and reject forged approval/publication states through ORM creation, context defaults and writes.

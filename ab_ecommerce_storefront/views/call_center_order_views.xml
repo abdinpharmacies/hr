@@ -9,6 +9,10 @@
                   default_order="date_order desc"
                   decoration-muted="state == 'cancel'">
                 <header>
+                    <button string="Assign Follow-up Employee"
+                            name="action_ab_assign_followup"
+                            type="object"
+                            groups="base.group_system,ab_ecommerce_storefront.group_staff_call_center_manager"/>
                     <button string="Create Invoices"
                             name="%(sale.action_view_sale_advance_payment_inv)d"
                             type="action"
@@ -48,7 +52,7 @@
                        decoration-bf="1"/>
                 <field name="date_order" string="Order Date" readonly="1"/>
                 <field name="website_id" optional="hide" groups="website.group_multi_website"/>
-                <field name="user_id" widget="many2one_avatar_user" optional="hide"/>
+                <field name="user_id" widget="many2one_avatar_user" optional="show"/>
                 <field name="activity_ids" widget="list_activity" optional="hide"/>
             </list>
         </field>
@@ -178,13 +182,13 @@
                         string="Restore Order"
                         type="object"
                         class="btn-primary"
-                        groups="base.group_system,ab_ecommerce_storefront.group_staff_orders"
+                        groups="base.group_system,ab_ecommerce_storefront.group_staff_orders,ab_ecommerce_storefront.group_staff_call_center_manager"
                         invisible="state != 'cancel' or not website_id"/>
                 <button name="action_ab_mark_delivered"
                         string="Mark as Delivered"
                         type="object"
                         class="btn-primary"
-                        groups="sales_team.group_sale_manager,ab_ecommerce_storefront.group_call_center,ab_ecommerce_storefront.group_staff_orders"
+                        groups="sales_team.group_sale_manager,ab_ecommerce_storefront.group_call_center,ab_ecommerce_storefront.group_staff_orders,ab_ecommerce_storefront.group_staff_call_center_manager"
                         invisible="state != 'sale' or ab_call_center_delivery_status != 'warehouse_done' or ab_last_mile_status == 'delivered'"/>
                 <button name="action_ab_prescription_confirm_customer_call"
                         string="Customer Call Confirmed"
@@ -234,7 +238,10 @@
                                readonly="state == 'cancel' or locked"/>
                     </group>
                     <group string="Order Coordination" name="ab_call_center_owner">
-                        <field name="user_id" widget="many2one_avatar_user"/>
+                        <field name="user_id" widget="many2one_avatar_user"
+                               groups="base.group_system,ab_ecommerce_storefront.group_staff_call_center_manager"/>
+                        <field name="user_id" widget="many2one_avatar_user" readonly="1"
+                               groups="!base.group_system,!ab_ecommerce_storefront.group_staff_call_center_manager"/>
                         <field name="preferred_payment_method_line_id"/>
                         <field name="date_order" readonly="state in ['cancel', 'sale']"/>
                         <field name="commitment_date" readonly="state == 'cancel' or locked"/>

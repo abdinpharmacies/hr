@@ -14,6 +14,8 @@ def _managed_staff(env):
 
 
 def _check_operation(env, operation):
+    if operation == "orders" and env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager"):
+        return
     if _managed_staff(env) and not env.user.has_group("ab_ecommerce_storefront.group_staff_" + operation):
         raise AccessError(env._("You are not allowed to perform this storefront operation."))
 
@@ -419,7 +421,7 @@ class StaffModelAccess(models.Model):
                 "ab_storefront_offer_overview", "ab_storefront_offer_draft", "ab_storefront_offer_sheet",
                 "ab_storefront_offer_sheet_line",
             })
-            if mode != "read" or not self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders"):
+            if mode != "read" or not (self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders") or self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")):
                 denied.update({"loyalty.program", "loyalty.rule", "loyalty.reward"})
         return allowed - denied
 
@@ -477,6 +479,17 @@ class StaffProductImage(models.Model):
 
 class StaffOperationGroups(models.Model):
     _inherit = "res.groups"
+
+    @api.constrains("user_ids", "implied_ids")
+    def _check_storefront_exclusive_roles(self):
+        employee = self.env.ref("ab_ecommerce_storefront.group_staff_orders", raise_if_not_found=False)
+        manager = self.env.ref("ab_ecommerce_storefront.group_staff_call_center_manager", raise_if_not_found=False)
+        if employee and manager:
+            users = self.env["res.users"].sudo().with_context(active_test=False).search(
+                fields.Domain("all_group_ids", "in", employee.ids)
+                & fields.Domain("all_group_ids", "in", manager.ids), limit=1,
+            )
+            users._check_storefront_call_center_roles()
 
     @api.model
     def name_search(self, name="", domain=None, operator="ilike", limit=100):

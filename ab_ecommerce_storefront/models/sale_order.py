@@ -194,6 +194,7 @@ class SaleOrder(models.Model):
 
     def action_ab_restore_cancelled(self):
         if not (self.env.user.has_group("base.group_system")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
                 or self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")):
             raise AccessError(self.env._("Only Order Followup users or administrators can restore cancelled orders."))
         self._check_staff_order_workflow_access()
@@ -421,6 +422,7 @@ class SaleOrder(models.Model):
         self.check_access("write")
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             if not (self.env.user.has_group("ab_ecommerce_storefront.group_call_center")
+                    or self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
                     or self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")) or any(
                 not order.website_id for order in self
             ):

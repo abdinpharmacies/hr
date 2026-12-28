@@ -3,13 +3,13 @@
         <field name="group_ids" eval="[Command.set([ref('base.group_system')])]"/>
     </record>
     <record id="website_sale.menu_orders" model="ir.ui.menu">
-        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders'), ref('group_staff_call_center_manager')])]"/>
     </record>
     <record id="menu_order_overview" model="ir.ui.menu">
-        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders'), ref('group_staff_call_center_manager')])]"/>
     </record>
     <record id="menu_ab_prescription_order_root" model="ir.ui.menu">
-        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders')])]"/>
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_orders'), ref('group_staff_call_center_manager')])]"/>
     </record>
     <record id="menu_abdin_management_contact" model="ir.ui.menu">
         <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_messages')])]"/>

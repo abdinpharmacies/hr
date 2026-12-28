@@ -89,4 +89,5 @@ class StorefrontPaymentPortal(PaymentPortal):
             request.session["__website_sale_last_tx_id"]
         )
         submission.transaction_id = transaction
+        order._ab_notify_new_customer_order()
         return result

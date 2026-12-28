@@ -24,7 +24,7 @@ class StaffUserWizard(models.TransientModel):
     def _operation_groups(self):
         return self.env["res.groups"].browse([
             self.env.ref("ab_ecommerce_storefront.group_staff_" + key).id
-            for key in ("homepage", "sales_reports", "images", "products", "barcodes", "inventory", "orders", "messages", "offers", "seo_add", "seo_review", "website_tools")
+            for key in ("homepage", "sales_reports", "images", "products", "barcodes", "inventory", "orders", "call_center_manager", "messages", "offers", "seo_add", "seo_review", "website_tools")
         ])
 
     @api.model
@@ -39,6 +39,14 @@ class StaffUserWizard(models.TransientModel):
                 valid = command[0] == fields.Command.CLEAR
             if not valid:
                 raise AccessError(_("Select only the listed storefront operations."))
+
+    @api.onchange("operation_ids")
+    def _onchange_call_center_role(self):
+        employee = self.env.ref("ab_ecommerce_storefront.group_staff_orders")
+        manager = self.env.ref("ab_ecommerce_storefront.group_staff_call_center_manager")
+        if employee in self.operation_ids and manager in self.operation_ids:
+            previous = self._origin.operation_ids
+            self.operation_ids -= employee if manager not in previous else manager
 
     @api.model_create_multi
     def create(self, vals_list):

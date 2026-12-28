@@ -191,6 +191,7 @@ class AbPrescriptionOrder(models.Model):
             "ab_public_reference": self.ab_public_reference,
             "company_id": self.company_id.id,
             "website_id": self.website_id.id,
+            "user_id": self.ab_call_center_user_id.id,
         })
         sale_order._portal_ensure_token()
         self.write({"sale_order_id": sale_order.id})

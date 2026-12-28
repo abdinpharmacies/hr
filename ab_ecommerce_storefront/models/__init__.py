@@ -49,3 +49,4 @@ from . import barcode_dashboard
 from . import staff_price_history
 from . import staff_permissions
 from . import product_shortage
+from . import call_center_assignment
