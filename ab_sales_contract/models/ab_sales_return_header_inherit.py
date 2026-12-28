@@ -1,5 +1,8 @@
-from odoo import models, _
-from odoo.exceptions import UserError
+from decimal import Decimal
+from math import isclose
+
+from odoo import _, api, fields, models
+from odoo.exceptions import UserError, ValidationError
 
 
 class AbSalesReturnHeaderContract(models.Model):
@@ -40,6 +43,74 @@ class AbSalesReturnHeaderContract(models.Model):
             (max(0.0, float(row[2] or 0.0) - company), int(sth_id), int(self.sto_eplus_serial)),
         )
         return adjustments
+
+    @api.model
+    def _contract_stock_return_invoice(self, sale, sold, returned):
+        lines = []
+        for line, factor, price in sold:
+            quantity = Decimal(str(line.qty)) - returned.get(line.id, 0) / factor
+            if quantity > 0:
+                lines.append(fields.Command.create({
+                    'product_id': line.product_id.id, 'uom_id': line.uom_id.id,
+                    'qty': float(quantity), 'sell_price': price, 'discount': line.discount,
+                    'ab_contract_discount_source': line.ab_contract_discount_source,
+                }))
+        values = {
+            'store_id': sale.store_id.id, 'company_id': sale.company_id.id,
+            'customer_id': sale.customer_id.id, 'contract_id': sale.contract_id.id,
+            'contract_promotion_pricing': sale.contract_promotion_pricing,
+            'contract_promotion_customer_pays': sale.contract_promotion_customer_pays,
+            'total_invoice_discount': sale.total_invoice_discount,
+            'status': 'saved', 'line_ids': lines,
+        }
+        if 'currency_id' in sale._fields:
+            values['currency_id'] = sale.currency_id.id
+        if 'applied_program_ids' in sale._fields:
+            values['applied_program_ids'] = [fields.Command.set(sale.applied_program_ids.ids)]
+        virtual = sale.with_context(force_program_effective=True).new(values)
+        # This is an in-memory replay of a saved bill, including archived contracts.
+        virtual._ab_contract_recompute_lines_single(return_repricing=True)
+        return virtual
+
+    @api.model
+    def _contract_stock_return_refund(self, sale, returned_before, requested, paid, *, historical=False):
+        if not paid:
+            return 0.0
+        sale = sale.sudo().with_context(active_test=False)
+        error = self.env._('The original contract pricing could not be verified for this return.')
+        sold = []
+        for line in sale.line_ids:
+            facts = ({'factor': line.uom_id.factor, 'price': line.sell_price} if historical
+                     else (line.stock_evidence_json or {}))
+            factor = facts.get('factor', 0)
+            if not factor or 'price' not in facts or not isclose(line.uom_id.factor, factor, rel_tol=1e-9):
+                raise ValidationError(error)
+            sold.append((line, Decimal(str(factor)), facts['price']))
+
+        def net(invoice):
+            return invoice.cust_pay if historical else invoice._compute_header_numbers()['total_bill_net']
+
+        original = self._contract_stock_return_invoice(sale, sold, {})
+        totals = original._compute_header_numbers()
+        original_net = original.cust_pay if historical else totals['total_bill_net']
+        if (len(original.line_ids) != len(sold)
+                or not isclose(original_net, float(paid), rel_tol=0, abs_tol=0.00005)
+                or (not historical and totals['total_bill'] != sale.posted_gross_amount)):
+            raise ValidationError(error)
+        fields_to_verify = ('ab_contract_discount_amount', 'ab_customer_amount', 'ab_company_amount')
+        for (sold_line, _, _), replayed_line in zip(sold, original.line_ids):
+            if any(not isclose(sold_line[name], replayed_line[name], rel_tol=0, abs_tol=0.00005)
+                   for name in fields_to_verify):
+                raise ValidationError(error)
+
+        before = original_net
+        if any(returned_before.values()):
+            before = net(self._contract_stock_return_invoice(sale, sold, returned_before))
+        returned_after = dict(returned_before)
+        for line_id, quantity in requested.items():
+            returned_after[line_id] = returned_after.get(line_id, 0) + quantity
+        after = net(self._contract_stock_return_invoice(sale, sold, returned_after))
+        return max(0.0, before - after)
 
     def _contract_return_is_contract_source(self, source_header):
         self.ensure_one()

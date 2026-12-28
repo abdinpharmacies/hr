@@ -476,3 +476,9 @@ msgstr ""
 "يتطلب السماح بالعروض أن تكون الخصومات الافتراضية ومبلغ مساهمة العميل الثابت "
 "صفرًا، وأن تكون نسبة مساهمة العميل 0% أو 100%. عطّل السماح بالعروض قبل تغيير"
 " هذه الشروط."
+
+#. module: ab_sales_contract
+#. odoo-python
+#: code:addons/ab_sales_contract/models/ab_sales_return_header_inherit.py:0
+msgid "The original contract pricing could not be verified for this return."
+msgstr "تعذّر التحقق من التسعير الأصلي للعقد لهذا المرتجع."
