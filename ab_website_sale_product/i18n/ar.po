@@ -6588,3 +6588,15 @@ msgstr "لا يوجد منتج مخزني صالح مرتبط في Odoo."
 #: code:addons/ab_website_sale_product/models/eplus_inventory_sync_job.py:0
 msgid "The small-unit pack conversion is missing or invalid."
 msgstr "عدد الوحدات الصغيرة في العبوة ناقص أو غير صحيح."
+
+#. module: ab_website_sale_product
+#. odoo-javascript
+#: code:addons/ab_website_sale_product/static/src/xml/stock_availability.xml:0
+msgid "Available"
+msgstr "متاح"
+
+#. module: ab_website_sale_product
+#. odoo-javascript
+#: code:addons/ab_website_sale_product/static/src/xml/stock_availability.xml:0
+msgid "Unavailable"
+msgstr "غير متاح"

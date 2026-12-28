@@ -7,25 +7,30 @@
         <xpath expr="//div[@id='threshold_message']" position="replace">
             <t/>
         </xpath>
-        <xpath expr="//div[@id='product_stock_availability']/div[1]" position="before">
+        <xpath expr="//div[@id='out_of_stock_message']/t[@t-elif]" position="replace">
+            <t/>
+        </xpath>
+        <xpath expr="//div[@id='out_of_stock_message']/.." position="before">
             <div
                 t-if="free_qty gte 0 or free_qty lt 0"
                 id="ab_product_stock_quantity_message"
-                t-attf-class="availability_message_#{product_template} my-3 badge text-bg-warning"
+                t-attf-class="availability_message_#{product_template} ab_product_availability my-3"
+                role="status"
+                aria-atomic="true"
             >
-                <i class="fa fa-circle text-warning me-2" role="presentation"/>
-                Units in Stock: <t t-out="formatQuantity(free_qty)"/>
+                <span
+                    t-attf-class="badge rounded-pill d-inline-flex align-items-center gap-2 border px-3 py-2 #{free_qty gt 0 ? 'bg-success-subtle text-success-emphasis border-success-subtle' : 'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle'}"
+                >
+                    <i t-att-class="free_qty gt 0 ? 'fa fa-check-circle' : 'fa fa-times-circle'" aria-hidden="true"/>
+                    <span t-if="free_qty gt 0">Available</span>
+                    <span t-else="">Unavailable</span>
+                </span>
                 <span
                     id="already_in_cart_message"
-                    t-if="!allow_out_of_stock_order and cart_qty"
-                    t-attf-class="availability_message_#{product_template}"
+                    t-if="!allow_out_of_stock_order and cart_qty and !free_qty"
+                    class="d-block small text-muted mt-2"
                 >
-                    <t t-if="!free_qty">
-                        You already added all the available product in your cart
-                    </t>
-                    <t t-else="">
-                        (<t t-out="cart_qty" /> in your cart)
-                    </t>
+                    You already added all the available product in your cart
                 </span>
             </div>
         </xpath>

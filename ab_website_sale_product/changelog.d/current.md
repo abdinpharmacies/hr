@@ -2,20 +2,41 @@
 
 ## Current changes before commit:
 
-- Expose an overridable stock reader so the existing storefront can use its installed replication integration without changing stock actions, tables or XML IDs.
-- Preserve the default parameterized, branch-scoped E-Plus reader, read-committed consistency and short query timeout until the replication source is enabled.
+- Replace the product-page stock quantity with Available / Unavailable, translated as متاح / غير متاح in both Arabic catalogs.
+- Use rounded badges with a check or cross icon, accessible status semantics, and green or neutral Bootstrap theme colors.
+- Remove stock and cart quantity output from the badge, preserve the all-stock-in-cart notice and back-in-stock subscription, and avoid a duplicate default out-of-stock badge.
+
+Files changed:
+
+- `ab_website_sale_product/static/src/xml/stock_availability.xml`
+- `ab_website_sale_product/i18n/ab_website_sale_product.pot`
+- `ab_website_sale_product/i18n/ar.po`
+- `ab_website_sale_product/i18n/ar_001.po`
+- `ab_website_sale_product/changelog.d/current.md`
+
+Validation:
+
+- Targeted upgrade passed on idle isolated database `codex_replica_stock_20261224`, using this checkout, separate data directory and ports `5069/5072`; `/tmp/ab-stock-badge-upgrade.log`.
+- Exported Odoo 19 POT to `/tmp/ab-stock-badge.pot` and merged only the two new source terms into the existing catalogs/template.
+- Both catalogs pass `msgfmt --check-format`. Odoo's web translation loader returns English source labels for `en_US` and the expected Arabic labels for both `ar` and `ar_001`.
+- 32 isolated Owl/Chromium scenarios pass with no browser errors, covering English/Arabic at 375/1440px, positive/zero/negative stock, cart quantities, backorders, notification visibility and product visibility guards; `/tmp/ab-stock-badge-test.cjs`.
+- Browser checks render the inherited template with native Odoo Owl and Bootstrap, independently of the full storefront. Production deployment and full storefront browser validation were not performed.
+
+## Recent commits
+
+Commit: `6417180a`
+Author: Mohamed Fawzy
+Date: 2026-12-24
+Original subject: `ab_website_sale_product/IMP: expose a configurable live stock reader`
+
+User-facing changes:
+
+- Expose an overridable live stock reader while preserving the default branch-scoped E-Plus reader and its consistency/timeout settings.
 
 Files changed:
 
 - `ab_website_sale_product/models/eplus_stock_snapshot.py`
 - `ab_website_sale_product/changelog.d/current.md`
-
-Validation:
-
-- The combined replication/live-stock regression passes 49 tests on `codex_replica_stock_20261224`. No new user-facing strings in this module.
-- Production and demo unchanged. Evidence: `outputs/replica-stock-migration-20261224/REPORT.md`.
-
-## Recent commits
 
 Commit: `ffbf215a`
 Author: Mohamed Fawzy
