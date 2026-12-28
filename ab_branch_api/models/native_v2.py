@@ -682,7 +682,7 @@ class BranchNativeApi(models.AbstractModel):
                     line = originals.get(row['branch_sale_line_id'])
                     unit = units_by_id[row['uom_id']]
                     # The factor is a quantity consistency check, never a lookup key.
-                    if (not line or unit.category_id != line.product_id.uom_category_id
+                    if (not line or unit.category_id != line.uom_id.category_id
                             or not math.isclose(unit.factor, row['unit_factor'], rel_tol=0, abs_tol=1e-5)):
                         raise UserError(_('Branch product unit is missing or ambiguous.'))
                     rows.append({'line_id': line.id, 'uom_id': unit.id, 'qty': row['qty'],
