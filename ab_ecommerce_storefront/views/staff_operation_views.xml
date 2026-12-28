@@ -21,7 +21,7 @@
         <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_messages')])]"/>
     </record>
     <record id="menu_abdin_management_products" model="ir.ui.menu">
-        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_images'), ref('group_staff_products'), ref('group_staff_barcodes'), ref('group_staff_inventory')])]"/>
+        <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_shortages'), ref('group_staff_images'), ref('group_staff_products'), ref('group_staff_barcodes'), ref('group_staff_inventory')])]"/>
     </record>
     <record id="ab_website_sale_product.menu_catalog_abdin_products" model="ir.ui.menu">
         <field name="group_ids" eval="[Command.set([ref('base.group_system'), ref('group_staff_images'), ref('group_staff_products'), ref('group_staff_barcodes'), ref('group_staff_inventory')])]"/>

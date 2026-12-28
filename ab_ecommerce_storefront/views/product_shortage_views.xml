@@ -66,7 +66,7 @@
     </record>
     <menuitem id="menu_product_shortages" name="Define Shortages"
               parent="menu_abdin_management_products" action="action_product_shortages"
-              groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"
+              groups="base.group_system,ab_ecommerce_storefront.group_staff_shortages"
               sequence="12"/>
     <record id="ab_product_list_shortages" model="ir.ui.view">
         <field name="name">ab.product.list.storefront.shortages</field>
@@ -76,7 +76,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
                 <button name="%(action_product_shortages)d" type="action" string="Define Shortages" display="always"
-                        groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"/>
+                        groups="base.group_system,ab_ecommerce_storefront.group_staff_shortages"/>
             </xpath>
         </field>
     </record>
@@ -88,7 +88,7 @@
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
                 <button name="%(action_product_shortages)d" type="action" string="Define Shortages" display="always"
-                        groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"/>
+                        groups="base.group_system,ab_ecommerce_storefront.group_staff_shortages"/>
             </xpath>
         </field>
     </record>

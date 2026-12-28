@@ -2,6 +2,33 @@
 
 ## Current changes before commit:
 
+- Add the independent Manage Product Shortages operation to staff permission choices and the native storefront privilege; allow administrators and this role to manage shortages, imports and restore availability.
+- Restrict shortage menu/import access to the new role and administrators. Route shortage writes to this operation while retaining product-field, identifier and company guards.
+- Keep the optional replication integration in `ab_ecommerce_storefront_replication`; no hard replication dependency is added to the storefront.
+- Maintain English source and Arabic labels/messages in both catalogs. Eleven focused permission/import/company/replication tests pass on an isolated scratch copy; see `outputs/validation/shortage-role-20261228/README.md` for limits and reproducible evidence.
+
+Files changed for shortage permissions:
+
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/models/product_shortage.py`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+- `ab_ecommerce_storefront/security/ir.model.access.csv`
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/views/product_shortage_views.xml`
+- `ab_ecommerce_storefront/views/staff_operation_views.xml`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+
+## Recent commit
+
+Commit: `17fea856`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/FIX: isolate shortages in a dedicated products menu`
+
 - Move Define Shortages to its own Products menu, after Abdin Products and before Product Barcode Checks, with the existing shortage role restrictions.
 - Disable the former list/kanban shortage buttons while preserving their XML IDs; keep shortage list/search views out of default product view selection so the original product controls remain available.
 - Validate a targeted upgrade on isolated `scratch_shortage_navigation_20261228`: five runtime check groups passed for menu/action/order/roles, default views, restored product buttons, English and Arabic menu names. Both catalogs pass `msgfmt --check-format`; no browser or fresh-install test was run. Historical missing legacy-import tables match the pre-existing validation log. The work database was unchanged.

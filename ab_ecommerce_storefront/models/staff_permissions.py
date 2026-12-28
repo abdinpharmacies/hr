@@ -52,7 +52,8 @@ def _check_product_values(records, values, creating=False):
                 raise AccessError(records.env._("The product must belong to an allowed company and website."))
         return
     for field in values:
-        operation = "images" if field in image_fields else "barcodes" if field in barcode_fields else "products"
+        operation = ("shortages" if field == "ab_storefront_shortage" else
+                     "images" if field in image_fields else "barcodes" if field in barcode_fields else "products")
         _check_operation(records.env, operation)
     if records._name == "ab_product" and {"default_price", "default_cost"}.intersection(values):
         templates = records.sudo().website_sync_template_ids

@@ -84,5 +84,6 @@ access_staff_product_card,Staff product master editing,ab_product.model_ab_produ
 access_staff_price_history_admin,Product price audit administrator,model_ab_storefront_product_price_history,base.group_system,1,0,0,0
 access_staff_price_history_products,Product price audit staff,model_ab_storefront_product_price_history,group_staff_products,1,0,0,0
 access_shortage_import_admin,Shortage import admin,model_ab_storefront_shortage_import,base.group_system,1,1,1,0
-access_shortage_import_inventory,Shortage import inventory,model_ab_storefront_shortage_import,stock.group_stock_manager,1,1,1,0
-access_shortage_import_products,Shortage import products,model_ab_storefront_shortage_import,ab_ecommerce_storefront.group_staff_products,1,1,1,0
+access_shortage_import_inventory,Shortage import inventory,model_ab_storefront_shortage_import,group_staff_shortages,1,1,1,0
+access_shortage_import_products,Shortage import products,model_ab_storefront_shortage_import,group_staff_shortages,1,1,1,0
+access_staff_shortages_product,Staff shortages products,ab_product.model_ab_product,group_staff_shortages,1,1,0,0

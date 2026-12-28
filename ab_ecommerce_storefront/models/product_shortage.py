@@ -10,11 +10,10 @@ from .shortage_xlsx import read_shortage_codes
 def _check_shortage_access(env):
     from .staff_permissions import _check_operation
 
-    _check_operation(env, 'products')
+    _check_operation(env, 'shortages')
     if not (env.su or env.user.has_group('base.group_system')
-            or env.user.has_group('stock.group_stock_manager')
-            or env.user.has_group('ab_ecommerce_storefront.group_staff_products')):
-        raise AccessError(env._('Only product managers, inventory managers or administrators can manage shortages.'))
+            or env.user.has_group('ab_ecommerce_storefront.group_staff_shortages')):
+        raise AccessError(env._('Only shortage managers or administrators can manage shortages.'))
 
 
 class AbProduct(models.Model):

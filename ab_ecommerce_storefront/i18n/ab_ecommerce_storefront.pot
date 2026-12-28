@@ -23118,3 +23118,14 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
 msgid "The order could not be opened. Check your access and try again."
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_shortages
+msgid "Manage Product Shortages"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Only shortage managers or administrators can manage shortages."
+msgstr ""
