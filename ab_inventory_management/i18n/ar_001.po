@@ -65,6 +65,8 @@ msgid "Awaiting Store Review"
 msgstr "بانتظار مراجعة المخزن"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
 #: model:ir.actions.act_window,name:ab_inventory_management.action_corrections
 #: model:ir.ui.menu,name:ab_inventory_management.menu_corrections
 msgid "Batch Corrections"
@@ -400,6 +402,8 @@ msgid "Physical Quantity"
 msgstr "الكمية الفعلية"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__product_id
 msgid "Product"
 msgstr "الصنف"
@@ -420,6 +424,8 @@ msgid "Quantity to Release"
 msgstr "الكمية المطلوب إرسالها"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__reason
 msgid "Reason"
 msgstr "السبب"
@@ -547,6 +553,8 @@ msgid "Stock Movements"
 msgstr "حركات المخزون"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__store_id
 msgid "Store"
 msgstr "المخزن"
@@ -564,6 +572,8 @@ msgid "Store Details"
 msgstr "تفاصيل المخزن"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__line_ids
 msgid "Stores"
 msgstr "المخازن"
@@ -953,9 +963,12 @@ msgstr "بانتظار الجرد الفعلي المؤكد"
 msgid "Batch revisions are maintained by Inventory Management."
 msgstr "تتم إدارة إصدارات الدفعات من خلال إدارة المخزون."
 
-
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__recount_uom_id
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__stock_unit
 msgid "Correct Stock Unit"
 msgstr "وحدة المخزون الصحيحة"
 
@@ -965,9 +978,11 @@ msgstr "وحدة المخزون الصحيحة"
 msgid "Correct Unit and Recount"
 msgstr "تصحيح الوحدة وإعادة الجرد"
 
-
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__correction_type
+#: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__new_type
 msgid "Correction Type"
 msgstr "نوع التصحيح"
 
@@ -1544,6 +1559,8 @@ msgid "Batch"
 msgstr "الدفعة"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__batch_number
 msgid "Batch ID"
 msgstr "معرّف الدفعة"
@@ -1559,6 +1576,8 @@ msgid "Completed"
 msgstr "مكتمل"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__correction_type__price
 #: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__new_type__price
 msgid "Correct Price"
@@ -1580,6 +1599,9 @@ msgid "Corrected Selling Price"
 msgstr "سعر البيع المصحح"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__product_category
 msgid "Corrected Unit Category"
 msgstr "فئة الوحدات المصححة"
@@ -1676,14 +1698,18 @@ msgid "Only the correction workflow can set request progress."
 msgstr "يمكن تحديث تقدم الطلب من خلال سير عمل التصحيح فقط."
 
 #. module: ab_inventory_management
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_management/models/submission.py:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "Pending Main"
 msgstr "معلق بالمخزن الرئيسي"
 
 #. module: ab_inventory_management
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_management/models/submission.py:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "Pending Store"
 msgstr "معلق بالمخزن"
 
@@ -1745,6 +1771,8 @@ msgid "Reviewed Other Batches and In-Flight Receipts"
 msgstr "تمت مراجعة الدفعات الأخرى والاستلامات قيد التنفيذ"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
 msgid "Save for Manager Approval"
 msgstr "حفظ لاعتماد المدير"
@@ -1909,6 +1937,8 @@ msgid "Confirm the product-wide impact warning before submitting."
 msgstr "أكد تحذير أثر التغيير على الصنف بالكامل قبل التقديم."
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields.selection,name:ab_inventory_management.selection__ab_inventory_correction__new_type__batch_unit
 msgid "Correct Batch Unit Only"
 msgstr "تصحيح وحدة الدفعة فقط"
@@ -1996,3 +2026,411 @@ msgid ""
 "·\n"
 "                    Default sales unit"
 msgstr "· وحدة البيع الافتراضية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Search by batch ID, product name, code or barcode"
+msgstr "ابحث برقم الدفعة أو اسم الصنف أو الكود أو الباركود"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Searching batches…"
+msgstr "جارٍ البحث عن الدفعات…"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "No matching batches found"
+msgstr "لم يتم العثور على دفعات مطابقة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Saved Qty"
+msgstr "الكمية المحفوظة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Pending Qty"
+msgstr "الكمية المعلقة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid "Verified"
+msgstr "تم التحقق"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: Enter the remaining stock and tick Verified in the Stores table."
+msgstr "%s: أدخل الكمية المتبقية وحدد «تم التحقق» في جدول الفروع."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: Enter non-negative whole quantities for saved and pending stock."
+msgstr "%s: أدخل أعداداً صحيحة غير سالبة للكميات المحفوظة والمعلقة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: There is no saved stock movement. Set Saved Qty to zero."
+msgstr "%s: لا توجد حركة مخزون محفوظة. أدخل صفراً في الكمية المحفوظة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: There is no pending stock movement. Set Pending Qty to zero."
+msgstr "%s: لا توجد حركة مخزون معلقة. أدخل صفراً في الكمية المعلقة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: Resolve the negative saved balance before recounting."
+msgstr "%s: عالج الرصيد المحفوظ السالب قبل إعادة الجرد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"%(store)s: Check pending movement %(move)s. It has a negative quantity or no"
+" verified receipt."
+msgstr ""
+"%(store)s: راجع الحركة المعلقة %(move)s. الكمية سالبة أو لا يوجد مستند "
+"استلام مؤكد."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid ""
+"%s: Resolve pending receipts that cannot be converted into whole quantities."
+msgstr "%s: عالج الاستلامات المعلقة التي لا يمكن تحويلها إلى كميات صحيحة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "%s: Pending Qty must match the total across the verified receipts."
+msgstr "%s: يجب أن تطابق الكمية المعلقة إجمالي الاستلامات المؤكدة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Available batches ("
+msgstr "الدفعات المتاحة ("
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Batch pricing"
+msgstr "التسعير حسب الدفعة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid ""
+"Batch pricing is disabled. Only the selected batch price will change. POS "
+"may still use the catalog price."
+msgstr ""
+"التسعير حسب الدفعة معطل. سيتغير سعر الدفعة المحددة فقط. قد تستمر نقطة البيع "
+"في استخدام سعر الصنف الافتراضي."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Current selling price"
+msgstr "سعر البيع الحالي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Default price"
+msgstr "السعر الافتراضي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Disabled"
+msgstr "معطل"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Enabled"
+msgstr "مفعّل"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Enter a valid batch ID."
+msgstr "أدخل رقم دفعة صالحاً."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Expiry"
+msgstr "الصلاحية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Filter by batch ID"
+msgstr "تصفية برقم الدفعة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Include zero balances"
+msgstr "إظهار الأرصدة الصفرية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Loading balances…"
+msgstr "جارٍ تحميل الأرصدة…"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Next"
+msgstr "التالي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Previous"
+msgstr "السابق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "No products with stock history found"
+msgstr "لم يتم العثور على أصناف لها حركات مخزنية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Product code"
+msgstr "كود الصنف"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Refresh balances"
+msgstr "تحديث الأرصدة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Retry"
+msgstr "إعادة المحاولة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Search by product name, code or barcode"
+msgstr "ابحث باسم الصنف أو الكود أو الباركود"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Searching products…"
+msgstr "جارٍ البحث عن الأصناف…"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Select"
+msgstr "اختيار"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Selected batch"
+msgstr "الدفعة المحددة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Selling price"
+msgstr "سعر البيع"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Stock changed. Refresh balances and review the quantities again."
+msgstr "تغير المخزون. حدّث الأرصدة وراجع الكميات مرة أخرى."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Total Qty"
+msgstr "إجمالي الكمية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Unit category"
+msgstr "فئة الوحدة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Back to selection"
+msgstr "العودة إلى التحديد"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Batch %(batch)s — %(error)s"
+msgstr "الدفعة %(batch)s — %(error)s"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Batch %s changed. Reopen the review before submitting."
+msgstr "تغيرت الدفعة %s. أعد فتح المراجعة قبل الإرسال."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Batch %s needs verified counts for every store."
+msgstr "تحتاج الدفعة %s إلى تأكيد كميات الجرد لكل فرع."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Batch pricing is disabled. POS may still use the catalog price."
+msgstr ""
+"التسعير حسب الدفعة معطل. قد تستمر نقطة البيع في استخدام سعر الصنف الافتراضي."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Check Batch Corrections before retrying. The result is unknown."
+msgstr "راجع تصحيحات الدفعات قبل إعادة المحاولة. نتيجة الإرسال غير معروفة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Clear all"
+msgstr "إلغاء تحديد الكل"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Current"
+msgstr "الحالي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Current unit"
+msgstr "الوحدة الحالية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Deselect page"
+msgstr "إلغاء تحديد الصفحة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid ""
+"Enter the remaining quantities in the corrected stock unit. Verify each "
+"store separately."
+msgstr "أدخل الكميات المتبقية بوحدة المخزون المصححة. تحقق من كل فرع على حدة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Multiple batches"
+msgstr "عدة دفعات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "New price"
+msgstr "السعر الجديد"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "New selling price for all selected batches"
+msgstr "سعر البيع الجديد لجميع الدفعات المحددة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid ""
+"Only selling prices change. Purchase prices and stock quantities stay the "
+"same."
+msgstr "يتغير سعر البيع فقط. تظل أسعار الشراء وكميات المخزون كما هي."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Remove batch"
+msgstr "إزالة الدفعة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Review batch corrections"
+msgstr "مراجعة تصحيحات الدفعات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Review selection"
+msgstr "مراجعة التحديد"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "Select distinct batches of one product."
+msgstr "اختر دفعات مختلفة للصنف نفسه."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Select page"
+msgstr "تحديد الصفحة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Selection is kept across pages and filters."
+msgstr "يتم الاحتفاظ بالتحديد عند التنقل بين الصفحات وتغيير عوامل التصفية."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Single batch"
+msgstr "دفعة واحدة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Submit corrections"
+msgstr "إرسال التصحيحات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "selected"
+msgstr "محددة"

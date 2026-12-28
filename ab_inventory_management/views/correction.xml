@@ -32,19 +32,19 @@
                 <header>
                     <button name="action_request_hold" type="object" string="Submit Correction"
                             groups="ab_inventory_management.group_inventory_management_manager"
-                            invisible="state not in ('draft', 'approval') or new_type not in ('price', 'batch_unit')"
+                            invisible="not batch_number or state not in ('draft', 'approval') or new_type not in ('price', 'batch_unit')"
                             class="oe_highlight"/>
                     <button name="action_request_hold" type="object" string="Submit Correction"
                             groups="ab_inventory_management.group_inventory_management_manager"
-                            invisible="state not in ('draft', 'approval') or new_type != 'unit'" class="oe_highlight"
+                            invisible="not batch_number or state not in ('draft', 'approval') or new_type != 'unit'" class="oe_highlight"
                             context="{'inventory_confirm_product_effect': True}"
                             confirm="Change the shared product defaults? POS quantities and prices for other batches may change, and older receipts may need reconciliation before receiving."/>
                     <button name="action_request_hold" type="object" string="Submit Correction"
                             groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
-                            invisible="state != 'draft' or new_type != 'price'" class="oe_highlight"/>
+                            invisible="not batch_number or state != 'draft' or new_type != 'price'" class="oe_highlight"/>
                     <button name="action_request_hold" type="object" string="Save for Manager Approval"
                             groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
-                            invisible="state != 'draft' or new_type not in ('unit', 'batch_unit')" class="oe_highlight"/>
+                            invisible="not batch_number or state != 'draft' or new_type not in ('unit', 'batch_unit')" class="oe_highlight"/>
                     <button name="action_return_to_draft" type="object" string="Return to Draft"
                             groups="ab_inventory_management.group_inventory_management_manager" invisible="state != 'approval'"/>
                     <button name="action_request_hold" type="object" string="Request Hold"
@@ -59,13 +59,13 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
-                    <group>
+                    <field name="batch_number" widget="inventory_correction_batch" invisible="not new_type"
+                           required="new_type" readonly="state != 'draft'" class="w-100"/>
+                    <field name="batch_label" invisible="1"/>
+                    <group invisible="new_type and not batch_number">
                         <field name="new_type" invisible="not new_type" required="new_type" readonly="state != 'draft'"/>
                         <field name="correction_type" invisible="new_type" readonly="1"/>
                         <field name="source_id" invisible="new_type" readonly="state != 'draft'" options="{'no_create': True}"/>
-                        <field name="batch_number" widget="inventory_correction_batch" invisible="not new_type"
-                               required="new_type" readonly="state != 'draft'"/>
-                        <field name="batch_label" invisible="1"/>
                         <field name="reason" readonly="state != 'draft'"/>
                         <field name="selling_price" invisible="new_type != 'price'" readonly="state != 'draft'"/>
                         <field name="product_category" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
@@ -105,25 +105,26 @@
                         Verify that one corrected stock unit is the same intact package as one original sales unit. The product's default sales unit will not change.
                     </div>
                     <field name="company_store_ids" invisible="1"/>
-                    <div class="alert alert-warning" role="alert" invisible="new_type != 'unit' or state not in ('draft', 'approval')">
+                    <div class="alert alert-warning" role="alert" invisible="not batch_number or new_type != 'unit' or state not in ('draft', 'approval')">
                         This changes the shared product defaults. POS quantities and prices for other batches may change,
                         and older receipts may need reconciliation before receiving.
                     </div>
-                    <div class="alert alert-info" role="status" invisible="new_type != 'batch_unit' or state not in ('draft', 'approval')">
+                    <div class="alert alert-info" role="status" invisible="not batch_number or new_type != 'batch_unit' or state not in ('draft', 'approval')">
                         This changes the selected batch only. Select its intact selling package as the stock unit,
                         then enter the number of those packages in the recount.
                     </div>
-                    <widget name="inventory_correction_preview" invisible="not new_type or state not in ('draft', 'approval')"/>
-                    <field name="line_ids" invisible="not new_type" readonly="state != 'draft'">
+                    <field name="stock_snapshot" invisible="1" force_save="1"/>
+                    <widget name="inventory_correction_preview" invisible="not batch_number or new_type != 'unit' or state not in ('draft', 'approval')"/>
+                    <field name="line_ids" invisible="not new_type or not batch_number or (new_type == 'price' and state == 'draft')" readonly="state != 'draft'">
                         <list editable="bottom" create="false" delete="false">
-                            <field name="store_id" readonly="1"/>
+                            <field name="store_id" readonly="1" force_save="1"/>
                             <field name="stock_stage"/>
-                            <field name="saved_count" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
-                            <field name="pending_count" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
-                            <field name="counts_confirmed" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
-                            <field name="submission_status"/>
+                            <field name="saved_count" string="Saved Qty" width="118px" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="pending_count" string="Pending Qty" width="118px" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="counts_confirmed" string="Verified" column_invisible="parent.new_type not in ('unit', 'batch_unit')"/>
+                            <field name="submission_status" column_invisible="parent.state in ('draft', 'approval')"/>
                             <button name="action_open_correction_store" type="object" string="Store Details"
-                                    invisible="parent.state in ('draft', 'approval')"/>
+                                    column_invisible="parent.state in ('draft', 'approval')"/>
                         </list>
                     </field>
                     <field name="line_ids" invisible="new_type" readonly="state != 'draft'">

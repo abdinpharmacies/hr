@@ -1,3 +1,4 @@
+import re
 from fractions import Fraction
 from math import isfinite
 from uuid import uuid4
@@ -100,23 +101,144 @@ class CorrectionSubmission(models.Model):
             return []
         if ',' in term and term.replace(',', '').isascii() and term.replace(',', '').isdecimal():
             term = term.replace(',', '')
-        domain = [('inventory_correction_move_ids', 'any', [
-            ('store_id.sales_company_id', '=', self.env.company.id),
-            ('status', 'in', ('saved', 'pending_main', 'pending_store')),
-        ])]
-        matches = self.env['ab_product_source'].sudo().name_search(term, domain=domain, limit=15)
-        return [dict(id=number, label=label) for number, label in matches]
+        eligible = fields.Domain('inventory_correction_move_ids', 'any',
+                                 fields.Domain('store_id.sales_company_id', '=', self.env.company.id)
+                                 & fields.Domain('status', 'in', ('saved', 'pending_main', 'pending_store')))
+        batches = self.env['ab_product_source'].sudo()
+        number = batches._batch_search_id(term)
+        matches = batches.search(eligible & fields.Domain('id', '=', number)) if number else batches
+        if not (number and term.startswith('[')):
+            # Match the product catalog once, then use the indexed batch product IDs.
+            # A numeric code or barcode may also be an eligible batch number.
+            prefix = re.sub(r'\*|  ', '%', term) + '%'
+            products = self.env['ab_product'].sudo().with_context(active_test=False).search(
+                fields.Domain('name', '=ilike', prefix)
+                | fields.Domain('code', '=ilike', term)
+                | fields.Domain('barcode_ids.name', '=ilike', term)
+            )
+            if products:
+                matches |= batches.search(eligible & fields.Domain('product_id', 'in', products.ids),
+                                          order='id desc', limit=15)
+        return [dict(id=batch.id, label=batch.display_name) for batch in matches[:15]]
+
+    @api.model
+    def _picker_company(self, request_id):
+        if not self.env.user.has_group(MODERATOR):
+            raise AccessError(_('Inventory Management access is required.'))
+        if not request_id:
+            return self.env.company
+        if type(request_id) is not int or request_id <= 0:
+            raise AccessError(_('Select a batch in the correction company.'))
+        request = self.browse(request_id).exists()
+        if not request:
+            raise AccessError(_('Select a batch in the correction company.'))
+        request._check_correction_scope()
+        return request.company_id
+
+    @api.model
+    def _picker_domain(self, company):
+        return fields.Domain('store_id.sales_company_id', '=', company.id) & self._correction_move_domain()
+
+    @api.model
+    def _correction_move_domain(self):
+        return (
+            fields.Domain('status', '=', 'saved')
+            | (fields.Domain('status', 'in', ('pending_main', 'pending_store'))
+               & ~fields.Domain('header_ref', '=like', RECOUNT_PREFIX + '%'))
+        )
 
     @api.model
     @api.readonly
-    def preview_correction(self, number, include_impact=False, request_id=False):
-        company = self.env.company
-        if request_id:
-            request = self.browse(request_id).exists()
-            request.ensure_one()
-            request._check_correction_scope()
-            company = request.company_id
+    def search_correction_products(self, term, request_id=False):
+        company = self._picker_company(request_id)
+        if not isinstance(term, str) or not term.strip() or len(term) > 120:
+            return []
+        term = term.strip()
+        catalog = self.env['ab_product'].sudo().with_context(active_test=False)
+        exact = catalog.search(fields.Domain('code', '=ilike', term)
+                               | fields.Domain('barcode_ids.name', '=ilike', term))
+        prefix = re.sub(r'\*|  ', '%', term) + '%'
+        candidates = exact | catalog.search(fields.Domain('name', '=ilike', prefix), order='name, id')
+        sources = self.env['ab_product_source'].sudo()
+        eligible = fields.Domain('inventory_correction_move_ids', 'any', self._picker_domain(company))
+        found = []
+        for start in range(0, len(candidates), 100):
+            page = candidates[start:start + 100]
+            groups = sources._read_group(eligible & fields.Domain('product_id', 'in', page.ids), ['product_id'])
+            ids = {product.id for product, in groups}
+            found.extend(dict(id=p.id, name=p.display_name, code=p.code) for p in page if p.id in ids)
+            if len(found) >= 15:
+                break
+        return found[:15]
+
+    @api.model
+    @api.readonly
+    def correction_product_batches(self, product_id, page=0, batch_filter='', history=False,
+                                   request_id=False, selected=False):
+        company = self._picker_company(request_id)
+        if (type(page) is not int or page < 0 or not isinstance(batch_filter, str)
+                or len(batch_filter) > 20 or type(history) is not bool):
+            raise ValidationError(_('Enter a valid batch ID.'))
+        if not product_id and request_id:
+            product_id = self.browse(request_id).sudo().source_id.product_id.id
+        if type(product_id) is not int or not 0 < product_id < 2**31:
+            raise AccessError(_('Select a batch in the correction company.'))
+        domain = self._picker_domain(company) & fields.Domain('source_id.product_id', '=', product_id)
+        groups = self.env['ab_inventory'].sudo()._read_group(
+            domain, ['source_id', 'store_id', 'status'], ['qty:sum'])
+        if not groups:
+            raise AccessError(_('Select a batch in the correction company.'))
+        product = groups[0][0].product_id
+        by_batch = {}
+        for source, store, status, qty in groups:
+            stores = by_batch.setdefault(source.id, {})
+            row = stores.setdefault(store.id, dict(saved=0, pending_main=0, pending_store=0))
+            row[status] = stock_piece_payload(stock_piece_quantity(round(qty, 6)))
+        active = {key for key, stores in by_batch.items() if any(any(s.values()) for s in stores.values())}
+        if selected and (type(selected) is not int or selected not in by_batch):
+            raise AccessError(_('Select a batch in the correction company.'))
+        query = batch_filter.strip().replace(',', '')
+        if query and not (query.isascii() and query.isdecimal()):
+            raise ValidationError(_('Enter a valid batch ID.'))
+        ids = sorted((key for key in by_batch if (history or key in active or key == selected)
+                      and query in str(key)), reverse=True)
+        size = 15
+        if selected in ids:
+            page = ids.index(selected) // size
+        page = min(page, max(0, (len(ids) - 1) // size))
+        visible = ids[page * size:(page + 1) * size]
+        store_ids = {store for key in visible for store in by_batch[key]}
+        stores = self.env['ab_store'].sudo().browse(sorted(store_ids))
+        rows = [self._picker_row(source, by_batch[source.id], stores)
+                for source in self.env['ab_product_source'].sudo().browse(visible)]
+        return dict(product=dict(id=product.id, name=product.display_name, code=product.code,
+                                 price=product.default_price, category=product.uom_category_id.display_name,
+                                 priced=bool(product.is_priced)),
+                    batches=rows, total=len(ids), page=page, size=size)
+
+    @api.model
+    def _picker_row(self, source, balances, stores):
+        history = source._recount_history()
+        rows = []
+        for store in stores.filtered(lambda item: item.id in balances):
+            values = balances[store.id]
+            unit = source.uom_id.display_name
+            if history:
+                unit = source._stock_batch_revision(store)['unit']
+            rows.append(dict(values, id=store.id, name=store.display_name, unit=unit,
+                             total=round(sum(values.values()), 6)))
+        return dict(id=source.id, expiry=fields.Date.to_string(source.exp_date), price=source.price,
+                    unit=' / '.join(dict.fromkeys(row['unit'] for row in rows)),
+                    total=round(sum(row['total'] for row in rows), 6), stores=rows,
+                    active=any(any(values.values()) for values in balances.values()))
+
+    @api.model
+    @api.readonly
+    def preview_correction(self, number, include_impact=False, request_id=False, product_id=False):
+        company = self._picker_company(request_id)
         source = self._new_batch(number, company)
+        if product_id and (type(product_id) is not int or product_id != source.product_id.id):
+            raise AccessError(_('Select a batch in the correction company.'))
         draft = self.sudo().new({'source_id': source.id, 'company_id': company.id})
         moves = draft._workflow_stock()
         draft._check_store_company(moves.store_id)
@@ -126,17 +248,161 @@ class CorrectionSubmission(models.Model):
                  status=' / '.join(label for key, label in labels.items() if key in stock.mapped('status')))
             for store, stock in moves.grouped('store_id').items()
         ]
-        result = dict(stores=rows)
+        result = dict(stores=rows, snapshot=draft._stock_stamp(moves))
+        if product_id:
+            result['batch'] = self._balance_preview(source, moves)
         if include_impact is True:
             result['impact'] = self.with_company(company)._product_stock_impact(source)
         return result
+
+    @api.model
+    def _balance_preview(self, source, moves):
+        balances = {
+            store.id: {status: stock_piece_payload(stock_piece_quantity(round(sum(
+                move.qty for move in stock if move.status == status), 6)))
+                for status in ('saved', 'pending_main', 'pending_store')}
+            for store, stock in moves.grouped('store_id').items()
+        }
+        row = self._picker_row(source, balances, moves.store_id.sorted('id'))
+        if not row['active']:
+            raise ValidationError(_('Stock changed. Refresh balances and review the quantities again.'))
+        return row
+
+    @api.model
+    def _selected_batches(self, product_id, numbers):
+        company = self._picker_company(False)
+        if (type(product_id) is not int or not 0 < product_id < 2**31
+                or not isinstance(numbers, list) or not numbers
+                or any(type(key) is not int or not 0 < key < 2**31 for key in numbers)
+                or len(set(numbers)) != len(numbers)):
+            raise ValidationError(_('Select distinct batches of one product.'))
+        sources = self.env['ab_product_source'].sudo().search(
+            fields.Domain('id', 'in', numbers) & fields.Domain('product_id', '=', product_id),
+            order='id',
+        )
+        if len(sources) != len(numbers):
+            raise AccessError(_('Select a batch in the correction company.'))
+        stock = self.env['ab_inventory'].sudo().search(
+            fields.Domain('source_id', 'in', numbers) & self._correction_move_domain(), order='id',
+        )
+        self.new({'company_id': company.id})._check_store_company(stock.store_id)
+        grouped = stock.grouped('source_id')
+        if len(grouped) != len(sources):
+            raise AccessError(_('Select a batch in the correction company.'))
+        return sources, grouped
+
+    @api.model
+    @api.readonly
+    def review_selected_batches(self, product_id, numbers):
+        sources, grouped = self._selected_batches(product_id, numbers)
+        rows = []
+        for source in sources:
+            moves = grouped[source]
+            row = self._balance_preview(source, moves)
+            row['snapshot'] = self._stock_stamp(moves)
+            for store in row['stores']:
+                stages = {move[2] for move in row['snapshot'] if move[1] == store['id']}
+                store.update(has_saved='saved' in stages, has_pending=bool(stages - {'saved'}))
+            rows.append(row)
+        return dict(batches=rows, manager=self.env.user.has_group(MANAGER))
+
+    @api.model
+    def submit_selected_batches(self, product_id, rows, kind, reason, price=False, category=False, unit=False):
+        if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
+            raise ValidationError(_('Select distinct batches of one product.'))
+        sources, grouped = self._selected_batches(product_id, [row.get('id') for row in rows])
+        if not isinstance(reason, str) or not reason.strip():
+            raise ValidationError(_('Enter a reason on a draft correction.'))
+        values = dict(new_type=kind, reason=reason.strip())
+        if kind == 'price':
+            if type(price) not in (float, int) or not 0 < price < 10**12:
+                raise ValidationError(_('Enter a valid corrected selling price.'))
+            values['selling_price'] = price
+        elif kind == 'batch_unit':
+            if any(type(key) is not int or not 0 < key < 2**31 for key in (category, unit)):
+                raise ValidationError(_('Select an active stock unit in the corrected category.'))
+            values.update(product_category=category, stock_unit=unit)
+        else:
+            raise ValidationError(_('Select a current correction type.'))
+
+        submitted = {row['id']: row for row in rows}
+        drafts = []
+        for source in sources:
+            row = submitted[source.id]
+            moves = grouped[source]
+            self._balance_preview(source, moves)
+            if row.get('snapshot') != self._stock_stamp(moves) or row.get('price') != source.price:
+                raise ValidationError(_('Batch %s changed. Reopen the review before submitting.', source.id))
+            counts = row.get('counts', [])
+            if kind == 'batch_unit' and (
+                not isinstance(counts, list) or len(counts) != len(moves.store_id)
+                or any(not isinstance(item, dict) or type(item.get('store_id')) is not int
+                       or item.get('counts_confirmed') is not True
+                       or any(type(item.get(key)) is not int or not 0 <= item[key] < 2**31
+                              for key in ('saved_count', 'pending_count')) for item in counts)
+                or {item['store_id'] for item in counts} != set(moves.store_id.ids)
+            ):
+                raise ValidationError(_('Batch %s needs verified counts for every store.', source.id))
+            draft = dict(values, batch_number=source.id)
+            if kind == 'batch_unit':
+                draft.update(stock_snapshot=row['snapshot'], line_ids=[Command.create({
+                    key: item[key] for key in ('store_id', 'saved_count', 'pending_count', 'counts_confirmed')
+                }) for item in counts])
+            drafts.append(draft)
+
+        # No commits between batches. A conflict on any row rolls back the entire selection.
+        requests = self.create(drafts)
+        for request in requests:
+            try:
+                request._request_hold(requests)
+            except ValidationError as error:
+                raise ValidationError(_('Batch %(batch)s — %(error)s',
+                                        batch=request.sudo().source_id.id, error=str(error))) from error
+        return requests.ids
+
+    @api.model
+    def _take_store_preview(self, vals):
+        # The browser sends virtual rows. Never execute its replacement commands
+        # against persisted store records or accept its snapshot as authoritative.
+        if 'stock_snapshot' not in vals:
+            return None
+        snapshot = vals.pop('stock_snapshot')
+        if not snapshot:
+            if ('batch_number' in vals and vals.get('line_ids')
+                    and all(cmd[0] == Command.SET and not cmd[2] for cmd in vals['line_ids'])):
+                vals.pop('line_ids')
+            return None
+        counts = {}
+        for command in vals.pop('line_ids', []):
+            if command[0] == Command.SET and not command[2]:
+                continue
+            if command[0] != Command.CREATE or not isinstance(command[2], dict):
+                raise AccessError(_('Only the correction workflow can set store progress.'))
+            row = dict(command[2])
+            store = row.pop('store_id', None)
+            if (type(store) is not int or store in counts
+                    or set(row) - {'saved_count', 'pending_count', 'counts_confirmed'}):
+                raise AccessError(_('Only the correction workflow can set store progress.'))
+            counts[store] = row
+        return snapshot, counts
+
+    def _apply_store_preview(self, preview):
+        self.ensure_one()
+        snapshot, counts = preview
+        if snapshot != self.stock_snapshot or set(counts) != set(self.line_ids.store_id.ids):
+            raise ValidationError(_('Stock changed. Refresh balances and review the quantities again.'))
+        if self.correction_type == 'unit':
+            for line in self.line_ids:
+                line.write(dict(saved_count=0, pending_count=0, counts_confirmed=False) | counts[line.store_id.id])
 
     @api.model_create_multi
     def create(self, vals_list):
         prepared = []
         batch_only = []
+        previews = []
         for inputs in vals_list:
             vals = dict(inputs)
+            previews.append(self._take_store_preview(vals))
             kind = vals.pop('new_type', None) or vals.get('correction_type', 'price')
             if kind not in (*NEW_TYPES, 'batch_unit'):
                 raise ValidationError(_('Select a current correction type.'))
@@ -150,15 +416,20 @@ class CorrectionSubmission(models.Model):
                                  stock_snapshot=False, approved_by=False))
         context = {key: value for key, value in self.env.context.items() if key != 'default_recount_revision'}
         requests = super(CorrectionSubmission, self.with_context(context)).create(prepared)
-        for request, only in zip(requests, batch_only):
+        for request, only, preview in zip(requests, batch_only, previews):
             if only:
                 request._set_request_workflow({'recount_revision': {'batch_only': True}})
             if not request.line_ids:
                 request.action_find_affected_branches()
+            if preview:
+                request._apply_store_preview(preview)
         return requests
 
     def write(self, vals):
         vals = dict(vals)
+        preview = self._take_store_preview(vals)
+        if preview:
+            self.ensure_one()
         kind = vals.pop('new_type', None)
         if kind is not None:
             vals['correction_type'] = 'unit' if kind == 'batch_unit' else kind
@@ -172,16 +443,25 @@ class CorrectionSubmission(models.Model):
             for request in self:
                 company = self.env['res.company'].browse(vals.get('company_id', request.company_id.id))
                 self._new_batch(vals.get('source_id', request.sudo().source_id.id), company)
+        changed_batch = self.filtered(
+            lambda request: request.correction_type in NEW_TYPES and request.sudo().source_id.id != vals['source_id']
+        ) if 'source_id' in vals else self.browse()
         result = super().write(vals)
         if {'source_id', 'company_id', 'correction_type'} & vals.keys():
             current = self.filtered(lambda request: request.correction_type in NEW_TYPES)
             for request in current:
-                values = {'stock_snapshot': False}
+                values = {'stock_snapshot': False} if {'source_id', 'company_id'} & vals.keys() else {}
                 if kind is not None:
                     values['recount_revision'] = {'batch_only': True} if kind == 'batch_unit' else False
-                request._set_request_workflow(values)
-                if {'source_id', 'company_id'} & vals.keys():
-                    request.action_find_affected_branches()
+                if values:
+                    request._set_request_workflow(values)
+        if changed_batch:
+            changed_batch.line_ids._set_workflow({'saved_count': 0, 'pending_count': 0, 'counts_confirmed': False})
+        if preview or {'source_id', 'company_id'} & vals.keys():
+            for request in self.filtered(lambda r: r.correction_type in NEW_TYPES):
+                request.action_find_affected_branches()
+                if preview:
+                    request._apply_store_preview(preview)
         return result
 
     def _draft_correction_fields(self):
@@ -233,6 +513,9 @@ class CorrectionSubmission(models.Model):
         self._set_request_workflow({'stock_snapshot': self._stock_stamp(moves)})
 
     def action_request_hold(self):
+        return self._request_hold(self.browse())
+
+    def _request_hold(self, selection):
         self.ensure_one()
         if self.correction_type not in NEW_TYPES:
             return super().action_request_hold()
@@ -254,7 +537,7 @@ class CorrectionSubmission(models.Model):
             self._product_values()
             self._set_request_workflow({'state': 'approval', 'requested_by': self.env.uid})
             return
-        self._submit_correction()
+        self._submit_correction(selection)
 
     def action_return_to_draft(self):
         self.ensure_one()
@@ -276,7 +559,7 @@ class CorrectionSubmission(models.Model):
         self._check_store_company(moves.store_id)
         if (not moves or set(moves.store_id.ids) != set(self.line_ids.store_id.ids)
                 or self.stock_snapshot != self._stock_stamp(moves)):
-            raise ValidationError(_('Stock changed. Find affected branches and review the quantities again.'))
+            raise ValidationError(_('Stock changed. Refresh balances and review the quantities again.'))
         return moves
 
     @api.onchange('recount_uom_category_id', 'product_category')
@@ -325,7 +608,7 @@ class CorrectionSubmission(models.Model):
         return dict(saved=len(saved), pending=len(pending), stores=len(stores),
                     category=product.uom_category_id.display_name, sales_unit=product.uom_id.display_name)
 
-    def _submit_correction(self):
+    def _submit_correction(self, selection):
         self.ensure_one()
         receiver = self.env['ab_sales_sync_request']
         receiver._transfer_lock(self.line_ids.store_id)
@@ -339,6 +622,9 @@ class CorrectionSubmission(models.Model):
             ('id', '!=', self.id), ('state', '=', 'active'),
             ('source_id.product_id', '=', source.product_id.id), ('line_ids.closed', '=', False),
         ])
+        # Only sibling prices created by this call can share a pending Branch application.
+        if self.correction_type == 'price':
+            open_requests -= selection.sudo()
         if any(not batch_only or request.source_id == source or request._submission_kind() == 'unit'
                for request in open_requests):
             raise ValidationError(_('Resolve the active correction for this product first.'))
@@ -463,10 +749,23 @@ class CorrectionSubmissionLine(models.Model):
         balance = stock_piece_quantity(round(sum(saved.mapped('qty')), 6))
         if self.correction_id.correction_type == 'price':
             return dict(saved=bool(saved), balance=stock_piece_payload(balance), delta=0, pending={})
-        if (not self.counts_confirmed or not 0 <= self.saved_count < 2**31 or not 0 <= self.pending_count < 2**31
-                or not saved and self.saved_count or not pending and self.pending_count
-                or balance < 0 or any(move.qty < 0 or not move._batch_fix_receipt() for move in pending)):
-            raise ValidationError(_('Verify the saved and pending quantities and resolve any ambiguous receipts.'))
+        store = self.store_id.display_name
+        if not self.counts_confirmed:
+            raise ValidationError(_('%s: Enter the remaining stock and tick Verified in the Stores table.', store))
+        if not 0 <= self.saved_count < 2**31 or not 0 <= self.pending_count < 2**31:
+            raise ValidationError(_('%s: Enter non-negative whole quantities for saved and pending stock.', store))
+        if not saved and self.saved_count:
+            raise ValidationError(_('%s: There is no saved stock movement. Set Saved Qty to zero.', store))
+        if not pending and self.pending_count:
+            raise ValidationError(_('%s: There is no pending stock movement. Set Pending Qty to zero.', store))
+        if balance < 0:
+            raise ValidationError(_('%s: Resolve the negative saved balance before recounting.', store))
+        for move in pending:
+            if move.qty < 0 or not move._batch_fix_receipt():
+                raise ValidationError(_(
+                    '%(store)s: Check pending movement %(move)s. It has a negative quantity or no verified receipt.',
+                    store=store, move=move.id,
+                ))
         request = self.correction_id
         product = request.source_id.product_id
         previous_rate = Fraction(str(before['reference_per_piece']))
@@ -481,10 +780,10 @@ class CorrectionSubmissionLine(models.Model):
             original = stock_piece_quantity(move.qty)
             corrected = Fraction(self.pending_count) if len(pending) == 1 else Fraction(original) * ratio
             if corrected.denominator != 1 or not 0 <= corrected < 2**31:
-                raise ValidationError(_('Resolve pending receipts that cannot be converted into whole quantities.'))
+                raise ValidationError(_('%s: Resolve pending receipts that cannot be converted into whole quantities.', store))
             entries[str(move.id)] = dict(before=stock_piece_payload(original), after=int(corrected))
         if sum(entry['after'] for entry in entries.values()) != self.pending_count:
-            raise ValidationError(_('The corrected pending quantity must match the verified receipt split.'))
+            raise ValidationError(_('%s: Pending Qty must match the total across the verified receipts.', store))
         return dict(saved=bool(saved), balance=stock_piece_payload(balance),
                     delta=stock_piece_payload(self.saved_count - balance) if saved else 0, pending=entries)
 
