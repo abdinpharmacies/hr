@@ -339,7 +339,8 @@ class SalesReceiver(models.Model):
             raise AccessError(_('Branch sales stock access is unavailable.'))
         include_registrations = include_registrations and self._standalone_pending_enrollments(selected) == replica.sudo()
         inventory = self.env['ab_inventory_header']
-        moves = inventory._pending_store_movements(selected)
+        moves = inventory._pending_store_movements(selected).filtered(
+            lambda move: not (move.header_ref or '').startswith('batch-recount/'))
         groups = moves.grouped('header_id')
         headers = inventory.sudo().browse(sorted(header_id for header_id in groups if header_id)).exists()
         standalone = {}
@@ -604,8 +605,9 @@ class SalesReceiver(models.Model):
                 if receipt_return:
                     raise ValidationError(_(
                         'This batch was recounted in another unit category. Review the supplier return through the original purchase.'))
-                if (not isclose(price, terms['price'], abs_tol=1e-8, rel_tol=0)
-                        or not isclose(cost, terms['unit_cost'], abs_tol=1e-8, rel_tol=0)):
+                scale = terms['stock_reference_per_piece'] / terms.get('batch_sales_factor', terms['unit_factor'])
+                if (not isclose(price, terms['price'] * scale, abs_tol=1e-8, rel_tol=0)
+                        or not isclose(cost, terms['unit_cost'] * scale, abs_tol=1e-8, rel_tol=0)):
                     raise _invalid()
             extended_price, extended_cost = currency.round(qty * price), currency.round(qty * cost)
             totals[0] += extended_price
