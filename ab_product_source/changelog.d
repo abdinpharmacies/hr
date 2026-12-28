@@ -74,3 +74,17 @@ Files changed:
 - ab_product_source/i18n/ar_001.po
 - ab_product_source/models/ab_product_source.py
 - ab_product_source/views/ab_product_source.xml
+
+Reference commit: `65676123` — emadco88 — 2026-12-26
+Subject: Search Central product sources by exact batch ID
+
+Current changes before commit:
+
+- Record the default sales unit and its category on each new batch without changing its recorded stock unit.
+
+Files changed:
+
+- `ab_product_source/changelog.d`
+- `ab_product_source/i18n/ar.po`
+- `ab_product_source/i18n/ar_001.po`
+- `ab_product_source/models/ab_product_source.py`

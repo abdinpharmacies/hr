@@ -787,7 +787,8 @@ class CorrectionSubmissionLine(models.Model):
         product = request.source_id.product_id
         previous_rate = Fraction(str(before['reference_per_piece']))
         if request._submission_kind() == 'batch_unit':
-            previous_package = before.get('batch_sales_factor') or product.uom_id.factor
+            unit = product.uom_id if before.get('corrected_sale_unit_id') else request.source_id.uom_sales_id or product.uom_id
+            previous_package = before.get('batch_sales_factor') or unit.factor
             ratio = (previous_rate / Fraction(str(previous_package))
                      * Fraction(str(request.sales_unit.factor)) / Fraction(str(request.stock_unit.factor)))
         else:

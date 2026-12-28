@@ -78,7 +78,10 @@ class SalesBatch(models.Model):
 
     def _batch_sales_quantity(self, store, pieces):
         terms = self._stock_batch_revision(store)
-        factor = terms.get('batch_sales_factor') or self.product_id.uom_id.factor
+        unit = self.product_id.uom_id
+        if self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
+            unit = self.uom_sales_id
+        factor = terms.get('batch_sales_factor') or unit.factor
         return pieces * terms['reference_per_piece'] / float(_number(factor, True))
 
     def _stock_batch_revision(self, store, version=None):
@@ -384,7 +387,7 @@ class SalesReceiver(models.Model):
                     if not isfinite(qty):
                         raise _invalid()
                     terms = source._stock_batch_revision(store)
-                    if terms.get('batch_sales_factor'):
+                    if terms.get('batch_sales_factor') or source.uom_sales_id:
                         totals[key] += source._batch_sales_quantity(store, qty) * source.product_id.uom_id.factor
                     else:
                         totals[key] += qty * reader._reference_per_piece(source)
