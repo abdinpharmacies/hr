@@ -195,9 +195,11 @@ class PendingReceipt(models.AbstractModel):
             if not units['units']:
                 continue
             rate = (stock_reference or terms['reference_per_piece']) / terms.get('batch_sales_factor', terms['unit_factor'])
+            sales_unit = source.uom_sales_id or source.product_id.uom_id
             batch = dict(batch=ref, pieces=int(quantity), stock_pieces=float(quantity),
                          expiry=fields.Date.to_string(source.exp_date),
-                         price=terms['price'] * rate, reference_per_piece=terms['reference_per_piece'], **units)
+                         price=terms['price'] * rate, reference_per_piece=terms['reference_per_piece'],
+                         sales_unit_id=units.get('recount_sales_unit_id') or sales_unit.id, **units)
             if show_cost:
                 batch['cost'] = terms['unit_cost'] * rate
             by_code[source.product_id.code].append(batch)
@@ -206,14 +208,19 @@ class PendingReceipt(models.AbstractModel):
             batches = by_code[product.code]
             # A corrected package cannot contribute a count of loose strips.
             # Use the original sales-package equivalent for the mixed total.
-            stock_unit = (product.uom_id if any('recount_sales_unit_id' in batch for batch in batches)
-                          else product.unit_l_id or product.uom_id)
+            sales_unit = product.uom_id
+            if not sales_unit:
+                batch_units = {batch['sales_unit_id'] for batch in batches}
+                if len(batch_units) == 1:
+                    sales_unit = self.env['ab_product_uom'].browse(list(batch_units - {False}))
+            stock_unit = (sales_unit if any('recount_sales_unit_id' in batch for batch in batches)
+                          else product.unit_l_id or sales_unit)
             rows.append(dict(
                 id=product.id, code=product.code, product=product.display_name,
-                default_price=product.default_price, uom=product.uom_id.display_name,
-                sales_unit_id=product.uom_id.id,
+                default_price=product.default_price, uom=sales_unit.display_name,
+                sales_unit_id=sales_unit.id,
                 stock_uom=stock_unit.display_name,
-                cached_uom_ratio=product.uom_id.factor / stock_unit.factor if stock_unit.factor else 0,
+                cached_uom_ratio=sales_unit.factor / stock_unit.factor if stock_unit.factor else 0,
                 current_stock=sum(batch['stock_pieces'] * batch['reference_per_piece']
                                   / batch.get('batch_sales_factor', stock_unit.factor) for batch in batches) if stock_unit.factor else None,
                 batches=sorted(batches, key=lambda b: (not b['expiry'], b['expiry'], b['batch'])),

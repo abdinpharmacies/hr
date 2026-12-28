@@ -49,3 +49,17 @@ Files changed:
 - ab_product_source/views/ab_product_source.xml
 - ab_product_source/views/menus.xml
 - ab_product_source/views/sql_source_id.txt
+
+Reference commit: `92f01326` — emadco88 — 2026-12-26
+Subject: Search Branch product sources by exact batch ID
+
+Current changes before commit:
+
+- Record the default sales unit and its category on each new batch without changing its recorded stock unit.
+
+Files changed:
+
+- `ab_product_source/changelog.d`
+- `ab_product_source/i18n/ar.po`
+- `ab_product_source/i18n/ar_001.po`
+- `ab_product_source/models/ab_product_source.py`

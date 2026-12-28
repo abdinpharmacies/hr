@@ -1,4 +1,5 @@
 """Import the local definitions of batches in a Central receipt, not their stock."""
+from decimal import Decimal
 from math import isclose, isfinite
 
 from psycopg2 import errors
@@ -85,6 +86,7 @@ class ReceiptBatch(models.Model):
     def _receipt_source_values(self, rows):
         product_ids = {row['product_id'] for row in rows.values()}
         unit_ids = {row['uom_id'] for row in rows.values()}
+        unit_ids.update(row['uom_sales_id'] for row in rows.values() if _positive_id(row.get('uom_sales_id')))
         tax_ids = {tax['id'] for row in rows.values() for tax in row['taxes']}
         products = self.env['ab_product'].sudo().browse(sorted(product_ids)).exists().filtered('active')
         units = self.env['ab_product_uom'].sudo().browse(sorted(unit_ids)).exists().filtered('active')
@@ -97,8 +99,19 @@ class ReceiptBatch(models.Model):
         for ref, row in rows.items():
             product = by_product.get(row['product_id'])
             unit = by_unit.get(row['uom_id'])
-            if not product or not unit or unit not in product.uom_ids or not _same_number(
-                    unit.factor, row['unit_factor']):
+            selling_unit = by_unit.get(row.get('uom_sales_id')) if _positive_id(row.get('uom_sales_id')) else None
+            category_id = row.get('uom_category_id')
+            factor = row.get('uom_sales_factor')
+            has_defaults = any(value is not None and value is not False
+                               for value in (row.get('uom_sales_id'), category_id, factor))
+            valid_unit = (
+                bool(selling_unit and _positive_id(category_id) and _number(factor) and factor > 0
+                     and selling_unit.category_id.active and selling_unit.category_id.id == category_id
+                     and unit and unit.category_id == selling_unit.category_id
+                     and _same_number(selling_unit.factor, factor))
+                if has_defaults else bool(product and unit and unit in product.uom_ids)
+            )
+            if not product or not valid_unit or not _same_number(unit.factor, row['unit_factor']):
                 raise ValidationError(self.env._(
                     'Synchronize the product and unit of measure for Central batch %(batch)s before receiving.',
                     batch=ref))
@@ -117,6 +130,8 @@ class ReceiptBatch(models.Model):
                 purchase_price=row['purchase_price'], extra_discount_percentage=row['discount'],
                 qty=row['quantity'], bonus=row['bonus'], taxes_ids=sorted(tax_ids),
             )
+            if selling_unit:
+                values[ref].update(uom_sales_id=selling_unit.id, uom_category_id=category_id)
         return values
 
     @api.model
@@ -134,16 +149,20 @@ class ReceiptBatch(models.Model):
             fields.Domain('source_id', 'in', sources.ids), ['source_id'])} if sources else set()
         pending = []
         updates = []
+        defaults = {'uom_sales_id': False, 'uom_category_id': False}
+        tolerate_purchase_price = store.company_id.currency_id.name == 'EGP'
         for ref, vals in values.items():
             source = by_ref.get(ref)
             if not source:
-                pending.append(dict(vals, taxes_ids=[fields.Command.set(vals['taxes_ids'])]))
+                pending.append(dict({**defaults, **vals}, taxes_ids=[fields.Command.set(vals['taxes_ids'])]))
                 continue
             changes = {}
             for name, value in vals.items():
                 current = source[name]
                 kind = model._fields[name].type
-                if kind == 'float':
+                if name == 'purchase_price' and source.id in used and tolerate_purchase_price:
+                    same = abs(Decimal(str(current)) - Decimal(str(value))) <= Decimal(1)
+                elif kind == 'float':
                     same = _same_number(current, value)
                 elif kind == 'many2one':
                     same = current.id == value
@@ -157,7 +176,9 @@ class ReceiptBatch(models.Model):
                 if not same:
                     changes[name] = value
             if changes:
-                if source.id in used:
+                fill_defaults = (changes.keys() <= defaults.keys() and 'uom_sales_id' in vals
+                                 and all(not source[name] or source[name].id == vals[name] for name in defaults))
+                if source.id in used and not fill_defaults:
                     raise ValidationError(self.env._(
                         'Central batch %(batch)s differs from stock already used on this Branch. Reconcile the batch before receiving.',
                         batch=ref))

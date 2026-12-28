@@ -253,7 +253,7 @@ class CorrectionRequestBatch(models.Model):
             changes = dict(uom_id=unit.id, sales_reference_per_piece=revision['reference_per_piece'])
         elif offer['kind'] == 'batch_unit':
             unit = self.env['ab_product_uom'].sudo().browse(revision['uom_id']).exists()
-            sales_unit = sales if revision.get('batch_sales_factor') else self.product_id.uom_id
+            sales_unit = sales if revision.get('batch_sales_factor') else (self.uom_sales_id or self.product_id.uom_id)
             if (offer['product_values'] != {} or revision.get('batch_only') is not True
                     or not unit.active or not unit.category_id.active
                     or unit.category_id.id != revision.get('category_id')

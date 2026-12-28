@@ -606,7 +606,7 @@ class AbSalesPosApi(models.TransientModel):
             vals.update({"header_id": header.id, "qty_str": vals.get("qty_str") or "0"})
             vals["inventory_json"] = dict({"selected_group": line["selected_group"]} if "selected_group" in line else {},
                 stock_mode=line.get("stock_mode", "stock"), allocation_version=line.get("allocation_version", 0))
-            vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"))
+            vals["uom_id"] = self._pos_line_uom_id(by_id[product_id], vals.get("uom_id"), line.get("selected_group"))
             vals_list.append(vals)
         if not vals_list:
             raise UserError(_("No lines to send."))
@@ -718,12 +718,12 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
-    def _pos_line_uom_id(self, product, uom_val=False):
+    def _pos_line_uom_id(self, product, uom_val=False, selected_group=None):
         if not product:
             return False
 
         default_uom_id = product.uom_id.id if product.uom_id else False
-        if product.only_default_sales_uom:
+        if product.only_default_sales_uom and not (isinstance(selected_group, dict) and selected_group.get('batch_id')):
             return default_uom_id
 
         if isinstance(uom_val, (list, tuple)):
@@ -818,7 +818,8 @@ class AbSalesPosApi(models.TransientModel):
             if not vals.get("product_id"):
                 continue
             product_id = int(vals.get("product_id"))
-            vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"))
+            vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"),
+                                                  line.get("selected_group"))
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "0"
             vals["inventory_json"] = dict({"selected_group": line["selected_group"]} if "selected_group" in line else {},

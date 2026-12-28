@@ -63,10 +63,31 @@ class StockSource(models.Model):
 
     def _stock_package_available(self, terms):
         if not terms.get('batch_sales_factor'):
+            if self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
+                unit = self.uom_sales_id
+                return (unit.active and self.uom_category_id.active and unit.category_id == self.uom_category_id
+                        and isfinite(unit.factor) and unit.factor > 0)
             return self._stock_revision_matches_sales_unit(terms, self.product_id.uom_id)
         sale = self.env['ab_product_uom'].sudo().browse(terms['sales_uom_id'])
         return (sale.active and sale.category_id.active and sale.category_id.id == terms['category_id']
                 and sale.factor == terms['batch_sales_factor'] and sale.factor > 0)
+
+    def _stock_sale_package(self, terms):
+        if terms.get('batch_sales_factor'):
+            unit_id = terms['sales_uom_id']
+            category = terms['category_id']
+            factor = terms['batch_sales_factor']
+            name = terms['sales_unit_name']
+        elif (self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id'))
+              and (self.uom_sales_id != self.product_id.uom_id or self.uom_category_id != self.product_id.uom_category_id)):
+            unit_id = self.uom_sales_id.id
+            category = self.uom_category_id.id
+            factor = self.uom_sales_id.factor
+            name = self.uom_sales_id.name
+        else:
+            return {}
+        return dict(batch_id=self.res_id, revision=terms['version'], factor=factor,
+                    id=unit_id, category=category, name=name, label=f"{terms['unit']} / {name}")
 
     def _stock_revision_matches_sales_unit(self, terms, unit):
         if terms.get('batch_sales_factor'):
@@ -181,7 +202,8 @@ class InventoryHeader(models.Model):
         for row in lines:
             source = by_ref.get(row['batch'])
             if (not source or source.product_id.code != row['product_code']
-                    or not source.uom_id.factor or source.uom_id.category_id != source.product_id.uom_category_id
+                    or not source.uom_id.factor
+                    or source.uom_id.category_id != (source.uom_category_id or source.product_id.uom_category_id)
                     or fields.Date.to_string(source.exp_date) != row.get('expiry')
                     or not isclose(source.sales_reference_per_piece, row['reference_per_piece'], abs_tol=1e-8)
                     or not isclose(source.price / source.uom_id.factor, row['reference_price'], abs_tol=1e-8)):
@@ -363,14 +385,8 @@ class StockCache(models.Model):
             if (qty > 0 and terms['reference_per_piece'] > 0 and terms['unit_factor'] > 0
                     and source._stock_package_available(terms)
                     and (not terms['expiry'] or terms['expiry'] >= today)):
-                package = {}
-                if terms.get('batch_sales_factor'):
-                    package = dict(batch_id=ref, revision=terms['version'], factor=terms['batch_sales_factor'],
-                                   id=terms['sales_uom_id'], category=terms['category_id'],
-                                   name=terms['sales_unit_name'],
-                                   label=f"{terms['unit']} / {terms['sales_unit_name']}")
                 rows.append(dict(source=ref, product=source.product_id.code, pieces=stock_piece_payload(qty),
-                                 package=package,
+                                 package=source._stock_sale_package(terms),
                                  reference_per_piece=terms['reference_per_piece'],
                                  reference_price=terms['reference_price'], expiry=terms['expiry']))
         return rows
@@ -391,11 +407,12 @@ class StockCache(models.Model):
         result = defaultdict(float)
         for source, qty in groups:
             product = source.product_id
-            factor = product.uom_id.factor
-            if qty > 0 and product.id in visible_ids and factor > 0:
+            if qty > 0 and product.id in visible_ids:
                 terms = source._stock_batch_revision(store)
-                if source._stock_package_available(terms):
-                    result[product.id] += qty * terms['reference_per_piece'] / terms.get('batch_sales_factor', factor)
+                package = source._stock_sale_package(terms)
+                factor = package.get('factor', product.uom_id.factor)
+                if factor > 0 and source._stock_package_available(terms):
+                    result[product.id] += qty * terms['reference_per_piece'] / factor
         return result
 
     @api.model
@@ -405,10 +422,12 @@ class StockCache(models.Model):
                     for product in products}
         for row in self._sales_local_batches(store, products):
             product = by_code.get(row['product'])
-            if not product or not product.uom_id.factor:
+            if not product:
                 raise ValidationError(_('The local sales batch does not match Central.'))
             rate = row['reference_per_piece']
             factor = row['package'].get('factor', product.uom_id.factor)
+            if not factor:
+                raise ValidationError(_('The local sales batch does not match Central.'))
             payloads[product.id]['data'].append(dict(
                 source_id=row['source'], qty=row['pieces'] * rate / factor, package=row['package'],
                 qty_in_small_unit=row['pieces'] * rate, price=row['reference_price'] * factor,
@@ -567,15 +586,15 @@ class StockSale(models.Model):
                 return None
             source = local[ref][0]
             terms = source._stock_batch_revision(self.store_id)
-            if terms.get('batch_sales_factor'):
-                if not group or group.get('batch_id') != ref or group.get('revision') != terms['version']:
+            package = batch.get('package') or {}
+            if package:
+                if (not group or group.get('batch_id') != ref or group.get('revision') != terms['version']
+                        or sale_units[row['line']].category_id.id != package['category']):
                     return None
-            elif group and group.get('batch_id'):
+            elif (group and group.get('batch_id')
+                  or sale_units[row['line']].category_id != source.product_id.uom_category_id):
                 return None
             previous = prior_versions.get((row['line'], ref))
-            if (sale_units[row['line']].category_id != source.product_id.uom_category_id
-                    and not terms.get('batch_sales_factor')):
-                return None
             if (not source._stock_revision_matches_sales_unit(terms, sale_units[row['line']])
                     or previous and previous != {terms['version']}):
                 return None
@@ -599,7 +618,8 @@ class StockSale(models.Model):
                     raise ValidationError(_('Invalid stock group.'))
                 package = batches[ref]['package']
                 if (not package or package['revision'] != selected['revision'] or batches[ref]['product'] != code
-                        or sale_units[row['line']].category_id.id != package['category']):
+                        or sale_units[row['line']].category_id.id != package['category']
+                        or (products[code].only_default_sales_uom and sale_units[row['line']].id != package['id'])):
                     raise ValidationError(_('Invalid stock group.'))
                 product_factor = package['factor']
             elif sale_units[row['line']].category_id != products[code].uom_category_id:
@@ -638,7 +658,7 @@ class StockSale(models.Model):
                 candidate_terms = ((source, source._stock_batch_revision(self.store_id))
                                    for source, _qty in local.values() if source.product_id == products[code])
                 if not any(
-                    (source.res_id if terms.get('batch_sales_factor') else None) == group.get('batch_id')
+                    source._stock_sale_package(terms).get('batch_id') == group.get('batch_id')
                     and terms['expiry'] == group['expiry'] and terms['unit_factor'] > 0
                     and source._stock_revision_matches_sales_unit(terms, sale_units[row['line']])
                     and isclose(terms['reference_price'] * product_factor, stock_price, rel_tol=1e-12)
@@ -671,6 +691,7 @@ class StockSale(models.Model):
                         batches[ref] = dict(
                             product=source.product_id.code, reference_price=terms['reference_price'],
                             reference_per_piece=terms['reference_per_piece'], expiry=terms['expiry'],
+                            package=source._stock_sale_package(terms),
                         )
                 source = local[ref][0] if ref in local else None
                 terms = source._stock_batch_revision(self.store_id) if source else None
@@ -1002,12 +1023,17 @@ class StockSalePOS(models.TransientModel):
         prices = self._available_prices_from_inventory(product, payload)
         balance = sum(row['qty'] for row in payload['data'])
         preferred = next((option for option in prices if option['is_default']), prices[-1])
+        unit = product.uom_id
+        if not unit:
+            package = preferred.get('package') or next((option['package'] for option in prices if option.get('package')), {})
+            unit = self.env['ab_product_uom'].browse(package.get('id') or [])
+        category = product.uom_category_id or unit.category_id
         return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0,
                     sell_price=preferred['price'], available_prices=prices, inventory_json=payload,
                     is_priced=product._pos_uses_batch_prices(), is_service=product.is_service, inventory_table_html='',
-                    uom_id=product.uom_id.id, uom_name=product.uom_id.name, uom_factor=product.uom_id.factor,
-                    uom_category_id=product.uom_category_id.id, default_uom_id=product.uom_id.id,
-                    default_uom_factor=product.uom_id.factor, default_price=product.default_price,
+                    uom_id=unit.id, uom_name=unit.name, uom_factor=unit.factor,
+                    uom_category_id=category.id, default_uom_id=unit.id,
+                    default_uom_factor=unit.factor, default_price=product.default_price,
                     only_default_sales_uom=product.only_default_sales_uom)
 
 class StockReturnLine(models.Model):

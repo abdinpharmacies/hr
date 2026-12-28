@@ -71,8 +71,13 @@ class PendingStockDisplay(models.Model):
                     quantity = round(line['pieces'] * per_piece / factor, 8)
                 expiry = line.get('expiry') or (fields.Date.to_string(source.exp_date) if source else False)
                 prices = header_model._pending_unit_prices(product, price_per_reference, currency)
+                category_id = source.uom_category_id.id if source else False
                 if terms and terms.get('batch_sales_factor'):
-                    units = self.env['ab_product_uom_category'].sudo().browse(terms['category_id']).uom_ids
+                    category_id = terms['category_id']
+                elif not source and batch.get('product_code') == code:
+                    category_id = batch.get('uom_category_id')
+                if category_id and _number(price_per_reference):
+                    units = self.env['ab_product_uom_category'].sudo().browse(category_id).uom_ids
                     units = units.filtered(lambda u: u.active and u.factor > 0).sorted('factor')
                     if units:
                         prices = {key: dict(unit=u.display_name, amount=currency.round(price_per_reference * u.factor))

@@ -156,10 +156,11 @@ class ReceiptReturn(models.Model):
     def _return_source_units(self, source):
         source = source.sudo()
         reference = source.sales_reference_per_piece
+        category = source.uom_category_id or source.product_id.uom_category_id
         if (not isfinite(reference) or reference <= 0
-                or source.uom_id.category_id != source.product_id.uom_category_id):
+                or not category.active or source.uom_id.category_id != category):
             return dict(units=[], default_unit_id=False)
-        units = source.product_id.uom_ids.filtered(
+        units = category.uom_ids.filtered(
             lambda unit: unit.active and isfinite(unit.factor) and unit.factor > 0
             and isfinite(unit.factor / reference) and unit.factor / reference > 0
         ).sorted('factor', reverse=True)
@@ -190,7 +191,8 @@ class ReceiptReturn(models.Model):
             maximum = max(0, min(remaining, available - batch_requested[batch] + qty,
                                  product_available[code] - product_requested[code] + qty))
             rows.append(dict(id=move.id, product=move.product_id.display_name, code=code, batch=batch,
-                             sales_unit_id=move.product_id.uom_id.id, product_available=product_available[code],
+                             sales_unit_id=(move.source_id.uom_sales_id or move.product_id.uom_id).id,
+                             product_available=product_available[code],
                              expiry=fields.Date.to_string(move.source_id.exp_date),
                              received=move.qty, returned=returned, pending=pending, remaining=remaining,
                              available=available, maximum=maximum, affected=qty > maximum,

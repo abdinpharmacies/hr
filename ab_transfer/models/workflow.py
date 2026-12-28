@@ -120,9 +120,9 @@ class LocalSalesInventory(models.Model):
             qty = min(max(saved.get(source, 0), 0), -hold)
             product = source.product_id
             terms = source._stock_batch_revision(store)
-            if product.uom_id.factor > 0 and source._stock_package_available(terms):
-                amounts[product.id] = max(0, amounts[product.id]
-                                           - qty * terms['reference_per_piece'] / terms.get('batch_sales_factor', product.uom_id.factor))
+            factor = source._stock_sale_package(terms).get('factor', product.uom_id.factor)
+            if factor > 0 and source._stock_package_available(terms):
+                amounts[product.id] = max(0, amounts[product.id] - qty * terms['reference_per_piece'] / factor)
         return amounts
 
 
