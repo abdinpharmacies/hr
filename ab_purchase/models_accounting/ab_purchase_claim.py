@@ -307,7 +307,7 @@ class SupplierClaim(models.Model):
                 err = _("External reference %(ref)s does not belong to this supplier: %(supplier)s.", ref=line.je_eplus_serial, supplier=line.costcenter_id.name)
                 err_list.append(err)
         if err_list:
-            raise ValidationError(_("INVOICES HAVE ERRORS.\n" + "\n".join(err_list)))
+            raise ValidationError(_("INVOICES HAVE ERRORS.\n%(errors)s", errors="\n".join(err_list)))
 
     def btn_remove_invoices_from_claim(self):
         # self.excel_text = ""
@@ -399,8 +399,8 @@ class SupplierClaim(models.Model):
     def _get_possible_matches(diff_set, je_lines, claim_cc):
         possible_matches = ['------------------------------']
         if len(diff_set) > 5:
-            raise ValidationError(_("It will take too long time for get possibilities for next invoices\n" +
-                                    '\n'.join(str(s) for s in diff_set)))
+            raise ValidationError(_("It will take too long time for get possibilities for next invoices\n%(invoices)s",
+                                    invoices='\n'.join(str(s) for s in diff_set)))
         for code, val in diff_set:
             possible_match = []
             for je in je_lines:

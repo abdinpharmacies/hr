@@ -36,17 +36,17 @@ class InventoryCorrection(models.Model):
         if any(vals.get('state', 'draft') != 'draft' or vals.get('requested_by') for vals in vals_list):
             raise AccessError(_('Create a draft correction first.'))
         records = super().create([dict(vals, state='draft', requested_by=False) for vals in vals_list])
-        records._check_manager_scope()
+        records._check_correction_scope()
         return records
 
     def write(self, vals):
-        self._check_manager_scope()
+        self._check_correction_scope()
         self.lock_for_update()
         self.invalidate_recordset()
         if set(vals) - self._draft_correction_fields() or any(row.state != 'draft' for row in self):
             raise AccessError(_('Only draft corrections can be edited.'))
         result = super().write(vals)
-        self._check_manager_scope()
+        self._check_correction_scope()
         return result
 
     def _draft_correction_fields(self):
@@ -57,6 +57,9 @@ class InventoryCorrection(models.Model):
 
     def _prepare_hold(self):
         return True
+
+    def _check_correction_scope(self):
+        self._check_manager_scope()
 
     def _check_manager_scope(self):
         self.check_access('read')
@@ -87,7 +90,7 @@ class InventoryCorrection(models.Model):
         lines = self.env['ab_inventory_correction_line'].sudo()
         if lines.search_count([('store_id', 'in', self.line_ids.store_id.ids),
                                ('correction_id.source_id', '=', self.source_id.id),
-                               ('correction_id.state', '=', 'active')]):
+                               ('correction_id.state', '=', 'active'), ('closed', '=', False)]):
             raise ValidationError(_('This batch is already on hold at a selected store.'))
         self._prepare_hold()
         enrollments = []
@@ -177,7 +180,7 @@ class InventoryCorrectionLine(models.Model):
         if any(set(vals) - {'correction_id', 'store_id'} for vals in vals_list):
             raise AccessError(_('Only the correction workflow can set store progress.'))
         requests = self.env['ab_inventory_correction'].browse([vals['correction_id'] for vals in vals_list])
-        requests._check_manager_scope()
+        requests._check_correction_scope()
         requests.lock_for_update()
         requests.invalidate_recordset()
         if any(request.state != 'draft' for request in requests):
@@ -192,12 +195,12 @@ class InventoryCorrectionLine(models.Model):
                  corrected_purchase_price=0, release_pieces=0, closed=False)
             for vals in vals_list
         ])
-        requests._check_manager_scope()
+        requests._check_correction_scope()
         return lines
 
     def write(self, vals):
         requests = self.correction_id
-        requests._check_manager_scope()
+        requests._check_correction_scope()
         requests.lock_for_update()
         requests.invalidate_recordset()
         if set(vals) - {'store_id'} or any(line.correction_id.state != 'draft' for line in self):
@@ -205,19 +208,19 @@ class InventoryCorrectionLine(models.Model):
         if 'store_id' in vals:
             requests._check_store_company(self.env['ab_store'].browse(vals['store_id']))
         result = super().write(vals)
-        self.correction_id._check_manager_scope()
+        self.correction_id._check_correction_scope()
         return result
 
     def action_remove_draft_store(self):
         self.ensure_one()
         self.check_access('write')
         request = self.correction_id
-        request._check_manager_scope()
+        request._check_correction_scope()
         # Serialize with Request Hold and other draft edits.
         request.lock_for_update()
         request.invalidate_recordset(['state', 'line_ids'])
         self.invalidate_recordset(['version', 'event_ids'])
-        request._check_manager_scope()
+        request._check_correction_scope()
         if request.state != 'draft' or self.version or self.event_ids:
             raise AccessError(_('Only draft corrections can be edited.'))
         # Managers have no general unlink right on store lines or their history.

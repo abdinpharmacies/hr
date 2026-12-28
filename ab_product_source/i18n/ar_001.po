@@ -51,6 +51,7 @@ msgstr "يجب اختيار وحدة قياس من وحدات الصنف."
 
 #. module: ab_product_source
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_unit_category_id
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__uom_category_id
 msgid "UoM Category"
 msgstr "فئة وحدات القياس"
 
@@ -79,3 +80,8 @@ msgid ""
 "Default sales and purchase units must be active and belong to the product’s "
 "unit of measure category."
 msgstr "يجب أن تكون وحدتا القياس الافتراضيتان للبيع والشراء نشطتين وتنتميا إلى فئة وحدات القياس الخاصة بالصنف."
+
+#. module: ab_product_source
+#: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__uom_sales_id
+msgid "Sales Unit"
+msgstr "وحدة البيع"

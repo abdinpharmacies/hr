@@ -142,4 +142,4 @@ class PurchaseNoticeHeader(models.Model):
                                  }))
                 n.je_header_id.write({'line_ids': vals})
         except Exception as ex:
-            raise UserError(f"adjust_notice_jes: {repr(ex)}")
+            raise UserError(_("Unable to adjust purchase notice journal entries: %(error)s", error=repr(ex)))

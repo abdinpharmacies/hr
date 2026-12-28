@@ -1,4 +1,5 @@
 from decimal import Decimal
+from math import isclose, isfinite
 
 from odoo import api, fields, models, _
 from odoo.exceptions import ValidationError, UserError
@@ -28,12 +29,14 @@ _BRANCH_MOVEMENT_SYNC = object()
 class AbdinInventory(models.Model):
     _name = 'ab_inventory'
     _description = 'ab_inventory'
-    _order = 'source_id,qty DESC'
+    _order = 'id desc'
 
     header_id = fields.Integer(index=True)
     store_id = fields.Many2one('ab_store', required=True, index=True, readonly=True)
     source_id = fields.Many2one('ab_product_source', index=True, readonly=True, bypass_search_access=True)
     product_id = fields.Many2one(related='source_id.product_id', store=True)
+    product_code = fields.Char(related='product_id.code', string='Product Code', store=False, readonly=True)
+    batch_id = fields.Integer(related='source_id.id', string='Batch Number', store=False, readonly=True)
     price = fields.Float(related='source_id.price', store=True)
     unit_cost = fields.Float(related='source_id.unit_cost')
     unit_taxes_value = fields.Float(related='source_id.unit_taxes_value')
@@ -41,6 +44,18 @@ class AbdinInventory(models.Model):
     qty = fields.Float(digits=(16, 6), required=True, readonly=True)
     source_uom_id = fields.Many2one(related='source_id.uom_id', string='UOM')
     qty_in_source_unit = fields.Float(compute='_compute_qty_in_source_unit', string='Quantity')
+    sales_uom_id = fields.Many2one(
+        related='product_id.uom_id', string='Sales Unit', store=False, readonly=True,
+    )
+    qty_in_sales_unit = fields.Float(
+        string='Quantity (Sales Unit)', compute='_compute_qty_in_sales_unit',
+        digits=(24, 8), store=False, readonly=True,
+    )
+    sales_qty_state = fields.Selection(
+        [('available', 'Available'), ('unavailable', 'Unavailable')],
+        string='Unit Conversion', compute='_compute_qty_in_sales_unit',
+        store=False, readonly=True,
+    )
     location = fields.Char()
     model_ref = fields.Selection(selection=[('ab_inventory', 'Inventory Line')],
                                  default="ab_inventory",
@@ -75,6 +90,53 @@ class AbdinInventory(models.Model):
     def _compute_qty_in_source_unit(self):
         for rec in self:
             rec.qty_in_source_unit = rec.source_id._from_physical(rec.qty) if rec.source_id else 0
+
+    @api.depends(
+        'qty', 'source_id', 'source_id.uom_id', 'source_id.uom_id.factor',
+        'source_id.uom_id.category_id', 'source_id.basis_box_factor',
+        'source_id.basis_unit_factor', 'source_id.basis_physical_per_box',
+        'product_id', 'product_id.uom_id', 'product_id.uom_id.factor',
+        'product_id.uom_id.category_id', 'product_id.uom_category_id',
+        'product_id.uom_category_id.uom_ids.factor',
+        'product_id.uom_category_id.uom_ids.active',
+        'product_id.uom_category_id.uom_ids.name',
+    )
+    def _compute_qty_in_sales_unit(self):
+        boxes = {}
+        for movement in self:
+            movement.qty_in_sales_unit = 0.0
+            movement.sales_qty_state = 'unavailable'
+            source = movement.source_id
+            product = movement.product_id
+            unit = product.uom_id
+            if (not source or not product or not unit or unit not in product.uom_ids
+                    or source.uom_id.category_id != product.uom_category_id):
+                continue
+            if product not in boxes:
+                try:
+                    boxes[product] = source._batch_box_unit(product)
+                except ValidationError:
+                    boxes[product] = False
+            box = boxes[product]
+            smallest = product.unit_s_id
+            if not box or not smallest:
+                continue
+            factors = (
+                source.basis_box_factor, source.basis_unit_factor,
+                source.basis_physical_per_box, source.uom_id.factor,
+                box.factor, smallest.factor, unit.factor,
+            )
+            if not isfinite(movement.qty) or not all(isfinite(value) and value > 0 for value in factors):
+                continue
+            if not isclose(box.factor / smallest.factor, source.basis_physical_per_box,
+                           rel_tol=1e-9, abs_tol=1e-9):
+                continue
+            if not isclose(source.uom_id.factor / box.factor,
+                           source.basis_unit_factor / source.basis_box_factor,
+                           rel_tol=1e-9, abs_tol=1e-9):
+                continue
+            movement.qty_in_sales_unit = movement.qty * smallest.factor / unit.factor
+            movement.sales_qty_state = 'available'
 
     @api.depends('source_id', 'product_id', 'store_id')
     def _compute_source_id_balance(self):

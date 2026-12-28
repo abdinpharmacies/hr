@@ -110,13 +110,13 @@ class AbAccountingJeLine(models.Model):
             total_prev_balance = sum(line.net_val * -1 for line in supplier_lines)
             if not supplier_lines and je_lines:
                 actual_suppliers = je_lines.mapped('costcenter_id')
-                msg += _(f"<br/>Invoice for another supplier {[(sup.code, sup.name) for sup in actual_suppliers]}")
+                msg += _("<br/>Invoice for another supplier %(suppliers)s", suppliers=[(sup.code, sup.name) for sup in actual_suppliers])
             else:
                 current_balance = total_prev_balance - self.debit_val + self.credit_val
                 if current_balance >= 0.1:
                     msg += _(
-                        f"<br/>This is a partial payment. "
-                        f"<br/>Available payment is {total_prev_balance}")
+                        "<br/>This is a partial payment. <br/>Available payment is %(balance)s",
+                        balance=total_prev_balance)
                     # if not (self.explain and self.explain.find(self.costcenter_id.code) != -1):
                     # msg += _(
                     #     f"<br/>This is a partial payment, write vendor code "
@@ -124,10 +124,10 @@ class AbAccountingJeLine(models.Model):
                     #     f"in Explain to confirm!"
                     #     f"<br/>Available payment is {(total_jes - self.net_val) * -1}")
                 elif current_balance <= -0.1:
-                    msg += _(f"<br/>Entered value more than available payment, available payment ={total_prev_balance}")
+                    msg += _("<br/>Entered value more than available payment, available payment =%(balance)s", balance=total_prev_balance)
                 if any(line.claim_id for line in supplier_lines):
                     claims = [claim.id for claim in supplier_lines.mapped('claim_id') if claim]
-                    msg += _(f"<br/>Invoice already closed in claim(s): {claims}")
+                    msg += _("<br/>Invoice already closed in claim(s): %(claims)s", claims=claims)
                 if total_prev_balance < 0.1:
                     msg += _('<br/>Previous Balance is less than 0.1 LE, may be this bill is fully returned!')
                 all_supplier_lines = je_line_mo.search([
@@ -137,10 +137,10 @@ class AbAccountingJeLine(models.Model):
 
                 total_supplier_balance = round(sum(line.net_val * -1 for line in all_supplier_lines), 2)
                 if total_supplier_balance < 0.1:
-                    msg += _("<br/>Supplier Balance is not enough. <br/>"
-                             f"... Previous Balance is: {total_supplier_balance + self.net_val}")
+                    msg += _("<br/>Supplier Balance is not enough. <br/>... Previous Balance is: %(balance)s",
+                             balance=total_supplier_balance + self.net_val)
         except Exception as ex:
-            raise UserError(_(f"Unknown Error ({repr(ex)}"))
+            raise UserError(_("Unknown Error (%(error)s)", error=repr(ex)))
 
         return msg
 
@@ -163,9 +163,9 @@ class AbAccountingJeLine(models.Model):
                 # account must be 'supplier_account', and costcenter must be 'claim_costcenter'
                 if rec.costcenter_id != rec.claim_id.costcenter_id and rec.account_id != rec.claim_id.account_id.id:
                     raise ValidationError(
-                        _(f"Error in Claim-{rec.claim_id.id}:"
-                          f"\nAccount Must Be Supplier Account {rec.account_id.name}, "
-                          f"\nand costcenter must be 'Claim Costcenter' {rec.costcenter_id.name}"))
+                        _("Error in Claim-%(claim)s:\nAccount Must Be Supplier Account %(account)s, "
+                          "\nand costcenter must be 'Claim Costcenter' %(costcenter)s",
+                          claim=rec.claim_id.id, account=rec.account_id.name, costcenter=rec.costcenter_id.name))
 
 
 class AbAccountingJeLineQry(models.Model):

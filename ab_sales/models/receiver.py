@@ -76,6 +76,14 @@ def _batch_price_matches(expected, billed, catalog, highest):
 class SalesBatch(models.Model):
     _inherit = 'ab_product_source'
 
+    def _batch_sales_quantity(self, store, pieces):
+        terms = self._stock_batch_revision(store)
+        unit = self.product_id.uom_id
+        if self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
+            unit = self.uom_sales_id
+        factor = terms.get('batch_sales_factor') or unit.factor
+        return pieces * terms['reference_per_piece'] / float(_number(factor, True))
+
     def _stock_batch_revision(self, store, version=None):
         """Operational terms, separate from the source document's recorded values."""
         self.ensure_one()
@@ -302,14 +310,14 @@ class SalesReceiver(models.Model):
         today = fields.Date.context_today(self)
         for store, source, qty in self._balances(stores, codes):
             if not source.exp_date or source.exp_date >= today:
-                balances[store.code, source.product_id.code] += qty * source._stock_batch_revision(store)['reference_per_piece']
+                balances[store.code, source.product_id.code] += source._batch_sales_quantity(store, qty)
         products = self.env['ab_product'].search([('code', 'in', codes)])
         if len(products) != len(set(products.mapped('code'))):
             raise _invalid()
         return {
             'at': fields.Datetime.to_string(fields.Datetime.now()), 'found': products.mapped('code'),
             'rows': [dict(code=store.code, name=store.name, product=product.code,
-                          qty=round(balances[store.code, product.code] / float(_number(product.uom_id.factor, True)), 8),
+                          qty=round(balances[store.code, product.code], 8),
                           unit=product.uom_id.name) for store in stores for product in products],
         }
 
@@ -337,13 +345,12 @@ class SalesReceiver(models.Model):
         if products:
             for location, source, qty in self._balances(stores, products.mapped('code')):
                 if not source.exp_date or source.exp_date >= today:
-                    balances[location.id, source.product_id.code] += qty * source._stock_batch_revision(location)['reference_per_piece']
+                    balances[location.id, source.product_id.code] += source._batch_sales_quantity(location, qty)
 
         rows = []
         for product in products:
-            factor = float(_number(product.uom_id.factor, True))
             rows.append(dict(code=product.code, unit=product.uom_id.name, quantities=[
-                round(balances[location.id, product.code] / factor, 8) for location in stores
+                round(balances[location.id, product.code], 8) for location in stores
             ]))
         return {
             'at': fields.Datetime.to_string(fields.Datetime.now()),
@@ -379,7 +386,11 @@ class SalesReceiver(models.Model):
                 try:
                     if not isfinite(qty):
                         raise _invalid()
-                    totals[key] += qty * reader._reference_per_piece(source)
+                    terms = source._stock_batch_revision(store)
+                    if terms.get('batch_sales_factor') or source.uom_sales_id:
+                        totals[key] += source._batch_sales_quantity(store, qty) * source.product_id.uom_id.factor
+                    else:
+                        totals[key] += qty * reader._reference_per_piece(source)
                 except ValidationError:
                     unknown.add(key)
 

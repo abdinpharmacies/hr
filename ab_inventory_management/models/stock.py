@@ -4,6 +4,10 @@ from odoo.exceptions import ValidationError
 from .release import CORRECTION_PREFIX
 
 
+RECOUNT_PREFIX = 'batch-recount/'
+RECOUNT_ENGINE = object()
+
+
 class CorrectionBatch(models.Model):
     _inherit = 'ab_product_source'
 
@@ -19,7 +23,7 @@ class CorrectionStockScope(models.Model):
     def _active_batch_holds(self, stores):
         return self.sudo().search([
             ('store_id', 'in', stores.ids), ('correction_id.state', '=', 'active'),
-            '|', ('correction_id.correction_type', '!=', 'recount'), ('closed', '=', False),
+            '|', ('correction_id.correction_type', '=', 'hold'), ('closed', '=', False),
         ])
 
 
@@ -31,7 +35,7 @@ class CorrectionInventoryHeader(models.Model):
         held = {(line.store_id.id, line.correction_id.source_id.id)
                 for line in self.env['ab_inventory_correction_line']._active_batch_holds(moves.store_id)}
         return moves.filtered(lambda move: (move.store_id.id, move.source_id.id) not in held
-                              and not (move.header_ref or '').startswith(CORRECTION_PREFIX))
+                              and not (move.header_ref or '').startswith((CORRECTION_PREFIX, RECOUNT_PREFIX)))
 
 
 class CorrectionTransferStock(models.Model):
@@ -56,7 +60,9 @@ class CorrectionInventoryMovement(models.Model):
 
     def write(self, vals):
         if vals.get('status') in ('saved', 'pending_store'):
-            credits = self.filtered(lambda move: move.qty > 0 and move.status != vals['status'])
+            credits = self.filtered(lambda move: move.qty > 0 and move.status != vals['status'] and not (
+                self.env.context.get('_batch_recount') is RECOUNT_ENGINE
+                and (move.header_ref or '').startswith(RECOUNT_PREFIX)))
             held = {(line.store_id.id, line.correction_id.source_id.id)
                     for line in self.env['ab_inventory_correction_line']._active_batch_holds(credits.store_id)}
             if any((move.store_id.id, move.source_id.id) in held for move in credits):

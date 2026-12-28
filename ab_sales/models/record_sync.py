@@ -343,6 +343,12 @@ class RecordSync(models.Model):
             if not existing:
                 touched |= header
                 terms = source._stock_batch_revision(selected, version)
+                if terms.get('batch_sales_factor'):
+                    units = self.env['ab_product_uom'].sudo().with_context(lang='en_US', active_test=False).browse(
+                        terms['sales_uom_id']).category_id.uom_ids
+                    if not any(u.category_id.id == terms['category_id'] and u.name == line.unit
+                               and _number(u.factor, True) == _number(line.factor, True) for u in units):
+                        raise _invalid()
                 quantities[header] += abs(row['qty']) * _number(terms['reference_per_piece'], True)
                 if quantities[header] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001'):
                     raise _invalid()

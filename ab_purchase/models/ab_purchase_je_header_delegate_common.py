@@ -1,12 +1,14 @@
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
-from odoo.tools import SQL
+from odoo.tools import SQL, LazyTranslate
+
+_lt = LazyTranslate(__name__)
 
 MODEL_MAP = {
-    'ab_purchase_header': _('PURCHASE'),
-    'ab_purchase_notice_header': _('NOTICE'),
-    'ab_purchase_ob_header': _('OPENING BALANCE'),
-    'ab_purchase_claim': _('CLAIM'),
+    'ab_purchase_header': _lt('PURCHASE'),
+    'ab_purchase_notice_header': _lt('NOTICE'),
+    'ab_purchase_ob_header': _lt('OPENING BALANCE'),
+    'ab_purchase_claim': _lt('CLAIM'),
 }
 
 _DRAFT_STATES = {'ab_purchase_header': 'prepending', 'ab_purchase_notice_header': 'pending'}
@@ -109,6 +111,7 @@ class AbPurchaseAccountingCommon(models.AbstractModel):
             res.append((rec.id, f"{model} - {rec.id}"))
         return res
 
+    @api.depends_context('lang')
     def _compute_display_name(self):
         """Keep the existing label format on the Odoo 19 display-name API."""
         names = dict(self.name_get())

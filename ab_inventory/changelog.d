@@ -205,3 +205,62 @@ Current changes before commit:
 - Keep movements for legacy batches without a recorded unit conversion readable by using their reference instead of calculating an unavailable price in the display label. No stock or pricing data changes.
 
 Files changed: `__manifest__.py`, `changelog.d`, `models/ab_inventory.py`.
+
+f0b80544 | demo-erp19 | 2026-12-26 | ab_inventory: keep legacy movement labels readable
+
+- Kept legacy stock movement labels readable when recorded unit conversions are unavailable.
+
+Current changes before commit:
+
+- Add the required odoo-javascript marker to 26 existing Arabic entries for the shared Pending Stock screen, receipt buttons, headings, empty states, and notifications in both language catalogs.
+- Preserve all existing message IDs and Arabic values. Copy the three already-translated ar_001 entries missing from ar (Inventory, Operation not supported, and Save), bringing both catalogs to 99 entries. No application code, posting behavior, permissions, or schema definitions change.
+
+Files changed:
+
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/changelog.d
+
+Verification:
+
+- Exported current Inventory POT references from Odoo before editing. Both catalogs pass msgfmt --check-format.
+- Odoo's actual code-translation reader exposed zero Inventory browser messages before the repair and all 26 afterward, for ar and ar_001.
+- The authenticated test server's /web/webclient/translations endpoint returns all 26 messages for ar_001, including Pending Stock, Confirm Receipt, Receive, Refresh, store selection and loading errors. Evidence: /tmp/purchase-pending-audit/stock/web-translation-results.json.
+- A running server must reload its cached code translations; updating Git alone does not refresh an existing Odoo process.
+
+
+ee10a608ef2d83fdffee47b0e87d22e0cdbb7808 | hager yasser | 2026-12-28 | - fix(ab_inventory): load Arabic translations for pending stock controls
+
+- Load the existing Arabic Pending Stock browser messages using the required JavaScript translation markers.
+
+Files changed: `ab_inventory/changelog.d`, `ab_inventory/i18n/ar.po`, `ab_inventory/i18n/ar_001.po`.
+
+Current changes before commit:
+
+- Show existing creator, creation time, last editor and update time on movement lists and forms.
+- Add a movement Pivot using the existing smallest-unit quantity, grouped by product, store and status.
+- Add incoming/outgoing, pending-stage, creator and update-date filters, plus product, batch, status, operation and audit grouping.
+- Label the existing source field Batch / Source; its existing numeric batch search remains available.
+- Add the approved read-only, non-stored product_code and batch_id related fields. Show product code, product, store and numeric batch ID first in movement lists, expose both fields on forms and in search, and retain the source link as an optional list column.
+- Add the approved non-stored sales_uom_id, qty_in_sales_unit and sales_qty_state display fields. Show quantities in the product default sales unit on movement lists and forms, retain physical quantities as an optional list column, and keep the Pivot explicitly in smallest units.
+- Validate recorded batch ratios before converting; show an unavailable state rather than a misleading quantity when unit configuration or recorded conversion is missing or inconsistent. Preserve source-document quantity displays and all stock posting values.
+- Set the model order to id descending, consistent with the movement list's existing default order.
+- Maintain Arabic labels in both catalogs and increment the module version to 19.0.1.2.2.
+
+Verification:
+
+- Targeted upgrades succeed in the fresh isolated Sales/Inventory database.
+- Normal Administrator can render movement list, form, search and Pivot in English and Arabic; all predefined domains and groups execute.
+- Numeric batch search, descending model order and saved/pending aggregates pass. Before/after comparison confirms original movement quantities, states and audit timestamps are unchanged.
+- Both Arabic catalogs pass msgfmt --check-format.
+- Verify signed, zero and fractional sales-unit quantities, changing the default unit, missing/archived units and inconsistent batch ratios. Normal Administrator renders sales-unit quantities and explicit unavailability in English and Arabic. SQL columns and original stock movements remain unchanged.
+- Verify both related values and interactive product-code/batch-number searches as normal Administrator in English and Arabic. A SQL-column comparison confirms that the inventory table schema is unchanged. A temporary product-code change reflects immediately and is rolled back in the isolated test database.
+
+Files changed:
+
+- ab_inventory/__manifest__.py
+- ab_inventory/changelog.d
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/models/ab_inventory.py
+- ab_inventory/views/ab_inventory_movements.xml

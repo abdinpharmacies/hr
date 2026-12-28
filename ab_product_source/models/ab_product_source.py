@@ -1,6 +1,7 @@
 from collections.abc import Set
 from decimal import ROUND_FLOOR, Decimal
 import re
+from math import isfinite
 
 from odoo import api, fields, models, _
 from dateutil.relativedelta import relativedelta
@@ -38,6 +39,9 @@ class AbdinProductsSource(models.Model):
 
     product_code = fields.Char(related='product_id.code')
 
+    uom_sales_id = fields.Many2one('ab_product_uom', string='Sales Unit', readonly=True, copy=False)
+    uom_category_id = fields.Many2one('ab_product_uom_category', string='UoM Category', readonly=True, copy=False)
+
     taxes_ids = fields.Many2many(comodel_name='ab_taxes', relation='ab_product_source_tax_rel',
                                  column1='source_id', column2='tax_id', string="Taxes", ondelete='restrict',
                                  required=True)
@@ -47,6 +51,16 @@ class AbdinProductsSource(models.Model):
     unit_cost = fields.Float(digits=(16, 3), compute='_compute_unit_cost')
 
     source_model = fields.Char(index=True)
+
+    @api.model
+    def _batch_sales_default_values(self, product, stock_unit):
+        unit = product.uom_id
+        category = product.uom_category_id
+        if (category.active and unit.active and stock_unit.active and unit.category_id == category
+                and stock_unit.category_id == category and isfinite(unit.factor) and unit.factor > 0
+                and isfinite(stock_unit.factor) and stock_unit.factor > 0):
+            return {'uom_sales_id': unit.id, 'uom_category_id': category.id}
+        return {'uom_sales_id': False, 'uom_category_id': False}
 
     @api.depends('product_id.display_name')
     def _compute_display_name(self):
@@ -178,7 +192,8 @@ class AbdinProductsSource(models.Model):
         for vals in vals_list:
             product = self.env['ab_product'].browse(vals.get('product_id', defaults.get('product_id')))
             unit = self.env['ab_product_uom'].browse(vals.get('uom_id', defaults.get('uom_id')))
-            prepared.append(dict(vals, **self._unit_basis(product, unit)))
+            prepared.append(dict(vals, **self._unit_basis(product, unit),
+                                 **self._batch_sales_default_values(product, unit)))
         return super().create(prepared)
 
     def write(self, vals):
@@ -191,7 +206,8 @@ class AbdinProductsSource(models.Model):
             unit = self.env['ab_product_uom'].browse(vals.get('uom_id', source.uom_id.id))
             updates = vals
             if product != source.product_id:
-                updates = dict(vals, **self._unit_basis(product, unit))
+                updates = dict(vals, **self._unit_basis(product, unit),
+                               **self._batch_sales_default_values(product, unit))
             elif unit != source.uom_id:
                 # A draft may change its document unit. Its physical pieces per box stay fixed.
                 basis = self._unit_basis(product, unit)

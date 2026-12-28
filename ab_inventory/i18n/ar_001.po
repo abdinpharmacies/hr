@@ -61,6 +61,9 @@ msgstr "الرصيد (أصغر وحدة)"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_balance_report_line__source_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__source_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__source_id
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_form
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_list
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Batch / Source"
 msgstr "الدفعة / المصدر"
 
@@ -83,6 +86,7 @@ msgstr "ختامي"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__create_uid
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report__create_uid
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__create_uid
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -172,6 +176,7 @@ msgstr "إظهار الأرصدة الصفرية"
 #. module: ab_inventory
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__incoming_qty
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__incoming_qty
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Incoming"
 msgstr "وارد"
 
@@ -220,6 +225,7 @@ msgstr "حركات الصنف"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__write_uid
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report__write_uid
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__write_uid
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -231,6 +237,7 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__write_date
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report__write_date
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__write_date
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -254,6 +261,7 @@ msgstr "بند الحركة"
 #: model:ir.actions.act_window,name:ab_inventory.action_inventory_movements
 #: model:ir.ui.menu,name:ab_inventory.menu_inventory_movements
 #: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_list
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_pivot
 msgid "Movement Schedule"
 msgstr "جدول حركة المخزون"
 
@@ -266,6 +274,7 @@ msgstr "افتتاحي"
 #. module: ab_inventory
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_movement_line__outgoing_qty
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_period_report_line__outgoing_qty
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Outgoing"
 msgstr "صادر"
 
@@ -303,6 +312,7 @@ msgstr ""
 #. module: ab_inventory
 #: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_form
 #: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_list
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_pivot
 msgid "Quantity (Smallest Unit)"
 msgstr "الكمية (بالوحدة الصغرى)"
 
@@ -337,6 +347,7 @@ msgid "Saved"
 msgstr "محفوظ"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__store_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_balance_report__store_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory_header__store_id
@@ -398,9 +409,11 @@ msgid "Price"
 msgstr "السعر"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__product_id
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source_pending__product_id
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Product"
 msgstr "المنتج"
 
@@ -411,6 +424,7 @@ msgid "Qty"
 msgstr "الكمية"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__qty_in_source_unit
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Quantity"
@@ -429,6 +443,7 @@ msgstr "المصدر"
 
 #. module: ab_inventory
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__status
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
 msgid "Status"
 msgstr "الحالة"
 
@@ -471,101 +486,121 @@ msgid "Mirrored Branch stock movements cannot be edited or deleted."
 msgstr "لا يمكن تعديل حركات مخزون الفرع المُزامَنة أو حذفها."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "All authorized stores"
 msgstr "كل المخازن المصرح بها"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Back"
 msgstr "رجوع"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Batch"
 msgstr "التشغيلة"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Confirm Receipt"
 msgstr "تأكيد الاستلام"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Could not load pending stock."
 msgstr "تعذّر تحميل المخزون المعلق."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Expiry"
 msgstr "تاريخ انتهاء الصلاحية"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Inventory Header"
 msgstr "رأس حركة المخزون"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "No authorized stores are available."
 msgstr "لا توجد مخازن مصرح بها."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "No pending store balances."
 msgstr "لا توجد أرصدة معلقة بالمخزن."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Pending Stock"
 msgstr "المخزون المعلق"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Pending Stock by Inventory Header"
 msgstr "المخزون المعلق حسب رأس حركة المخزون"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Pieces"
 msgstr "القطع"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Receipt queued. Stock is not available until confirmed."
 msgstr "الاستلام في قائمة الانتظار. لن يتاح المخزون قبل التأكيد."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Receive"
 msgstr "استلام"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Retry Original Request"
 msgstr "إعادة محاولة الطلب الأصلي"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Standalone Receipt"
 msgstr "استلام مستقل"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "Stock received."
 msgstr "تم استلام المخزون."
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.js:0
 msgid "The receipt changed. Review the refreshed document."
 msgstr "تغيّر الاستلام. راجع المستند بعد تحديثه."
@@ -576,16 +611,19 @@ msgid "To Store"
 msgstr "إلى المخزن"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Uncategorized"
 msgstr "غير مصنف"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Unit"
 msgstr "الوحدة"
 
 #. module: ab_inventory
+#. odoo-javascript
 #: code:addons/ab_inventory/static/src/pending_stock.xml:0
 msgid "Unknown Receipt Source"
 msgstr "مصدر الاستلام غير معروف"
@@ -604,3 +642,64 @@ msgstr "تحذيرات الاستيراد"
 #: model:ir.model.fields,field_description:ab_inventory.field_ab_product_source__purchase_stock_display
 msgid "Stock Quantity"
 msgstr "كمية المخزون"
+
+
+#. module: ab_inventory
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
+msgid "Created by Me"
+msgstr "أنشأتها"
+
+#. module: ab_inventory
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
+msgid "Last Update Date"
+msgstr "تاريخ آخر تعديل"
+
+#. module: ab_inventory
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
+msgid "Operation Type"
+msgstr "نوع العملية"
+
+#. module: ab_inventory
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
+msgid "Pending Main"
+msgstr "معلق بالمخزن الرئيسي"
+
+#. module: ab_inventory
+#: model_terms:ir.ui.view,arch_db:ab_inventory.view_inventory_movement_search
+msgid "Pending Store"
+msgstr "معلق بالمتجر"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__product_code
+msgid "Product Code"
+msgstr "كود المنتج"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__batch_id
+msgid "Batch Number"
+msgstr "رقم الدفعة"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__qty_in_sales_unit
+msgid "Quantity (Sales Unit)"
+msgstr "الكمية (بوحدة البيع)"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__sales_uom_id
+msgid "Sales Unit"
+msgstr "وحدة البيع"
+
+#. module: ab_inventory
+#: model:ir.model.fields,field_description:ab_inventory.field_ab_inventory__sales_qty_state
+msgid "Unit Conversion"
+msgstr "تحويل الوحدة"
+
+#. module: ab_inventory
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__sales_qty_state__available
+msgid "Available"
+msgstr "متاح"
+
+#. module: ab_inventory
+#: model:ir.model.fields.selection,name:ab_inventory.selection__ab_inventory__sales_qty_state__unavailable
+msgid "Unavailable"
+msgstr "غير متاح"
