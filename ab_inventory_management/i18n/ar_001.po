@@ -1624,6 +1624,9 @@ msgid "Default Purchase Unit"
 msgstr "وحدة الشراء الافتراضية"
 
 #. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction__sales_unit
 msgid "Default Sales Unit"
 msgstr "وحدة البيع الافتراضية"
@@ -2434,3 +2437,12 @@ msgstr "إرسال التصحيحات"
 #: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "selected"
 msgstr "محددة"
+
+#. module: ab_inventory_management
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.correction_form
+msgid ""
+"Select the selling package and the unit you counted. Enter remaining "
+"quantities in the counted unit."
+msgstr ""
+"اختر عبوة البيع والوحدة التي جردتها. أدخل الكميات المتبقية بالوحدة التي "
+"جردتها."

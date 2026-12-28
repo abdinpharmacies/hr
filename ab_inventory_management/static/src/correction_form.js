@@ -9,8 +9,21 @@ import { x2ManyCommands } from "@web/core/orm_service";
 import { registry } from "@web/core/registry";
 import { useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
+import { SelectionField, selectionField } from "@web/views/fields/selection/selection_field";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
 import { standardWidgetProps } from "@web/views/widgets/standard_widget_props";
+
+// Limit new choices without dropping the translated label of existing product corrections.
+class CorrectionType extends SelectionField {
+    get choices() {
+        return super.choices.filter(({ value }) => value === "price" || value === "batch_unit");
+    }
+}
+
+registry.category("fields").add("inventory_correction_type", {
+    ...selectionField,
+    component: CorrectionType,
+});
 
 class BatchSearchInput extends AutoComplete {
     static template = "ab_inventory_management.BatchSearchInput";
@@ -31,9 +44,10 @@ class BatchReview extends Component {
         this.orm = useService("orm");
         this.title = _t("Review batch corrections");
         this.categoryLabel = _t("Corrected Unit Category");
+        this.salesLabel = _t("Default Sales Unit");
         this.unitLabel = _t("Correct Stock Unit");
         this.state = useState({
-            kind: "price", price: "", reason: "", category: null, unit: null,
+            kind: "price", price: "", reason: "", category: null, sales: null, unit: null,
             busy: false, error: "", rows: this.props.review.batches.map((batch) => ({
                 ...batch,
                 stores: batch.stores.map((store) => ({
@@ -66,7 +80,7 @@ class BatchReview extends Component {
             return this.validPrice;
         }
         const valid = (n) => /^\d+$/.test(n) && Number(n) < 2147483648;
-        return Boolean(this.state.category && this.state.unit) && this.state.rows.every(
+        return Boolean(this.state.category && this.state.unit && this.state.sales) && this.state.rows.every(
             (batch) => batch.stores.every((s) => s.verified && valid(s.savedCount) && valid(s.pendingCount))
         );
     }
@@ -75,6 +89,7 @@ class BatchReview extends Component {
         const value = records?.[0];
         this.state[field] = null;
         if (field === "category") {
+            this.state.sales = null;
             this.state.unit = null;
         }
         for (const row of this.state.rows) {
@@ -84,8 +99,10 @@ class BatchReview extends Component {
         }
         if (value) {
             const model = field === "category" ? "ab_product_uom_category" : "ab_product_uom";
-            this.state[field] = value.display_name ? value :
-                (await this.orm.read(model, [value.id], ["display_name"]))[0];
+            const fields = field === "category" ? ["display_name"] : ["display_name", "factor"];
+            const category = this.state.category?.id;
+            const [item] = await this.orm.read(model, [value.id], fields);
+            if (category === this.state.category?.id) this.state[field] = item;
         }
     }
 
@@ -107,7 +124,7 @@ class BatchReview extends Component {
         try {
             ids = await this.orm.call("ab_inventory_correction", "submit_selected_batches", [
                 this.props.product.id, rows, state.kind, state.reason, this.isPrice ? Number(state.price) : false,
-                state.category?.id || false, state.unit?.id || false,
+                state.category?.id || false, state.unit?.id || false, state.sales?.id || false,
             ]);
         } catch (error) {
             state.busy = false;
@@ -428,3 +445,24 @@ registry.category("fields").add("inventory_correction_batch", {
     supportedTypes: ["integer"],
 });
 registry.category("view_widgets").add("inventory_correction_preview", { component: CorrectionPreview });
+
+class BatchConversion extends Component {
+    static template = "ab_inventory_management.BatchConversion";
+    static props = { ...standardWidgetProps };
+
+    setup() {
+        this.orm = useService("orm");
+        this.state = useState({ ratio: 0 });
+        useEffect(() => {
+            const { sales_unit: sale, stock_unit: stock } = this.props.record.data;
+            this.state.ratio = 0;
+            if (!sale || !stock) return;
+            let current = true;
+            this.orm.read("ab_product_uom", [...new Set([sale.id, stock.id])], ["factor"]).then((units) => {
+                if (current) this.state.ratio = units[0].factor / units.at(-1).factor;
+            });
+            return () => { current = false; };
+        }, () => [this.props.record.data.sales_unit?.id, this.props.record.data.stock_unit?.id]);
+    }
+}
+registry.category("view_widgets").add("inventory_batch_conversion", { component: BatchConversion });

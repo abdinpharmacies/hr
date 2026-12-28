@@ -42,9 +42,6 @@
                     <button name="action_request_hold" type="object" string="Submit Correction"
                             groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
                             invisible="not batch_number or state != 'draft' or new_type != 'price'" class="oe_highlight"/>
-                    <button name="action_request_hold" type="object" string="Save for Manager Approval"
-                            groups="ab_inventory_management.group_inventory_management_moderator,!ab_inventory_management.group_inventory_management_manager"
-                            invisible="not batch_number or state != 'draft' or new_type not in ('unit', 'batch_unit')" class="oe_highlight"/>
                     <button name="action_return_to_draft" type="object" string="Return to Draft"
                             groups="ab_inventory_management.group_inventory_management_manager" invisible="state != 'approval'"/>
                     <button name="action_request_hold" type="object" string="Request Hold"
@@ -63,14 +60,18 @@
                            required="new_type" readonly="state != 'draft'" class="w-100"/>
                     <field name="batch_label" invisible="1"/>
                     <group invisible="new_type and not batch_number">
-                        <field name="new_type" invisible="not new_type" required="new_type" readonly="state != 'draft'"/>
+                        <field name="new_type" widget="inventory_correction_type"
+                               groups="ab_inventory_management.group_inventory_management_manager"
+                               invisible="not new_type" required="new_type" readonly="state != 'draft' or new_type == 'unit'"/>
+                        <field name="new_type" groups="!ab_inventory_management.group_inventory_management_manager"
+                               invisible="not new_type" readonly="1"/>
                         <field name="correction_type" invisible="new_type" readonly="1"/>
                         <field name="source_id" invisible="new_type" readonly="state != 'draft'" options="{'no_create': True}"/>
                         <field name="reason" readonly="state != 'draft'"/>
                         <field name="selling_price" invisible="new_type != 'price'" readonly="state != 'draft'"/>
                         <field name="product_category" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
                                readonly="state != 'draft'" domain="[('active', '=', True)]" options="{'no_create': True}"/>
-                        <field name="sales_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
+                        <field name="sales_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
                                readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
                                options="{'no_create': True}"/>
                         <field name="purchase_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
@@ -85,12 +86,12 @@
                         <field name="approved_by" invisible="not approved_by"/>
                         <field name="recount_product_category_id" invisible="correction_type != 'recount'"/>
                         <field name="recount_uom_category_id" invisible="correction_type != 'recount'"
-                               readonly="state != 'draft'" domain="[('active', '=', True)]"
+                               readonly="correction_type != 'recount' or state != 'draft'" domain="[('active', '=', True)]"
                                options="{'no_create': True, 'no_open': True}"/>
                         <field name="recount_eligible_uom_ids" invisible="1"/>
                         <field name="recount_single_uom" invisible="1"/>
                         <field name="recount_uom_id" invisible="correction_type != 'recount' or not recount_uom_category_id"
-                               readonly="state != 'draft' or recount_single_uom"
+                               readonly="correction_type != 'recount' or state != 'draft' or recount_single_uom"
                                domain="[('id', 'in', recount_eligible_uom_ids)]"
                                options="{'no_create': True, 'no_open': True}"/>
                         <field name="recount_uom_factor" invisible="correction_type != 'recount' or not recount_uom_id"/>
@@ -110,8 +111,8 @@
                         and older receipts may need reconciliation before receiving.
                     </div>
                     <div class="alert alert-info" role="status" invisible="not batch_number or new_type != 'batch_unit' or state not in ('draft', 'approval')">
-                        This changes the selected batch only. Select its intact selling package as the stock unit,
-                        then enter the number of those packages in the recount.
+                        Select the selling package and the unit you counted. Enter remaining quantities in the counted unit.
+                        <widget name="inventory_batch_conversion"/>
                     </div>
                     <field name="stock_snapshot" invisible="1" force_save="1"/>
                     <widget name="inventory_correction_preview" invisible="not batch_number or new_type != 'unit' or state not in ('draft', 'approval')"/>
@@ -133,7 +134,8 @@
                                    options="{'no_create': True}"/>
                             <field name="delivered"/>
                             <field name="acknowledged_at" optional="hide"/>
-                            <field name="decision"/>
+                            <!-- Both lists share row validation. Only legacy holds have a decision in the form. -->
+                            <field name="decision" column_invisible="parent.new_type"/>
                             <field name="counted_pieces"/>
                             <field name="recount_balance" column_invisible="parent.correction_type != 'recount'"/>
                             <field name="recount_delta" column_invisible="parent.correction_type != 'recount'"/>

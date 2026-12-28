@@ -307,7 +307,14 @@ class CorrectionSubmission(models.Model):
         return dict(batches=rows, manager=self.env.user.has_group(MANAGER))
 
     @api.model
-    def submit_selected_batches(self, product_id, rows, kind, reason, price=False, category=False, unit=False):
+    def _check_unit_manager(self):
+        if not self.env.user.has_group(MANAGER):
+            raise AccessError(_('Inventory Management Manager access is required.'))
+
+    @api.model
+    def submit_selected_batches(self, product_id, rows, kind, reason, price=False, category=False, unit=False, sales_unit=False):
+        if kind in ('batch_unit', 'unit'):
+            self._check_unit_manager()
         if not isinstance(rows, list) or not all(isinstance(row, dict) for row in rows):
             raise ValidationError(_('Select distinct batches of one product.'))
         sources, grouped = self._selected_batches(product_id, [row.get('id') for row in rows])
@@ -319,9 +326,9 @@ class CorrectionSubmission(models.Model):
                 raise ValidationError(_('Enter a valid corrected selling price.'))
             values['selling_price'] = price
         elif kind == 'batch_unit':
-            if any(type(key) is not int or not 0 < key < 2**31 for key in (category, unit)):
+            if any(type(key) is not int or not 0 < key < 2**31 for key in (category, unit, sales_unit)):
                 raise ValidationError(_('Select an active stock unit in the corrected category.'))
-            values.update(product_category=category, stock_unit=unit)
+            values.update(product_category=category, stock_unit=unit, sales_unit=sales_unit)
         else:
             raise ValidationError(_('Select a current correction type.'))
 
@@ -404,6 +411,8 @@ class CorrectionSubmission(models.Model):
             vals = dict(inputs)
             previews.append(self._take_store_preview(vals))
             kind = vals.pop('new_type', None) or vals.get('correction_type', 'price')
+            if kind in ('unit', 'batch_unit'):
+                self._check_unit_manager()
             if kind not in (*NEW_TYPES, 'batch_unit'):
                 raise ValidationError(_('Select a current correction type.'))
             if set(vals) - self._draft_correction_fields() - {'batch_number'}:
@@ -433,6 +442,8 @@ class CorrectionSubmission(models.Model):
         kind = vals.pop('new_type', None)
         if kind is not None:
             vals['correction_type'] = 'unit' if kind == 'batch_unit' else kind
+        if vals.get('correction_type') == 'unit':
+            self._check_unit_manager()
         if ('correction_type' in vals
                 and (vals['correction_type'] not in NEW_TYPES or any(
                     request.correction_type not in NEW_TYPES for request in self))):
@@ -478,6 +489,9 @@ class CorrectionSubmission(models.Model):
         if not current:
             return
         current.check_access('read')
+        # Includes edits to an existing draft, its store rows and the submission action.
+        if any(request.correction_type == 'unit' for request in current):
+            self._check_unit_manager()
         if not self.env.user.has_group(MODERATOR):
             raise AccessError(_('Inventory Management access is required.'))
         for request in current:
@@ -526,17 +540,12 @@ class CorrectionSubmission(models.Model):
             raise ValidationError(_('Correction submission is unavailable during the upgrade.'))
         if self.state not in ('draft', 'approval') or not (self.reason or '').strip():
             raise ValidationError(_('Enter a reason on a draft correction.'))
-        manager = self.env.user.has_group(MANAGER)
-        if self.state == 'approval' and not manager:
-            raise AccessError(_('Only a manager can approve a unit correction.'))
+        if self.correction_type == 'unit' or self.state == 'approval':
+            self._check_unit_manager()
         self._check_submission_stock()
-        if (manager and self._submission_kind() == 'unit'
+        if (self._submission_kind() == 'unit'
                 and self.env.context.get('inventory_confirm_product_effect') is not True):
             raise ValidationError(_('Confirm the product-wide impact warning before submitting.'))
-        if self.correction_type == 'unit' and not manager:
-            self._product_values()
-            self._set_request_workflow({'state': 'approval', 'requested_by': self.env.uid})
-            return
         self._submit_correction(selection)
 
     def action_return_to_draft(self):
@@ -576,7 +585,7 @@ class CorrectionSubmission(models.Model):
         category = self.product_category
         eligible = self._recount_category_units(category)
         if self._submission_kind() == 'batch_unit':
-            if not category or self.stock_unit not in eligible:
+            if not category or self.stock_unit not in eligible or self.sales_unit not in eligible:
                 raise ValidationError(_('Select an active stock unit in the corrected category.'))
             return {}
         if not category or any(unit not in eligible for unit in (self.sales_unit, self.purchase_unit, self.stock_unit)):
@@ -590,6 +599,16 @@ class CorrectionSubmission(models.Model):
                 raise ValidationError(_('The verified sales package must contain a whole number of reference units.'))
             result.update(u_s_num=int(package), u_s_name=self.reference_unit.with_context(lang='en_US').name)
         return result
+
+    def _batch_package_terms(self, price):
+        self.ensure_one()
+        self._product_values()
+        sales = self.sales_unit
+        return dict(batch_only=True, reference_per_piece=self.stock_unit.factor,
+                    stock_reference_per_piece=self.stock_unit.factor, sales_uom_id=sales.id,
+                    sales_unit_name=sales.with_context(lang='en_US').name,
+                    batch_sales_factor=sales.factor, corrected_sale_unit_id=sales.id,
+                    reference_price=price / sales.factor)
 
     def _product_stock_impact(self, source):
         product = source.product_id
@@ -654,7 +673,8 @@ class CorrectionSubmission(models.Model):
         ):
             raise ValidationError(_('The existing batch unit must match its current selling package before a batch-only correction.'))
         if not unit_change and len({(terms['uom_id'], terms['unit_factor'],
-                                     terms['reference_per_piece']) for terms in before.values()}) != 1:
+                                     terms['reference_per_piece'], terms.get('sales_uom_id'),
+                                     terms.get('batch_sales_factor')) for terms in before.values()}) != 1:
             raise ValidationError(_('Reconcile the batch revisions across affected stores before correcting its price.'))
         plans = []
         supported_replicas = self._submission_replicas()
@@ -677,7 +697,8 @@ class CorrectionSubmission(models.Model):
         # Keep the original version readable before any current values can be used for historical sales.
         factor = self.stock_unit.factor if unit_change else original['unit_factor']
         base = before[self.line_ids[0].store_id.id]
-        price_factor = base['reference_per_piece'] if base.get('stock_reference_per_piece') else base['unit_factor']
+        price_factor = base.get('batch_sales_factor') or (
+            base['reference_per_piece'] if base.get('stock_reference_per_piece') else base['unit_factor'])
         terms = dict(base, original=original, version=version, price=source.price,
                      reference_price=source.price / price_factor)
         if unit_change:
@@ -687,15 +708,11 @@ class CorrectionSubmission(models.Model):
             terms.update(uom_id=self.stock_unit.id, unit=label, unit_factor=factor,
                          category_id=self.product_category.id)
             if batch_only:
-                # The POS uses the catalog sales factor for billing. One recounted piece is one
-                # intact selling package for this batch, with its own physical package factor.
-                terms.update(batch_only=True, reference_per_piece=sale_unit.factor,
-                             stock_reference_per_piece=factor, sales_uom_id=sale_unit.id,
-                             corrected_sale_unit_id=sale_unit.id, reference_price=source.price / sale_unit.factor)
+                terms.update(self._batch_package_terms(source.price))
             else:
                 terms.update(reference_per_piece=factor, corrected_sale_unit_id=self.sales_unit.id,
                              reference_price=source.price / factor)
-                for key in ('batch_only', 'stock_reference_per_piece', 'sales_uom_id'):
+                for key in ('batch_only', 'stock_reference_per_piece', 'sales_uom_id', 'batch_sales_factor', 'sales_unit_name'):
                     terms.pop(key, None)
         self._set_request_workflow(dict(recount_revision=terms, state='active',
                                         requested_by=self.requested_by.id or self.env.uid,
@@ -770,7 +787,9 @@ class CorrectionSubmissionLine(models.Model):
         product = request.source_id.product_id
         previous_rate = Fraction(str(before['reference_per_piece']))
         if request._submission_kind() == 'batch_unit':
-            ratio = previous_rate / Fraction(str(product.uom_id.factor))
+            previous_package = before.get('batch_sales_factor') or product.uom_id.factor
+            ratio = (previous_rate / Fraction(str(previous_package))
+                     * Fraction(str(request.sales_unit.factor)) / Fraction(str(request.stock_unit.factor)))
         else:
             ratio = previous_rate / Fraction(str(request.stock_unit.factor))
             if product.uom_category_id != request.product_category:
@@ -861,7 +880,7 @@ class CorrectionSubmissionReceiver(models.Model):
         return dict(offer, store=store)
 
     @api.model
-    def inventory_management_request_applied(self, serial, origin, store, key, version, operator):
+    def inventory_management_request_applied(self, serial, origin, store, key, version, operator, package=None):
         selected, line = self._submission_line(serial, origin, store, key, version)
         if not isinstance(operator, str) or not 0 < len(operator.strip()) <= 512:
             raise ValidationError(_('The applying employee is required.'))
@@ -872,6 +891,12 @@ class CorrectionSubmissionReceiver(models.Model):
             request.lock_for_update()
             line.invalidate_recordset()
             data = line.recount_receipt
+            revision = request.recount_revision
+            if revision.get('batch_sales_factor') and package != [
+                revision[name] for name in ('version', 'sales_uom_id', 'batch_sales_factor',
+                                            'uom_id', 'reference_per_piece')
+            ]:
+                raise ValidationError(_('The staged movement no longer matches the correction.'))
             if request.correction_type == 'unit' and line._recount_line_balance() != stock_piece_quantity(data['balance']):
                 raise ValidationError(_('Saved stock changed. Central must review the correction.'))
             move = self.env['ab_inventory'].sudo().browse(data['movement']).exists()

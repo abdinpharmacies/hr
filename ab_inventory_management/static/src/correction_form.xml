@@ -140,9 +140,9 @@
             <fieldset t-att-disabled="state.busy">
                 <div class="d-flex gap-3 flex-wrap align-items-end mb-3">
                     <label class="flex-fill">Correction Type
-                        <select class="form-select mt-1" t-model="state.kind" t-on-change="() => state.error = ''">
+                        <select class="form-select mt-1" t-att-disabled="!props.review.manager" t-model="state.kind" t-on-change="() => state.error = ''">
                             <option value="price">Correct Price</option>
-                            <option value="batch_unit">Correct Batch Unit Only</option>
+                            <option t-if="props.review.manager" value="batch_unit">Correct Batch Unit Only</option>
                         </select>
                     </label>
                     <label t-if="isPrice" class="flex-fill">New selling price for all selected batches
@@ -157,6 +157,14 @@
                                 getDomain="() => [['active','=',true]]" update="(rows) => this.setUnit('category', rows)"/>
                         </div>
                         <div class="flex-fill">
+                            <label class="mb-1" for="ab_bulk_sales">Default Sales Unit</label>
+                            <Many2XAutocomplete t-if="state.category" t-key="'sale' + state.category.id" id="'ab_bulk_sales'"
+                                resModel="'ab_product_uom'" value="state.sales?.display_name || ''" activeActions="{}"
+                                fieldString="salesLabel" getDomain="() => [['active','=',true],['category_id','=',state.category.id]]"
+                                update="(rows) => this.setUnit('sales', rows)"/>
+                            <input t-else="" class="form-control" disabled="disabled"/>
+                        </div>
+                        <div class="flex-fill">
                             <label class="mb-1" for="ab_bulk_unit">Correct Stock Unit</label>
                             <Many2XAutocomplete t-if="state.category" t-key="state.category.id" id="'ab_bulk_unit'"
                                 resModel="'ab_product_uom'" value="state.unit?.display_name || ''" activeActions="{}"
@@ -166,6 +174,9 @@
                         </div>
                     </t>
                 </div>
+                <p t-if="!isPrice and state.sales and state.unit" class="fw-bold text-primary">
+                    1 <t t-esc="state.sales.display_name"/> = <t t-esc="state.sales.factor / state.unit.factor"/> <t t-esc="state.unit.display_name"/>
+                </p>
                 <p t-if="isPrice and !props.product.priced" role="alert" class="alert alert-warning py-2">
                     Batch pricing is disabled. POS may still use the catalog price.
                 </p>
@@ -232,11 +243,15 @@
             <t t-set-slot="footer">
                 <button type="button" class="btn btn-primary" t-att-disabled="!ready" t-on-click="submit">
                     <i t-if="state.busy" class="fa fa-spinner fa-spin me-2"/>
-                    <t t-if="!isPrice and !props.review.manager">Save for Manager Approval</t>
-                    <t t-else="">Submit corrections</t>
+                    <t>Submit corrections</t>
                 </button>
                 <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Back to selection</button>
             </t>
         </Dialog>
+    </t>
+    <t t-name="ab_inventory_management.BatchConversion">
+        <div t-if="state.ratio" class="fw-bold mt-1">
+            1 <t t-esc="props.record.data.sales_unit?.display_name"/> = <t t-esc="state.ratio"/> <t t-esc="props.record.data.stock_unit?.display_name"/>
+        </div>
     </t>
 </templates>
