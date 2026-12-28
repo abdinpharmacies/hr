@@ -19,9 +19,14 @@
                 aria-atomic="true"
             >
                 <span
-                    t-attf-class="badge rounded-pill d-inline-flex align-items-center gap-2 border px-3 py-2 #{free_qty gt 0 ? 'bg-success-subtle text-success-emphasis border-success-subtle' : 'bg-secondary-subtle text-secondary-emphasis border-secondary-subtle'}"
+                    t-attf-class="ab_product_availability__badge #{free_qty gt 0 ? 'ab_product_availability__badge--available' : 'ab_product_availability__badge--unavailable'}"
                 >
-                    <i t-att-class="free_qty gt 0 ? 'fa fa-check-circle' : 'fa fa-times-circle'" aria-hidden="true"/>
+                    <span class="ab_product_availability__icon" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" fill="none" focusable="false">
+                            <path t-if="free_qty gt 0" d="m4 8 2.5 2.5L12 5"/>
+                            <path t-else="" d="M4 8h8"/>
+                        </svg>
+                    </span>
                     <span t-if="free_qty gt 0">Available</span>
                     <span t-else="">Unavailable</span>
                 </span>

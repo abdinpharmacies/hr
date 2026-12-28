@@ -2,9 +2,41 @@
 
 ## Current changes before commit:
 
-- Replace the product-page stock quantity with Available / Unavailable, translated as متاح / غير متاح in both Arabic catalogs.
-- Use rounded badges with a check or cross icon, accessible status semantics, and green or neutral Bootstrap theme colors.
-- Remove stock and cart quantity output from the badge, preserve the all-stock-in-cart notice and back-in-stock subscription, and avoid a duplicate default out-of-stock badge.
+- Restyle customer product-page availability with green/orange store accents, tinted gradients, raised icon tiles, a colored edge and storefront typography.
+- Replace the Bootstrap badge icons with consistent decorative SVG check/minus icons; preserve accessible status announcements and existing availability conditions.
+- Add a brief entrance animation with reduced-motion support and module-scoped frontend styles.
+- Change the Arabic labels to متوفر / غير متوفر in both Arabic catalogs while preserving English source terms.
+
+Files changed:
+
+- `ab_website_sale_product/__manifest__.py`
+- `ab_website_sale_product/static/src/scss/stock_availability.scss`
+- `ab_website_sale_product/static/src/xml/stock_availability.xml`
+- `ab_website_sale_product/i18n/ar.po`
+- `ab_website_sale_product/i18n/ar_001.po`
+- `ab_website_sale_product/changelog.d/current.md`
+
+Validation:
+
+- Targeted upgrade passed on isolated database `codex_replica_stock_20261224`, using this checkout, `/tmp/ab_stock_badge_validation` and ports `5069/5072`; `/tmp/ab-lively-availability-upgrade.log`.
+- XML parsing, asset path validation, libsass compilation and both Arabic catalogs' `msgfmt --check-format` passed. Exported Odoo POT to `/tmp/ab-lively-availability.pot` before updating the two Arabic entries; source terms and references remain unchanged.
+- The isolated Odoo HTTP translation endpoint returns متوفر / غير متوفر for `ar_001`; `/tmp/ab-lively-runtime.cjs`.
+- 64 inherited Owl/Chromium scenarios passed with no browser errors: English/Arabic, 375/1440px, positive/zero/negative stock, cart notice, backorders, notification and visibility guards. Both motion preferences pass, and both gradient endpoints meet 4.5:1 text contrast; `/tmp/ab-themed-availability-test.cjs`.
+- Component browser checks passed with the compiled storefront stylesheet and locally embedded Arabic font; `/tmp/ab-lively-availability-preview.png`.
+- Full product-page availability verification remains incomplete: the selected isolated test product did not display the availability component, and existing image attachments are missing. The test storefront CSS bundle compiled successfully. No production deployment was performed.
+- The isolated database has pre-existing missing attachment files; the module upgrade completed successfully.
+
+## Recent commits
+
+Commit: `21c62d97`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_website_sale_product/IMP: show availability badges instead of stock quantities`
+
+User-facing changes:
+
+- Replace product-page stock quantities with Available / Unavailable and translate both labels into Arabic.
+- Preserve the all-stock-in-cart notice and back-in-stock subscription while avoiding the duplicate default out-of-stock badge.
 
 Files changed:
 
@@ -13,16 +45,6 @@ Files changed:
 - `ab_website_sale_product/i18n/ar.po`
 - `ab_website_sale_product/i18n/ar_001.po`
 - `ab_website_sale_product/changelog.d/current.md`
-
-Validation:
-
-- Targeted upgrade passed on idle isolated database `codex_replica_stock_20261224`, using this checkout, separate data directory and ports `5069/5072`; `/tmp/ab-stock-badge-upgrade.log`.
-- Exported Odoo 19 POT to `/tmp/ab-stock-badge.pot` and merged only the two new source terms into the existing catalogs/template.
-- Both catalogs pass `msgfmt --check-format`. Odoo's web translation loader returns English source labels for `en_US` and the expected Arabic labels for both `ar` and `ar_001`.
-- 32 isolated Owl/Chromium scenarios pass with no browser errors, covering English/Arabic at 375/1440px, positive/zero/negative stock, cart quantities, backorders, notification visibility and product visibility guards; `/tmp/ab-stock-badge-test.cjs`.
-- Browser checks render the inherited template with native Odoo Owl and Bootstrap, independently of the full storefront. Production deployment and full storefront browser validation were not performed.
-
-## Recent commits
 
 Commit: `6417180a`
 Author: Mohamed Fawzy

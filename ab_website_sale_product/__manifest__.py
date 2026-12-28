@@ -43,6 +43,7 @@
             "ab_website_sale_product/static/src/scss/sync_progress.scss",
         ],
         "web.assets_frontend": [
+            "ab_website_sale_product/static/src/scss/stock_availability.scss",
             "ab_website_sale_product/static/src/xml/stock_availability.xml",
         ],
     },

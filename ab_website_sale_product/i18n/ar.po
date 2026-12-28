@@ -6593,10 +6593,10 @@ msgstr "عدد الوحدات الصغيرة في العبوة ناقص أو غ�
 #. odoo-javascript
 #: code:addons/ab_website_sale_product/static/src/xml/stock_availability.xml:0
 msgid "Available"
-msgstr "متاح"
+msgstr "متوفر"
 
 #. module: ab_website_sale_product
 #. odoo-javascript
 #: code:addons/ab_website_sale_product/static/src/xml/stock_availability.xml:0
 msgid "Unavailable"
-msgstr "غير متاح"
+msgstr "غير متوفر"

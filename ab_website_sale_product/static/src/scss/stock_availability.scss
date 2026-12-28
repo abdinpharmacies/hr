@@ -1,0 +1,70 @@
+.ab_product_availability {
+    .ab_product_availability__badge {
+        --ab-availability-color: #8b5200;
+        --ab-availability-accent: var(--ab-accent, #ef8b2c);
+        --ab-availability-icon-color: #623300;
+        display: inline-flex;
+        align-items: center;
+        gap: .65rem;
+        max-width: 100%;
+        padding-block: .5rem;
+        padding-inline: .5rem 1rem;
+        border: 1px solid color-mix(in srgb, var(--ab-availability-accent) 28%, var(--ab-surface, #fff));
+        border-inline-start: 3px solid var(--ab-availability-accent);
+        border-radius: 1rem;
+        background: linear-gradient(115deg, color-mix(in srgb, var(--ab-availability-accent) 17%, var(--ab-surface, #fff)), color-mix(in srgb, var(--ab-availability-accent) 5%, var(--ab-surface, #fff)));
+        color: var(--ab-availability-color);
+        box-shadow: 0 4px 14px color-mix(in srgb, var(--ab-availability-accent) 10%, transparent);
+        font-family: inherit;
+        font-size: var(--ab-font-size-095, .95rem);
+        font-weight: var(--ab-font-weight-bold, 700);
+        line-height: 1.5;
+        vertical-align: middle;
+        animation: ab-product-availability-enter .32s cubic-bezier(.22, 1, .36, 1) both;
+
+        &--available {
+            --ab-availability-color: var(--ab-primary-dark, #0b5f39);
+            --ab-availability-accent: var(--ab-primary, #16834f);
+            --ab-availability-icon-color: var(--ab-surface, #fff);
+        }
+    }
+
+    .ab_product_availability__icon {
+        display: inline-flex;
+        flex: 0 0 1.75rem;
+        align-items: center;
+        justify-content: center;
+        width: 1.75rem;
+        height: 1.75rem;
+        border-radius: .65rem;
+        background: linear-gradient(135deg, color-mix(in srgb, var(--ab-availability-accent) 75%, var(--ab-availability-color)), var(--ab-availability-accent));
+        color: var(--ab-availability-icon-color);
+        box-shadow: 0 3px 8px color-mix(in srgb, var(--ab-availability-accent) 23%, transparent);
+
+        svg {
+            width: 1.125rem;
+            height: 1.125rem;
+            stroke: currentColor;
+            stroke-width: 1.75;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+    }
+}
+
+@keyframes ab-product-availability-enter {
+    from {
+        opacity: 0;
+        transform: translateY(3px) scale(.97);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ab_product_availability .ab_product_availability__badge {
+        animation: none;
+    }
+}
