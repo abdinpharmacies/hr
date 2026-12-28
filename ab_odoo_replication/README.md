@@ -16,6 +16,12 @@ Run the existing scheduled replication groups intended for the store. Direct dow
 
 Before enabling jobs on an existing Branch, verify that `ab_odoo_replication.central_url` and `ab_odoo_replication.central_db` identify the **same authoritative dataset** as its existing record IDs and replication cursors. Do not reuse cursors/force-ID mappings from a different database. Restrict source access to the records the branch should receive. Keep `ab_sales.central_*`, `server_gateway`, and `database.uuid` independent of replication setup; `server_user` and `server_password` are not read or deleted by this addon.
 
+## Full downloads and backfills
+
+The standard replication order downloads stores, replica assignments, then cashier accounts. A download of `ab_replica_db` always refreshes the Central catalog, including `allowed_sales_store_ids`, so an older assignment cannot be skipped by a newer checkpoint. This uses the existing source user's read access.
+
+For another installed model, `replicate_model(model_name, replicate_all=True)` downloads the complete catalog visible to the configured source user, including archived records. To backfill particular records without changing the model's normal checkpoint, also give an explicit domain, for example `extra_domain=[('id', '=', record_id)]`. Standard model and field access still applies.
+
 ## Optional Branch-only passwords
 
 On Central, go to **Settings → Users & Companies → Replica User Access**. Save a Branch-only password draft in the **Password** field and then click **Submit** to encrypt and publish it. Unsubmitted drafts are stored as plaintext on Central and available to Settings administrators; do not log or expose database backups containing them. A draft is never sent to Branch and does not replace the currently submitted credential. Leave the replica selection empty for all branches.

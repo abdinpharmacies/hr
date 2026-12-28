@@ -13,6 +13,8 @@ class OdooReplicationRun(models.AbstractModel):
         # Group (2)
         self.replicate_model('ab_costcenter')
         self.replicate_model('ab_store')
+        if 'ab_replica_db' in self.env:
+            self.replicate_model('ab_replica_db')
         if 'ab_sales_cashier_account' in self.env:
             self.replicate_model('ab_sales_cashier_account', extra_fields={'store_ids': 'many2many'})
         self.replicate_model('ab_hr_region')
