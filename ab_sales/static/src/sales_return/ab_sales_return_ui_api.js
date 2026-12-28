@@ -33,7 +33,10 @@ class AbSalesReturnUiApiAction extends Component {
         const params = this.props.action?.params || {};
         this.saleHeaderId = params.sale_header_id || null;
         this.returnHeaderId = this.saleHeaderId ? null : params.return_header_id || this.props.action?.context?.active_id;
-        this.state = useState({ loading: true, busy: false, record: null, draft: null, saveStatus: "", storageError: "" });
+        this.state = useState({
+            loading: true, busy: false, record: null, draft: null, saveStatus: "", storageError: "", promoRefund: null,
+        });
+        this.refundRevision = 0;
         useExternalListener(window, "focus", () => {
             if (!this.state.busy && !this.state.loading && this.state.record && !this.dirty && !this.savePromise) this.load();
         });
@@ -41,10 +44,15 @@ class AbSalesReturnUiApiAction extends Component {
             if (this.dirty || this.savePromise) { event.preventDefault(); event.returnValue = ""; }
         });
         useExternalListener(window, "online", () => {
-            if (this.dirty && !this.state.busy && !this.state.loading) this.retrySave();
+            if (!this.state.busy && !this.state.loading) {
+                if (this.dirty) this.retrySave();
+                else this._scheduleRefundPreview();
+            }
         });
         this.saveQueue = Promise.resolve();
         onWillDestroy(() => {
+            clearTimeout(this.refundTimer);
+            this.refundRevision++;
             clearTimeout(this.saveTimer);
             this.flushDraft().catch(() => {}).finally(() => this.storage?.close());
         });
@@ -89,6 +97,7 @@ class AbSalesReturnUiApiAction extends Component {
                     this.state.draft ||= this._emptyDraft();
                     this.storageFailure(error);
                 }
+                this._scheduleRefundPreview();
             }
             this.loadError = "";
             return true;
@@ -121,6 +130,7 @@ class AbSalesReturnUiApiAction extends Component {
     _editDraft(changes) {
         if (!this.editable) return;
         this.state.draft = {...this.state.draft, ...changes};
+        if (changes.lines) this._scheduleRefundPreview();
         this.dirty = true;
         this.state.saveStatus = "saving";
         clearTimeout(this.saveTimer);
@@ -158,6 +168,7 @@ class AbSalesReturnUiApiAction extends Component {
                     if (!this.dirty) this.state.draft = saved;
                 }
             }
+            this._scheduleRefundPreview();
             this.dirty = true;
             await this.flushDraft();
         } catch (error) { this.storageFailure(error); }
@@ -206,14 +217,42 @@ class AbSalesReturnUiApiAction extends Component {
     get returnValue() {
         const record = this.state.record;
         if (!this.isDraft) return record?.total_return_value;
+        if (record.reprice_promotion) return this.totalQty === 0 ? 0 : this.state.promoRefund;
         const gross = this.lines.reduce((sum, line) => sum + line.line_value, 0);
         return record.total_sales_gross > 0
             ? Math.max(0, Math.min(record.remaining_refund, gross * record.total_sales_net / record.total_sales_gross)) : 0;
     }
 
+    _selectedReturnLines() {
+        return this.lines.filter((line) => line.qty > 0).map((line) => ({
+            line_id: line.original_line_id || line.id, uom_id: line.uom_id, qty: line.qty, batch_id: line.return_batch_id,
+        }));
+    }
+
+    _scheduleRefundPreview() {
+        clearTimeout(this.refundTimer);
+        const revision = ++this.refundRevision;
+        this.state.promoRefund = null;
+        const record = this.state.record;
+        if (!this.isDraft || !record.reprice_promotion || !record.can_set_pending || this.state.draft?.checking
+            || this.lines.some((line) => line.invalid_qty)) return;
+        const lines = this._selectedReturnLines();
+        if (!lines.length) return;
+        this.refundTimer = setTimeout(async () => {
+            try {
+                const refund = await this._callReturn("draft_refund_preview", { sale_header_id: this.saleHeaderId, lines });
+                if (revision === this.refundRevision && this.state.record === record) this.state.promoRefund = refund;
+            } catch (error) {
+                if (revision === this.refundRevision && this.state.record === record) {
+                    this.notification.add(this._messageFromError(error, _t("Failed to load sales return.")), { type: "warning" });
+                }
+            }
+        }, 200);
+    }
+
     get canSubmit() {
-        return this.editable && this.state.record.can_set_pending && this.totalQty > 0
-            && this.lines.every((line) => !line.invalid_qty);
+        return this.editable && this.totalQty > 0 && this.lines.every((line) => !line.invalid_qty)
+            && (!this.state.record.reprice_promotion || this.state.promoRefund !== null);
     }
 
     formatNumber(value, digits = 2) {
@@ -270,6 +309,7 @@ class AbSalesReturnUiApiAction extends Component {
             if (this.savePromise) await this.savePromise.catch(() => {});
             await this._storeDraft(null);
             this.state.draft = this._emptyDraft();
+            this._scheduleRefundPreview();
             this.dirty = false;
             this.state.saveStatus = "saved";
             this.state.storageError = "";
@@ -279,9 +319,7 @@ class AbSalesReturnUiApiAction extends Component {
 
     async setPending() {
         if (!this.canSubmit) return;
-        const lines = this.lines.filter((line) => line.qty > 0).map((line) => ({
-            line_id: line.original_line_id || line.id, uom_id: line.uom_id, qty: line.qty, batch_id: line.return_batch_id,
-        }));
+        const lines = this._selectedReturnLines();
         const draft = this.state.draft;
         this.state.busy = true;
         try {
@@ -327,6 +365,7 @@ class AbSalesReturnUiApiAction extends Component {
                 const editable = {...draft, checking: false};
                 await this._storeDraft(editable);
                 this.state.draft = editable;
+                this._scheduleRefundPreview();
                 this.dirty = false;
                 this.notification.add(_t("No return was found. You can edit the draft."), { type: "info" });
             }

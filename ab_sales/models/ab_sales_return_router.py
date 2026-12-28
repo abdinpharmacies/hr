@@ -37,7 +37,7 @@ class AbSalesReturnHeaderRouter(models.Model):
     def _compute_totals(self):
         super()._compute_totals()
         for rec in self:
-            if rec._is_total_return_invoice():
+            if rec.posted_at or rec._is_total_return_invoice():
                 continue
             mode, source_header = rec._return_router_mode()
             if mode == "contract" and hasattr(rec, "_contract_return_reprice_values"):

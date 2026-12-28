@@ -56,3 +56,9 @@ msgid ""
 msgstr ""
 "العرض %(promotion)s يتطلب عميلًا مسجلًا ومسموحًا له. اختر عميلًا مسموحًا له "
 "أو أزل العرض."
+
+#. module: ab_sales_promo
+#. odoo-python
+#: code:addons/ab_sales_promo/models/ab_sales_return_promo.py:0
+msgid "The original promotion could not be verified for this return."
+msgstr "تعذّر التحقق من العرض الترويجي الأصلي لهذا المرتجع."
