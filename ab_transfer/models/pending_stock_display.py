@@ -70,10 +70,17 @@ class PendingStockDisplay(models.Model):
                         and _number(per_piece) and per_piece > 0 and _number(line.get('pieces'))):
                     quantity = round(line['pieces'] * per_piece / factor, 8)
                 expiry = line.get('expiry') or (fields.Date.to_string(source.exp_date) if source else False)
+                prices = header_model._pending_unit_prices(product, price_per_reference, currency)
+                if terms and terms.get('batch_sales_factor'):
+                    units = self.env['ab_product_uom_category'].sudo().browse(terms['category_id']).uom_ids
+                    units = units.filtered(lambda u: u.active and u.factor > 0).sorted('factor')
+                    if units:
+                        prices = {key: dict(unit=u.display_name, amount=currency.round(price_per_reference * u.factor))
+                                  for key, u in [('large', units[-1]), ('small', units[0])]}
                 decorated.append(dict(
                     line, batch_id=ref, product_code=code or (product.code if product else False),
                     expiry=expiry, quantity=quantity, unit=unit,
-                    prices=header_model._pending_unit_prices(product, price_per_reference, currency),
+                    prices=prices,
                     currency_id=currency.id,
                 ))
             result.append(dict(row, lines=decorated) if kind != 'reservation' else decorated[0])

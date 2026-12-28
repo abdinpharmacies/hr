@@ -187,14 +187,14 @@ class PendingReceipt(models.AbstractModel):
                 continue
             stock_reference = terms.get('stock_reference_per_piece')
             if stock_reference:
-                if not source._stock_revision_matches_sales_unit(terms, source.product_id.uom_id):
+                if not source._stock_package_available(terms):
                     continue
                 units = _transfers._transfer_recount_units(terms)
             else:
                 units = _transfers._return_source_units(source)
             if not units['units']:
                 continue
-            rate = (stock_reference or terms['reference_per_piece']) / terms['unit_factor']
+            rate = (stock_reference or terms['reference_per_piece']) / terms.get('batch_sales_factor', terms['unit_factor'])
             batch = dict(batch=ref, pieces=int(quantity), stock_pieces=float(quantity),
                          expiry=fields.Date.to_string(source.exp_date),
                          price=terms['price'] * rate, reference_per_piece=terms['reference_per_piece'], **units)
@@ -214,8 +214,8 @@ class PendingReceipt(models.AbstractModel):
                 sales_unit_id=product.uom_id.id,
                 stock_uom=stock_unit.display_name,
                 cached_uom_ratio=product.uom_id.factor / stock_unit.factor if stock_unit.factor else 0,
-                current_stock=sum(batch['stock_pieces'] * batch['reference_per_piece'] for batch in batches)
-                              / stock_unit.factor if stock_unit.factor else None,
+                current_stock=sum(batch['stock_pieces'] * batch['reference_per_piece']
+                                  / batch.get('batch_sales_factor', stock_unit.factor) for batch in batches) if stock_unit.factor else None,
                 batches=sorted(batches, key=lambda b: (not b['expiry'], b['expiry'], b['batch'])),
             ))
         return rows

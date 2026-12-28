@@ -120,9 +120,9 @@ class LocalSalesInventory(models.Model):
             qty = min(max(saved.get(source, 0), 0), -hold)
             product = source.product_id
             terms = source._stock_batch_revision(store)
-            if product.uom_id.factor > 0 and source._stock_revision_matches_sales_unit(terms, product.uom_id):
+            if product.uom_id.factor > 0 and source._stock_package_available(terms):
                 amounts[product.id] = max(0, amounts[product.id]
-                                           - qty * terms['reference_per_piece'] / product.uom_id.factor)
+                                           - qty * terms['reference_per_piece'] / terms.get('batch_sales_factor', product.uom_id.factor))
         return amounts
 
 
@@ -513,6 +513,13 @@ class BranchTransfer(models.Model):
 
     @api.model
     def _transfer_recount_units(self, terms):
+        if terms.get('batch_sales_factor'):
+            category = self.env['ab_product_uom_category'].sudo().browse(terms['category_id'])
+            rate = terms['reference_per_piece']
+            units = [dict(id=u.id, name=u.display_name, pieces_per_unit=u.factor / rate)
+                     for u in category.uom_ids if u.active and u.factor >= rate and (u.factor / rate).is_integer()]
+            return dict(units=units, default_unit_id=terms['sales_uom_id'],
+                        recount_sales_unit_id=terms['sales_uom_id'], batch_sales_factor=terms['batch_sales_factor'])
         return dict(units=[dict(id=terms['uom_id'], name=terms['unit'],
                                 pieces_per_unit=terms['unit_factor'] / terms['stock_reference_per_piece'])],
                     default_unit_id=terms['uom_id'], recount_sales_unit_id=terms['sales_uom_id'])
@@ -534,7 +541,7 @@ class BranchTransfer(models.Model):
                 raise UserError(_('The selected batch does not have enough available stock.'))
             available[ref] -= line.qty_sent
             scale = terms.get('stock_reference_per_piece', terms['reference_per_piece'])
-            factor = scale / terms['unit_factor']
+            factor = scale / terms.get('batch_sales_factor', terms['unit_factor'])
             price, cost = terms['price'] * factor, terms['unit_cost'] * factor
             line.write(dict(product_name=source.product_id.display_name, product_code=source.product_id.code,
                             batch_reference=ref, expiry_date=source.exp_date, unit_price=price, unit_cost=cost,
