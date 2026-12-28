@@ -27,8 +27,9 @@ class AbPurchaseReportWizard(models.TransientModel):
 
     def btn_export_excel_account_statement(self):
         action = self.env.ref('ab_purchase.action_ab_supplier_balances_excel')
-        action[0].name = "Supplier Balances"
-        return action.report_action(self)
+        result = action.report_action(self)
+        result['name'] = _("Supplier Balances")
+        return result
 
     def btn_print_pdf_account_statement(self):
         action = self.env.ref('ab_purchase.action_print_supplier_balances_pdf')
@@ -39,7 +40,7 @@ class AbPurchaseReportWizard(models.TransientModel):
         data = self.get_je_data()
         if data['moves_count'] > 200:
             data['rows'] = data['rows'][0:200]
-            data['rows_count_warning'] = _(f"Report has {data['moves_count']}, Only 200 lines can be shown.")
+            data['rows_count_warning'] = _("Report has %(count)s lines. Only 200 lines can be shown.", count=data['moves_count'])
         html = self.env['ir.qweb']._render('ab_purchase.balance_dist', data)
         self.write({'html': html})
 
@@ -98,8 +99,8 @@ class AbPurchaseReportWizard(models.TransientModel):
             else:
                 supp_balance_map[(costcenter_id, today, today, account_name)] += je.net_val
 
-        headers = ["Cost Center Code", "Account", "Cost Center Name",
-                   'Termination Date', 'Credit Days', "Due Date", "Total Value"]
+        headers = [_("Cost Center Code"), _("Account"), _("Cost Center Name"),
+                   _('Termination Date'), _('Credit Days'), _("Due Date"), _("Total Value")]
         rows = []
         for key, val in supp_balance_map.items():
             costcenter_id = key[0]
@@ -154,7 +155,7 @@ class AbPurchaseReportWizard(models.TransientModel):
 
         rows.sort(key=lambda x: x[-2], reverse=True)
         return {
-            'description': 'Report Name',
+            'description': _('Supplier Balances'),
             'start_balance': 0,
             'end_balance': 0,
             'start_date': today,

@@ -242,6 +242,24 @@
         </record>
 
 
+        <record id="ab_purchase_header_view_graph" model="ir.ui.view">
+            <field name="name">ab_purchase_header_view_graph</field>
+            <field name="model">ab_purchase_header</field>
+            <field name="arch" type="xml">
+                <graph string="Purchase Invoices">
+                    <field name="doc_code"/>
+                </graph>
+            </field>
+        </record>
+
+        <record id="ab_purchase_header_view_pivot" model="ir.ui.view">
+            <field name="name">ab_purchase_header_view_pivot</field>
+            <field name="model">ab_purchase_header</field>
+            <field name="arch" type="xml">
+                <pivot string="Purchase Invoices"/>
+            </field>
+        </record>
+
         <record id="ab_purchase_header_action" model="ir.actions.act_window">
             <field name="name">Purchase Invoices</field>
             <field name="type">ir.actions.act_window</field>

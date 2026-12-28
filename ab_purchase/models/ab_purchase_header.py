@@ -406,7 +406,7 @@ class AbdinPurchaseHeader(models.Model):
             if self.line_ids:
                 self._log_inventory_receipt(_('Purchase submitted for receipt.'))
         except ValidationError as ve:
-            raise ValidationError(str(ve) + f"\nIN INVOICE ID: {self.id}.")
+            raise ValidationError(_("%(error)s\nIN INVOICE ID: %(invoice)s.", error=str(ve), invoice=self.id))
 
     @api.depends("line_ids", "line_ids.line_price", "line_ids.line_cost", "line_ids.line_taxes_value",
                  "line_ids.extra_discount_percentage")

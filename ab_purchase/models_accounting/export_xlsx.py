@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-from odoo import models
+from odoo import models, _
 
 from datetime import date
 
@@ -22,7 +22,7 @@ class ExcelWriter(models.AbstractModel):
 
         # date format
         date_format = wb.add_format({'num_format': 'yyyy-mm-dd'})
-        self._excel['sheet'] = wb.add_worksheet('Query Result')
+        self._excel['sheet'] = wb.add_worksheet(_('Query Result'))
 
         self.add_headers(headers, format1)
 
