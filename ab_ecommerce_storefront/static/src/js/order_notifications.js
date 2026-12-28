@@ -95,7 +95,7 @@ export class OrderNotificationCenter {
         browser.localStorage.setItem(this.preferenceKey, "on");
         this.claimAudio();
         if (this.unlocking) await this.unlocking;
-        return this.playSound();
+        return this.playSound(true);
     }
 
     muteSound() {
@@ -200,7 +200,7 @@ export class OrderNotificationStack extends Component {
 
     dismiss(alert) {
         this.alerts.dismiss(alert.key);
-        document.querySelector(".ab-order-alert-toggle")?.focus();
+        document.querySelector("button.ab-order-alert-toggle, .ab-order-alert-mute")?.focus();
     }
 
     onFocusOut(event, alert) {
@@ -234,12 +234,12 @@ export class OrderAlertSoundToggle extends Component {
     get label() {
         if (!this.state.audioSupported) return _t("Order alert sound is unavailable in this browser.");
         return this.state.soundEnabled && this.state.soundReady
-            ? _t("Test order alert sound") : _t("Enable order alert sound");
+            ? _t("Order sound enabled") : _t("Enable order alert sound");
     }
 
     get visibleLabel() {
         return this.state.soundEnabled && this.state.soundReady
-            ? _t("Test order sound") : _t("Enable order sound");
+            ? _t("Order sound enabled") : _t("Enable order sound");
     }
 }
 

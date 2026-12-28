@@ -23149,3 +23149,9 @@ msgstr ""
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
 msgid "Enable order sound"
 msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Order sound enabled"
+msgstr ""

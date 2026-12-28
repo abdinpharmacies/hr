@@ -81,7 +81,8 @@
 
     .ab-order-alert-mute { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 8px; border: 0; border-radius: 9px; color: inherit; background: transparent; cursor: pointer; }
     .ab-order-alert-mute:focus-visible { outline: 3px solid #8aa6ff; outline-offset: -3px; }
-    &--labelled .ab-order-alert-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 10px; color: #315bea; background: #edf1ff; font-size: 13px; font-weight: 600; }
+    .ab-order-alert-status { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; font-size: 19px; }
+    &--labelled .ab-order-alert-toggle, &--labelled .ab-order-alert-status { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 10px; color: #315bea; background: #edf1ff; font-size: 13px; font-weight: 600; }
     &--labelled .ab-order-alert-mute { color: #56647d; }
     &--labelled .ab-order-alert-toggle__pending { display: none; }
 }

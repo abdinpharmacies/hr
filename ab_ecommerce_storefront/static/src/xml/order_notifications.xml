@@ -33,7 +33,11 @@
 
     <t t-name="ab_ecommerce_storefront.OrderAlertSoundToggle">
         <div t-if="state.enabled" class="ab-order-alert-sound" t-att-class="{'ab-order-alert-sound--labelled': props.showLabel}">
-            <button type="button" class="ab-order-alert-toggle border-0" t-att-title="label" t-att-aria-label="label" t-att-disabled="!state.audioSupported" t-on-click="() => this.alerts.enableSound()">
+            <span t-if="state.soundEnabled &amp;&amp; state.soundReady" class="ab-order-alert-status" role="status" t-att-title="label" t-att-aria-label="label">
+                <i class="fa fa-bell-o" aria-hidden="true"/>
+                <span t-if="props.showLabel" t-esc="visibleLabel"/>
+            </span>
+            <button t-else="" type="button" class="ab-order-alert-toggle border-0" t-att-title="label" t-att-aria-label="label" t-att-disabled="!state.audioSupported" t-on-click="() => this.alerts.enableSound()">
                 <i t-att-class="state.soundEnabled &amp;&amp; state.soundReady ? 'fa fa-bell-o' : 'fa fa-bell-slash-o'" aria-hidden="true"/>
                 <span t-if="state.soundEnabled &amp;&amp; !state.soundReady" class="ab-order-alert-toggle__pending" aria-hidden="true"/>
                 <span t-if="props.showLabel" t-esc="visibleLabel"/>
