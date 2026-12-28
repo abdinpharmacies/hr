@@ -22730,6 +22730,16 @@ msgid "Enter a message before sending the invoice."
 msgstr ""
 
 #. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_add
+msgid "Add and Edit SEO Records"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_review
+msgid "Review SEO Records"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
 msgid ""
@@ -22771,11 +22781,153 @@ msgid ""
 msgstr ""
 
 #. module: ab_ecommerce_storefront
-#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_add
-msgid "Add and Edit SEO Records"
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_product_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_kanban_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_list_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Define Shortages"
+msgstr ""
+
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_shortage_import__file
+msgid "Excel File"
 msgstr ""
 
 #. module: ab_ecommerce_storefront
-#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_review
-msgid "Review SEO Records"
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Last Updated At"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Last Updated By"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Manage shortages from Abdin Products."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_shortage_import__operation__mark
+msgid "Mark as Unavailable"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid ""
+"Only product managers, inventory managers or administrators can manage "
+"shortages."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Product codes must be text or whole numbers, without formulas."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_shortage_import__operation__restore
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Restore Availability"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_storefront_shortage
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_product_product__ab_storefront_shortage
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_product_template__ab_storefront_shortage
+msgid "Storefront Shortage"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_shortage_import
+msgid "Storefront Shortage Import"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_search
+msgid "Storefront Shortages"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file contains no product codes."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file could not be read."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file must not exceed 5 MB or 10000 product rows."
+msgstr ""
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "This order contains a product marked as unavailable on the storefront."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "This product is unavailable on the storefront."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_shortage_import
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.shortage_import_form
+msgid "Upload Excel"
+msgstr ""
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Upload an Excel file in .xlsx format."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "You cannot change shortages shared with an unavailable company."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Product codes match multiple products: %s. No products were changed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid ""
+"Product codes not found or not accessible: %s. No products were changed."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The first row must contain exactly one product code column."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.shortage_import_form
+msgid ""
+"Upload the market shortage workbook directly, or an .xlsx file with a code "
+"column in the first row. Only product codes are imported; product names and "
+"selling prices are ignored. Format codes with leading zeros as text. Uploads"
+" add to existing shortages. Restore Availability only restores products in "
+"this file. Physical stock quantities are unchanged."
 msgstr ""

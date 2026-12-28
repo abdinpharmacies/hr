@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="shortage_import_form" model="ir.ui.view">
+        <field name="name">storefront.shortage.import.form</field>
+        <field name="model">ab_storefront_shortage_import</field>
+        <field name="arch" type="xml">
+            <form string="Upload Excel">
+                <div class="alert alert-info" role="status">
+                    Upload the market shortage workbook directly, or an .xlsx file with a code column in the first row. Only product codes are imported; product names and selling prices are ignored. Format codes with leading zeros as text. Uploads add to existing shortages. Restore Availability only restores products in this file. Physical stock quantities are unchanged.
+                </div>
+                <group>
+                    <field name="operation"/>
+                    <field name="filename" invisible="1"/>
+                    <field name="file" filename="filename" options="{'accepted_file_extensions': '.xlsx'}"/>
+                </group>
+                <footer>
+                    <button name="action_import" type="object" string="Apply" class="btn-primary"/>
+                    <button string="Cancel" special="cancel" class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+    <record id="action_shortage_import" model="ir.actions.act_window">
+        <field name="name">Upload Excel</field>
+        <field name="res_model">ab_storefront_shortage_import</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+    <record id="product_shortage_list" model="ir.ui.view">
+        <field name="name">ab.product.storefront.shortage.list</field>
+        <field name="model">ab_product</field>
+        <field name="arch" type="xml">
+            <list string="Define Shortages" create="0" delete="0" editable="bottom" import="0">
+                <header>
+                    <button name="%(action_shortage_import)d" type="action" string="Upload Excel" display="always" class="btn-primary"/>
+                    <button name="action_restore_storefront_availability" type="object" string="Restore Availability"/>
+                </header>
+                <field name="code" readonly="1"/>
+                <field name="name" readonly="1"/>
+                <field name="ab_storefront_shortage"/>
+                <field name="write_uid" string="Last Updated By" readonly="1"/>
+                <field name="write_date" string="Last Updated At" readonly="1"/>
+            </list>
+        </field>
+    </record>
+    <record id="product_shortage_search" model="ir.ui.view">
+        <field name="name">ab.product.storefront.shortage.search</field>
+        <field name="model">ab_product</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="code"/>
+                <filter name="shortages" string="Storefront Shortages" domain="[('ab_storefront_shortage', '=', True)]"/>
+            </search>
+        </field>
+    </record>
+    <record id="action_product_shortages" model="ir.actions.act_window">
+        <field name="name">Define Shortages</field>
+        <field name="res_model">ab_product</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="product_shortage_list"/>
+        <field name="search_view_id" ref="product_shortage_search"/>
+        <field name="context">{'search_default_shortages': 1}</field>
+    </record>
+    <record id="ab_product_list_shortages" model="ir.ui.view">
+        <field name="name">ab.product.list.storefront.shortages</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.ab_product_tree_view_add_many_by_codes"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
+                <button name="%(action_product_shortages)d" type="action" string="Define Shortages" display="always"
+                        groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"/>
+            </xpath>
+        </field>
+    </record>
+    <record id="ab_product_kanban_shortages" model="ir.ui.view">
+        <field name="name">ab.product.kanban.storefront.shortages</field>
+        <field name="model">ab_product</field>
+        <field name="inherit_id" ref="ab_website_sale_product.view_ab_product_kanban_abdin_ecommerce"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
+                <button name="%(action_product_shortages)d" type="action" string="Define Shortages" display="always"
+                        groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"/>
+            </xpath>
+        </field>
+    </record>
+</odoo>

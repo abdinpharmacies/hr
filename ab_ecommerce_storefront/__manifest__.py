@@ -59,6 +59,7 @@
         "views/business_partnership_views.xml",
         "views/management_menus.xml",
         "views/ab_product_views.xml",
+        "views/product_shortage_views.xml",
         "views/barcode_update_views.xml",
         "views/barcode_dashboard_views.xml",
         "views/legacy_seo_import_views.xml",

@@ -28,7 +28,9 @@ class ProductTemplate(models.Model):
 
         template_ids = self.ids
         visible = _catalog_columns(
-            self.with_context(active_test=False), fields.Domain("id", "in", template_ids), "id",
+            self.with_context(active_test=False),
+            fields.Domain("id", "in", template_ids) & fields.Domain("ab_storefront_shortage", "=", False),
+            "id",
         )
         templates_sudo = self.sudo().with_context(active_test=False)
         template_rows = _catalog_columns(

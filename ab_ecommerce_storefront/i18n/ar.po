@@ -24832,6 +24832,16 @@ msgid "Enter a message before sending the invoice."
 msgstr "اكتب نص الرسالة قبل إرسال الفاتورة."
 
 #. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_add
+msgid "Add and Edit SEO Records"
+msgstr "إضافة وتعديل سجلات SEO"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_review
+msgid "Review SEO Records"
+msgstr "مراجعة سجلات SEO"
+
+#. module: ab_ecommerce_storefront
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/sale_order.py:0
 msgid ""
@@ -24874,11 +24884,162 @@ msgid ""
 msgstr "الحالة قبل الإلغاء غير متاحة. راجع الطلب وأعده إلى عرض سعر يدويًا."
 
 #. module: ab_ecommerce_storefront
-#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_add
-msgid "Add and Edit SEO Records"
-msgstr "إضافة وتعديل سجلات SEO"
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_product_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_kanban_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_list_shortages
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Define Shortages"
+msgstr "تحديد النواقص"
+
 
 #. module: ab_ecommerce_storefront
-#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_review
-msgid "Review SEO Records"
-msgstr "مراجعة سجلات SEO"
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_storefront_shortage_import__file
+msgid "Excel File"
+msgstr "ملف إكسيل"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Last Updated At"
+msgstr "تاريخ آخر تحديث"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Last Updated By"
+msgstr "آخر تحديث بواسطة"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Manage shortages from Abdin Products."
+msgstr "يمكن إدارة النواقص من منتجات عابدين."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_shortage_import__operation__mark
+msgid "Mark as Unavailable"
+msgstr "تحديد كغير متوفر"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid ""
+"Only product managers, inventory managers or administrators can manage "
+"shortages."
+msgstr ""
+"يمكن لمسؤولي المنتجات ومديري المخزون ومسؤولي النظام فقط إدارة النواقص."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Product codes must be text or whole numbers, without formulas."
+msgstr "يجب أن تكون أكواد المنتجات نصوصًا أو أرقامًا صحيحة، دون معادلات."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields.selection,name:ab_ecommerce_storefront.selection__ab_storefront_shortage_import__operation__restore
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+msgid "Restore Availability"
+msgstr "إلغاء تحديد النواقص"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_ab_product__ab_storefront_shortage
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_product_product__ab_storefront_shortage
+#: model:ir.model.fields,field_description:ab_ecommerce_storefront.field_product_template__ab_storefront_shortage
+msgid "Storefront Shortage"
+msgstr "غير متوفر على المتجر"
+
+#. module: ab_ecommerce_storefront
+#: model:ir.model,name:ab_ecommerce_storefront.model_ab_storefront_shortage_import
+msgid "Storefront Shortage Import"
+msgstr "استيراد نواقص المتجر"
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_search
+msgid "Storefront Shortages"
+msgstr "نواقص المتجر"
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file contains no product codes."
+msgstr "ملف الإكسيل لا يحتوي على أكواد منتجات."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file could not be read."
+msgstr "تعذرت قراءة ملف الإكسيل."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The Excel file must not exceed 5 MB or 10000 product rows."
+msgstr "يجب ألا يتجاوز ملف الإكسيل 5 ميجابايت أو 10000 صف منتجات."
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "This order contains a product marked as unavailable on the storefront."
+msgstr "يحتوي هذا الطلب على منتج محدد كغير متوفر على المتجر."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "This product is unavailable on the storefront."
+msgstr "هذا المنتج غير متوفر على المتجر."
+
+#. module: ab_ecommerce_storefront
+#: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_shortage_import
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.shortage_import_form
+msgid "Upload Excel"
+msgstr "رفع شيت إكسيل"
+
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Upload an Excel file in .xlsx format."
+msgstr "ارفع ملف إكسيل بصيغة .xlsx."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "You cannot change shortages shared with an unavailable company."
+msgstr ""
+"لا يمكنك تغيير نواقص منتجات مشتركة مع شركة غير مسموح لك بالوصول إليها."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "Product codes match multiple products: %s. No products were changed."
+msgstr "أكواد تطابق أكثر من منتج: %s. لم يتم تغيير أي منتجات."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid ""
+"Product codes not found or not accessible: %s. No products were changed."
+msgstr ""
+"أكواد المنتجات غير الموجودة أو غير المسموح لك بالوصول إليها: %s. لم يتم "
+"تغيير أي منتجات."
+
+#. module: ab_ecommerce_storefront
+#. odoo-python
+#: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
+msgid "The first row must contain exactly one product code column."
+msgstr "يجب أن يحتوي الصف الأول على عمود واحد فقط لكود الصنف."
+
+#. module: ab_ecommerce_storefront
+#: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.shortage_import_form
+msgid ""
+"Upload the market shortage workbook directly, or an .xlsx file with a code "
+"column in the first row. Only product codes are imported; product names and "
+"selling prices are ignored. Format codes with leading zeros as text. Uploads"
+" add to existing shortages. Restore Availability only restores products in "
+"this file. Physical stock quantities are unchanged."
+msgstr ""
+"ارفع شيت نواقص السوق مباشرة بعمود كود الصنف، أو ملف .xlsx يحتوي على عمود "
+"code في الصف الأول. تُستخدم أكواد المنتجات فقط، ويتم تجاهل الأسماء وأسعار "
+"البيع. نسّق الأكواد التي تبدأ بأصفار كنصوص. يضيف الرفع منتجات إلى النواقص "
+"الحالية. إلغاء تحديد النواقص يشمل منتجات هذا الملف فقط. لا تتغير كميات "
+"المخزون الفعلية."
