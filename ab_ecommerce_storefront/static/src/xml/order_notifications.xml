@@ -32,11 +32,13 @@
     </t>
 
     <t t-name="ab_ecommerce_storefront.OrderAlertSoundToggle">
-        <div t-if="state.enabled" class="o-dropdown dropdown">
-            <button type="button" class="ab-order-alert-toggle o-dropdown--narrow o-no-caret border-0" t-att-title="label" t-att-aria-label="label" t-att-aria-pressed="state.soundEnabled &amp;&amp; state.soundReady ? 'true' : 'false'" t-att-disabled="!state.audioSupported" t-on-click="() => this.alerts.toggleSound()">
+        <div t-if="state.enabled" class="ab-order-alert-sound" t-att-class="{'ab-order-alert-sound--labelled': props.showLabel}">
+            <button type="button" class="ab-order-alert-toggle border-0" t-att-title="label" t-att-aria-label="label" t-att-disabled="!state.audioSupported" t-on-click="() => this.alerts.enableSound()">
                 <i t-att-class="state.soundEnabled &amp;&amp; state.soundReady ? 'fa fa-bell-o' : 'fa fa-bell-slash-o'" aria-hidden="true"/>
                 <span t-if="state.soundEnabled &amp;&amp; !state.soundReady" class="ab-order-alert-toggle__pending" aria-hidden="true"/>
+                <span t-if="props.showLabel" t-esc="visibleLabel"/>
             </button>
+            <button t-if="state.soundEnabled &amp;&amp; state.soundReady" type="button" class="ab-order-alert-mute" aria-label="Mute order alert sound" title="Mute order alert sound" t-on-click="() => this.alerts.muteSound()"><i class="fa fa-volume-off" aria-hidden="true"/></button>
         </div>
     </t>
 </templates>

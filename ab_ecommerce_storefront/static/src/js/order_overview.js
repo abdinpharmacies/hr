@@ -6,6 +6,7 @@ import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
 import { standardActionServiceProps } from "@web/webclient/actions/action_service";
+import { OrderAlertSoundToggle } from "@ab_ecommerce_storefront/js/order_notifications";
 
 const CARDS = [
     { key: "new", label: _t("New Orders"), icon: "fa fa-shopping-cart", tone: "blue" },
@@ -19,6 +20,7 @@ const CARDS = [
 export class OrderOverview extends Component {
     static template = "ab_ecommerce_storefront.OrderOverview";
     static props = { ...standardActionServiceProps };
+    static components = { OrderAlertSoundToggle };
 
     setup() {
         this.orm = useService("orm");

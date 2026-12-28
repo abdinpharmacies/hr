@@ -74,6 +74,18 @@
     &__pending { position: absolute; inset-block-start: 9px; inset-inline-end: 9px; width: 6px; height: 6px; border-radius: 50%; background: #ffc56b; }
 }
 
+.ab-order-alert-sound {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+
+    .ab-order-alert-mute { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: 8px; border: 0; border-radius: 9px; color: inherit; background: transparent; cursor: pointer; }
+    .ab-order-alert-mute:focus-visible { outline: 3px solid #8aa6ff; outline-offset: -3px; }
+    &--labelled .ab-order-alert-toggle { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 12px; border-radius: 10px; color: #315bea; background: #edf1ff; font-size: 13px; font-weight: 600; }
+    &--labelled .ab-order-alert-mute { color: #56647d; }
+    &--labelled .ab-order-alert-toggle__pending { display: none; }
+}
+
 @keyframes ab-order-alert-enter {
     from { opacity: 0; transform: translateY(-10px); }
     to { opacity: 1; transform: translateY(0); }

@@ -7,9 +7,12 @@
                     <span class="ab-order-overview__brand-mark" aria-hidden="true"><i class="fa fa-shopping-bag"/></span>
                     <div><strong>Order Overview</strong><small>eCommerce operations</small></div>
                 </div>
-                <button type="button" class="ab-order-overview__refresh" t-on-click="loadOverview" t-att-disabled="state.loading" aria-label="Refresh overview" title="Refresh overview">
-                    <i class="fa fa-refresh" aria-hidden="true"/>
-                </button>
+                <div class="ab-order-overview__tools">
+                    <OrderAlertSoundToggle showLabel="true"/>
+                    <button type="button" class="ab-order-overview__refresh" t-on-click="loadOverview" t-att-disabled="state.loading" aria-label="Refresh overview" title="Refresh overview">
+                        <i class="fa fa-refresh" aria-hidden="true"/>
+                    </button>
+                </div>
             </header>
 
             <div class="ab-order-overview__scroll">

@@ -2,6 +2,31 @@
 
 ## Current changes before commit:
 
+- Add visible Enable order sound and Test order sound controls directly to Order Overview, with a separate mute button. Testing sound always plays a preview and never toggles audio off.
+- Route order sounds to the employee tab where audio was enabled or last used, even when another Odoo tab owns the background bus connection; retain cross-tab and burst suppression.
+- Translate the controls into both Arabic catalogs and preserve ordinary order visibility and recipient checks.
+- Pass 24 UI checks, including a non-primary activated tab receiving audio and repeated preview clicks retaining sound.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/2026-12-28-order-notifications.md`
+- `ab_ecommerce_storefront/static/src/js/order_notifications.js`
+- `ab_ecommerce_storefront/static/src/js/order_overview.js`
+- `ab_ecommerce_storefront/static/src/scss/order_notifications.scss`
+- `ab_ecommerce_storefront/static/src/scss/order_overview.scss`
+- `ab_ecommerce_storefront/static/src/xml/order_notifications.xml`
+- `ab_ecommerce_storefront/static/src/xml/order_overview.xml`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+
+## Recent commit
+
+Commit: `1155c25a`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/IMP: add themed order alerts with notification sound`
+
 - Replace native order popups with module-scoped cards matching the navy, blue and violet Order Overview theme, including IBM Plex Arabic, order references and an Open order action.
 - Play the existing Odoo new-message alert through a module-owned audio controller. Add explicit enable/preview and mute controls; recover from blocked autoplay, retain user preferences and suppress duplicate sounds across tabs and notification bursts.
 - Preserve recipient access checks, company isolation, persistent activities and once-only notification behavior. Send only the document model, identifier and tracking reference needed for navigation.

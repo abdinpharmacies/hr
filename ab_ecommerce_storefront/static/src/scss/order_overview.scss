@@ -37,7 +37,8 @@
     button i.fa-arrow-right { transition: transform 180ms var(--ao-spring); }
     &[dir="rtl"] button i.fa-arrow-right { transform: scaleX(-1); }
 
-    &__topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--ao-border); background: white; }
+    &__topbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding: 16px 28px; border-bottom: 1px solid var(--ao-border); background: white; }
+    &__tools { display: flex; align-items: center; gap: 8px; }
     &__brand { display: flex; align-items: center; gap: 12px; }
     &__brand strong { display: block; font-size: 19px; letter-spacing: -.5px; }
     &__brand small { display: block; margin-top: 2px; color: var(--ao-muted); font-size: 12px; }

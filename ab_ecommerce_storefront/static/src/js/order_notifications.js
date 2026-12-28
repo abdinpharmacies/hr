@@ -6,6 +6,7 @@ import { _t } from "@web/core/l10n/translation";
 import { registry } from "@web/core/registry";
 import { user } from "@web/core/user";
 import { useService } from "@web/core/utils/hooks";
+import { uuid } from "@web/core/utils/strings";
 import { session } from "@web/session";
 
 const EVENT = "ab_ecommerce_storefront/order_notification";
@@ -17,6 +18,8 @@ export class OrderNotificationCenter {
         this.action = action;
         this.multiTab = multi_tab;
         this.preferenceKey = `ab.order_alerts.sound.${session.db}.${user.userId}`;
+        this.audioOwnerKey = `${this.preferenceKey}.owner`;
+        this.tabId = uuid();
         this.state = reactive({
             enabled,
             alerts: [],
@@ -34,9 +37,13 @@ export class OrderNotificationCenter {
         };
         this.onGesture = (event) => {
             if (event.target?.closest?.(".ab-order-alert-toggle, .ab-order-alerts__enable-sound")) return;
+            if (this.state.soundEnabled) this.claimAudio();
             if (this.state.soundEnabled && !this.state.soundReady && !this.unlocking) {
                 this.unlocking = this.playSound(true).finally(() => { this.unlocking = null; });
             }
+        };
+        this.onFocus = () => {
+            if (this.state.soundEnabled && this.state.soundReady) this.claimAudio();
         };
         if (enabled) {
             this.onNotification = (payload) => this.receive(payload);
@@ -45,11 +52,14 @@ export class OrderNotificationCenter {
             browser.addEventListener("pointerdown", this.onGesture, { capture: true });
             browser.addEventListener("keydown", this.onGesture, { capture: true });
             browser.addEventListener("storage", this.onStorage);
+            browser.addEventListener("focus", this.onFocus);
             browser.addEventListener("pagehide", () => {
                 bus_service.unsubscribe(EVENT, this.onNotification);
                 browser.removeEventListener("pointerdown", this.onGesture, { capture: true });
                 browser.removeEventListener("keydown", this.onGesture, { capture: true });
                 browser.removeEventListener("storage", this.onStorage);
+                browser.removeEventListener("focus", this.onFocus);
+                this.releaseAudio();
                 for (const timer of this.timers.values()) browser.clearTimeout(timer);
                 this.audio?.pause();
             }, { once: true });
@@ -83,15 +93,28 @@ export class OrderNotificationCenter {
     async enableSound() {
         this.state.soundEnabled = true;
         browser.localStorage.setItem(this.preferenceKey, "on");
+        this.claimAudio();
         if (this.unlocking) await this.unlocking;
         return this.playSound();
     }
 
-    toggleSound() {
-        if (!this.state.soundEnabled || !this.state.soundReady) return this.enableSound();
+    muteSound() {
         this.state.soundEnabled = false;
         browser.localStorage.setItem(this.preferenceKey, "off");
+        this.releaseAudio();
         this.audio?.pause();
+    }
+
+    claimAudio() {
+        if (browser.localStorage.getItem(this.audioOwnerKey) !== this.tabId) {
+            browser.localStorage.setItem(this.audioOwnerKey, this.tabId);
+        }
+    }
+
+    releaseAudio() {
+        if (browser.localStorage.getItem(this.audioOwnerKey) === this.tabId) {
+            browser.localStorage.removeItem(this.audioOwnerKey);
+        }
     }
 
     async receive(payload) {
@@ -109,7 +132,8 @@ export class OrderNotificationCenter {
             title: payload.title || _t("New Website Order"), opening: false, error: "",
         });
         this.resume(key);
-        if (!(await this.multiTab.isOnMainTab())) return;
+        const owner = browser.localStorage.getItem(this.audioOwnerKey);
+        if (owner ? owner !== this.tabId : !(await this.multiTab.isOnMainTab())) return;
         const now = Date.now();
         if (now - this.lastSound < 1500) return;
         this.lastSound = now;
@@ -199,7 +223,8 @@ export class OrderNotificationStack extends Component {
 
 export class OrderAlertSoundToggle extends Component {
     static template = "ab_ecommerce_storefront.OrderAlertSoundToggle";
-    static props = {};
+    static props = { showLabel: { type: Boolean, optional: true } };
+    static defaultProps = { showLabel: false };
 
     setup() {
         this.alerts = useService("ab_storefront_order_notifications");
@@ -209,7 +234,12 @@ export class OrderAlertSoundToggle extends Component {
     get label() {
         if (!this.state.audioSupported) return _t("Order alert sound is unavailable in this browser.");
         return this.state.soundEnabled && this.state.soundReady
-            ? _t("Mute order alert sound") : _t("Enable order alert sound");
+            ? _t("Test order alert sound") : _t("Enable order alert sound");
+    }
+
+    get visibleLabel() {
+        return this.state.soundEnabled && this.state.soundReady
+            ? _t("Test order sound") : _t("Enable order sound");
     }
 }
 

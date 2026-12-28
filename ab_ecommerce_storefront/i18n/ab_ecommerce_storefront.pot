@@ -23075,6 +23075,7 @@ msgstr ""
 #. module: ab_ecommerce_storefront
 #. odoo-javascript
 #: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+#: code:addons/ab_ecommerce_storefront/static/src/xml/order_notifications.xml:0
 msgid "Mute order alert sound"
 msgstr ""
 
@@ -23129,4 +23130,22 @@ msgstr ""
 #. odoo-python
 #: code:addons/ab_ecommerce_storefront/models/product_shortage.py:0
 msgid "Only shortage managers or administrators can manage shortages."
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Test order alert sound"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Test order sound"
+msgstr ""
+
+#. module: ab_ecommerce_storefront
+#. odoo-javascript
+#: code:addons/ab_ecommerce_storefront/static/src/js/order_notifications.js:0
+msgid "Enable order sound"
 msgstr ""
