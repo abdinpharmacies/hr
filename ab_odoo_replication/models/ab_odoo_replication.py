@@ -135,8 +135,9 @@ class OdooReplication(models.AbstractModel):
         fld__type_rel_dict = None  # type: dict
         source_major_version = None
 
-        def __init__(self):
+        def __init__(self, has_caller_domain=False):
             self.group_xml_ids = []
+            self.has_caller_domain = has_caller_domain
 
     @property
     def ReplShare(self):
@@ -226,7 +227,7 @@ class OdooReplication(models.AbstractModel):
                         replicate_all=False, extra_domain=None):
         # Each concurrent job and recursive relation import gets its own source connection.
         top_level = _download_state.get() is None
-        token = _download_state.set(self._DownloadState())
+        token = _download_state.set(self._DownloadState(has_caller_domain=bool(extra_domain)))
         try:
             result = self.with_context(_replication_commit=commit)._download_from_json2(
                 model_name, limit, commit, extra_fields, replicate_all, extra_domain,
@@ -266,7 +267,13 @@ class OdooReplication(models.AbstractModel):
         # self._fix_users_and_partners_write_date()
 
         extra_fields = extra_fields or {}
+        if model_name == 'ab_replica_db':
+            # Enrollment must include older assignments missing from a restored branch.
+            extra_fields = dict(extra_fields, allowed_sales_store_ids='many2many')
+            replicate_all = True
 
+        # A targeted backfill cannot replace this model's incremental checkpoint.
+        update_cursor = not (replicate_all and self.ReplShare.has_caller_domain)
         remotedb_flds_set = self._get_remotedb_flds_set()
         use_write_date = 'write_date' in remotedb_flds_set
         use_id_pagination = replicate_all or not use_write_date
@@ -414,7 +421,8 @@ class OdooReplication(models.AbstractModel):
                 last = server_updates[-1]
                 last_write_date = last.get('write_date')
                 last_id = last.get('id', 0)
-                self._update_replication_cursor(model_name, last_write_date, last_id)
+                if update_cursor:
+                    self._update_replication_cursor(model_name, last_write_date, last_id)
                 self.env.cr.commit()
 
             # تحديث آخر write_date و id طبقًا لآخر record في الـ batch
@@ -428,7 +436,7 @@ class OdooReplication(models.AbstractModel):
             self._finalize_force_id_batch(model, {'create': {}, 'write': deferred_changes})
 
         # 🔄 تحديث كيرسور التكرار بعد انتهاء كل الـ batches
-        if last_write_date:
+        if update_cursor and last_write_date:
             self._update_replication_cursor(model_name, last_write_date, last_id)
         if commit:
             self.env.cr.commit()
@@ -506,24 +514,10 @@ class OdooReplication(models.AbstractModel):
             ('id', 'not in', already_replicated_ids),
         ] + extra_domain
 
-        if use_write_date:
-            if replicate_all:
-                # start from very old date
-                max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-            else:
-                # use saved cursor if exists
-                cursor = self.env['ab_odoo_replication_log'].sudo().search(
-                    [('model_name', '=', model_name)],
-                    limit=1
-                )
-                if cursor and cursor.last_write_date:
-                    max_write_date = cursor.last_write_date
-                else:
-                    max_write_date = datetime.datetime(year=1999, month=1, day=1, hour=0, minute=0, second=0)
-
-            domain = [
-                ('write_date', '>=', fields.Datetime.to_string(max_write_date)),
-            ] + domain
+        if use_write_date and not replicate_all:
+            cursor = self.env['ab_odoo_replication_log'].sudo().search([('model_name', '=', model_name)], limit=1)
+            cutoff = cursor.last_write_date or datetime.datetime(1999, 1, 1)
+            domain = [('write_date', '>=', fields.Datetime.to_string(cutoff))] + domain
 
         return domain
 
