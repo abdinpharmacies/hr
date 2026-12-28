@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="ab_website_sale_product_replication.website_sync_status_admin_rule" model="ab_odoo_replication_override_write_rule">
+        <field name="field_ids" eval="[Command.link(ref('ab_ecommerce_storefront.field_ab_product__ab_storefront_shortage'))]"/>
+    </record>
+    <record id="shortage_staff_write_rule" model="ab_odoo_replication_override_write_rule">
+        <field name="override_id" ref="ab_odoo_replication.override_ab_product"/>
+        <field name="group_id" ref="ab_ecommerce_storefront.group_staff_shortages"/>
+        <field name="field_ids" eval="[Command.set([ref('ab_ecommerce_storefront.field_ab_product__ab_storefront_shortage')])]"/>
+    </record>
+</odoo>
