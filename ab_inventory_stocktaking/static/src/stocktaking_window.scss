@@ -1,0 +1,244 @@
+.o_ab_stocktaking_pos_window {
+    --ab-stocktaking-bg: #f7f4ee;
+    --ab-stocktaking-panel: #fff;
+    --ab-stocktaking-border: #dce2e8;
+    --ab-stocktaking-ink: #162033;
+    --ab-stocktaking-muted: #526174;
+    --ab-stocktaking-accent: #0f766e;
+    --ab-stocktaking-soft: #eefbf8;
+    --ab-stocktaking-navy: #0f172a;
+    --ab-stocktaking-warning: #92400e;
+    --ab-stocktaking-danger: #b42318;
+    position: fixed;
+    z-index: 1040;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    color: var(--ab-stocktaking-ink);
+    background: var(--ab-stocktaking-bg);
+    border: 1px solid var(--ab-stocktaking-border);
+    border-radius: 1rem;
+    box-shadow: 0 .75rem 2rem rgba(15, 23, 42, .12);
+    font-family: "Source Sans 3", "Segoe UI", sans-serif;
+    font-size: .9375rem;
+    line-height: 1.5;
+
+    &.is-maximized:not(.is-minimized) { inset: 0; border-radius: 0; }
+
+    button { cursor: pointer; }
+    button:disabled { cursor: default; }
+    .btn, .form-control, .form-select { border-radius: .4rem; font-size: .875rem; }
+    .btn { min-height: 2.25rem; }
+    .form-control, .form-select { min-height: 2.5rem; }
+    :is(button, input, select):focus-visible {
+        outline: 2px solid var(--ab-stocktaking-accent);
+        outline-offset: 2px;
+    }
+    .btn-primary, .btn-success {
+        color: #fff;
+        background: var(--ab-stocktaking-accent);
+        border-color: var(--ab-stocktaking-accent);
+        &:hover { background: #0b6059; border-color: #0b6059; }
+    }
+    .btn-outline-primary { color: var(--ab-stocktaking-accent); border-color: #8cbcb6; }
+    .btn-outline-primary:hover { color: var(--ab-stocktaking-accent); background: var(--ab-stocktaking-soft); }
+    .btn-outline-warning { color: var(--ab-stocktaking-warning); border-color: #e5c79b; }
+    .btn-outline-warning:hover { background: #fff8eb; }
+    .btn-outline-secondary { color: var(--ab-stocktaking-muted); border-color: var(--ab-stocktaking-border); }
+    .btn-outline-secondary:hover { color: var(--ab-stocktaking-ink); background: #f3f6f8; }
+    fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+    kbd {
+        padding: .1rem .35rem;
+        border: 1px solid var(--ab-stocktaking-border);
+        border-radius: .25rem;
+        background: #f3f6f8;
+        color: var(--ab-stocktaking-ink);
+        font-size: .75rem;
+        white-space: nowrap;
+    }
+    h2 { margin: 0; font-size: .875rem; font-weight: 600; }
+
+    .ab_stocktaking_window_header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex: 0 0 auto;
+        flex-wrap: wrap;
+        gap: .5rem 1rem;
+        min-height: 2.75rem;
+        padding: .35rem .75rem;
+        background: var(--ab-stocktaking-navy);
+        color: #fff;
+        touch-action: none;
+        cursor: grab;
+    }
+    .ab_stocktaking_brand { display: flex; align-items: center; gap: .6rem; font-weight: 600; }
+    .ab_stocktaking_brand > .fa { color: #a5dace; }
+    .ab_stocktaking_header_actions, .ab_stocktaking_window_controls { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .ab_stocktaking_header_button {
+        min-height: 2rem;
+        color: #f8fafc;
+        border: 1px solid #61738b;
+        background: #243347;
+        &:hover, &:focus-visible { color: #fff; background: #354961; }
+        .fa { margin-inline-end: .25rem; color: #a5dace; }
+    }
+    .ab_stocktaking_window_controls .btn { min-width: 2rem; min-height: 2rem; padding: .2rem .4rem; }
+    .ab_stocktaking_window_header :focus-visible { outline-color: #99e4d6; }
+    .ab_stocktaking_window_body { display: grid; grid-template-columns: auto minmax(0, 1fr); flex: 1; min-height: 0; }
+    .ab_stocktaking_sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: .6rem;
+        width: 12rem;
+        padding: .7rem .4rem;
+        overflow: auto;
+        border-inline-end: 1px solid var(--ab-stocktaking-border);
+        background: var(--ab-stocktaking-panel);
+        &.is-collapsed { width: 3.75rem; }
+    }
+    .ab_stocktaking_sidebar_toggle { min-height: 2.5rem; border: 1px solid var(--ab-stocktaking-border); color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_rail_card {
+        display: flex;
+        align-items: center;
+        gap: .6rem;
+        min-height: 3.25rem;
+        padding: .35rem;
+        border: 1px dashed var(--ab-stocktaking-border);
+        background: #f8fafc;
+        text-align: start;
+        color: var(--ab-stocktaking-muted);
+        &:hover, &.active { background: var(--ab-stocktaking-soft); border-color: #8cbcb6; }
+        &.active { color: var(--ab-stocktaking-accent); border-style: solid; }
+    }
+    .ab_stocktaking_rail_number { flex: 0 0 2rem; text-align: center; font-size: 1.5rem; line-height: 1; font-weight: 700; }
+    .ab_stocktaking_rail_label { display: flex; flex-direction: column; min-width: 0; }
+    .ab_stocktaking_rail_label strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .8125rem; }
+    .ab_stocktaking_workspace { display: flex; flex-direction: column; gap: .85rem; min-width: 0; min-height: 0; overflow: auto; padding: 1rem; }
+    .ab_stocktaking_panel { min-width: 0; background: var(--ab-stocktaking-panel); border: 1px solid var(--ab-stocktaking-border); border-radius: 1rem; }
+    .ab_stocktaking_topbar { display: grid; grid-template-columns: minmax(0, 1fr) 12rem 18rem; gap: 1.5rem; align-items: start; padding: 1rem; flex: 0 0 auto; }
+    .ab_stocktaking_context { display: flex; flex-direction: column; gap: .8rem; }
+    .ab_stocktaking_header_fields { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 1rem; }
+    .ab_stocktaking_field { display: flex; flex-direction: column; gap: .3rem; min-width: 0; margin: 0; }
+    .ab_stocktaking_field > span:first-child { color: var(--ab-stocktaking-muted); font-size: .75rem; font-weight: 600; }
+    .ab_stocktaking_document_status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; font-size: .8125rem; }
+    .ab_stocktaking_document_ref { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .4rem; }
+    .ab_stocktaking_document_ref > .fa { color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_document_ref strong { overflow-wrap: anywhere; }
+    .ab_stocktaking_badge { display: inline-flex; align-items: center; padding: .15rem .5rem; border: 1px solid var(--ab-stocktaking-border); border-radius: .35rem; color: var(--ab-stocktaking-muted); background: #f8fafc; font-size: .75rem; font-weight: 600; }
+    .ab_stocktaking_badge.is-ready, .ab_stocktaking_badge.is-posted, .ab_stocktaking_badge.sync-done { color: var(--ab-stocktaking-accent); border-color: #a6d9cb; background: var(--ab-stocktaking-soft); }
+    .ab_stocktaking_badge.sync-attention { color: var(--ab-stocktaking-danger); border-color: #f0c5c0; background: #fff5f4; }
+    .ab_stocktaking_loading { display: inline-flex; align-items: center; gap: .3rem; color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_hint { margin: 0; color: var(--ab-stocktaking-muted); font-size: .8125rem; }
+    .ab_stocktaking_totals { display: flex; flex-direction: column; gap: .4rem; }
+    .ab_stocktaking_metric { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .3rem .65rem; border: 1px solid #c6d9ef; border-radius: .55rem; background: #eff6ff; color: #1e40af; }
+    .ab_stocktaking_metric > span { font-size: .75rem; font-weight: 600; }
+    .ab_stocktaking_metric > strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+    .ab_stocktaking_metric.is-counted { color: var(--ab-stocktaking-accent); border-color: #a6d9cb; background: var(--ab-stocktaking-soft); }
+    .ab_stocktaking_metric.is-remaining { color: var(--ab-stocktaking-warning); border-color: #ead6ae; background: #fffbef; }
+    .ab_stocktaking_totals progress { width: 100%; height: .3rem; border: 0; border-radius: 1rem; overflow: hidden; accent-color: var(--ab-stocktaking-accent); background: #e6efed; }
+    progress::-webkit-progress-bar { background: #e6efed; }
+    progress::-webkit-progress-value { background: var(--ab-stocktaking-accent); }
+    progress::-moz-progress-bar { background: var(--ab-stocktaking-accent); }
+    .ab_stocktaking_document_actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; gap: .5rem; }
+    .ab_stocktaking_document_actions .btn { padding: .4rem .5rem; }
+    .ab_stocktaking_store_picker { position: relative; min-width: 0; }
+    .ab_stocktaking_store_dropdown { position: absolute; inset-inline: 0; top: calc(100% + .4rem); z-index: 5; padding: .4rem; border: 1px solid var(--ab-stocktaking-border); border-radius: .6rem; background: var(--ab-stocktaking-panel); box-shadow: 0 .5rem 1.5rem rgba(15, 23, 42, .12); }
+    .ab_stocktaking_recent_stores { display: flex; flex-direction: column; gap: .35rem; padding: .25rem .2rem .5rem; }
+    .ab_stocktaking_store_list { max-height: 12rem; overflow: auto; }
+    .ab_stocktaking_store_option { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 2.5rem; padding: .4rem .6rem; border: 0; border-radius: .3rem; text-align: start; color: inherit; background: transparent; }
+    .ab_stocktaking_store_option:hover, .ab_stocktaking_store_option.active { color: var(--ab-stocktaking-accent); background: var(--ab-stocktaking-soft); }
+    .ab_stocktaking_store_option.active { font-weight: 600; }
+    .ab_stocktaking_grid { flex: 1 0 23rem; display: grid; grid-template-columns: minmax(15rem, 30%) minmax(0, 1fr); min-height: 23rem; overflow: hidden; }
+    .ab_stocktaking_catalog, .ab_stocktaking_line_panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: .85rem; gap: .7rem; }
+    .ab_stocktaking_catalog { border-inline-end: 2px solid #d8ece8; }
+    .ab_stocktaking_search_controls { display: flex; flex-direction: column; gap: .6rem; }
+    .ab_stocktaking_search_input { display: flex; align-items: center; position: relative; }
+    .ab_stocktaking_search_input > .fa { position: absolute; inset-inline-start: .65rem; color: var(--ab-stocktaking-muted); pointer-events: none; }
+    .ab_stocktaking_search_input > input { padding-inline: 2rem 2.75rem; }
+    .ab_stocktaking_search_input > kbd { position: absolute; inset-inline-end: .5rem; pointer-events: none; }
+    .ab_stocktaking_search_actions { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+    .ab_stocktaking_barcode { display: inline-flex; align-items: center; gap: .4rem; color: var(--ab-stocktaking-muted); font-size: .8125rem; }
+    .ab_stocktaking_barcode input { accent-color: var(--ab-stocktaking-accent); width: 1rem; height: 1rem; }
+    .ab_stocktaking_preload { width: 100%; }
+    .ab_stocktaking_section_heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 1.75rem; }
+    .ab_stocktaking_result_count { min-width: 1.65rem; text-align: center; color: var(--ab-stocktaking-muted); background: #f3f6f8; border-radius: 1rem; font-size: .75rem; }
+    .ab_stocktaking_results { flex: 1; min-height: 8rem; overflow: auto; border: 1px dashed var(--ab-stocktaking-border); border-radius: .65rem; }
+    .ab_stocktaking_result { display: flex; flex-direction: column; gap: .4rem; width: 100%; padding: .8rem; text-align: start; color: var(--ab-stocktaking-ink); background: var(--ab-stocktaking-panel); border: 0; border-bottom: 1px solid var(--ab-stocktaking-border); border-inline-start: 3px solid transparent; }
+    .ab_stocktaking_result.active { background: var(--ab-stocktaking-soft); border-inline-start-color: var(--ab-stocktaking-accent); }
+    .ab_stocktaking_result:hover { background: #f0f7f5; }
+    .ab_stocktaking_result_name { display: flex; flex-direction: column; gap: .1rem; }
+    .ab_stocktaking_result_name small, .ab_stocktaking_result_meta { color: var(--ab-stocktaking-muted); font-size: .75rem; }
+    .ab_stocktaking_result_meta { display: flex; flex-wrap: wrap; gap: .3rem .8rem; }
+    .ab_stocktaking_result_stock { display: flex; align-items: center; gap: .3rem; font-size: .8125rem; color: var(--ab-stocktaking-accent); }
+    .ab_stocktaking_result_stock > .fa { margin-inline-start: auto; }
+    .ab_stocktaking_lines { flex: 1; min-height: 0; overflow: auto; }
+    .ab_stocktaking_lines table { width: 100%; min-width: 43rem; margin: 0; font-size: .8125rem; }
+    .ab_stocktaking_lines th { position: sticky; top: 0; z-index: 1; padding: .65rem .5rem; white-space: nowrap; background: var(--ab-stocktaking-panel); color: var(--ab-stocktaking-muted); font-weight: 600; border-bottom: 1px solid var(--ab-stocktaking-border); }
+    .ab_stocktaking_lines td { padding: .75rem .5rem; vertical-align: middle; font-variant-numeric: tabular-nums; border-bottom-color: #eef1f4; }
+    .ab_stocktaking_lines th:first-child { width: 28%; }
+    .ab_stocktaking_lines td:first-child { min-width: 10rem; }
+    .ab_stocktaking_product_code { display: block; margin-top: .15rem; color: var(--ab-stocktaking-muted); font-size: .75rem; }
+    .ab_stocktaking_quantity { direction: ltr; text-align: center; min-width: 6rem; max-width: 8rem; border-color: #a3c9c2; background: #f7fcfa; font-weight: 600; }
+    .ab_stocktaking_quantity:focus { background: var(--ab-stocktaking-panel); }
+    .ab_stocktaking_short { color: var(--ab-stocktaking-danger); font-weight: 600; }
+    .ab_stocktaking_over { color: var(--ab-stocktaking-accent); font-weight: 600; }
+    .ab_stocktaking_uncounted { color: var(--ab-stocktaking-muted); font-size: .75rem; font-weight: 400; }
+    .ab_stocktaking_empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem; min-height: 12rem; padding: 1.5rem; text-align: center; color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_empty > .fa { font-size: 1.75rem; color: #7c9895; }
+    .ab_stocktaking_empty > p { margin: 0; max-width: 22rem; font-size: .875rem; }
+    .ab_stocktaking_footer { flex: 0 0 auto; padding: .65rem .85rem; background: var(--ab-stocktaking-panel); border-radius: .65rem; }
+    .ab_stocktaking_shortcuts { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-bottom: .4rem; font-size: .8125rem; color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_shortcuts > span { display: inline-flex; align-items: center; gap: .4rem; }
+    .ab_stocktaking_window_resizer { position: absolute; right: 0; bottom: 0; width: 1.15rem; height: 1.15rem; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, #aab7c6 56%); }
+}
+
+@media (max-width: 1100px) {
+    .o_ab_stocktaking_pos_window {
+        .ab_stocktaking_topbar { grid-template-columns: minmax(0, 1fr) 10rem 14rem; gap: 1rem; }
+        .ab_stocktaking_header_fields { grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+    }
+}
+
+@media (max-width: 800px) {
+    .o_ab_stocktaking_pos_window {
+        .ab_stocktaking_workspace { padding: .6rem; gap: .6rem; }
+        .ab_stocktaking_topbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .8rem; }
+        .ab_stocktaking_context { grid-column: 1 / -1; }
+        .ab_stocktaking_header_fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .ab_stocktaking_grid { display: flex; flex-direction: column; flex: 0 0 auto; overflow: visible; }
+        .ab_stocktaking_catalog { border-inline-end: 0; border-bottom: 2px solid #d8ece8; }
+        .ab_stocktaking_results { max-height: 16rem; }
+        .ab_stocktaking_lines { max-height: 28rem; min-height: 16rem; }
+        .ab_stocktaking_sidebar:not(.is-collapsed) { width: 9rem; }
+    }
+}
+
+@media (max-width: 540px) {
+    .o_ab_stocktaking_pos_window {
+        .ab_stocktaking_window_header { gap: .5rem; }
+        .ab_stocktaking_brand { width: 100%; }
+        .ab_stocktaking_window_controls { margin-inline-start: auto; }
+        .ab_stocktaking_header_actions { flex-wrap: nowrap; }
+        .ab_stocktaking_header_button { font-size: .75rem; padding: .35rem; }
+        .ab_stocktaking_topbar { display: flex; flex-direction: column; padding: .75rem; }
+        .ab_stocktaking_context, .ab_stocktaking_totals, .ab_stocktaking_document_actions { width: 100%; }
+        .ab_stocktaking_header_fields { grid-template-columns: minmax(0, 1fr); }
+        .ab_stocktaking_totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .ab_stocktaking_metric { padding: .35rem; flex-wrap: wrap; gap: .15rem; }
+        .ab_stocktaking_totals progress { grid-column: 1 / -1; }
+        .ab_stocktaking_sidebar, .ab_stocktaking_sidebar.is-collapsed { width: 3.25rem; }
+        .ab_stocktaking_sidebar:not(.is-collapsed) .ab_stocktaking_rail_label { display: none; }
+        .ab_stocktaking_rail_number { flex-basis: 1.5rem; font-size: 1.25rem; }
+    }
+}
+
+@media (pointer: coarse) {
+    .o_ab_stocktaking_pos_window {
+        .btn, .form-control, .form-select, .ab_stocktaking_store_option { min-height: 2.75rem; }
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .o_ab_stocktaking_pos_window *, .o_ab_stocktaking_pos_window *::before, .o_ab_stocktaking_pos_window *::after { animation: none !important; transition: none !important; }
+}
