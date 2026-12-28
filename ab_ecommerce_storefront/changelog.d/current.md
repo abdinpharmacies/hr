@@ -2,6 +2,25 @@
 
 ## Current changes before commit:
 
+- Move Define Shortages to its own Products menu, after Abdin Products and before Product Barcode Checks, with the existing shortage role restrictions.
+- Disable the former list/kanban shortage buttons while preserving their XML IDs; keep shortage list/search views out of default product view selection so the original product controls remain available.
+- Validate a targeted upgrade on isolated `scratch_shortage_navigation_20261228`: five runtime check groups passed for menu/action/order/roles, default views, restored product buttons, English and Arabic menu names. Both catalogs pass `msgfmt --check-format`; no browser or fresh-install test was run. Historical missing legacy-import tables match the pre-existing validation log. The work database was unchanged.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/views/product_shortage_views.xml`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+
+## Recent commit
+
+Commit: `ea7b942b`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/IMP: rename customer service and order follow-up manager role`
+
 - Rename Call Center Manager to Customer Service and Order Follow-up Manager in staff operations and related validation messages.
 - Show مدير خدمة العملاء ومتابعة الطلبات in both Arabic catalogs; preserve the existing role XML ID, memberships and access rules.
 

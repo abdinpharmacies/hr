@@ -24885,6 +24885,7 @@ msgstr "الحالة قبل الإلغاء غير متاحة. راجع الطل�
 
 #. module: ab_ecommerce_storefront
 #: model:ir.actions.act_window,name:ab_ecommerce_storefront.action_product_shortages
+#: model:ir.ui.menu,name:ab_ecommerce_storefront.menu_product_shortages
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_kanban_shortages
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.ab_product_list_shortages
 #: model_terms:ir.ui.view,arch_db:ab_ecommerce_storefront.product_shortage_list

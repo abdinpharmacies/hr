@@ -29,6 +29,7 @@
     <record id="product_shortage_list" model="ir.ui.view">
         <field name="name">ab.product.storefront.shortage.list</field>
         <field name="model">ab_product</field>
+        <field name="priority">90</field>
         <field name="arch" type="xml">
             <list string="Define Shortages" create="0" delete="0" editable="bottom" import="0">
                 <header>
@@ -46,6 +47,7 @@
     <record id="product_shortage_search" model="ir.ui.view">
         <field name="name">ab.product.storefront.shortage.search</field>
         <field name="model">ab_product</field>
+        <field name="priority">90</field>
         <field name="arch" type="xml">
             <search>
                 <field name="name"/>
@@ -62,9 +64,14 @@
         <field name="search_view_id" ref="product_shortage_search"/>
         <field name="context">{'search_default_shortages': 1}</field>
     </record>
+    <menuitem id="menu_product_shortages" name="Define Shortages"
+              parent="menu_abdin_management_products" action="action_product_shortages"
+              groups="base.group_system,stock.group_stock_manager,ab_ecommerce_storefront.group_staff_products"
+              sequence="12"/>
     <record id="ab_product_list_shortages" model="ir.ui.view">
         <field name="name">ab.product.list.storefront.shortages</field>
         <field name="model">ab_product</field>
+        <field name="active" eval="False"/>
         <field name="inherit_id" ref="ab_website_sale_product.ab_product_tree_view_add_many_by_codes"/>
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
@@ -76,6 +83,7 @@
     <record id="ab_product_kanban_shortages" model="ir.ui.view">
         <field name="name">ab.product.kanban.storefront.shortages</field>
         <field name="model">ab_product</field>
+        <field name="active" eval="False"/>
         <field name="inherit_id" ref="ab_website_sale_product.view_ab_product_kanban_abdin_ecommerce"/>
         <field name="arch" type="xml">
             <xpath expr="//header/button[@name='action_open_add_many_by_codes_wizard']" position="after">
