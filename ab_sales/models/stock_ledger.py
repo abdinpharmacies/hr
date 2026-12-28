@@ -1031,7 +1031,9 @@ class StockReturn(models.Model):
     @api.model
     def _stock_return_refund(self, sale, previous, returned_before, requested):
         totals = sale._posted_sale_totals()
-        if self._stock_return_has_promotion(sale):
+        if getattr(sale.sudo(), 'contract_id', False):
+            refund = self._contract_stock_return_refund(sale, returned_before, requested, totals['total_bill_net'])
+        elif self._stock_return_has_promotion(sale):
             refund = self._promo_stock_return_refund(sale.sudo(), returned_before, requested)
         else:
             gross = 0.0
