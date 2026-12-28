@@ -27,6 +27,10 @@
                 <field name="status" widget="badge"/>
                 <field name="db_serial" optional="hide"/>
                 <field name="replica_id" optional="hide"/>
+                <field name="create_uid" optional="show"/>
+                <field name="create_date" optional="show"/>
+                <field name="write_uid" optional="show"/>
+                <field name="write_date" optional="show"/>
             </list>
         </field>
     </record>
@@ -56,6 +60,12 @@
                             <field name="amount_total"/>
                             <field name="amount" string="Settlement Amount"/>
                         </group>
+                    </group>
+                    <group string="Audit Details">
+                        <field name="create_uid"/>
+                        <field name="create_date"/>
+                        <field name="write_uid"/>
+                        <field name="write_date"/>
                     </group>
                     <notebook>
                         <page name="items" string="Items">
@@ -251,6 +261,10 @@
                 <field name="status" widget="badge"/>
                 <field name="total_return_qty" optional="hide"/>
                 <field name="replica_id" optional="hide"/>
+                <field name="create_uid" optional="show"/>
+                <field name="create_date" optional="show"/>
+                <field name="write_uid" optional="show"/>
+                <field name="write_date" optional="show"/>
             </list>
         </field>
     </record>
@@ -278,6 +292,12 @@
                             <field name="total_return_qty"/>
                             <field name="total_sales_net"/>
                         </group>
+                    </group>
+                    <group string="Audit Details">
+                        <field name="create_uid"/>
+                        <field name="create_date"/>
+                        <field name="write_uid"/>
+                        <field name="write_date"/>
                     </group>
                     <notebook>
                         <page name="items" string="Items">
@@ -372,15 +392,145 @@
             </form>
         </field>
     </record>
+    <record id="ab_sales_header_view_search" model="ir.ui.view">
+        <field name="name">ab_sales_header.search</field>
+        <field name="model">ab_sales_header</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="res_id"/>
+                <field name="store_id"/>
+                <field name="replica_id"/>
+                <field name="create_uid"/>
+                <field name="write_uid"/>
+                <field name="customer_id"/>
+                <field name="contract_id"/>
+                <filter name="pending" string="Pending" domain="[('status', '=', 'pending')]"/>
+                <filter name="saved" string="Paid" domain="[('status', '=', 'saved')]"/>
+                <filter name="cancelled" string="Cancelled" domain="[('status', '=', 'cancelled')]"/>
+                <separator/>
+                <filter name="created_by_me" string="Created by Me" domain="[('create_uid', '=', uid)]"/>
+                <separator/>
+                <filter name="date_occurred_at" string="Transaction Date" date="occurred_at"/>
+                <filter name="date_create_date" string="Created on" date="create_date"/>
+                <filter name="date_write_date" string="Last Updated on" date="write_date"/>
+                <group>
+                    <filter name="group_store_id" string="Store" context="{'group_by': 'store_id'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_replica_id" string="Branch" context="{'group_by': 'replica_id'}"/>
+                    <filter name="group_occurred_at_month" string="Transaction Month" context="{'group_by': 'occurred_at:month'}"/>
+                    <filter name="group_create_uid" string="Created by" context="{'group_by': 'create_uid'}"/>
+                    <filter name="group_create_date_day" string="Creation Date" context="{'group_by': 'create_date:day'}"/>
+                    <filter name="group_write_uid" string="Last Updated by" context="{'group_by': 'write_uid'}"/>
+                    <filter name="group_write_date_day" string="Last Update Date" context="{'group_by': 'write_date:day'}"/>
+                    <filter name="group_customer_id" string="Customer" context="{'group_by': 'customer_id'}"/>
+                    <filter name="group_contract_id" string="Contract" context="{'group_by': 'contract_id'}"/>
+                    <filter name="group_currency_id" string="Currency" context="{'group_by': 'currency_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="ab_sales_header_view_pivot" model="ir.ui.view">
+        <field name="name">ab_sales_header.pivot</field>
+        <field name="model">ab_sales_header</field>
+        <field name="arch" type="xml">
+            <pivot string="Branch Invoices">
+                <field name="currency_id" type="row"/>
+                <field name="store_id" type="row"/>
+                <field name="occurred_at" type="col" interval="month"/>
+                <field name="amount" type="measure" string="Settlement Amount"/>
+            </pivot>
+        </field>
+    </record>
+    <record id="ab_sales_return_header_view_search" model="ir.ui.view">
+        <field name="name">ab_sales_return_header.search</field>
+        <field name="model">ab_sales_return_header</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="source_document"/>
+                <field name="store_id"/>
+                <field name="replica_id"/>
+                <field name="create_uid"/>
+                <field name="write_uid"/>
+                <field name="sale_id"/>
+                <filter name="pending" string="Pending" domain="[('status', '=', 'pending')]"/>
+                <filter name="saved" string="Refunded" domain="[('status', '=', 'saved')]"/>
+                <separator/>
+                <filter name="created_by_me" string="Created by Me" domain="[('create_uid', '=', uid)]"/>
+                <separator/>
+                <filter name="date_occurred_at" string="Transaction Date" date="occurred_at"/>
+                <filter name="date_create_date" string="Created on" date="create_date"/>
+                <filter name="date_write_date" string="Last Updated on" date="write_date"/>
+                <group>
+                    <filter name="group_store_id" string="Store" context="{'group_by': 'store_id'}"/>
+                    <filter name="group_status" string="Status" context="{'group_by': 'status'}"/>
+                    <filter name="group_replica_id" string="Branch" context="{'group_by': 'replica_id'}"/>
+                    <filter name="group_occurred_at_month" string="Transaction Month" context="{'group_by': 'occurred_at:month'}"/>
+                    <filter name="group_create_uid" string="Created by" context="{'group_by': 'create_uid'}"/>
+                    <filter name="group_create_date_day" string="Creation Date" context="{'group_by': 'create_date:day'}"/>
+                    <filter name="group_write_uid" string="Last Updated by" context="{'group_by': 'write_uid'}"/>
+                    <filter name="group_write_date_day" string="Last Update Date" context="{'group_by': 'write_date:day'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+    <record id="ab_sales_return_header_view_pivot" model="ir.ui.view">
+        <field name="name">ab_sales_return_header.pivot</field>
+        <field name="model">ab_sales_return_header</field>
+        <field name="arch" type="xml">
+            <pivot string="Branch Returns">
+                <field name="store_id" type="row"/>
+                <field name="occurred_at" type="col" interval="month"/>
+                <field name="amount" type="measure" string="Refund Amount"/>
+            </pivot>
+        </field>
+    </record>
     <record id="ab_sales_header_action" model="ir.actions.act_window">
         <field name="name">Branch Invoices</field>
         <field name="res_model">ab_sales_header</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="search_view_id" ref="ab_sales_header_view_search"/>
     </record>
     <record id="ab_sales_return_header_action" model="ir.actions.act_window">
         <field name="name">Branch Returns</field>
         <field name="res_model">ab_sales_return_header</field>
-        <field name="view_mode">list,form</field>
+        <field name="view_mode">list,form,pivot</field>
+        <field name="search_view_id" ref="ab_sales_return_header_view_search"/>
+    </record>
+    <record id="ab_sales_header_action_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="ab_sales_header_view_tree"/>
+        <field name="act_window_id" ref="ab_sales_header_action"/>
+    </record>
+    <record id="ab_sales_header_action_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="ab_sales_header_view_form"/>
+        <field name="act_window_id" ref="ab_sales_header_action"/>
+    </record>
+    <record id="ab_sales_header_action_pivot" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="ab_sales_header_view_pivot"/>
+        <field name="act_window_id" ref="ab_sales_header_action"/>
+    </record>
+    <record id="ab_sales_return_header_action_list" model="ir.actions.act_window.view">
+        <field name="sequence">1</field>
+        <field name="view_mode">list</field>
+        <field name="view_id" ref="ab_sales_return_header_view_tree"/>
+        <field name="act_window_id" ref="ab_sales_return_header_action"/>
+    </record>
+    <record id="ab_sales_return_header_action_form" model="ir.actions.act_window.view">
+        <field name="sequence">2</field>
+        <field name="view_mode">form</field>
+        <field name="view_id" ref="ab_sales_return_header_view_form"/>
+        <field name="act_window_id" ref="ab_sales_return_header_action"/>
+    </record>
+    <record id="ab_sales_return_header_action_pivot" model="ir.actions.act_window.view">
+        <field name="sequence">3</field>
+        <field name="view_mode">pivot</field>
+        <field name="view_id" ref="ab_sales_return_header_view_pivot"/>
+        <field name="act_window_id" ref="ab_sales_return_header_action"/>
     </record>
     <menuitem id="sales_menu_root" name="Sales" groups="group_sales_receiver_reader"
               web_icon="ab_sales,static/description/icon.png" sequence="101"/>

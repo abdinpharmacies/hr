@@ -423,6 +423,8 @@ msgstr "الفواتير"
 #. module: ab_sales
 #. odoo-javascript
 #: code:addons/ab_sales/static/src/pos/pos_action.xml:0
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Branch"
 msgstr "الفرع"
 
@@ -570,6 +572,7 @@ msgstr "فشل الاتصال بنظام E-Plus."
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__contract_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_line_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.sales_contract_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "Contract"
 msgstr "التعاقد"
 
@@ -640,6 +643,8 @@ msgstr "تم الإنشاء"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__create_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__create_uid
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Created by"
 msgstr "تم الإنشاء بواسطة"
 
@@ -651,6 +656,8 @@ msgstr "تم الإنشاء بواسطة"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_header__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__create_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__create_date
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -700,6 +707,7 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__customer_id
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_a4
 #: model_terms:ir.ui.view,arch_db:ab_sales.bill_wizard_receipt_print_html_pos
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "Customer"
 msgstr "العميل"
 
@@ -1417,6 +1425,8 @@ msgstr "آخر مزامنة في"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_uid
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__write_uid
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -1429,6 +1439,8 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_return_line__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_ui_api__write_date
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_stock_revision__write_date
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -5559,12 +5571,14 @@ msgstr "الوصول إلى API الفرع غير متاح."
 #. module: ab_sales
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_header_action
 #: model:ir.ui.menu,name:ab_sales.ab_sales_header_menu
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_pivot
 msgid "Branch Invoices"
 msgstr "فواتير الفروع"
 
 #. module: ab_sales
 #: model:ir.actions.act_window,name:ab_sales.ab_sales_return_header_action
 #: model:ir.ui.menu,name:ab_sales.ab_sales_return_header_menu
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_pivot
 msgid "Branch Returns"
 msgstr "مرتجعات الفروع"
 
@@ -5626,6 +5640,7 @@ msgstr "معامل تحويل الوحدة في الفرع"
 
 #. module: ab_sales
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__cancelled
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "Cancelled"
 msgstr "ملغى"
 
@@ -5681,6 +5696,7 @@ msgstr "بند البيع الأصلي"
 
 #. module: ab_sales
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_header__status__saved
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "Paid"
 msgstr "مدفوع"
 
@@ -5745,6 +5761,7 @@ msgstr "لا يمكن حذف المستندات المستلمة."
 
 #. module: ab_sales
 #: model:ir.model.fields.selection,name:ab_sales.selection__ab_sales_return_header__status__saved
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
 msgid "Refunded"
 msgstr "تم رد المبلغ"
 
@@ -6152,6 +6169,7 @@ msgstr "مشغّل نقطة البيع"
 
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__currency_id
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
 msgid "Currency"
 msgstr "العملة"
 
@@ -6588,6 +6606,7 @@ msgstr "الكميات"
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_tree
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_pivot
 msgid "Refund Amount"
 msgstr "مبلغ الاسترداد"
 
@@ -6619,6 +6638,7 @@ msgstr "سعر البيع"
 #. module: ab_sales
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_tree
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_pivot
 msgid "Settlement Amount"
 msgstr "مبلغ التسوية"
 
@@ -6700,3 +6720,40 @@ msgstr "مصادر الأصناف"
 #: model:res.groups,name:ab_sales.group_shared_master_models_reader
 msgid "Shared Master Models Reader"
 msgstr "قارئ البيانات الرئيسية المشتركة"
+
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
+msgid "Audit Details"
+msgstr "بيانات الإنشاء والتعديل"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+msgid "Created by Me"
+msgstr "أنشأتها"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+msgid "Creation Date"
+msgstr "تاريخ الإنشاء"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+msgid "Last Update Date"
+msgstr "تاريخ آخر تعديل"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+msgid "Transaction Date"
+msgstr "تاريخ الحركة"
+
+#. module: ab_sales
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_search
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_search
+msgid "Transaction Month"
+msgstr "شهر الحركة"
