@@ -186,3 +186,18 @@ Files changed:
 - ab_sales_promo/models/ab_sales_pos_api_promo.py
 
 Verification: isolated receiver upgrades and clean sender installation passed; focused source authorization, promotion replica eligibility, copied metadata, sender identity, and Arabic receiver view checks passed with external network blocked. Translation format and Python syntax checks passed. No production deployment or rejected-bill replay performed.
+
+Reference commit: `a87664b67` — emadco88 — 2026-12-05
+Subject: ab_sales_promo: use the original sale for promotion return pricing
+
+Current changes before commit:
+
+- Reprice the remaining invoice quantities before and after the return with the original applied offer. Refund the difference so an excluded item keeps its full value and a lost promotion changes the refund.
+- Verify the replay against the original recorded invoice totals and explain failures in English and Arabic.
+
+Files changed:
+
+- ab_sales_promo/changelog.d
+- ab_sales_promo/models/ab_sales_return_promo.py
+- ab_sales_promo/i18n/ar.po
+- ab_sales_promo/i18n/ar_001.po

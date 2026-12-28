@@ -217,9 +217,26 @@ class AbSalesReturnUiApi(models.TransientModel):
             'draft_scope': f'{self.env.cr.dbname}:{self.env.uid}:{employee.id}:{sale.store_id.id}:{sale.id}',
             'status': 'draft', 'status_label': self.env._('Draft'), 'status_class': 'text-bg-info',
             'can_set_pending': can_submit, 'lines': lines,
+            'reprice_promotion': Return._stock_return_has_promotion(sale),
             'total_sales_net': sale.posted_net_amount, 'total_sales_gross': sale.posted_gross_amount,
             'remaining_refund': max(0, sale.posted_net_amount - sum(previous.mapped('posted_refund_amount'))),
         }
+
+    @api.model
+    @api.readonly
+    def draft_refund_preview(self, sale_header_id, lines, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        self._authorize_browser_return(sale, session_token)
+        sale._check_sales_return_source(check_window=False)
+        Return = self.env['ab_sales_return_header']
+        previous = Return._posted_returns_for_sale(sale)
+        values = [command[2] for command in self._browser_return_lines(sale, lines, previous)]
+        units = self.env['ab_product_uom'].browse({line['uom_id'] for line in values})
+        factors = {unit.id: Decimal(str(unit.factor)) for unit in units}
+        requested = defaultdict(Decimal)
+        for line in values:
+            requested[line['sale_line_id']] += Decimal(line['qty_str']) * factors[line['uom_id']]
+        return Return._stock_return_refund(sale, previous, self._return_posted_quantities(previous), requested)
 
     @api.model
     def _return_token(self, token):

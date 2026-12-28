@@ -1,13 +1,16 @@
 # -*- coding: utf-8 -*-
 
-from odoo import models
+from decimal import Decimal
+from math import isclose
+
+from odoo import api, fields, models
+from odoo.exceptions import ValidationError
 
 
 class AbSalesReturnHeaderPromo(models.Model):
     _inherit = "ab_sales_return_header"
 
     def _promo_return_is_promo_source(self, source_header):
-        self.ensure_one()
         if not source_header:
             return False
         fields_map = getattr(source_header, "_fields", {}) or {}
@@ -23,7 +26,6 @@ class AbSalesReturnHeaderPromo(models.Model):
         return self._origin_sale()
 
     def _promo_return_get_program(self, source_header=False):
-        self.ensure_one()
         source_header = source_header or self._promo_return_get_source_header()
         if not self._promo_return_is_promo_source(source_header):
             return self.env["ab_promo_program"]
@@ -133,6 +135,45 @@ class AbSalesReturnHeaderPromo(models.Model):
         virtual_header.applied_program_ids = program
         virtual_header.with_context(force_program_effective=True)._compute_promo_totals()
         return float(virtual_header.amount_total_after_promo)
+
+    @api.model
+    def _promo_stock_return_virtual_totals(self, sale, program, returned):
+        lines = []
+        for line in sale.line_ids:
+            facts = line.stock_evidence_json or {}
+            factor = facts.get('factor', 0)
+            if not factor or 'price' not in facts or not isclose(line.uom_id.factor, factor, rel_tol=1e-9):
+                raise ValidationError(self.env._('The original promotion could not be verified for this return.'))
+            quantity = Decimal(str(line.qty)) - returned.get(line.id, 0) / Decimal(str(factor))
+            if quantity > 0:
+                lines.append(fields.Command.create({
+                    'product_id': line.product_id.id, 'uom_id': line.uom_id.id,
+                    'qty': float(quantity), 'sell_price': facts['price'],
+                }))
+        virtual = sale.with_context(force_program_effective=True).new({
+            'store_id': sale.store_id.id, 'company_id': sale.company_id.id,
+            'currency_id': sale.currency_id.id, 'customer_id': sale.customer_id.id,
+            'status': 'saved', 'applied_program_ids': [fields.Command.set(program.ids)],
+            'line_ids': lines,
+        })
+        return virtual._compute_header_numbers()
+
+    @api.model
+    def _promo_stock_return_refund(self, sale, returned_before, requested):
+        program = self._promo_return_get_program(sale)
+        original = self._promo_stock_return_virtual_totals(sale, program, {})
+        if (original['total_bill'] != sale.posted_gross_amount
+                or original['total_bill_net'] != sale.posted_net_amount):
+            raise ValidationError(self.env._('The original promotion could not be verified for this return.'))
+
+        before = original
+        if any(returned_before.values()):
+            before = self._promo_stock_return_virtual_totals(sale, program, returned_before)
+        returned_after = dict(returned_before)
+        for line_id, quantity in requested.items():
+            returned_after[line_id] = returned_after.get(line_id, 0) + quantity
+        after = self._promo_stock_return_virtual_totals(sale, program, returned_after)
+        return before['total_bill_net'] - after['total_bill_net']
 
     def _promo_return_reprice_values(self):
         self.ensure_one()

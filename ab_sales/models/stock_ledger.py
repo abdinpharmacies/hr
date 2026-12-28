@@ -1082,6 +1082,28 @@ class StockReturn(models.Model):
     def action_set_pending(self):
         self._check_return_edit()
 
+    @api.model
+    def _stock_return_has_promotion(self, sale):
+        sale = sale.sudo().with_context(active_test=False)
+        return bool(not getattr(sale, 'contract_id', False)
+                    and getattr(sale, 'applied_program_ids', False)
+                    and sale.posted_net_amount < sale.posted_gross_amount)
+
+    @api.model
+    def _stock_return_refund(self, sale, previous, returned_before, requested):
+        totals = sale._posted_sale_totals()
+        if self._stock_return_has_promotion(sale):
+            refund = self._promo_stock_return_refund(sale.sudo(), returned_before, requested)
+        else:
+            gross = 0.0
+            for line in sale.line_ids.sudo().browse(list(requested)):
+                facts = line.stock_evidence_json or {}
+                factor = facts.get('factor') or line.uom_id.factor
+                gross += facts.get('price', line.sell_price) * float(requested[line.id]) / factor
+            refund = gross * totals['total_bill_net'] / totals['total_bill'] if totals['total_bill'] else 0
+        prior_refunds = sum(record._posted_sync_amount() for record in previous)
+        return max(0, min(round(refund, 4), round(totals['total_bill_net'] - prior_refunds, 4)))
+
     def _post_sales_stock_return(self, original, issued, previous):
         self.ensure_one()
         self._check_return_edit()
@@ -1094,14 +1116,14 @@ class StockReturn(models.Model):
         eligible_sources = self._sales_return_batches_by_line(issued, original)
         revisions = self._return_batch_versions(original, issued)
         postings = []
-        gross = 0
         original_lines = {line.id: line for line in original.line_ids}
         original_facts = {str(line.id): line.stock_evidence_json for line in original.line_ids.sudo()}
         outstanding = dict(original.sudo().without_stock_json or {})
-        returned = defaultdict(Decimal)
+        returned_before = defaultdict(Decimal)
+        requested = defaultdict(Decimal)
         for prior in previous:
             for row in prior._posted_return_lines():
-                returned[row['original_line']] += Decimal(str(row['qty'])) * Decimal(str(row['factor']))
+                returned_before[row['original_line']] += Decimal(str(row['qty'])) * Decimal(str(row['factor']))
         for line in selected:
             sold = original_lines.get(line.sale_line_id)
             factor = line.uom_id.factor
@@ -1111,8 +1133,9 @@ class StockReturn(models.Model):
             key = str(sold.id)
             basis = original_facts.get(key, {}).get('factor') or sold.uom_id.factor
             needed = Decimal(str(line.qty)) * Decimal(str(factor))
-            returned[sold.id] += needed
-            if returned[sold.id] > Decimal(str(sold.qty)) * Decimal(str(basis)) + Decimal('0.000001'):
+            requested[sold.id] += needed
+            sold_reference = Decimal(str(sold.qty)) * Decimal(str(basis))
+            if returned_before[sold.id] + requested[sold.id] > sold_reference + Decimal('0.000001'):
                 raise ValidationError(_('Return quantity exceeds max returnable quantity.'))
             short = outstanding.get(key, {})
             remaining = Decimal(str(short.get('qty', 0)))
@@ -1148,16 +1171,11 @@ class StockReturn(models.Model):
                 postings.append((line._name,line.id,source.id,count))
             if needed > Decimal('0.000001'):
                 raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
-            original_price = original_facts.get(key, {}).get('price', sold.sell_price)
-            gross += original_price * line.qty * factor / basis
             frozen = self.sudo()._return_records().line_ids.browse(line.id)
             frozen.write({'posted_unit': line.uom_id.with_context(lang='en_US').name,
                           'posted_unit_factor': factor, 'posted_product_code': line.product_id.code,
                           'itm_nexist': financial_only})
-        totals = original._posted_sale_totals()
-        refund = round(gross * totals['total_bill_net'] / totals['total_bill'], 4) if totals['total_bill'] else 0
-        prior_refunds = sum(record._posted_sync_amount() for record in previous)
-        refund = max(0, min(refund, round(totals['total_bill_net'] - prior_refunds, 4)))
+        refund = self._stock_return_refund(original, previous, returned_before, requested)
         if postings:
             self.env['ab_inventory_process']._post_sales_movements(store, str(uuid4()), postings)
         if outstanding != (original.sudo().without_stock_json or {}):
@@ -1170,6 +1188,15 @@ class StockReturn(models.Model):
         store._schedule_record_inventory_delivery()
 
     @api.model
+    def _posted_returns_for_sale(self, sale):
+        return self.sudo().search(
+            fields.Domain('origin_header_id', '=', sale.id)
+            & fields.Domain('store_id', '=', sale.store_id.id)
+            & fields.Domain('posted_at', '!=', False)
+            & fields.Domain('status', 'in', ['pending', 'saved'])
+        )
+
+    @api.model
     def _sales_return_batch_evidence(self, original):
         store = original.store_id
         moves = self.env['ab_inventory'].sudo()
@@ -1177,10 +1204,7 @@ class StockReturn(models.Model):
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_line'),
             ('res_id', 'in', original.line_ids.ids),
         ], ['res_id', 'source_id'], ['qty:sum'])}
-        previous = self.sudo().search([
-            ('origin_header_id', '=', original.id), ('store_id', '=', store.id),
-            ('posted_at', '!=', False), ('status', 'in', ['pending', 'saved']),
-        ])
+        previous = self._posted_returns_for_sale(original)
         return_line_by_id = {line.id: line.sale_line_id for line in previous.line_ids}
         for line, source, qty in moves._read_group([
             ('store_id', '=', store.id), ('status', '=', 'saved'), ('model_ref', '=', 'ab_sales_return_line'),
