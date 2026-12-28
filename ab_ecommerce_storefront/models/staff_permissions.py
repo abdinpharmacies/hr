@@ -388,6 +388,14 @@ class StaffModelAccess(models.Model):
             return allowed
         product_models = {"ab_product", "ab_product_card", "product.template", "product.product"}
         denied = set()
+        if not (self.env.user.has_group("ab_website_seo_optimization.group_ab_website_seo_optimization_manager")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_seo_add")
+                or self.env.user.has_group("ab_ecommerce_storefront.group_staff_seo_review")):
+            denied.update(model for model in allowed if model.startswith(("ab.product.seo", "ab.seo.")))
+        elif (mode == "create"
+                and not self.env.user.has_group("ab_website_seo_optimization.group_ab_website_seo_optimization_manager")
+                and not self.env.user.has_group("ab_ecommerce_storefront.group_staff_seo_add")):
+            denied.add("ab.product.seo")
         if mode == "unlink" or (mode == "create" and not self.env.user.has_group(
                 "ab_ecommerce_storefront.group_staff_products")):
             denied |= product_models
@@ -414,6 +422,40 @@ class StaffModelAccess(models.Model):
             if mode != "read" or not self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders"):
                 denied.update({"loyalty.program", "loyalty.rule", "loyalty.reward"})
         return allowed - denied
+
+
+class StaffSeoRecord(models.Model):
+    _inherit = "ab.product.seo"
+
+    def _check_staff_seo_state(self, values):
+        if _managed_staff(self.env):
+            if values.get("state") in ("approved", "rejected"):
+                self._require_group("ab_website_seo_optimization.group_ab_website_seo_optimization_reviewer")
+            elif values.get("state") == "published":
+                self._require_group("ab_website_seo_optimization.group_ab_website_seo_optimization_manager")
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for values in vals_list:
+            self._check_staff_seo_state(values)
+        self._check_staff_seo_state({"state": self.env.context.get("default_state")})
+        return super().create(vals_list)
+
+    def write(self, values):
+        self._check_staff_seo_state(values)
+        return super().write(values)
+
+    def _require_group(self, group_xmlid):
+        if not self.env.user.has_group("ab_website_seo_optimization.group_ab_website_seo_optimization_manager"):
+            operation = "seo_review" if group_xmlid.endswith("_reviewer") else "seo_add"
+            _check_operation(self.env, operation)
+        return super()._require_group(group_xmlid)
+
+    def _optimize_single_published_product(self):
+        if _managed_staff(self.env):
+            self._require_group("ab_website_seo_optimization.group_ab_website_seo_optimization_manager")
+            self.check_access("write")
+        return super()._optimize_single_published_product()
 
 
 class StaffProductImage(models.Model):

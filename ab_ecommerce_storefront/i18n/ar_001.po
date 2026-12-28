@@ -24873,3 +24873,13 @@ msgid ""
 "The status before cancellation is unavailable. Review the order and reset it"
 " to a quotation manually."
 msgstr "الحالة قبل الإلغاء غير متاحة. راجع الطلب وأعده إلى عرض سعر يدويًا."
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_add
+msgid "Add and Edit SEO Records"
+msgstr "إضافة وتعديل سجلات SEO"
+
+#. module: ab_ecommerce_storefront
+#: model:res.groups,name:ab_ecommerce_storefront.group_staff_seo_review
+msgid "Review SEO Records"
+msgstr "مراجعة سجلات SEO"

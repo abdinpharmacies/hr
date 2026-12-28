@@ -1,6 +1,30 @@
-# Abdin eCommerce Storefront changelog
+# Abdin Odoo Ecommerce Storefront changelog
 
 ## Current changes before commit:
+
+- Add independent Add and Edit SEO Records and Review SEO Records choices to the staff operation checkboxes, translated into Arabic in both catalogs.
+- Let addition users create/edit drafts and review users review existing records; creating a record requires addition, while either role permits SEO/product reference reads within native company rules.
+- Keep publication, forced publication and automatic publishing optimization restricted to the native SEO Manager role. Preserve administrator/manager access and reject forged approval/publication states through ORM creation, context defaults and writes.
+- Deny managed staff SEO access after operation revocation, even if native lower-role grants remain; prevent addition-only users from reusing retained native review rights.
+- Pass eight rollback-only permission/workflow checks on a local scratch database; production and demo unchanged. Translation/runtime validation is documented in outputs/validation/staff-seo-operations-20261224.
+
+Files changed:
+
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/security/security_groups.xml`
+- `ab_ecommerce_storefront/security/staff_operation_rules.xml`
+- `ab_ecommerce_storefront/wizard/staff_user.py`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+
+## Recent commit
+
+Commit: `51ee4c91`
+Author: Mohamed Fawzy
+Date: 2026-12-28
+Original subject: `ab_ecommerce_storefront/IMP: restore cancelled orders to their previous status`
 
 - Add Restore Order to cancelled website orders for Follow Up Orders users and administrators with native order access; restore the saved quotation, sent quotation or confirmed order state without changing the order reference.
 - Recover older cancellation states from native tracking history; reject missing history, unauthorized targets and unavailable stock. Reconfirm through standard reservation operations and roll back the whole batch on failure.

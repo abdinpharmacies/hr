@@ -24,7 +24,7 @@ class StaffUserWizard(models.TransientModel):
     def _operation_groups(self):
         return self.env["res.groups"].browse([
             self.env.ref("ab_ecommerce_storefront.group_staff_" + key).id
-            for key in ("homepage", "sales_reports", "images", "products", "barcodes", "inventory", "orders", "messages", "offers", "website_tools")
+            for key in ("homepage", "sales_reports", "images", "products", "barcodes", "inventory", "orders", "messages", "offers", "seo_add", "seo_review", "website_tools")
         ])
 
     @api.model

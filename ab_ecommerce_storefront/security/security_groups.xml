@@ -68,4 +68,14 @@
         <field name="privilege_id" ref="privilege_storefront"/>
         <field name="implied_ids" eval="[Command.link(ref('group_staff_operations'))]"/>
     </record>
+    <record id="group_staff_seo_add" model="res.groups">
+        <field name="name">Add and Edit SEO Records</field>
+        <field name="privilege_id" ref="privilege_storefront"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_staff_operations')), Command.link(ref('ab_website_seo_optimization.group_ab_website_seo_optimization_user'))]"/>
+    </record>
+    <record id="group_staff_seo_review" model="res.groups">
+        <field name="name">Review SEO Records</field>
+        <field name="privilege_id" ref="privilege_storefront"/>
+        <field name="implied_ids" eval="[Command.link(ref('group_staff_operations')), Command.link(ref('ab_website_seo_optimization.group_ab_website_seo_optimization_reviewer'))]"/>
+    </record>
 </odoo>
