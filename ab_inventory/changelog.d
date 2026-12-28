@@ -205,3 +205,25 @@ Current changes before commit:
 - Keep movements for legacy batches without a recorded unit conversion readable by using their reference instead of calculating an unavailable price in the display label. No stock or pricing data changes.
 
 Files changed: `__manifest__.py`, `changelog.d`, `models/ab_inventory.py`.
+
+f0b80544 | demo-erp19 | 2026-12-26 | ab_inventory: keep legacy movement labels readable
+
+- Kept legacy stock movement labels readable when recorded unit conversions are unavailable.
+
+Current changes before commit:
+
+- Add the required odoo-javascript marker to 26 existing Arabic entries for the shared Pending Stock screen, receipt buttons, headings, empty states, and notifications in both language catalogs.
+- Preserve all existing message IDs and Arabic values. Copy the three already-translated ar_001 entries missing from ar (Inventory, Operation not supported, and Save), bringing both catalogs to 99 entries. No application code, posting behavior, permissions, or schema definitions change.
+
+Files changed:
+
+- ab_inventory/i18n/ar.po
+- ab_inventory/i18n/ar_001.po
+- ab_inventory/changelog.d
+
+Verification:
+
+- Exported current Inventory POT references from Odoo before editing. Both catalogs pass msgfmt --check-format.
+- Odoo's actual code-translation reader exposed zero Inventory browser messages before the repair and all 26 afterward, for ar and ar_001.
+- The authenticated test server's /web/webclient/translations endpoint returns all 26 messages for ar_001, including Pending Stock, Confirm Receipt, Receive, Refresh, store selection and loading errors. Evidence: /tmp/purchase-pending-audit/stock/web-translation-results.json.
+- A running server must reload its cached code translations; updating Git alone does not refresh an existing Odoo process.
