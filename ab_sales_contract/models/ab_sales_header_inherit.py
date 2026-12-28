@@ -157,7 +157,7 @@ class AbSalesHeaderContract(models.Model):
                 continue
             header._ab_contract_recompute_lines_single()
 
-    def _ab_contract_recompute_lines_single(self):
+    def _ab_contract_recompute_lines_single(self, *, return_repricing=False):
         self.ensure_one()
         header = self
 
@@ -193,7 +193,8 @@ class AbSalesHeaderContract(models.Model):
                 })
             return
 
-        header._ab_contract_validate()
+        if not return_repricing:
+            header._ab_contract_validate()
         promotion_pricing = header._ab_contract_uses_promotions()
         if promotion_pricing and header.status not in ('pending', 'saved', 'unknown'):
             contract._check_allow_promotions()
@@ -204,8 +205,12 @@ class AbSalesHeaderContract(models.Model):
         line_data = []
         for line in header.line_ids:
             gross = float(line.qty or 0.0) * float(line.sell_price or 0.0)
-            discount_pct, discount_source = ((0.0, 'none') if promotion_pricing else
-                                             line._ab_contract_get_discount_percent(contract))
+            if promotion_pricing:
+                discount_pct, discount_source = 0.0, 'none'
+            elif return_repricing:
+                discount_pct, discount_source = line.discount, line.ab_contract_discount_source
+            else:
+                discount_pct, discount_source = line._ab_contract_get_discount_percent(contract)
             discount_pct = max(0.0, min(100.0, float(discount_pct or 0.0)))
             line_data.append({
                 "line": line,
@@ -288,7 +293,8 @@ class AbSalesHeaderContract(models.Model):
             else:
                 line.update(vals)
 
-        header.check_total_bill_vs_cust_pay()
+        if not return_repricing:
+            header.check_total_bill_vs_cust_pay()
 
     @api.onchange("contract_id")
     def _onchange_contract_id(self):

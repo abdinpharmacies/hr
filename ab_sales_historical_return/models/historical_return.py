@@ -302,7 +302,21 @@ class HistoricalReturnUi(models.TransientModel):
                     status='draft', status_label=self.env._('Draft'), status_class='text-bg-info', historical=True,
                     external_serial=sale.eplus_serial or sale.id, can_set_pending=can_submit, lines=lines,
                     total_sales_net=float(paid), total_sales_gross=float(paid),
+                    reprice_contract=bool(getattr(sale.sudo(), 'contract_id', False)),
                     remaining_refund=float(max(Decimal(0), paid - refunded)))
+
+    @api.model
+    @api.readonly
+    def draft_refund_preview(self, sale_header_id, lines, session_token=False):
+        sale = self._browser_return_sale(sale_header_id)
+        if not sale._historical_return_source():
+            return super().draft_refund_preview(sale_header_id, lines, session_token=session_token)
+        self._authorize_browser_return(sale, session_token)
+        sale._check_historical_history()
+        facts, paid = self._historical_paid_bill(sale)
+        prior, refunded, financial = self._historical_returned(sale, facts)
+        _, refund = self._historical_return_lines(sale, lines, facts, prior, financial, paid, refunded)
+        return float(refund)
 
     @api.model
     def _historical_token(self, token):
@@ -337,10 +351,7 @@ class HistoricalReturnUi(models.TransientModel):
         store._pin_record_sync_destination()
         facts, paid = self._historical_paid_bill(sale)
         prior, refunded, financial = self._historical_returned(sale, facts)
-        values, refund = self._historical_return_lines(sale, lines, facts, prior, financial)
-        if (refund < 0 or refund > paid - refunded
-                or (refund == 0 and (not getattr(sale, 'contract_id', False) or paid != 0))):
-            raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
+        values, refund = self._historical_return_lines(sale, lines, facts, prior, financial, paid, refunded)
         auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'return')
         Return = self.env['ab_sales_return_header'].with_context(**auth)._return_records()
         with self.env.cr.savepoint():
@@ -358,10 +369,13 @@ class HistoricalReturnUi(models.TransientModel):
         return {'state': 'found', 'return': self._serialize_header(header)}
 
     @api.model
-    def _historical_return_lines(self, sale, rows, facts, prior, financial):
+    def _historical_return_lines(self, sale, rows, facts, prior, financial, paid, refunded):
+        if not isinstance(rows, list) or not 0 < len(rows) <= 250:
+            raise ValidationError(self.env._('Invalid return draft.'))
+        contract = getattr(sale.sudo(), 'contract_id', False)
         sold = {line.id: line for line in sale.line_ids.sudo()}
         sources = self._historical_batches(sale.store_id, sale.line_ids.product_id)
-        result, seen, refund = [], set(), Decimal(0)
+        result, requested_quantities, refund = [], {}, Decimal(0)
         for row in rows:
             if (not isinstance(row, dict) or set(row) != {'line_id', 'uom_id', 'qty', 'batch_id'}
                     or any(type(row[key]) is not int for key in ('line_id', 'uom_id'))
@@ -369,7 +383,7 @@ class HistoricalReturnUi(models.TransientModel):
                     or type(row['qty']) not in (int, float) or not isfinite(row['qty'])):
                 raise ValidationError(self.env._('Invalid return draft.'))
             original = sold.get(row['line_id'])
-            if not original or original.id in seen:
+            if not original or original.id in requested_quantities:
                 raise ValidationError(self.env._('Invalid return draft.'))
             unit = self._historical_return_unit(original)
             quantity = numeric(row['qty'])
@@ -389,8 +403,8 @@ class HistoricalReturnUi(models.TransientModel):
             source = self._historical_target(sources, original.product_id) if stock_quantity else None
             if stock_quantity and not source:
                 raise ValidationError(self.env._('No registered batch is available for the historical stock return.'))
-            paid = numeric(fact['net'])
-            price = paid * factor / sold_reference
+            paid_line = numeric(fact['net'])
+            price = paid_line * factor / sold_reference
             for amount, batch in ((financial_quantity, None), (stock_quantity, source)):
                 if not amount:
                     continue
@@ -405,8 +419,19 @@ class HistoricalReturnUi(models.TransientModel):
                     itm_nexist=not bool(batch), posted_unit=unit.with_context(lang='en_US').name,
                     posted_unit_factor=float(factor), posted_product_code=fact['product'],
                 )))
-            seen.add(original.id)
-            refund += rounded(paid * requested / sold_reference)
+            requested_quantities[original.id] = requested
+            if not contract:
+                refund += rounded(paid_line * requested / sold_reference)
+
+        if contract:
+            contract_refund = self.env['ab_sales_return_header']._contract_stock_return_refund(
+                sale, prior, requested_quantities, paid, historical=True,
+            )
+            refund = min(rounded(numeric(contract_refund)), paid - refunded)
+        if refund < 0 or refund > paid - refunded or (refund == 0 and not contract):
+            raise ValidationError(self.env._('The historical refund exceeds the remaining paid amount or is zero.'))
+        if refund == 0 and not any(command[2]['sales_return_source_id'] for command in result):
+            raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
         return result, refund
 
 
@@ -479,8 +504,7 @@ class HistoricalStockReturn(models.Model):
         expected = {line: (batch, qty) for _, line, batch, qty in self._historical_stock_postings()}
         if numeric(self.posted_refund_amount) == 0:
             sale = self.sudo()._origin_sale()
-            _, paid = self.env['ab_sales_return_ui_api']._historical_paid_bill(sale)
-            if not getattr(sale, 'contract_id', False) or paid != 0 or not expected:
+            if not getattr(sale, 'contract_id', False) or not expected:
                 raise ValidationError(self.env._('Historical return quantities or amounts could not be verified.'))
         moves = self.env['ab_inventory'].sudo().search(
             fields.Domain('store_id', '=', store.id) & fields.Domain('header_id', '=', record.id)
