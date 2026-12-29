@@ -23,11 +23,26 @@ completed sales days use `product_id`; returns keep the original Branch sale
 and line identities plus the exact shared unit ID.
 
 Branch validates the original record and applicable scope before posting.
-An existing customer's default store is a preference, not a sale destination
-ACL. An unrecognized or inaccessible record never triggers local creation or
-substitution. Explicit registration still goes through Central.
-An archived customer may be referenced by its existing ID on an authorized
-sale. This does not change the customer record or permit registering a duplicate.
+A sale may reference an existing archived customer by ID. The customer's
+default store does not restrict the sale destination.
+
+### Customer references on sale submission
+
+For `submit_stock_sale`, send `customer` as `false` or a reference such as
+`{"branch_customer_id": 123, "code": "C123"}`. Branch checks the supplied
+code against the customer at that exact ID. Older clients may omit `code`.
+For an existing local ID, this leaves Branch unable to check the caller's code.
+
+If the ID is missing locally, Branch verifies the exact active record on
+Central, imports that customer through `ab_odoo_replication` and checks
+the caller's access again before posting. A conflicting ID or code stops
+the sale. Branch never substitutes a customer by phone, name or code.
+`lookup_customer_v2` remains read-only.
+
+If Central is unreachable and the result has `can_retry: true`, resend the
+same token, revision and payload. An unchanged rejected request still
+returns its original outcome. Use the existing correction workflow for a
+confirmed rejection.
 
 ### Customer registration from Call Center
 
