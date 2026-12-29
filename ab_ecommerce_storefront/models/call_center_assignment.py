@@ -1,8 +1,8 @@
 from datetime import timedelta
 
 from odoo import api, fields, models
-from odoo.addons.mail.models.mail_presence import DISCONNECTION_TIMER
 from odoo.exceptions import AccessError, ValidationError
+from odoo.http import get_session_max_inactivity, root
 
 
 def _assignment_manager(env):
@@ -68,15 +68,26 @@ class CallCenterWebsite(models.Model):
     def _ab_call_center_next_employee(self):
         self.ensure_one()
         website = self.sudo()
-        cutoff = fields.Datetime.now() - timedelta(seconds=DISCONNECTION_TIMER)
-        employees = website._ab_call_center_employees().filtered(
-            lambda user: user.im_status == "online" and user.presence_ids.last_poll >= cutoff
-        )
+        employees = website._ab_call_center_logged_in_employees()
         last_id = website.ab_call_center_last_user_id.id or 0
         employee = employees.filtered(lambda user: user.id > last_id)[:1] or employees[:1]
         if employee:
             website.ab_call_center_last_user_id = employee
         return employee.id or False
+
+    def _ab_call_center_logged_in_employees(self):
+        self.ensure_one()
+        employees = self._ab_call_center_employees()
+        cutoff = fields.Datetime.now() - timedelta(seconds=get_session_max_inactivity(self.env))
+        devices = self.env["res.device.log"].sudo().search_fetch(
+            fields.Domain("user_id", "in", employees.ids)
+            & fields.Domain("revoked", "=", False)
+            & fields.Domain("last_activity", ">=", cutoff),
+            ["user_id", "session_identifier"],
+        )
+        missing = root.session_store.get_missing_session_identifiers(set(devices.mapped("session_identifier")))
+        logged_in_ids = {device.user_id.id for device in devices if device.session_identifier not in missing}
+        return employees.filtered(lambda user: user.id in logged_in_ids)
 
 
 class CallCenterSaleOrder(models.Model):
