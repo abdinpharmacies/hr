@@ -1,0 +1,11 @@
+<odoo noupdate="1">
+    <record id="cron_sync_batch_prices" model="ir.cron">
+        <field name="name">Sync Batch Prices</field>
+        <field name="model_id" ref="ab_transfer.model_ab_transfer_header"/>
+        <field name="state">code</field>
+        <field name="code">model._cron_sync_batch_prices()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">hours</field>
+        <field name="active" eval="False"/>
+    </record>
+</odoo>

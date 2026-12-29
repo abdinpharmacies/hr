@@ -811,3 +811,14 @@ msgstr "الدفعة المحددة فقط"
 msgid "Central confirmation failed. Refresh Correction Requests to retry."
 msgstr ""
 "تعذر تأكيد التصحيح من المركز الرئيسي. حدّث طلبات التصحيح لإعادة المحاولة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/batch_price_sync.py:0
+msgid "Batch price sync"
+msgstr "مزامنة سعر التشغيلة"
+
+#. module: ab_inventory_management
+#: model:ir.actions.server,name:ab_inventory_management.cron_sync_batch_prices_ir_actions_server
+msgid "Sync Batch Prices"
+msgstr "مزامنة أسعار التشغيلات"

@@ -115,10 +115,14 @@ class CorrectionRequestTransfer(models.Model):
     def inventory_management_apply_correction(self, store_id, key, session_token=False):
         store, operator = self._correction_operator(store_id, session_token)
         key = _key(key)
-        store._sales_ledger_lock()
         holds = self.env['ab_inventory_batch_hold'].sudo()
         if not holds._refresh_holds(store):
             raise UserError(_('Central is unavailable. Refresh and retry the correction.'))
+        return self._apply_correction(store, key, operator)
+
+    def _apply_correction(self, store, key, operator, prices_only=False):
+        store._sales_ledger_lock()
+        holds = self.env['ab_inventory_batch_hold'].sudo()
         destination = self.env['ab_sales_inventory']._offline_destination()
         hold = holds.search(holds._hold_domain(store, destination) + [
             ('hold_key', '=', key), ('is_submission', '=', True),
@@ -135,12 +139,12 @@ class CorrectionRequestTransfer(models.Model):
         inventory = self._transfer_local('ab_inventory')
         domain = fields.Domain('store_id', '=', store.id) & fields.Domain('source_id', '=', source.id)
         saved = domain & fields.Domain('status', '=', 'saved')
-        balance = inventory._read_group(saved, [], ['qty:sum'])[0][0] or 0
+        balance = 0 if prices_only else (inventory._read_group(saved, [], ['qty:sum'])[0][0] or 0)
         offer = self._transfer_rpc('inventory_management_apply_snapshot', store, key=key, version=hold.version,
                                    balance=stock_piece_payload(stock_piece_quantity(round(balance, 6))))
         if (offer.get('store') != store.code or offer.get('key') != key or offer.get('version') != hold.version
                 or offer.get('batch') != hold.central_batch or offer.get('state') != 'awaiting'
-                or offer.get('product') != hold.product_code):
+                or offer.get('product') != hold.product_code or prices_only and offer.get('kind') != 'price'):
             raise ValidationError(_('Central returned a conflicting correction request.'))
         delta = stock_piece_quantity(offer['delta'])
         movement = offer['movement']
@@ -277,11 +281,25 @@ class CorrectionRequestBatch(models.Model):
 
     @api.model
     def _import_receipt_batches(self, store, key, lines, snapshot):
-        unit_fixes = {offer['batch']: offer for offer in snapshot.get('fixes', [])
+        fixes = snapshot.get('fixes', [])
+        unit_fixes = {offer['batch']: offer for offer in fixes
                       if offer.get('kind') == 'unit' and 'product_values' in offer}
-        if not unit_fixes:
+        price_fixes = {offer['batch']: offer for offer in fixes if offer.get('kind') == 'price'}
+        if not unit_fixes and not price_fixes:
             return super()._import_receipt_batches(store, key, lines, snapshot)
         self._receipt_snapshot(store, key, lines, snapshot)
+        if price_fixes:
+            expected = {row['batch']: row for row in snapshot['batches']}
+            if not price_fixes.keys() <= expected.keys() or any(
+                    offer['revision']['price'] != expected[ref]['price'] for ref, offer in price_fixes.items()):
+                raise ValidationError(_('The batch terms do not match the approved correction.'))
+            existing = self.sudo().search(fields.Domain('res_id', 'in', list(price_fixes)))
+            for source in existing:
+                price = price_fixes[source.res_id]
+                unit = unit_fixes.get(source.res_id)
+                if unit and unit['revision']['version'] < price['revision']['version']:
+                    source._install_submission_terms(store, unit)
+                source._install_submission_terms(store, price)
         batches = []
         for row in snapshot['batches']:
             offer = unit_fixes.get(row['batch'])
