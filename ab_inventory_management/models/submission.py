@@ -361,7 +361,7 @@ class CorrectionSubmission(models.Model):
         requests = self.create(drafts)
         for request in requests:
             try:
-                request._request_hold(requests)
+                request.action_request_hold()
             except ValidationError as error:
                 raise ValidationError(_('Batch %(batch)s — %(error)s',
                                         batch=request.sudo().source_id.id, error=str(error))) from error
@@ -527,9 +527,6 @@ class CorrectionSubmission(models.Model):
         self._set_request_workflow({'stock_snapshot': self._stock_stamp(moves)})
 
     def action_request_hold(self):
-        return self._request_hold(self.browse())
-
-    def _request_hold(self, selection):
         self.ensure_one()
         if self.correction_type not in NEW_TYPES:
             return super().action_request_hold()
@@ -544,7 +541,7 @@ class CorrectionSubmission(models.Model):
         if (self._submission_kind() == 'unit'
                 and self.env.context.get('inventory_confirm_product_effect') is not True):
             raise ValidationError(_('Confirm the product-wide impact warning before submitting.'))
-        self._submit_correction(selection)
+        self._submit_correction()
 
     def action_return_to_draft(self):
         self.ensure_one()
@@ -625,7 +622,27 @@ class CorrectionSubmission(models.Model):
         return dict(saved=len(saved), pending=len(pending), stores=len(stores),
                     category=product.uom_category_id.display_name, sales_unit=product.uom_id.display_name)
 
-    def _submit_correction(self, selection):
+    def _check_active_corrections(self, source):
+        self.ensure_one()
+        active = (
+            fields.Domain('id', '!=', self.id)
+            & fields.Domain('state', '=', 'active')
+            & fields.Domain('source_id.product_id', '=', source.product_id.id)
+            & fields.Domain('line_ids.closed', '=', False)
+        )
+        product_wide = self._submission_kind() == 'unit'
+        if not product_wide:
+            active &= fields.Domain('source_id', '=', source.id) | fields.Domain('correction_type', '=', 'unit')
+        if any(product_wide or request.source_id == source or request._submission_kind() == 'unit'
+               for request in self.sudo().search(active)):
+            raise ValidationError(_('Resolve the active correction for this product first.'))
+
+    def _apply_corrected_selling_price(self):
+        self.ensure_one()
+        source = self.sudo().with_context({}).source_id
+        super(PostedBatchGuard, source).write({'price': self.selling_price})
+
+    def _submit_correction(self):
         self.ensure_one()
         receiver = self.env['ab_sales_sync_request']
         receiver._transfer_lock(self.line_ids.store_id)
@@ -634,17 +651,8 @@ class CorrectionSubmission(models.Model):
         source.lock_for_update(allow_referencing=True)
         source.invalidate_recordset()
         moves = self._check_submission_stock()
+        self._check_active_corrections(source)
         batch_only = self._submission_kind() == 'batch_unit'
-        open_requests = self.sudo().search([
-            ('id', '!=', self.id), ('state', '=', 'active'),
-            ('source_id.product_id', '=', source.product_id.id), ('line_ids.closed', '=', False),
-        ])
-        # Only sibling prices created by this call can share a pending Branch application.
-        if self.correction_type == 'price':
-            open_requests -= selection.sudo()
-        if any(not batch_only or request.source_id == source or request._submission_kind() == 'unit'
-               for request in open_requests):
-            raise ValidationError(_('Resolve the active correction for this product first.'))
         linked = self.env['ab_inventory_correction_line'].sudo().search([
             ('correction_id.source_id', '=', source.id), ('submission_status', '!=', False),
         ])
@@ -691,7 +699,7 @@ class CorrectionSubmission(models.Model):
             # The approved product-wide workflow is the only path through the sourced-product guard.
             super(ProductSourceGuard, source.product_id).write(product_values)
         if not unit_change:
-            super(PostedBatchGuard, source).write({'price': self.selling_price})
+            self._apply_corrected_selling_price()
 
         # Keep the original version readable before any current values can be used for historical sales.
         factor = self.stock_unit.factor if unit_change else original['unit_factor']

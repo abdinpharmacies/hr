@@ -7,7 +7,7 @@ Files changed:
 - `ab_inventory_management/static/src/correction_form.js`
 - `ab_inventory_management/static/src/correction_form.xml`
 
-Current changes before commit:
+51f5aaf1 | demo-erp19 | 2026-12-29 | ab_inventory_management/ UPD batch price update
 
 - Select matching batches across pages in Batch Corrections.
 - Let Settings administrators review and submit single or pasted selling-price changes from Batches. Send the correction to the enrolled Branch for stores that already received the batch, and use the new price on future receipts.
@@ -29,3 +29,14 @@ Files changed:
 - `ab_inventory_management/views/batch_price_views.xml`
 - `ab_inventory_management/views/correction.xml`
 - `ab_inventory_management/views/menus.xml`
+
+Current changes before commit:
+
+- Allow selling-price updates when a correction affects another batch of the same product.
+- Continue blocking price edits when the target batch has an open correction or an open unit correction affects the entire product.
+- Apply the selling-price correction to batches from submitted purchases that have no stock movements.
+
+Files changed:
+- `ab_inventory_management/changelog.d/2026-12-29-batch-prices.md`
+- `ab_inventory_management/models/batch_price.py`
+- `ab_inventory_management/models/submission.py`

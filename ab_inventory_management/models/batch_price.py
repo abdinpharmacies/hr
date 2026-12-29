@@ -91,11 +91,12 @@ class BatchPrice(models.Model):
         requests = model.create(drafts)
         for request in requests:
             if request.line_ids:
-                request._request_hold(requests)
+                request.action_request_hold()
             else:
                 source = request.source_id
+                request._check_active_corrections(source)
                 before = source.price
-                source.write({'price': request.selling_price})
+                request._apply_corrected_selling_price()
                 request._set_request_workflow(dict(state='done', requested_by=self.env.uid,
                     recount_revision={'original': {'price': before}, 'price': source.price}))
         return requests.ids
