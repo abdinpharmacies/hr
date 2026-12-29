@@ -2,7 +2,7 @@ import hashlib
 import json
 from math import isfinite
 
-from odoo import models
+from odoo import fields, models
 from odoo.tools.float_utils import float_round
 
 
@@ -77,4 +77,19 @@ class PurchaseHeader(models.Model):
         changed.check_access('write')
         for product, row in zip(changed, rows):
             product.write({'default_price': row['new_price']})
+        if rows:
+            # Only the locked, revalidated selection is logged, under the original caller.
+            changed_at = fields.Datetime.now()
+            self.env['ab_product_price_updates'].sudo().create([{
+                'invoice_id': self.id,
+                'invoice_number': self.doc_code,
+                'invoice_status': self.status,
+                'product_id': row['product_id'],
+                'product_name': row['name'],
+                'unit': row['unit'],
+                'old_price': row['old_price'],
+                'new_price': row['new_price'],
+                'changed_by_id': self.env.uid,
+                'changed_at': changed_at,
+            } for row in rows])
         return {'stale': False}

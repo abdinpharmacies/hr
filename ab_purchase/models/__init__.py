@@ -7,5 +7,6 @@ from . import ab_purchase_notice_line
 from . import ab_inventory_inherit
 from . import ab_product_supplier_origin
 from . import submitted_edit
+from . import ab_product_price_updates
 from . import price_confirmation
 from . import notice_batches
