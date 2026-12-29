@@ -129,25 +129,40 @@ class BranchNativeApi(models.AbstractModel):
     @api.model
     @api.readonly
     @api_request
-    def get_stock_snapshot_v2(self, db_serial, product_ids, *, store_id=None):
+    def get_stock_snapshot_v2(self, db_serial, product_ids, *, store_id=None, stock_group_version=1):
         store = self._native_store()
         if not self._native_local_stock_ready(store):
             raise UserError(_('Native branch stock and cashier must be ready before posting.'))
-        if not isinstance(product_ids, list) or len(product_ids) > 200:
+        if (type(stock_group_version) is not int or stock_group_version not in (1, 2)
+                or not isinstance(product_ids, list) or len(product_ids) > 200):
             raise UserError(_('Invalid native sale line.'))
         products = self._native_choices('ab_product', product_ids, _('Invalid native sale line.'))
         payloads = self.env['ab_sales_inventory']._sales_stock_payloads(store, products)
         rows = []
         for product in products:
-            data = payloads[product.id]['data']
-            rows.append({'product_id': product.id, 'balance': sum(row['qty'] for row in data),
-                         'unit_factor': product.uom_id.factor, 'batches': [
-                             {'branch_batch_id': row['source_id'], 'qty': row['qty'],
-                              'price': row['price'], 'expires_on': row['exp_date']}
-                             for row in data]})
-        return {**self._identity(store, db_serial), 'contract_version': 2,
-                'sales_stock_groups': True, 'data': rows,
-                'fetched_at': fields.Datetime.to_string(fields.Datetime.now())}
+            stock = payloads[product.id]
+            data = stock['data']
+            batches = [
+                {'branch_batch_id': row['source_id'], 'qty': row['qty'],
+                 'price': row['price'], 'expires_on': row['exp_date']}
+                for row in data
+            ]
+            result = {'product_id': product.id, 'balance': sum(row['qty'] for row in data),
+                      'unit_factor': product.uom_id.factor, 'batches': batches}
+            if stock_group_version == 2:
+                for batch, row in zip(batches, data):
+                    batch['package'] = row['package']
+                result['balance_uom_id'] = product.uom_id.id
+                if any(row['package'] and row['package']['id'] != product.uom_id.id for row in data):
+                    result['balance'] = None
+                result['stock_options'] = self.env['ab_sales_pos_api']._available_prices_from_inventory(product, stock)
+            rows.append(result)
+        response = {**self._identity(store, db_serial), 'contract_version': 2,
+                    'sales_stock_groups': True, 'data': rows,
+                    'fetched_at': fields.Datetime.to_string(fields.Datetime.now())}
+        if stock_group_version == 2:
+            response['stock_group_version'] = 2
+        return response
 
     @api.model
     @api.readonly
@@ -425,7 +440,12 @@ class BranchNativeApi(models.AbstractModel):
         result = dict(stock_payload, stock_mode=mode, allocation_version=1)
         if has_group:
             group = source['selected_group']
-            if mode != 'stock' or not isinstance(group, dict) or set(group) != {'stock_price', 'expiry'}:
+            if mode != 'stock' or not isinstance(group, dict) or set(group) not in (
+                    {'stock_price', 'expiry'}, {'stock_price', 'expiry', 'batch_id', 'revision'}):
+                raise UserError(_('Invalid native sale line.'))
+            if 'batch_id' in group and (
+                    type(group['batch_id']) is not int or group['batch_id'] <= 0
+                    or type(group['revision']) is not int or group['revision'] <= 0):
                 raise UserError(_('Invalid native sale line.'))
             price, expiry = group['stock_price'], group['expiry']
             if type(price) not in (int, float):
@@ -440,7 +460,7 @@ class BranchNativeApi(models.AbstractModel):
                     raise ValueError()
             except (ValueError, OverflowError):
                 raise UserError(_('Invalid native sale line.')) from None
-            result['selected_group'] = {'stock_price': price, 'expiry': expiry}
+            result['selected_group'] = dict(group, stock_price=price)
         return result
 
     def _native_sale_lines(self, payload, header):
@@ -463,16 +483,25 @@ class BranchNativeApi(models.AbstractModel):
                 raise UserError(_('Unsupported native sale line field.'))
             product = by_product[source['product_id']]
             unit = by_unit[source['uom_id']]
-            if (unit.category_id != product.uom_category_id
-                    or not math.isfinite(unit.factor) or unit.factor <= 0
-                    or (product.only_default_sales_uom and unit != product.uom_id)):
+            stock_payload = self._native_sale_stock_payload(source, product, payloads[product.id])
+            selection = stock_payload.get('selected_group') or {}
+            if not math.isfinite(unit.factor) or unit.factor <= 0:
+                raise UserError(_('Branch product unit is missing or ambiguous.'))
+            if 'batch_id' in selection:
+                package = next((row['package'] for row in stock_payload['data']
+                                if row['source_id'] == selection['batch_id']), {})
+                if (not package or package['revision'] != selection['revision']
+                        or package['id'] != unit.id or package['category'] != unit.category_id.id
+                        or not math.isclose(package['factor'], unit.factor, rel_tol=0, abs_tol=1e-8)):
+                    raise UserError(_('Branch product unit is missing or ambiguous.'))
+            elif (unit.category_id != product.uom_category_id
+                  or (product.only_default_sales_uom and unit != product.uom_id)):
                 raise UserError(_('Branch product unit is missing or ambiguous.'))
             price = source.get('sell_price')
             if type(price) not in (int, float) or not math.isfinite(price) or price < 0:
                 raise UserError(_('Invalid native sale price.'))
             if not isinstance(source.get('qty_str'), str) or not source['qty_str'].strip():
                 raise UserError(_('Invalid native sale quantity.'))
-            stock_payload = self._native_sale_stock_payload(source, product, payloads[product.id])
             values.append({**{key: value for key, value in source.items()
                               if key in self.env['ab_sales_line']._fields and key not in ('selected_group', 'stock_mode')},
                            'header_id': header.id, 'product_id': product.id, 'uom_id': unit.id,
@@ -593,6 +622,7 @@ class BranchNativeApi(models.AbstractModel):
         sale.line_ids.uom_id.check_access('read')
         issued, previous = Return._sales_return_batch_evidence(sale)
         batches_by_line = Return._sales_return_batches_by_line(issued, sale)
+        revisions = Return._return_batch_versions(sale, issued)
         ui = self.env['ab_sales_return_ui_api']
         returned = ui._return_posted_quantities(previous)
         outstanding = sale.sudo().without_stock_json or {}
@@ -605,7 +635,8 @@ class BranchNativeApi(models.AbstractModel):
             batches = [
                 {'branch_batch_source_id': source.id,
                  'remaining_qty': float(
-                     issued[(line.id, source.id)] * Decimal(str(source.sales_reference_per_piece))
+                      issued[(line.id, source.id)] * Decimal(str(source._stock_batch_revision(
+                          sale.store_id, revisions.get((line.id, source.id), 1))['reference_per_piece']))
                      / Decimal(str(factor))),
                  'expires_on': fields.Date.to_string(source.exp_date) if source.exp_date else False}
                 for source in batches_by_line.get(line.id, ())

@@ -1,13 +1,14 @@
-60aaeac8 | emadco88 | 2026-12-28 | feat(ab_sales): implement batch-aware POS selling and stock distribution
+f983fe11 | emadco88 | 2026-12-29 | ab_sales/ UPD explicit error message
 
-- Added verified batch selling units to POS price groups and stock allocation.
+- Demo Branch POS offers the recorded selling package for legacy batches with a mismatched catalog UoM.
 
-Files changed:
+Files changed relevant to this backport:
 - `ab_sales/models/stock_ledger.py`
+- `ab_sales/changelog.d/2026-12-29-legacy-batch-selling-unit.md`
 
 Current changes before commit:
 
-- Offer a legacy batch’s recorded stock unit when its selling unit is missing and the catalog unit is incompatible with the batch. POS shows the verified package and validates its stock group without changing the catalog or receipts.
+- Backport the verified recorded unit fallback for batches with no selling UoM when the catalog category is incompatible. Do not change the catalog or receipt records.
 
 Files changed:
 - `ab_sales/models/stock_ledger.py`

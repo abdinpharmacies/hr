@@ -501,6 +501,24 @@ line from another group. Lines that omit both optional keys keep the previous
 behavior. Keep the original token, revision and payload on retry; do not add
 stock-group fields to an already frozen attempt.
 
+### Batch selling units
+
+When `get_capabilities` advertises `stock_group_version: 2`, pass
+`stock_group_version=2` to `get_stock_snapshot_v2`. Each product then includes
+`stock_options` from the same pricing rules as Branch POS. A versioned option
+includes `group` (`stock_price`, `expiry`, `batch_id`, `revision`) and
+`package` (selling UoM `id`, category, factor and display name). Display the
+option's `price` and `qty` in that selling unit. Submit `group` unchanged as
+`selected_group` with `uom_id=package.id`. Other stocked options keep the
+two-key group and catalog-unit behavior.
+
+The versioned snapshot returns `balance: null` when its batch quantities
+cannot be combined in the stated `balance_uom_id`. Use the individual
+stock options for sales. `branch_batch_id` and `group.batch_id` refer to
+the Central batch reference; a return's `branch_batch_source_id` is a
+Branch-local ID. A stale or incompatible group must be refreshed and
+selected again; do not change a frozen submission on retry.
+
 For a settled Callcenter-origin sale, `prepare_stock_return` takes its Branch
 sale ID and returns original line IDs, verified batch source IDs, remaining
 quantities, units, and prices. `submit_stock_return` sends selected line and
