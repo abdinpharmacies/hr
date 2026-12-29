@@ -140,6 +140,11 @@ class Product(models.Model):
     has_pos_balance = fields.Boolean(compute='_compute_has_pos_balance', search='_search_has_pos_balance')
     only_default_sales_uom = fields.Boolean(default=False)
 
+    def _pos_line_message(self, message):
+        self.ensure_one()
+        product = f'{self.code} — {self.display_name}' if self.code else self.display_name
+        return self.env._('%s: %s', product, message)
+
     def _pos_uses_batch_prices(self):
         self.ensure_one()
         return self.is_priced

@@ -4992,11 +4992,17 @@ class AbSalesPosAction extends Component {
         finally {this._distributionReview = false;}
     }
 
+    _lineIssueMessage(line, message) {
+        return _t("%s: %s", [line.product_code, line.product_name].filter(Boolean).join(" — "), message);
+    }
+
     async reviewStockDistribution(bill, productId, force = false) {
         if (!this.billEditable(bill)) return false;
         const requestId = this._distributionRequest = (this._distributionRequest || 0) + 1;
         const fingerprint = this._draftFingerprint(bill);
         const storeId = bill.header.store_id;
+        const lines = bill.lines.filter(line => line.product_id === productId);
+        if (!lines.length) return false;
         const details = await this.orm.call("ab_sales_pos_api", "pos_product_details", [], {
             store_id: storeId, product_id: productId,
         });
@@ -5004,15 +5010,14 @@ class AbSalesPosAction extends Component {
             && this.currentBill === bill && this.billEditable(bill)
             && bill.header.store_id === storeId && this._draftFingerprint(bill) === fingerprint;
         if (!current()) return false;
-        const lines = bill.lines.filter(line => line.product_id === productId);
-        if (!lines.length) return false;
         if (lines.some(line => line.selected_group?.batch_id &&
             !details.available_prices.some(p => this._sameStockGroup(p.group, line.selected_group)))) {
             for (const line of lines) {
                 line.available_prices_base = details.available_prices;
                 this._syncAvailablePricesForUom(line);
             }
-            this.notification.add(_t("Stock or pricing changed. Review the bill and submit again."), {type: "warning"});
+            this.notification.add(this._lineIssueMessage(lines[0],
+                _t("Stock or pricing changed. Review the bill and submit again.")), {type: "warning"});
             return false;
         }
         const plan = distributionPlan(lines, details);
@@ -5098,10 +5103,12 @@ class AbSalesPosAction extends Component {
             this.notification.add(_t("No lines to send."), {type: "warning"});
             return;
         }
-        if (bill.lines.some(line => !(parseQtyExpression(line.qty_str) > 0)
+        const invalidLine = bill.lines.find(line => !(parseQtyExpression(line.qty_str) > 0)
             || (!line.is_service && line.stock_mode !== "shortage"
-                && line.available_prices?.some(row => row.group) && !line.selected_group))) {
-            this.notification.add(_t("Enter a positive quantity and select a stock group for every item."), {type: "warning"});
+                && line.available_prices?.some(row => row.group) && !line.selected_group));
+        if (invalidLine) {
+            this.notification.add(this._lineIssueMessage(invalidLine,
+                _t("Enter a positive quantity and select a stock group for every item.")), {type: "warning"});
             return;
         }
         this._submissionRevision = (this._submissionRevision || 0) + 1;

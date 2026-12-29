@@ -7368,3 +7368,17 @@ msgstr "يتضمن البيع الأصلي إصدارات مختلفة للدف�
 #: code:addons/ab_sales/models/stock_ledger.py:0
 msgid "The recorded batch revision is unavailable."
 msgstr "الإصدار المسجل للدفعة غير متاح."
+
+#. module: ab_sales
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_sales/models/ab_product_inherit.py:0
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "%s: %s"
+msgstr "%s: %s"
+
+#. module: ab_sales
+#. odoo-python
+#: code:addons/ab_sales/models/ab_sales_pos_api.py:0
+msgid "Line %s: %s"
+msgstr "السطر %s: %s"

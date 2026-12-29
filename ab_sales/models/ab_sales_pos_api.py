@@ -349,13 +349,16 @@ class AbSalesPosApi(models.TransientModel):
         inventory._require_employee_stock(store, 'submit')
         product_ids = {int(vals["product_id"]) for vals in lines}
         products = self.env["ab_product"].browse(product_ids).exists()
-        if set(products.ids) != product_ids:
-            raise UserError(_("Invalid product."))
+        missing = product_ids - set(products.ids)
+        if missing:
+            line = next(index for index, vals in enumerate(lines, 1) if int(vals["product_id"]) in missing)
+            raise UserError(_("Line %s: %s", line, _("Invalid product.")))
         products.check_access("read")
         payloads = inventory._sales_stock_payloads(store, products)
         for vals in lines:
             if (vals.get("inventory_json") or {}).get("stock_mode", "stock") not in ("stock", "shortage"):
-                raise UserError(_("Invalid payload."))
+                product = products.browse(int(vals["product_id"]))
+                raise UserError(product._pos_line_message(_("Invalid payload.")))
             vals["inventory_json"] = dict(payloads[int(vals["product_id"])], **(
                 {"selected_group": vals["inventory_json"]["selected_group"]}
                 if "selected_group" in (vals.get("inventory_json") or {}) else {}),

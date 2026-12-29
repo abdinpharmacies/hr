@@ -61,12 +61,24 @@ class StockSource(models.Model):
                     price=batch.price, unit_cost=batch.unit_cost,
                     expiry=fields.Date.to_string(batch.exp_date))
 
+    def _legacy_batch_sales_unit(self, terms):
+        unit = self.uom_id
+        product = self.product_id
+        if (self.uom_sales_id or terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')
+                or unit.category_id == product.uom_id.category_id == product.uom_category_id):
+            return unit.browse()
+        return unit
+
     def _stock_package_available(self, terms):
         if not terms.get('batch_sales_factor'):
             if self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
                 unit = self.uom_sales_id
                 return (unit.active and self.uom_category_id.active and unit.category_id == self.uom_category_id
                         and isfinite(unit.factor) and unit.factor > 0)
+            unit = self._legacy_batch_sales_unit(terms)
+            if unit:
+                return bool(unit.active and unit.category_id.active and unit.factor > 0
+                            and unit.id == terms['uom_id'] and unit.factor == terms['unit_factor'])
             return self._stock_revision_matches_sales_unit(terms, self.product_id.uom_id)
         sale = self.env['ab_product_uom'].sudo().browse(terms['sales_uom_id'])
         return (sale.active and sale.category_id.active and sale.category_id.id == terms['category_id']
@@ -78,12 +90,11 @@ class StockSource(models.Model):
             category = terms['category_id']
             factor = terms['batch_sales_factor']
             name = terms['sales_unit_name']
-        elif (self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id'))
-              and (self.uom_sales_id != self.product_id.uom_id or self.uom_category_id != self.product_id.uom_category_id)):
-            unit_id = self.uom_sales_id.id
-            category = self.uom_category_id.id
-            factor = self.uom_sales_id.factor
-            name = self.uom_sales_id.name
+        elif not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
+            unit = self.uom_sales_id or self._legacy_batch_sales_unit(terms)
+            if not unit or (unit == self.product_id.uom_id and unit.category_id == self.product_id.uom_category_id):
+                return {}
+            unit_id, category, factor, name = unit.id, unit.category_id.id, unit.factor, unit.name
         else:
             return {}
         return dict(batch_id=self.res_id, revision=terms['version'], factor=factor,
@@ -381,7 +392,10 @@ class StockCache(models.Model):
         today = fields.Date.to_string(fields.Date.context_today(self))
         rows = []
         for ref, (source, qty) in self._sales_local_sources(store, products).items():
-            terms = source._stock_batch_revision(store)
+            try:
+                terms = source._stock_batch_revision(store)
+            except ValidationError as error:
+                raise ValidationError(source.product_id._pos_line_message(str(error))) from error
             if (qty > 0 and terms['reference_per_piece'] > 0 and terms['unit_factor'] > 0
                     and source._stock_package_available(terms)
                     and (not terms['expiry'] or terms['expiry'] >= today)):
@@ -427,7 +441,7 @@ class StockCache(models.Model):
             rate = row['reference_per_piece']
             factor = row['package'].get('factor', product.uom_id.factor)
             if not factor:
-                raise ValidationError(_('The local sales batch does not match Central.'))
+                raise ValidationError(product._pos_line_message(_('The local sales batch does not match Central.')))
             payloads[product.id]['data'].append(dict(
                 source_id=row['source'], qty=row['pieces'] * rate / factor, package=row['package'],
                 qty_in_small_unit=row['pieces'] * rate, price=row['reference_price'] * factor,
@@ -601,45 +615,47 @@ class StockSale(models.Model):
             rate = Decimal(str(terms['reference_per_piece']))
             if (source.product_id.code != row['product'] or rate <= 0
                     or abs(rate - Decimal(str(batch['reference_per_piece']))) > Decimal('0.00000001')):
-                raise ValidationError(_('The local sales batch does not match Central.'))
+                raise ValidationError(products[row['product']]._pos_line_message(
+                    _('The local sales batch does not match Central.')))
             return rate
 
         remaining, stock_prices = {}, {}
         today = fields.Date.to_string(fields.Date.context_today(self))
         for row in lines:
             code = row['product']
-            product_factor = products[code].uom_id.factor
+            product = products[code]
+            product_factor = product.uom_id.factor
             selected = row.get('group')
             if selected is not None and not isinstance(selected, dict):
-                raise ValidationError(_('Invalid stock group.'))
+                raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
             if selected and 'batch_id' in selected:
                 ref = selected['batch_id']
                 if type(ref) is not int or type(selected.get('revision')) is not int or ref not in batches:
-                    raise ValidationError(_('Invalid stock group.'))
+                    raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 package = batches[ref]['package']
                 if (not package or package['revision'] != selected['revision'] or batches[ref]['product'] != code
                         or sale_units[row['line']].category_id.id != package['category']
-                        or (products[code].only_default_sales_uom and sale_units[row['line']].id != package['id'])):
-                    raise ValidationError(_('Invalid stock group.'))
+                        or (product.only_default_sales_uom and sale_units[row['line']].id != package['id'])):
+                    raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 product_factor = package['factor']
-            elif sale_units[row['line']].category_id != products[code].uom_category_id:
-                raise ValidationError(_('Invalid stock group.'))
+            elif sale_units[row['line']].category_id != product.uom_category_id:
+                raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
             elif (not selected and not reconcile and row.get('stock_mode') != 'shortage'
                   and any(batches[ref]['package'] for ref in by_product[code])):
-                raise ValidationError(_('Select a stock group for every item.'))
+                raise ValidationError(product._pos_line_message(_('Select a stock group for every item.')))
             billed = round(row['price'] * product_factor / row['factor'], 8)
             # A shortage can use any available, unexpired batch at the original billed price.
             stock_price = billed if reconcile else options[code].get(billed)
             group = None if reconcile else row.get('group')
             if group is None and not reconcile and row.get('stock_mode') != 'shortage':
-                eligible = _group_price_options(products[code], [
+                eligible = _group_price_options(product, [
                     dict(price=batch['reference_price'] * product_factor,
                          qty=batch['pieces'], exp_date=batch['expiry'])
                     for batch in batches_available if batch['product'] == code])
                 matching = [option for option in eligible if 'group' in option and isclose(option['price'], billed, rel_tol=1e-12)]
                 unique = {tuple(option['group'].items()): option['group'] for option in matching}
                 if len(unique) > 1:
-                    raise ValidationError(_('Select a stock group for every item.'))
+                    raise ValidationError(product._pos_line_message(_('Select a stock group for every item.')))
                 if unique:
                     group = row['group'] = next(iter(unique.values()))
             if group is not None:
@@ -647,16 +663,16 @@ class StockSale(models.Model):
                         {'stock_price', 'expiry'}, {'stock_price', 'expiry', 'batch_id', 'revision'})
                         or type(group['stock_price']) not in (int, float) or not isfinite(group['stock_price'])
                         or (group['expiry'] is not False and not isinstance(group['expiry'], str))):
-                    raise ValidationError(_('Invalid stock group.'))
+                    raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 if group['expiry']:
                     try:
                         if fields.Date.to_string(fields.Date.to_date(group['expiry'])) != group['expiry']:
                             raise ValueError()
                     except (ValueError, TypeError):
-                        raise ValidationError(_('Invalid stock group.'))
+                        raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 stock_price = round(group['stock_price'], 8)
                 candidate_terms = ((source, source._stock_batch_revision(self.store_id))
-                                   for source, _qty in local.values() if source.product_id == products[code])
+                                   for source, _qty in local.values() if source.product_id == product)
                 if not any(
                     source._stock_sale_package(terms).get('batch_id') == group.get('batch_id')
                     and terms['expiry'] == group['expiry'] and terms['unit_factor'] > 0
@@ -664,21 +680,21 @@ class StockSale(models.Model):
                     and isclose(terms['reference_price'] * product_factor, stock_price, rel_tol=1e-12)
                     for source, terms in candidate_terms
                 ):
-                    raise ValidationError(_('Invalid stock group.'))
+                    raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 highest = max(quantities[code], default=stock_price)
-                expected = stock_price if products[code]._pos_uses_batch_prices() else max(
-                    round(products[code].default_price or 0.0, 8), highest)
-                if products[code]._pos_uses_batch_prices() and billed != stock_price:
-                    expected = max(round(products[code].default_price or 0.0, 8), highest)
+                expected = stock_price if product._pos_uses_batch_prices() else max(
+                    round(product.default_price or 0.0, 8), highest)
+                if product._pos_uses_batch_prices() and billed != stock_price:
+                    expected = max(round(product.default_price or 0.0, 8), highest)
                     if stock_price != highest:
                         expected = stock_price
                 if billed != expected:
-                    raise ValidationError(_('The selected batch price has changed.'))
+                    raise ValidationError(product._pos_line_message(_('The selected batch price has changed.')))
 
             factor = Decimal(str(row['factor']))
             quantity = Decimal(str(row['qty'])) * factor
             if not quantity.is_finite() or quantity <= 0:
-                raise ValidationError(_('Enter a positive quantity and select a stock group for every item.'))
+                raise ValidationError(product._pos_line_message(_('Enter a positive quantity and select a stock group for every item.')))
             reserved_price = None
             for reserved in row['batches']:
                 ref, count = reserved['source'], Decimal(str(reserved['pieces']))
@@ -701,7 +717,7 @@ class StockSale(models.Model):
                     reserved_price = original_price
                 rate = verified_rate(ref, row, reserved_price)
                 if original_price != reserved_price or not rate:
-                    raise ValidationError(_('A reserved batch is no longer available at the billed price.'))
+                    raise ValidationError(product._pos_line_message(_('A reserved batch is no longer available at the billed price.')))
                 # Previously reserved pieces already reduce the Branch balance.
                 quantity -= count * rate
             remaining[row['line']] = quantity
@@ -752,7 +768,8 @@ class StockSale(models.Model):
             if (not line.uom_id.active or line.uom_id.factor <= 0
                     or (line.uom_id.category_id != line.product_id.uom_category_id
                         and (line.product_id.is_service or not (line.inventory_json or {}).get('selected_group')))):
-                raise ValidationError(_('Select an active unit from the product unit category.'))
+                raise ValidationError(line.product_id._pos_line_message(
+                    _('Select an active unit from the product unit category.')))
             row = _line_event(line, [])
             sale_rows.append(row)
             if not line.product_id.is_service:
@@ -761,29 +778,34 @@ class StockSale(models.Model):
             store._sales_ledger_lock()
             rows, postings, short = self._allocate_sales_batches(stock_rows)
             modern = {line.id for line in self.line_ids if (line.inventory_json or {}).get('allocation_version')}
-            if any(row['line'] in modern and row.get('stock_mode') != 'shortage' and row['line'] in short for row in rows):
-                raise ValidationError(_('Stock changed. Review the distribution before submitting.'))
+            changed = next((row for row in rows if row['line'] in modern
+                            and row.get('stock_mode') != 'shortage' and row['line'] in short), None)
+            if changed:
+                product = self.line_ids.browse(changed['line']).product_id
+                raise ValidationError(product._pos_line_message(_('Stock changed. Review the distribution before submitting.')))
             local = inventory._sales_local_batches(store, self.line_ids.product_id)
             for code in {row['product'] for row in rows if row['line'] in modern and row.get('stock_mode') == 'shortage'}:
                 shortage = sum(row['qty']*row['factor'] for row in rows if row['product']==code and row.get('stock_mode')=='shortage')
                 # Compare shortage demand and supply in selling packages across mixed categories.
                 factors = {b['source']: b['package']['factor'] for b in local
                            if b['product'] == code and b['package']}
-                catalog_factor = next(line.product_id.uom_id.factor for line in self.line_ids
-                                      if line.product_id.code == code)
+                product = next(line.product_id for line in self.line_ids if line.product_id.code == code)
+                catalog_factor = product.uom_id.factor
                 requested = sum(row['qty'] * row['factor'] /
                                 factors.get((row.get('group') or {}).get('batch_id'), catalog_factor)
                                 for row in rows if row['product'] == code) * catalog_factor
                 supply = sum(batch['pieces'] * batch['reference_per_piece'] * catalog_factor /
                              factors.get(batch['source'], catalog_factor) for batch in local if batch['product'] == code)
                 if shortage > max(0,requested-supply)+1e-6:
-                    raise ValidationError(_('Available stock must be distributed before selling without stock.'))
+                    raise ValidationError(product._pos_line_message(
+                        _('Available stock must be distributed before selling without stock.')))
         else:
             rows, postings, short = [], [], set()
-        if any(line.id in short and (not line.unavailable_reason
-               or (line.unavailable_reason == 'other' and not (line.unavailable_reason_other or '').strip()))
-               for line in self.line_ids):
-            raise ValidationError(_('Enter a shortage reason for every item without enough verified stock.'))
+        missing_reason = next((line for line in self.line_ids if line.id in short and (not line.unavailable_reason
+            or (line.unavailable_reason == 'other' and not (line.unavailable_reason_other or '').strip()))), None)
+        if missing_reason:
+            raise ValidationError(missing_reason.product_id._pos_line_message(
+                _('Enter a shortage reason for every item without enough verified stock.')))
         totals = self._compute_header_numbers()
         frozen_lines = self.sudo()._submission_records().line_ids
         by_id = {line.id: line for line in frozen_lines}
@@ -1024,10 +1046,11 @@ class StockSalePOS(models.TransientModel):
         balance = sum(row['qty'] for row in payload['data'])
         preferred = next((option for option in prices if option['is_default']), prices[-1])
         unit = product.uom_id
-        if not unit:
+        if not unit or (payload['data'] and all(
+                row['package'] and row['package']['category'] != unit.category_id.id for row in payload['data'])):
             package = preferred.get('package') or next((option['package'] for option in prices if option.get('package')), {})
             unit = self.env['ab_product_uom'].browse(package.get('id') or [])
-        category = product.uom_category_id or unit.category_id
+        category = unit.category_id or product.uom_category_id
         return dict(balance=balance, pos_balance=balance, total_balance=balance, cost=0,
                     sell_price=preferred['price'], available_prices=prices, inventory_json=payload,
                     is_priced=product._pos_uses_batch_prices(), is_service=product.is_service, inventory_table_html='',
