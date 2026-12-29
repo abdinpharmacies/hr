@@ -197,16 +197,17 @@ class SaleOrder(models.Model):
                 or self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
                 or self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")):
             raise AccessError(self.env._("Only Order Followup users or administrators can restore cancelled orders."))
-        self._check_staff_order_workflow_access()
+        self._check_staff_order_workflow_access(access_mode="read")
         if any(order.state != "cancel" for order in self):
             raise UserError(self.env._("Only cancelled website orders can be restored."))
         previous_states = {order.id: order._ab_state_to_restore() for order in self}
         if not all(previous_states.values()):
             raise UserError(self.env._("The status before cancellation is unavailable. Review the order and reset it to a quotation manually."))
         with self.env.cr.savepoint():
-            self.action_draft()
-            self.filtered(lambda order: previous_states[order.id] == "sent").write({"state": "sent"})
-            self.filtered(lambda order: previous_states[order.id] == "sale").action_confirm()
+            orders = self.sudo()
+            orders.action_draft()
+            orders.filtered(lambda order: previous_states[order.id] == "sent").write({"state": "sent"})
+            orders.filtered(lambda order: previous_states[order.id] == "sale").action_confirm()
         return True
 
     def _ab_clear_draft_website_taxes(self):

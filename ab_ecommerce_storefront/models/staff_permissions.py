@@ -122,6 +122,12 @@ class StaffSaleOrder(models.Model):
         self._check_staff_order_workflow_access(access_mode="read")
         return super(StaffSaleOrder, self.sudo())._action_cancel()
 
+    def action_draft(self):
+        if not _managed_staff(self.env):
+            return super().action_draft()
+        self._check_staff_order_workflow_access(access_mode="read")
+        return super(StaffSaleOrder, self.sudo()).action_draft()
+
 
 class StaffAbProduct(models.Model):
     _inherit = "ab_product"

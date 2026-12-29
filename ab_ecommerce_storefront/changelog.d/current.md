@@ -1,5 +1,18 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: follow-up order recovery
+
+- Allow follow-up staff to restore cancelled website orders and set orders to quotation within their permitted company scope regardless of assignment.
+- Preserve native history/state/signature and stock behavior, read/model/company/warehouse guards, general-write restrictions and manager-only reassignment.
+- Fifteen focused tests pass. No user-facing source strings changed; both Arabic catalogs pass format checks.
+
+Files changed for recovery:
+
+- `ab_ecommerce_storefront/models/sale_order.py`
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/changelog.d/2026-12-29-order-recovery.md`
+
 ## Current changes before commit: follow-up cancellation
 
 - Allow follow-up staff to cancel visible company-authorized website orders even when unassigned or assigned to a colleague.
