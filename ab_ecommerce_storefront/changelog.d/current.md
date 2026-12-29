@@ -1,5 +1,17 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: follow-up cancellation
+
+- Allow follow-up staff to cancel visible company-authorized website orders even when unassigned or assigned to a colleague.
+- Preserve model ACLs, website/company/warehouse checks, general write restrictions and manager-only reassignment; retain native stock cancellation and locked-order validation.
+- Eight focused tests pass, including reservation release through native stock operations. Existing English/Arabic source strings remain unchanged.
+
+Files changed for cancellation:
+
+- `ab_ecommerce_storefront/models/staff_permissions.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/changelog.d/2026-12-29-order-cancellation.md`
+
 ## Current changes before commit: follow-up order visibility
 
 - Allow follow-up staff to read all website orders, lines and prescription requests in their existing company scope while preserving assignment-based write restrictions.

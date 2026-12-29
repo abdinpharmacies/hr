@@ -98,10 +98,12 @@ class StaffSaleOrder(models.Model):
                 values.update(company_id=company_id, website_id=website.id)
         return super().create(vals_list)
 
-    def _check_staff_order_workflow_access(self):
+    def _check_staff_order_workflow_access(self, access_mode="write"):
         _check_operation(self.env, "orders")
-        self.check_access("write")
-        self.order_line.check_access("write")
+        self.browse().check_access("write")
+        self.check_access(access_mode)
+        self.order_line.browse().check_access("write")
+        self.order_line.check_access(access_mode)
         for order in self:
             if (not order.website_id or order.company_id not in self.env.companies
                     or order.website_id.company_id != order.company_id
@@ -117,7 +119,7 @@ class StaffSaleOrder(models.Model):
     def _action_cancel(self):
         if not _managed_staff(self.env):
             return super()._action_cancel()
-        self._check_staff_order_workflow_access()
+        self._check_staff_order_workflow_access(access_mode="read")
         return super(StaffSaleOrder, self.sudo())._action_cancel()
 
 
