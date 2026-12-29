@@ -30,7 +30,7 @@ Files changed:
 - `ab_inventory_management/views/correction.xml`
 - `ab_inventory_management/views/menus.xml`
 
-Current changes before commit:
+aad57646f | demo-erp19 | 2026-12-29 | ab_inventory_management/ FIX batch selling-price corrections
 
 - Allow selling-price updates when a correction affects another batch of the same product.
 - Continue blocking price edits when the target batch has an open correction or an open unit correction affects the entire product.
@@ -40,3 +40,12 @@ Files changed:
 - `ab_inventory_management/changelog.d/2026-12-29-batch-prices.md`
 - `ab_inventory_management/models/batch_price.py`
 - `ab_inventory_management/models/submission.py`
+
+Current changes before commit:
+
+- Allow repeated upgrades by replacing the Batches action's list and form view bindings without creating duplicates.
+
+Files changed:
+- `ab_inventory_management/__manifest__.py`
+- `ab_inventory_management/changelog.d/2026-12-29-batch-prices.md`
+- `ab_inventory_management/views/batch_price_views.xml`
