@@ -122,9 +122,11 @@
         <field name="inherit_id" ref="view_ab_prescription_order_form"/>
         <field name="arch" type="xml">
             <field name="user_id" position="after">
-                <field name="ab_call_center_user_id" readonly="sale_order_id"
+                <field name="ab_call_center_user_id" string="Customer Service" readonly="sale_order_id"
+                       domain="[('active', '=', True), ('share', '=', False), ('company_ids', 'in', [company_id]), ('all_group_ids', 'in', [%(ab_ecommerce_storefront.group_staff_orders)d]), ('all_group_ids', 'not in', [%(ab_ecommerce_storefront.group_staff_call_center_manager)d, %(base.group_system)d])]"
+                       options="{'no_create': True}"
                        groups="base.group_system,ab_ecommerce_storefront.group_staff_call_center_manager"/>
-                <field name="ab_call_center_user_id" readonly="1"
+                <field name="ab_call_center_user_id" string="Customer Service" readonly="1"
                        groups="!base.group_system,!ab_ecommerce_storefront.group_staff_call_center_manager"/>
             </field>
         </field>

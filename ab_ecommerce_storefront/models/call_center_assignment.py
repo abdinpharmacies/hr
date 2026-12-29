@@ -1,4 +1,7 @@
+from datetime import timedelta
+
 from odoo import api, fields, models
+from odoo.addons.mail.models.mail_presence import DISCONNECTION_TIMER
 from odoo.exceptions import AccessError, ValidationError
 
 
@@ -65,7 +68,10 @@ class CallCenterWebsite(models.Model):
     def _ab_call_center_next_employee(self):
         self.ensure_one()
         website = self.sudo()
-        employees = website._ab_call_center_employees()
+        cutoff = fields.Datetime.now() - timedelta(seconds=DISCONNECTION_TIMER)
+        employees = website._ab_call_center_employees().filtered(
+            lambda user: user.im_status == "online" and user.presence_ids.last_poll >= cutoff
+        )
         last_id = website.ab_call_center_last_user_id.id or 0
         employee = employees.filtered(lambda user: user.id > last_id)[:1] or employees[:1]
         if employee:

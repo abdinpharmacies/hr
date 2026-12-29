@@ -1,5 +1,22 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: customer service assignment
+
+- Rotate automatic website assignments among online follow-up employees with a fresh connection in the website company; preserve the manager's eligible manual assignment.
+- Hide the original Salesperson selector in the storefront form, display Customer Service and filter the order/prescription dropdowns to company-authorized follow-up employees.
+- Preserve server-side role and company checks and maintain exported Customer Service references in both Arabic catalogs.
+
+Files changed for customer service assignment:
+
+- `ab_ecommerce_storefront/changelog.d/2026-12-29-followup-assignment.md`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/models/call_center_assignment.py`
+- `ab_ecommerce_storefront/views/call_center_order_views.xml`
+- `ab_ecommerce_storefront/views/prescription_order_views.xml`
+- `ab_ecommerce_storefront/i18n/ab_ecommerce_storefront.pot`
+- `ab_ecommerce_storefront/i18n/ar.po`
+- `ab_ecommerce_storefront/i18n/ar_001.po`
+
 ## Current changes before commit:
 
 - Add the independent Manage Product Shortages operation to staff permission choices and the native storefront privilege; allow administrators and this role to manage shortages, imports and restore availability.
