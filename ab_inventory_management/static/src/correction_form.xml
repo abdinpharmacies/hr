@@ -185,7 +185,7 @@
                     Batch pricing is disabled. POS may still use the catalog price.
                 </p>
                 <p t-if="isPrice" class="text-muted">Only selling prices change. Purchase prices and stock quantities stay the same.</p>
-                <p t-else="" class="text-muted">Enter the remaining quantities in the corrected stock unit. Verify each store separately.</p>
+                <p t-else="" class="text-muted">Enter the remaining quantities in the corrected stock unit.</p>
                 <div class="overflow-auto border rounded mb-3" style="max-height: 35vh">
                     <table class="table table-sm align-middle mb-0 text-end" style="font-variant-numeric: tabular-nums">
                         <thead class="sticky-top bg-view"><tr>
@@ -194,7 +194,7 @@
                                 <th>Expiry</th><th>Stores</th><th>Total Qty</th><th>Current selling price</th><th class="pe-2">New price</th>
                             </t>
                             <t t-else="">
-                                <th class="text-start">Store</th><th>Current unit</th><th>Saved Qty</th><th>Pending Qty</th><th class="text-center">Verified</th>
+                                <th class="text-start">Store</th><th>Current unit</th><th>Saved Qty</th><th>Pending Qty</th>
                             </t>
                         </tr></thead>
                         <tbody>
@@ -211,7 +211,7 @@
                                     <td class="fw-bold text-primary pe-2" t-esc="state.price || '—'"/>
                                 </tr>
                                 <t t-else="">
-                                    <tr t-foreach="batch.stores" t-as="store" t-key="store.id" t-att-class="{'table-success': store.verified}">
+                                    <tr t-foreach="batch.stores" t-as="store" t-key="store.id">
                                         <th class="ps-2 text-start text-nowrap" t-if="store_first" t-att-rowspan="batch.stores.length">
                                             <button type="button" t-if="state.rows.length gt 1" title="Remove batch"
                                                     class="btn btn-link text-muted me-1 p-1" t-on-click="() => this.remove(batch)">
@@ -222,17 +222,14 @@
                                         <td t-esc="store.unit"/>
                                         <td><input class="form-control bg-view text-end ms-auto" style="width: 7rem" type="number" min="0"
                                             t-att-aria-label="batch.id + ' ' + store.name" t-model="store.savedCount"
-                                            t-att-disabled="!store.has_saved" t-on-input="() => store.verified = false"/>
+                                            t-att-disabled="!store.has_saved"/>
                                             <small class="text-muted">Current <t t-esc="store.saved"/> · <t t-esc="store.unit"/></small>
                                         </td>
                                         <td><input class="form-control bg-view text-end ms-auto" style="width: 7rem" type="number" min="0"
                                             t-att-aria-label="batch.id + ' ' + store.name" t-model="store.pendingCount"
-                                            t-att-disabled="!store.has_pending" t-on-input="() => store.verified = false"/>
+                                            t-att-disabled="!store.has_pending"/>
                                             <small class="text-muted">Current <t t-esc="store.pending_main + store.pending_store"/> · <t t-esc="store.unit"/></small>
                                         </td>
-                                        <td class="text-center"><input class="form-check-input" type="checkbox" t-model="store.verified"
-                                            t-att-disabled="!state.unit || store.savedCount === '' || store.pendingCount === ''"
-                                            t-att-aria-label="batch.id + ' ' + store.name"/></td>
                                     </tr>
                                 </t>
                             </t>

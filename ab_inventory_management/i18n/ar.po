@@ -2764,3 +2764,9 @@ msgstr "سيتم إرسال التشغيلات الصالحة وعرض التش�
 #: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "View submitted corrections"
 msgstr "عرض التصحيحات المرسلة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Enter the remaining quantities in the corrected stock unit."
+msgstr "أدخل الكميات المتبقية بوحدة المخزون المصححة."

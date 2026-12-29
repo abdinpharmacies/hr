@@ -116,8 +116,9 @@ class BatchReview extends Component {
             busy: false, error: "", rows: this.props.review.batches.map((batch) => ({
                 ...batch,
                 stores: batch.stores.map((store) => ({
-                    ...store, savedCount: store.has_saved ? "" : "0",
-                    pendingCount: store.has_pending ? "" : "0", verified: false,
+                    ...store,
+                    savedCount: String(store.saved),
+                    pendingCount: String(store.pending_main + store.pending_store),
                 })),
             })),
         });
@@ -142,7 +143,7 @@ class BatchReview extends Component {
         }
         const valid = (n) => /^\d+$/.test(n) && Number(n) < 2147483648;
         return Boolean(this.state.category && this.state.unit && this.state.sales) && this.state.rows.every(
-            (batch) => batch.stores.every((s) => s.verified && valid(s.savedCount) && valid(s.pendingCount))
+            (batch) => batch.stores.every((s) => valid(s.savedCount) && valid(s.pendingCount))
         );
     }
 
@@ -157,7 +158,9 @@ class BatchReview extends Component {
             id: batch.id, price: batch.price, snapshot: batch.snapshot,
             counts: this.isPrice ? [] : batch.stores.map((store) => ({
                 store_id: store.id, saved_count: Number(store.savedCount),
-                pending_count: Number(store.pendingCount), counts_confirmed: store.verified,
+                pending_count: Number(store.pendingCount),
+                // Submit confirms the reviewed quantities for all stores together.
+                counts_confirmed: true,
             })),
         }));
         let result;
