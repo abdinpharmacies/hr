@@ -220,7 +220,6 @@ msgstr "فئة وحدة القياس"
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_search
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_line_view_tree
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__unit
 msgid "Unit"
 msgstr "الوحدة"
 
@@ -475,7 +474,6 @@ msgstr "استُلم في الفرع: %(product)s"
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_inventory__status__rejected
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__rejected
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
-#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_price_updates__invoice_status__rejected
 msgid "Rejected"
 msgstr "مرفوض"
 
@@ -666,8 +664,6 @@ msgstr ""
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_line__product_id
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__product_id
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__product_id
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__product_id
-#: model_terms:ir.ui.view,arch_db:ab_purchase.price_updates_search
 msgid "Product"
 msgstr "الصنف"
 
@@ -1569,7 +1565,6 @@ msgstr "يجب أن يطابق مركز التكلفة في بنود القيد 
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__create_uid
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__create_uid
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__create_uid
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
@@ -1584,7 +1579,6 @@ msgstr "أنشئ بواسطة"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__create_date
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__create_date
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__create_date
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
@@ -1677,7 +1671,6 @@ msgstr "قيمة الخصم"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_supplier__display_name
 #: model:ir.model.fields,field_description:ab_purchase.field_excel_writer__display_name
 #: model:ir.model.fields,field_description:ab_purchase.field_report_ab_supplier_balances_excel__display_name
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -1943,7 +1936,6 @@ msgstr "محتوى HTML"
 #: model:ir.model.fields,field_description:ab_purchase.field_report_ab_supplier_balances_excel__id
 #: model_terms:ir.ui.view,arch_db:ab_inventory.ab_inventory_header_view_form_line_dates
 #: model_terms:ir.ui.view,arch_db:ab_inventory.ab_inventory_header_view_list_dates
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -2022,7 +2014,6 @@ msgstr "بونص الفاتورة"
 #. module: ab_purchase
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__invoice_number
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__invoice_number
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__invoice_number
 msgid "Invoice Number"
 msgstr "رقم الفاتورة"
 
@@ -2150,7 +2141,6 @@ msgstr "تاريخ آخر تحديث"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__write_uid
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__write_uid
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__write_uid
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
@@ -2165,7 +2155,6 @@ msgstr "آخر تحديث بواسطة"
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_line__write_date
 #: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_report_wizard__write_date
 #: model:ir.model.fields,field_description:ab_product_source.field_ab_product_source__write_date
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
@@ -2456,7 +2445,6 @@ msgstr "نوع الدفع"
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__pending
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__status__pending
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
-#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_price_updates__invoice_status__pending
 msgid "Pending"
 msgstr "معلق"
 
@@ -2506,7 +2494,6 @@ msgstr "الرصيد السابق"
 
 #. module: ab_purchase
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_header__status__prepending
-#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_price_updates__invoice_status__prepending
 msgid "PrePending"
 msgstr "قبل التعليق"
 
@@ -2670,7 +2657,6 @@ msgstr "خطأ في تسليم الرسالة النصية"
 #: model:ir.model.fields.selection,name:ab_purchase.selection__ab_purchase_notice_header__status__saved
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
-#: model:ir.model.fields.selection,name:ab_purchase.selection__ab_product_price_updates__invoice_status__saved
 msgid "Saved"
 msgstr "محفوظ"
 
@@ -4159,52 +4145,3 @@ msgstr "البحث في أصناف المخزون المعلقة"
 #: model_terms:ir.ui.view,arch_db:ab_inventory.ab_product_source_pending_view_pivot
 msgid "ab_product_source_pending_pivot"
 msgstr "تحليل أصناف المخزون المعلقة"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__changed_at
-#: model_terms:ir.ui.view,arch_db:ab_purchase.price_updates_search
-msgid "Changed At"
-msgstr "وقت التغيير"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__changed_by_id
-#: model_terms:ir.ui.view,arch_db:ab_purchase.price_updates_search
-msgid "Changed By"
-msgstr "تم التغيير بواسطة"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__invoice_status
-#: model_terms:ir.ui.view,arch_db:ab_purchase.price_updates_search
-msgid "Invoice Status"
-msgstr "حالة الفاتورة"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__new_price
-msgid "New Selling Price"
-msgstr "سعر البيع الجديد"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__old_price
-msgid "Old Selling Price"
-msgstr "سعر البيع السابق"
-
-#. module: ab_purchase
-#: model:ir.model,name:ab_purchase.model_ab_product_price_updates
-msgid "Product Price Update"
-msgstr "تحديث سعر الصنف"
-
-#. module: ab_purchase
-#: model:ir.actions.act_window,name:ab_purchase.price_updates_action
-#: model:ir.ui.menu,name:ab_purchase.price_updates_menu
-msgid "Product Price Updates"
-msgstr "تحديثات أسعار الأصناف"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__product_name
-msgid "Product at Change"
-msgstr "الصنف وقت التغيير"
-
-#. module: ab_purchase
-#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_price_updates__invoice_id
-msgid "Purchase Invoice"
-msgstr "فاتورة الشراء"
