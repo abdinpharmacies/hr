@@ -1643,6 +1643,7 @@ msgstr "الاسم"
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__net_amount
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_line__ab_contract_net_amount
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__net_amount
 msgid "Net Amount"
 msgstr "القيمة الصافية"
 
@@ -2726,6 +2727,7 @@ msgstr "تم حفظ المرتجع، ولكن فشل تحديث sales_return.ret
 #. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__notice_header_ids
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__sales_returns_ids
 msgid "Returns"
 msgstr "المرتجعات"
 
@@ -6607,6 +6609,7 @@ msgstr "الكميات"
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_form
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_tree
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_return_header_view_pivot
+#: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Refund Amount"
 msgstr "مبلغ الاسترداد"
 
@@ -6759,7 +6762,13 @@ msgid "Transaction Month"
 msgstr "شهر الحركة"
 
 #. module: ab_sales
+<<<<<<< Updated upstream
 #: model:ir.actions.act_window,name:ab_sales.branch_delivery_review_action
 #: model:ir.ui.menu,name:ab_sales.branch_delivery_review_menu
 msgid "Branch Sync Review"
 msgstr "مراجعة مزامنة الفروع"
+=======
+#: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_returns_amount
+msgid "Total Returns Amount"
+msgstr "إجمالي قيمة المرتجعات"
+>>>>>>> Stashed changes

@@ -77,6 +77,15 @@ class SalesHeader(models.Model):
                               required=True, default='pending', readonly=True)
     json_message = fields.Json(string='Import Warnings', readonly=True, copy=False)
     line_ids = fields.One2many('ab_sales_line', 'header_id', string='Lines', readonly=True)
+    sales_returns_ids = fields.One2many(
+        'ab_sales_return_header', 'sale_id', string='Returns', readonly=True,
+    )
+    total_returns_amount = fields.Float(
+        string='Total Returns Amount', compute='_compute_return_amounts', digits=(20, 4),
+    )
+    net_amount = fields.Float(
+        string='Net Amount', compute='_compute_return_amounts', digits=(20, 4),
+    )
 
     # Optional Branch snapshots for reporting. Do not recompute posted amounts on Central.
     customer_id = fields.Many2one('ab_customer', string='Customer', readonly=True, copy=False)
@@ -143,6 +152,13 @@ class SalesHeader(models.Model):
     delivery_instructions = fields.Text(
         string='Delivery Instructions', readonly=True, copy=False, groups='base.group_system',
     )
+
+    @api.depends('amount', 'sales_returns_ids.amount')
+    def _compute_return_amounts(self):
+        for invoice in self:
+            total_returns_amount = sum(invoice.sales_returns_ids.mapped('amount'))
+            invoice.total_returns_amount = total_returns_amount
+            invoice.net_amount = total_returns_amount - invoice.amount
 
 
 class SalesLine(models.Model):
