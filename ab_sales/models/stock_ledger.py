@@ -61,12 +61,24 @@ class StockSource(models.Model):
                     price=batch.price, unit_cost=batch.unit_cost,
                     expiry=fields.Date.to_string(batch.exp_date))
 
+    def _legacy_batch_sales_unit(self, terms):
+        unit = self.uom_id
+        product = self.product_id
+        if (self.uom_sales_id or terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')
+                or unit.category_id == product.uom_id.category_id == product.uom_category_id):
+            return unit.browse()
+        return unit
+
     def _stock_package_available(self, terms):
         if not terms.get('batch_sales_factor'):
             if self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
                 unit = self.uom_sales_id
                 return (unit.active and self.uom_category_id.active and unit.category_id == self.uom_category_id
                         and isfinite(unit.factor) and unit.factor > 0)
+            unit = self._legacy_batch_sales_unit(terms)
+            if unit:
+                return bool(unit.active and unit.category_id.active and unit.factor > 0
+                            and unit.id == terms['uom_id'] and unit.factor == terms['unit_factor'])
             return self._stock_revision_matches_sales_unit(terms, self.product_id.uom_id)
         sale = self.env['ab_product_uom'].sudo().browse(terms['sales_uom_id'])
         return (sale.active and sale.category_id.active and sale.category_id.id == terms['category_id']
@@ -78,12 +90,11 @@ class StockSource(models.Model):
             category = terms['category_id']
             factor = terms['batch_sales_factor']
             name = terms['sales_unit_name']
-        elif (self.uom_sales_id and not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id'))
-              and (self.uom_sales_id != self.product_id.uom_id or self.uom_category_id != self.product_id.uom_category_id)):
-            unit_id = self.uom_sales_id.id
-            category = self.uom_category_id.id
-            factor = self.uom_sales_id.factor
-            name = self.uom_sales_id.name
+        elif not (terms.get('corrected_sale_unit_id') or terms.get('sales_uom_id')):
+            unit = self.uom_sales_id or self._legacy_batch_sales_unit(terms)
+            if not unit or (unit == self.product_id.uom_id and unit.category_id == self.product_id.uom_category_id):
+                return {}
+            unit_id, category, factor, name = unit.id, unit.category_id.id, unit.factor, unit.name
         else:
             return {}
         return dict(batch_id=self.res_id, revision=terms['version'], factor=factor,
