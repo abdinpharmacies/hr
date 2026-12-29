@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_inventory_management.PriceHistory">
+        <div class="o_action o_purchase_price_history h-100 overflow-auto p-3">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <h2 class="mb-0">Product Price Updates</h2>
+                <Pager t-if="state.total" total="state.total" limit="50" offset="state.offset"
+                       isEditable="false" onUpdate.bind="page"/>
+            </div>
+            <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
+                <label t-if="!state.expanded">Date
+                    <input type="date" class="form-control" t-att-value="state.filters.start"
+                           t-on-change="changeDay" t-att-disabled="state.busy"/>
+                </label>
+                <button class="btn btn-primary" t-on-click="() => this.showDay()" t-att-disabled="state.busy">Today</button>
+                <button class="btn btn-secondary" t-on-click="toggleFilters" t-att-disabled="state.busy">
+                    <t t-if="state.expanded">Single day</t>
+                    <t t-else="">More filters</t>
+                </button>
+            </div>
+            <form t-if="state.expanded" class="d-flex flex-wrap align-items-end gap-2 mb-3" t-on-submit.prevent="() => this.load()">
+                <label>From
+                    <input type="date" class="form-control" t-model="state.filters.start"/>
+                </label>
+                <label>To
+                    <input type="date" class="form-control" t-model="state.filters.end"/>
+                </label>
+                <label class="flex-grow-1">Product, invoice or user
+                    <input type="search" class="form-control" t-model="state.filters.search"/>
+                </label>
+                <label>Invoice Status
+                    <select class="form-select" t-model="state.filters.status">
+                        <option value="">All statuses</option>
+                        <option t-foreach="state.statuses" t-as="status" t-key="status[0]"
+                                t-att-value="status[0]" t-esc="status[1]"/>
+                    </select>
+                </label>
+                <label>Group By
+                    <select class="form-select" t-model="state.filters.group">
+                        <option value="">None</option>
+                        <option value="product_id">Product</option>
+                        <option value="user_id">Changed By</option>
+                        <option value="day">Date</option>
+                        <option value="invoice_status">Invoice Status</option>
+                    </select>
+                </label>
+                <button class="btn btn-primary" type="submit" t-att-disabled="state.busy">Apply</button>
+                <button class="btn btn-secondary" type="button" t-on-click="() => this.showDay()" t-att-disabled="state.busy">Reset</button>
+            </form>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle bg-white">
+                    <thead>
+                        <tr>
+                            <th>Changed At</th>
+                            <th>Changed By</th>
+                            <th>Product</th>
+                            <th>Unit</th>
+                            <th class="text-end">Old Selling Price</th>
+                            <th class="text-end">New Selling Price</th>
+                            <th>Purchase Invoice</th>
+                            <th>Invoice Status</th>
+                            <th>Batch IDs</th>
+                        </tr>
+                    </thead>
+                    <tbody t-foreach="sections" t-as="section" t-key="section.id">
+                        <tr t-if="section.title" class="table-light">
+                            <th colspan="9" t-esc="section.title"/>
+                        </tr>
+                        <tr t-foreach="section.rows" t-as="row" t-key="row.event_id">
+                            <td class="text-nowrap" t-esc="timestamp(row.changed_at)"/>
+                            <td t-esc="row.user_name"/>
+                            <td t-esc="row.product_name"/>
+                            <td t-esc="row.unit_name"/>
+                            <td class="text-end" t-esc="price(row.old_price)"/>
+                            <td class="text-end fw-bold" t-esc="price(row.new_price)"/>
+                            <td>
+                                <button class="btn btn-link p-0" t-on-click="() => this.open('ab_purchase_header', row.invoice_id)"
+                                        t-esc="row.invoice_number"/>
+                            </td>
+                            <td t-esc="row.status_label"/>
+                            <td>
+                                <button t-foreach="row.source_ids" t-as="id" t-key="id" class="btn btn-outline-secondary btn-sm me-1"
+                                        t-on-click="() => this.open('ab_product_source', id)" t-esc="id"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p t-if="!state.total" class="text-muted text-center py-4">No price updates found.</p>
+        </div>
+    </t>
+</templates>

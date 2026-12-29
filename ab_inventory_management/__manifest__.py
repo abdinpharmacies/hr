@@ -1,6 +1,6 @@
 {
     'name': 'Inventory Management',
-    'version': '19.0.1.2.2',
+    'version': '19.0.1.2.6',
     'license': 'LGPL-3',
     'author': 'Abdin Pharmacies',
     'developer': "'hossam elsheikh',",
@@ -14,12 +14,15 @@
         'views/menus.xml',
         'views/correction.xml',
         'views/batch_price_views.xml',
+        'views/price_history.xml',
     ],
     'assets': {'web.assets_backend': [
         'ab_inventory_management/static/src/correction_form.js',
         'ab_inventory_management/static/src/correction_form.xml',
         'ab_inventory_management/static/src/batch_price.js',
         'ab_inventory_management/static/src/batch_price.xml',
+        'ab_inventory_management/static/src/price_history.js',
+        'ab_inventory_management/static/src/price_history.xml',
     ]},
     'installable': True,
 }

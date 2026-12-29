@@ -28,7 +28,7 @@
         <field name="name">ab_inventory_correction.form</field>
         <field name="model">ab_inventory_correction</field>
         <field name="arch" type="xml">
-            <form delete="false" duplicate="false">
+            <form delete="false" duplicate="false" js_class="inventory_correction_form">
                 <header>
                     <button name="action_request_hold" type="object" string="Submit Correction"
                             groups="ab_inventory_management.group_inventory_management_manager"
@@ -56,33 +56,40 @@
                     <field name="state" widget="statusbar"/>
                 </header>
                 <sheet>
-                    <field name="batch_number" widget="inventory_correction_batch" invisible="not new_type"
-                           required="new_type" readonly="state != 'draft'" class="w-100"/>
+                    <widget name="inventory_correction_product" class="w-100" invisible="not new_type or state != 'draft'"/>
                     <field name="batch_label" invisible="1"/>
-                    <group invisible="new_type and not batch_number">
-                        <field name="new_type" widget="inventory_correction_type"
-                               groups="ab_inventory_management.group_inventory_management_manager"
-                               invisible="not new_type" required="new_type" readonly="state != 'draft' or new_type == 'unit'"/>
-                        <field name="new_type" groups="!ab_inventory_management.group_inventory_management_manager"
-                               invisible="not new_type" readonly="1"/>
-                        <field name="correction_type" invisible="new_type" readonly="1"/>
-                        <field name="source_id" invisible="new_type" readonly="state != 'draft'" options="{'no_create': True}"/>
+                    <group class="mb-0">
+                        <group>
+                            <field name="new_type" widget="inventory_correction_type"
+                                   groups="ab_inventory_management.group_inventory_management_manager"
+                                   invisible="not new_type" required="new_type" readonly="state != 'draft' or new_type == 'unit'"/>
+                            <field name="new_type" groups="!ab_inventory_management.group_inventory_management_manager"
+                                   invisible="not new_type" readonly="1"/>
+                            <field name="correction_type" invisible="new_type" readonly="1"/>
+                            <field name="source_id" invisible="new_type" readonly="state != 'draft'" options="{'no_create': True}"/>
+                            <field name="product_category" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
+                                   readonly="state != 'draft'" domain="[('active', '=', True)]" options="{'no_create': True}"/>
+                        </group>
+                        <group>
+                            <field name="selling_price" invisible="new_type != 'price'" readonly="state != 'draft'"/>
+                            <field name="sales_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
+                                   readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                                   options="{'no_create': True}"/>
+                            <field name="purchase_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
+                                   readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                                   options="{'no_create': True}"/>
+                            <field name="stock_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
+                                   readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
+                                   options="{'no_create': True}"/>
+                            <field name="reference_unit" invisible="new_type != 'unit'" readonly="state != 'draft'"
+                                   domain="[('category_id', '=', product_category), ('active', '=', True), ('factor', '=', 1)]"
+                                   options="{'no_create': True}"/>
+                        </group>
+                    </group>
+                    <group>
                         <field name="reason" readonly="state != 'draft'"/>
-                        <field name="selling_price" invisible="new_type != 'price'" readonly="state != 'draft'"/>
-                        <field name="product_category" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
-                               readonly="state != 'draft'" domain="[('active', '=', True)]" options="{'no_create': True}"/>
-                        <field name="sales_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
-                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
-                               options="{'no_create': True}"/>
-                        <field name="purchase_unit" invisible="new_type != 'unit'" required="new_type == 'unit'"
-                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
-                               options="{'no_create': True}"/>
-                        <field name="stock_unit" invisible="new_type not in ('unit', 'batch_unit')" required="new_type in ('unit', 'batch_unit')"
-                               readonly="state != 'draft'" domain="[('category_id', '=', product_category), ('active', '=', True)]"
-                               options="{'no_create': True}"/>
-                        <field name="reference_unit" invisible="new_type != 'unit'" readonly="state != 'draft'"
-                               domain="[('category_id', '=', product_category), ('active', '=', True), ('factor', '=', 1)]"
-                               options="{'no_create': True}"/>
+                    </group>
+                    <group invisible="not approved_by and correction_type != 'recount' and state == 'draft'">
                         <field name="approved_by" invisible="not approved_by"/>
                         <field name="recount_product_category_id" invisible="correction_type != 'recount'"/>
                         <field name="recount_uom_category_id" invisible="correction_type != 'recount'"
@@ -110,10 +117,12 @@
                         This changes the shared product defaults. POS quantities and prices for other batches may change,
                         and older receipts may need reconciliation before receiving.
                     </div>
-                    <div class="alert alert-info" role="status" invisible="not batch_number or new_type != 'batch_unit' or state not in ('draft', 'approval')">
+                    <div class="alert alert-info" role="status" invisible="new_type != 'batch_unit' or state not in ('draft', 'approval')">
                         Select the selling package and the unit you counted. Enter remaining quantities in the counted unit.
                         <widget name="inventory_batch_conversion"/>
                     </div>
+                    <field name="batch_number" widget="inventory_correction_batch" invisible="not new_type"
+                           required="new_type" readonly="state != 'draft'" class="w-100"/>
                     <field name="stock_snapshot" invisible="1" force_save="1"/>
                     <widget name="inventory_correction_preview" invisible="not batch_number or new_type != 'unit' or state not in ('draft', 'approval')"/>
                     <field name="line_ids" invisible="not new_type or not batch_number or (new_type == 'price' and state == 'draft')" readonly="state != 'draft'">

@@ -404,6 +404,7 @@ msgstr "الكمية الفعلية"
 #. module: ab_inventory_management
 #. odoo-javascript
 #: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_management.field_ab_inventory_correction_line__product_id
 msgid "Product"
 msgstr "الصنف"
@@ -1639,12 +1640,16 @@ msgstr "عدّل الكميات في مسودة تصحيح الوحدة."
 
 #. module: ab_inventory_management
 #. odoo-python
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
 #: code:addons/ab_inventory_management/models/submission.py:0
 msgid "Enter a reason on a draft correction."
 msgstr "أدخل السبب في مسودة التصحيح."
 
 #. module: ab_inventory_management
 #. odoo-python
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
 #: code:addons/ab_inventory_management/models/submission.py:0
 msgid "Enter a valid corrected selling price."
 msgstr "أدخل سعر بيع مصححاً صالحاً."
@@ -2279,6 +2284,7 @@ msgstr "إجمالي الكمية"
 
 #. module: ab_inventory_management
 #. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
 #: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "Unit"
 msgstr "الوحدة"
@@ -2511,6 +2517,7 @@ msgstr "السطر %s: أدخل رقم التشغيلة وسعر البيع."
 
 #. module: ab_inventory_management
 #. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
 #: code:addons/ab_inventory_management/static/src/batch_price.xml:0
 msgid "New Selling Price"
 msgstr "سعر البيع الجديد"
@@ -2569,3 +2576,191 @@ msgstr "تحديث الأسعار من Excel / CSV"
 #: code:addons/ab_inventory_management/models/batch_price.py:0
 msgid "Use distinct batch IDs and positive selling prices."
 msgstr "استخدم أرقام تشغيلات غير مكررة وأسعار بيع موجبة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "All statuses"
+msgstr "كل الحالات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Apply"
+msgstr "تطبيق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Batch IDs"
+msgstr "معرّفات التشغيلات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Changed At"
+msgstr "وقت التغيير"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Changed By"
+msgstr "تم التغيير بواسطة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Date"
+msgstr "التاريخ"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "From"
+msgstr "من"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Group By"
+msgstr "تجميع حسب"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Invoice Status"
+msgstr "حالة الفاتورة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "No price updates found."
+msgstr "لم يتم العثور على تحديثات للأسعار."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "None"
+msgstr "بدون تجميع"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Old Selling Price"
+msgstr "سعر البيع السابق"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/price_history.py:0
+msgid "Only Purchase Managers can review product price updates."
+msgstr "يمكن لمديري المشتريات فقط مراجعة تحديثات أسعار الأصناف."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+#: model:ir.actions.client,name:ab_inventory_management.price_history_action
+#: model:ir.ui.menu,name:ab_inventory_management.price_history_menu
+msgid "Product Price Updates"
+msgstr "تحديثات أسعار الأصناف"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Product, invoice or user"
+msgstr "الصنف أو الفاتورة أو المستخدم"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Purchase Invoice"
+msgstr "فاتورة الشراء"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Reset"
+msgstr "إعادة ضبط"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "To"
+msgstr "إلى"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Today"
+msgstr "اليوم"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "Single day"
+msgstr "يوم واحد"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/price_history.xml:0
+msgid "More filters"
+msgstr "المزيد من عوامل التصفية"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid ""
+"Select one batch to save a draft, or use Review selection to submit all "
+"selected batches."
+msgstr ""
+"اختر تشغيلة واحدة لحفظ مسودة، أو استخدم مراجعة الاختيار لإرسال كل التشغيلات "
+"المحددة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Batch correction results"
+msgstr "نتائج تصحيح التشغيلات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Reason for skipping"
+msgstr "سبب التخطي"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Skipped"
+msgstr "تم تخطيها"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Skipped batches were left unchanged and remain selected."
+msgstr "لم تتغير التشغيلات التي تم تخطيها وما زالت محددة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Submitted"
+msgstr "تم إرسالها"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/submission.py:0
+msgid "The original unit conversion is missing or invalid."
+msgstr "بيانات تحويل الوحدات الأصلية مفقودة أو غير صالحة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid ""
+"Valid batches will be submitted. Any skipped batches will be listed with the"
+" reason."
+msgstr "سيتم إرسال التشغيلات الصالحة وعرض التشغيلات التي تم تخطيها مع سبب التخطي."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "View submitted corrections"
+msgstr "عرض التصحيحات المرسلة"

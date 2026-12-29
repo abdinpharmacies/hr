@@ -292,19 +292,35 @@ class CorrectionSubmission(models.Model):
         return sources, grouped
 
     @api.model
+    def _review_batch(self, source, moves):
+        # Version 1 can already be preserved in history, independently of the source fields.
+        if not source._recount_history().get('1') and not all(
+            0 < factor <= 10**12 for factor in (
+                source.basis_box_factor, source.basis_unit_factor, source.basis_physical_per_box,
+            )
+        ):
+            raise ValidationError(_('The original unit conversion is missing or invalid.'))
+        return self._balance_preview(source, moves)
+
+    @api.model
     @api.readonly
     def review_selected_batches(self, product_id, numbers):
         sources, grouped = self._selected_batches(product_id, numbers)
         rows = []
+        failed = []
         for source in sources:
             moves = grouped[source]
-            row = self._balance_preview(source, moves)
-            row['snapshot'] = self._stock_stamp(moves)
+            try:
+                row = self._review_batch(source, moves)
+                row['snapshot'] = self._stock_stamp(moves)
+            except ValidationError as error:
+                failed.append(dict(id=source.id, reason=str(error)))
+                continue
             for store in row['stores']:
                 stages = {move[2] for move in row['snapshot'] if move[1] == store['id']}
                 store.update(has_saved='saved' in stages, has_pending=bool(stages - {'saved'}))
             rows.append(row)
-        return dict(batches=rows, manager=self.env.user.has_group(MANAGER))
+        return dict(batches=rows, failed=failed, manager=self.env.user.has_group(MANAGER))
 
     @api.model
     def _check_unit_manager(self):
@@ -333,39 +349,42 @@ class CorrectionSubmission(models.Model):
             raise ValidationError(_('Select a current correction type.'))
 
         submitted = {row['id']: row for row in rows}
-        drafts = []
+        request_ids = []
+        failed = []
         for source in sources:
-            row = submitted[source.id]
-            moves = grouped[source]
-            self._balance_preview(source, moves)
-            if row.get('snapshot') != self._stock_stamp(moves) or row.get('price') != source.price:
-                raise ValidationError(_('Batch %s changed. Reopen the review before submitting.', source.id))
-            counts = row.get('counts', [])
-            if kind == 'batch_unit' and (
-                not isinstance(counts, list) or len(counts) != len(moves.store_id)
-                or any(not isinstance(item, dict) or type(item.get('store_id')) is not int
-                       or item.get('counts_confirmed') is not True
-                       or any(type(item.get(key)) is not int or not 0 <= item[key] < 2**31
-                              for key in ('saved_count', 'pending_count')) for item in counts)
-                or {item['store_id'] for item in counts} != set(moves.store_id.ids)
-            ):
-                raise ValidationError(_('Batch %s needs verified counts for every store.', source.id))
-            draft = dict(values, batch_number=source.id)
-            if kind == 'batch_unit':
-                draft.update(stock_snapshot=row['snapshot'], line_ids=[Command.create({
-                    key: item[key] for key in ('store_id', 'saved_count', 'pending_count', 'counts_confirmed')
-                }) for item in counts])
-            drafts.append(draft)
-
-        # No commits between batches. A conflict on any row rolls back the entire selection.
-        requests = self.create(drafts)
-        for request in requests:
             try:
-                request.action_request_hold()
+                draft = self._selected_batch_draft(source, grouped[source], submitted[source.id], values)
+                # Roll back the draft, store lines and any staged changes together for this batch.
+                with self.env.cr.savepoint():
+                    request = self.create(draft)
+                    request.action_request_hold()
             except ValidationError as error:
-                raise ValidationError(_('Batch %(batch)s — %(error)s',
-                                        batch=request.sudo().source_id.id, error=str(error))) from error
-        return requests.ids
+                failed.append(dict(id=source.id, reason=str(error)))
+            else:
+                request_ids.append(request.id)
+        return dict(request_ids=request_ids, failed=failed)
+
+    @api.model
+    def _selected_batch_draft(self, source, moves, row, values):
+        self._review_batch(source, moves)
+        if row.get('snapshot') != self._stock_stamp(moves) or row.get('price') != source.price:
+            raise ValidationError(_('Batch %s changed. Reopen the review before submitting.', source.id))
+        counts = row.get('counts', [])
+        if values['new_type'] == 'batch_unit' and (
+            not isinstance(counts, list) or len(counts) != len(moves.store_id)
+            or any(not isinstance(item, dict) or type(item.get('store_id')) is not int
+                   or item.get('counts_confirmed') is not True
+                   or any(type(item.get(key)) is not int or not 0 <= item[key] < 2**31
+                          for key in ('saved_count', 'pending_count')) for item in counts)
+            or {item['store_id'] for item in counts} != set(moves.store_id.ids)
+        ):
+            raise ValidationError(_('Batch %s needs verified counts for every store.', source.id))
+        draft = dict(values, batch_number=source.id)
+        if values['new_type'] == 'batch_unit':
+            draft.update(stock_snapshot=row['snapshot'], line_ids=[Command.create({
+                key: item[key] for key in ('store_id', 'saved_count', 'pending_count', 'counts_confirmed')
+            }) for item in counts])
+        return draft
 
     @api.model
     def _take_store_preview(self, vals):

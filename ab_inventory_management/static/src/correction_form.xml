@@ -7,16 +7,20 @@
             <attribute name="class">o-autocomplete--input form-control ps-5 pe-2 py-2 text-truncate</attribute>
         </xpath>
     </t>
-    <t t-name="ab_inventory_management.CorrectionBatch">
-        <span t-if="props.readonly" t-esc="props.record.data.batch_label || number"/>
-        <div t-else="" class="w-100 mb-3">
-            <label class="fw-bold mb-1" t-att-for="props.id">Product</label>
+    <t t-name="ab_inventory_management.CorrectionProduct">
+        <div class="w-100 mb-3">
+            <label class="fw-bold mb-1" for="correction_product">Product</label>
             <div class="position-relative" t-on-input="onEdit">
-                <BatchSearchInput id="props.id" value="productName" sources="sources"
+                <BatchSearchInput id="'correction_product'" value="productName" sources="sources"
                                   placeholder="placeholder" autoSelect="true" searchOnInputClick="false"/>
                 <i class="fa fa-search position-absolute start-0 top-50 translate-middle-y ms-3 text-muted pe-none"
                    aria-hidden="true"/>
             </div>
+        </div>
+    </t>
+    <t t-name="ab_inventory_management.CorrectionBatch">
+        <span t-if="props.readonly" t-esc="props.record.data.batch_label || number"/>
+        <div t-else="" class="w-100 mb-3">
             <div t-if="state.error" class="alert alert-danger my-2" role="alert">
                 <t t-esc="state.error"/>
                 <button type="button" class="btn btn-link" t-on-click="() => this.load()">Retry</button>
@@ -28,16 +32,8 @@
                     <span><span class="text-muted">Default price</span> <strong t-esc="state.product.price"/></span>
                     <span><span class="text-muted">Unit category</span> <strong t-esc="state.product.category"/></span>
                     <span>Batch pricing <span t-if="state.product.priced" class="badge text-bg-success">Enabled</span><span t-else="" class="badge text-bg-secondary">Disabled</span></span>
-                    <div t-if="!props.record.resId and !number" class="btn-group ms-auto" role="group">
-                        <button type="button" class="btn btn-sm" t-att-class="state.multiple ? 'btn-secondary' : 'btn-primary'"
-                                t-att-disabled="state.busy" t-att-aria-pressed="!state.multiple" t-on-click="() => this.setMode(false)">Single batch</button>
-                        <button type="button" class="btn btn-sm" t-att-class="state.multiple ? 'btn-primary' : 'btn-secondary'"
-                                t-att-disabled="state.busy" t-att-aria-pressed="state.multiple" t-on-click="() => this.setMode(true)">
-                            <i class="fa fa-check-square-o me-1"/>Multiple batches
-                        </button>
-                    </div>
                 </div>
-                <div t-if="state.multiple" class="d-flex gap-2 align-items-center flex-wrap mb-2">
+                <div t-if="!props.record.resId" class="d-flex gap-2 align-items-center flex-wrap mb-2">
                     <strong class="text-primary me-1" role="status"><t t-esc="selectionIds.length"/> selected</strong>
                     <button type="button" class="btn btn-sm btn-link" t-att-disabled="state.busy || !available.length" t-on-click="togglePage">
                         <t t-if="pageSelected">Deselect page</t><t t-else="">Select page</t>
@@ -75,8 +71,8 @@
                         <tbody>
                             <tr t-if="!state.page.batches.length"><td colspan="7" class="text-center py-3">No matching batches found</td></tr>
                             <t t-foreach="state.page.batches" t-as="batch" t-key="batch.id">
-                                <tr t-att-class="(state.multiple ? state.picked[batch.id] : number === batch.id) ? 'table-info' : ''">
-                                    <td><input t-if="state.multiple" type="checkbox" class="form-check-input"
+                                <tr t-att-class="(!props.record.resId ? state.picked[batch.id] : number === batch.id) ? 'table-info' : ''">
+                                    <td><input t-if="!props.record.resId" type="checkbox" class="form-check-input"
                                            t-att-checked="!!state.picked[batch.id]" t-att-disabled="state.busy || !batch.active"
                                            t-att-aria-label="batch.id" t-on-change="(ev) => this.mark(batch, ev.target.checked)"/>
                                         <input t-else="" type="radio" class="form-check-input" t-att-checked="number === batch.id"
@@ -111,9 +107,9 @@
                     <button type="button" class="btn btn-secondary btn-sm ms-auto" t-att-disabled="state.busy"
                             t-on-click="() => this.select(state.selected, true)">Refresh balances</button>
                 </div>
-                <div t-if="number and props.record.data.new_type === 'price' and !state.product.priced"
+                <div t-if="props.record.data.new_type === 'price' and !state.product.priced"
                      class="alert alert-warning mt-2 mb-0" role="alert">
-                    Batch pricing is disabled. Only the selected batch price will change. POS may still use the catalog price.
+                    Batch pricing is disabled. POS may still use the catalog price.
                 </div>
             </t>
         </div>
@@ -133,51 +129,57 @@
             </div>
         </div>
     </t>
+    <t t-name="ab_inventory_management.SkippedBatches">
+        <div class="overflow-auto border rounded" style="max-height: 45vh">
+            <table class="table table-sm mb-0">
+                <thead class="sticky-top bg-view">
+                    <tr><th class="text-nowrap">Batch ID</th><th>Reason for skipping</th></tr>
+                </thead>
+                <tbody>
+                    <tr t-foreach="failures" t-as="batch" t-key="batch.id">
+                        <th scope="row" t-esc="batch.id"/>
+                        <td t-esc="batch.reason"/>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </t>
+    <t t-name="ab_inventory_management.BatchResults">
+        <Dialog title="title" size="'md'">
+            <p class="d-flex gap-4">
+                <span>Submitted <strong t-esc="props.result.request_ids.length"/></span>
+                <span>Skipped <strong class="text-danger" t-esc="props.result.failed.length"/></span>
+            </p>
+            <p>Skipped batches were left unchanged and remain selected.</p>
+            <t t-call="ab_inventory_management.SkippedBatches">
+                <t t-set="failures" t-value="props.result.failed"/>
+            </t>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="props.close">Back to selection</button>
+                <button t-if="props.result.request_ids.length" type="button" class="btn btn-secondary"
+                        t-on-click="openSubmitted">View submitted corrections</button>
+            </t>
+        </Dialog>
+    </t>
     <t t-name="ab_inventory_management.BatchReview">
-        <Dialog title="title" size="'lg'">
+        <ReviewDialog title="title" size="'lg'" busy="state.busy">
             <div class="d-flex gap-2 align-items-center justify-content-between mb-3">
                 <strong class="fs-5" t-esc="props.product.name"/>
                 <span class="badge rounded-pill text-bg-primary"><t t-esc="state.rows.length"/> selected</span>
             </div>
+            <details t-if="props.review.failed.length" class="mb-3">
+                <summary class="text-danger mb-2">Skipped <strong t-esc="props.review.failed.length"/></summary>
+                <t t-call="ab_inventory_management.SkippedBatches">
+                    <t t-set="failures" t-value="props.review.failed"/>
+                </t>
+            </details>
+            <p t-if="state.rows.length gt 1" class="text-muted">Valid batches will be submitted. Any skipped batches will be listed with the reason.</p>
             <fieldset t-att-disabled="state.busy">
-                <div class="d-flex gap-3 flex-wrap align-items-end mb-3">
-                    <label class="flex-fill">Correction Type
-                        <select class="form-select mt-1" t-att-disabled="!props.review.manager" t-model="state.kind" t-on-change="() => state.error = ''">
-                            <option value="price">Correct Price</option>
-                            <option t-if="props.review.manager" value="batch_unit">Correct Batch Unit Only</option>
-                        </select>
-                    </label>
-                    <label t-if="isPrice" class="flex-fill">New selling price for all selected batches
-                        <input type="text" inputmode="decimal" class="form-control mt-1" placeholder="0.000"
-                               t-model="state.price" t-att-class="{'is-invalid': state.price and !validPrice}"/>
-                    </label>
-                    <t t-else="">
-                        <div class="flex-fill">
-                            <label class="mb-1" for="ab_bulk_category">Corrected Unit Category</label>
-                            <Many2XAutocomplete id="'ab_bulk_category'" resModel="'ab_product_uom_category'"
-                                value="state.category?.display_name || ''" activeActions="{}" fieldString="categoryLabel"
-                                getDomain="() => [['active','=',true]]" update="(rows) => this.setUnit('category', rows)"/>
-                        </div>
-                        <div class="flex-fill">
-                            <label class="mb-1" for="ab_bulk_sales">Default Sales Unit</label>
-                            <Many2XAutocomplete t-if="state.category" t-key="'sale' + state.category.id" id="'ab_bulk_sales'"
-                                resModel="'ab_product_uom'" value="state.sales?.display_name || ''" activeActions="{}"
-                                fieldString="salesLabel" getDomain="() => [['active','=',true],['category_id','=',state.category.id]]"
-                                update="(rows) => this.setUnit('sales', rows)"/>
-                            <input t-else="" class="form-control" disabled="disabled"/>
-                        </div>
-                        <div class="flex-fill">
-                            <label class="mb-1" for="ab_bulk_unit">Correct Stock Unit</label>
-                            <Many2XAutocomplete t-if="state.category" t-key="state.category.id" id="'ab_bulk_unit'"
-                                resModel="'ab_product_uom'" value="state.unit?.display_name || ''" activeActions="{}"
-                                fieldString="unitLabel" getDomain="() => [['active','=',true],['category_id','=',state.category.id]]"
-                                update="(rows) => this.setUnit('unit', rows)"/>
-                            <input t-else="" class="form-control" disabled="disabled"/>
-                        </div>
-                    </t>
-                </div>
-                <p t-if="!isPrice and state.sales and state.unit" class="fw-bold text-primary">
-                    1 <t t-esc="state.sales.display_name"/> = <t t-esc="state.sales.factor / state.unit.factor"/> <t t-esc="state.unit.display_name"/>
+                <p class="mb-2"><strong>Reason</strong> <t t-esc="state.reason"/></p>
+                <p t-if="!isPrice">
+                    <strong>Corrected Unit Category</strong> <t t-esc="state.category.display_name"/>
+                    <strong class="ms-3">Default Sales Unit</strong> <t t-esc="state.sales.display_name"/>
+                    <strong class="ms-3">Correct Stock Unit</strong> <t t-esc="state.unit.display_name"/>
                 </p>
                 <p t-if="isPrice and !props.product.priced" role="alert" class="alert alert-warning py-2">
                     Batch pricing is disabled. POS may still use the catalog price.
@@ -237,9 +239,6 @@
                         </tbody>
                     </table>
                 </div>
-                <label class="w-100">Reason
-                    <textarea rows="2" class="form-control mt-1" t-model="state.reason"/>
-                </label>
             </fieldset>
             <div t-if="state.error" class="alert alert-danger mt-2 mb-0" role="alert" t-esc="state.error"/>
             <t t-set-slot="footer">
@@ -249,7 +248,7 @@
                 </button>
                 <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Back to selection</button>
             </t>
-        </Dialog>
+        </ReviewDialog>
     </t>
     <t t-name="ab_inventory_management.BatchConversion">
         <div t-if="state.ratio" class="fw-bold mt-1">

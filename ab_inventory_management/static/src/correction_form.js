@@ -1,13 +1,14 @@
 /** @odoo-module **/
 
-import { Component, useEffect, useState } from "@odoo/owl";
+import { Component, EventBus, useEffect, useState, useSubEnv } from "@odoo/owl";
 import { Dialog } from "@web/core/dialog/dialog";
-import { Many2XAutocomplete } from "@web/views/fields/relational_utils";
+import { FormController } from "@web/views/form/form_controller";
+import { formView } from "@web/views/form/form_view";
 import { AutoComplete } from "@web/core/autocomplete/autocomplete";
 import { _t } from "@web/core/l10n/translation";
 import { x2ManyCommands } from "@web/core/orm_service";
 import { registry } from "@web/core/registry";
-import { useService } from "@web/core/utils/hooks";
+import { useBus, useService } from "@web/core/utils/hooks";
 import { useDebounced } from "@web/core/utils/timing";
 import { SelectionField, selectionField } from "@web/views/fields/selection/selection_field";
 import { standardFieldProps } from "@web/views/fields/standard_field_props";
@@ -35,19 +36,83 @@ class BatchSearchInput extends AutoComplete {
     }
 }
 
+// The native form fields sit between the product search and its batch table.
+// Keep the selection scoped to this form, outside the persisted correction.
+class CorrectionController extends FormController {
+    setup() {
+        super.setup();
+        useSubEnv({ correctionPicker: { bus: new EventBus(), state: { product: null, picked: {} } } });
+        this.notifications = useService("notification");
+    }
+
+    beforeVisibilityChange() {
+        if (!this.model.root.isNew) {
+            return super.beforeVisibilityChange();
+        }
+    }
+
+    beforeUnload(event) {
+        if (this.model.root.isNew && this.model.root.dirty) {
+            event.preventDefault();
+            event.returnValue = true;
+            return;
+        }
+        return super.beforeUnload(event);
+    }
+
+    async onWillSaveRecord(record, changes) {
+        if (record.isNew && record.data.new_type) {
+            const ids = Object.keys(this.env.correctionPicker.state.picked);
+            if (ids.length !== 1) {
+                this.notifications.add(_t("Select one batch to save a draft, or use Review selection to submit all selected batches."), { type: "warning" });
+                return false;
+            }
+            changes.batch_number = Number(ids[0]);
+        }
+        return super.onWillSaveRecord(record, changes);
+    }
+}
+
+registry.category("views").add("inventory_correction_form", {
+    ...formView,
+    Controller: CorrectionController,
+});
+
+class BatchResults extends Component {
+    static template = "ab_inventory_management.BatchResults";
+    static components = { Dialog };
+    static props = { close: Function, result: Object, openSubmitted: { type: Function, optional: true } };
+
+    setup() {
+        this.title = _t("Batch correction results");
+    }
+
+    openSubmitted() {
+        this.props.close();
+        return this.props.openSubmitted(this.props.result.request_ids);
+    }
+}
+
+class ReviewDialog extends Dialog {
+    static props = { ...Dialog.props, busy: Boolean };
+
+    dismiss() {
+        if (!this.props.busy) {
+            return super.dismiss();
+        }
+    }
+}
+
 class BatchReview extends Component {
     static template = "ab_inventory_management.BatchReview";
-    static components = { Dialog, Many2XAutocomplete };
-    static props = { close: Function, product: Object, review: Object, remove: Function, done: Function };
+    static components = { ReviewDialog };
+    static props = { close: Function, product: Object, review: Object, values: Object, remove: Function, done: Function };
 
     setup() {
         this.orm = useService("orm");
         this.title = _t("Review batch corrections");
-        this.categoryLabel = _t("Corrected Unit Category");
-        this.salesLabel = _t("Default Sales Unit");
-        this.unitLabel = _t("Correct Stock Unit");
         this.state = useState({
-            kind: "price", price: "", reason: "", category: null, sales: null, unit: null,
+            ...this.props.values,
             busy: false, error: "", rows: this.props.review.batches.map((batch) => ({
                 ...batch,
                 stores: batch.stores.map((store) => ({
@@ -68,42 +133,17 @@ class BatchReview extends Component {
         return this.state.kind === "price";
     }
 
-    get validPrice() {
-        return Number(this.state.price) > 0 && Number(this.state.price) < 1e12 && /^\d+(\.\d{1,3})?$/.test(this.state.price);
-    }
-
     get ready() {
         if (this.state.busy || !this.state.reason.trim()) {
             return false;
         }
         if (this.isPrice) {
-            return this.validPrice;
+            return true;
         }
         const valid = (n) => /^\d+$/.test(n) && Number(n) < 2147483648;
         return Boolean(this.state.category && this.state.unit && this.state.sales) && this.state.rows.every(
             (batch) => batch.stores.every((s) => s.verified && valid(s.savedCount) && valid(s.pendingCount))
         );
-    }
-
-    async setUnit(field, records) {
-        const value = records?.[0];
-        this.state[field] = null;
-        if (field === "category") {
-            this.state.sales = null;
-            this.state.unit = null;
-        }
-        for (const row of this.state.rows) {
-            for (const store of row.stores) {
-                store.verified = false;
-            }
-        }
-        if (value) {
-            const model = field === "category" ? "ab_product_uom_category" : "ab_product_uom";
-            const fields = field === "category" ? ["display_name"] : ["display_name", "factor"];
-            const category = this.state.category?.id;
-            const [item] = await this.orm.read(model, [value.id], fields);
-            if (category === this.state.category?.id) this.state[field] = item;
-        }
     }
 
     async submit() {
@@ -120,9 +160,9 @@ class BatchReview extends Component {
                 pending_count: Number(store.pendingCount), counts_confirmed: store.verified,
             })),
         }));
-        let ids;
+        let result;
         try {
-            ids = await this.orm.call("ab_inventory_correction", "submit_selected_batches", [
+            result = await this.orm.call("ab_inventory_correction", "submit_selected_batches", [
                 this.props.product.id, rows, state.kind, state.reason, this.isPrice ? Number(state.price) : false,
                 state.category?.id || false, state.unit?.id || false, state.sales?.id || false,
             ]);
@@ -132,37 +172,24 @@ class BatchReview extends Component {
             return;
         }
         this.props.close();
-        this.props.done(ids);
+        await this.props.done(result, rows);
     }
 }
 
-class CorrectionBatch extends Component {
-    static template = "ab_inventory_management.CorrectionBatch";
+class CorrectionProduct extends Component {
+    static template = "ab_inventory_management.CorrectionProduct";
     static components = { BatchSearchInput };
-    static props = { ...standardFieldProps };
+    static props = { ...standardWidgetProps };
 
     setup() {
         this.orm = useService("orm");
-        this.dialog = useService("dialog");
-        this.action = useService("action");
-        this.state = useState({
-            multiple: false, picked: {},
-            product: null, page: null, filter: "", history: false, expanded: {},
-            selected: null, busy: false, error: "",
-        });
-        this.sequence = 0;
+        this.state = useState(this.env.correctionPicker.state);
         this.placeholder = _t("Search by product name, code or barcode");
         this.sources = [{ placeholder: _t("Searching products…"), options: (term) => this.search(term) }];
-        this.scheduleFilter = useDebounced(() => this.load(), 250);
-        useEffect(() => {
-            if (!this.props.readonly && this.number && this.number !== this.state.selected?.id) {
-                this.restore();
-            }
-        }, () => [this.props.record, this.props.record.resId, this.number, this.props.readonly]);
     }
 
-    get number() {
-        return this.props.record.data[this.props.name];
+    onEdit() {
+        this.env.correctionPicker.bus.trigger("edit");
     }
 
     get productName() {
@@ -180,14 +207,44 @@ class CorrectionBatch extends Component {
         }
         return products.map((product) => ({
             label: [product.code, product.name].filter(Boolean).join(" · "),
-            onSelect: () => this.selectProduct(product),
+            onSelect: () => this.env.correctionPicker.bus.trigger("select", product),
         }));
+    }
+}
+
+registry.category("view_widgets").add("inventory_correction_product", { component: CorrectionProduct });
+
+class CorrectionBatch extends Component {
+    static template = "ab_inventory_management.CorrectionBatch";
+    static props = { ...standardFieldProps };
+
+    setup() {
+        this.orm = useService("orm");
+        this.dialog = useService("dialog");
+        this.action = useService("action");
+        this.notifications = useService("notification");
+        const { state, bus } = this.env.correctionPicker;
+        this.state = useState(state);
+        this.sequence = 0;
+        useBus(bus, "select", ({ detail }) => this.selectProduct(detail));
+        useBus(bus, "edit", () => this.onEdit());
+        this.scheduleFilter = useDebounced(() => this.load(), 250);
+        useEffect(() => this.reset(), () => [this.props.record]);
+        useEffect(() => {
+            if (!this.props.readonly && this.number && this.number !== this.state.selected?.id) {
+                this.restore();
+            }
+        }, () => [this.props.record, this.props.record.resId, this.number, this.props.readonly]);
+    }
+
+    get number() {
+        return this.props.record.data[this.props.name];
     }
 
     reset() {
         ++this.sequence;
         this.scheduleFilter.cancel();
-        Object.assign(this.state, { multiple: false, picked: {}, product: null, selected: null, page: null, filter: "",
+        Object.assign(this.state, { picked: {}, product: null, selected: null, page: null, filter: "",
             history: false, expanded: {}, busy: false, error: "" });
     }
 
@@ -201,12 +258,13 @@ class CorrectionBatch extends Component {
     onEdit() {
         if (this.state.product || this.number) {
             this.reset();
-            if (this.number) {
-                return this.props.record.update({
-                    ...this.clearedValues(), batch_number: 0,
-                    line_ids: [x2ManyCommands.set([])], stock_snapshot: false,
-                });
+            if (!this.number) {
+                return this.props.record.update(this.clearedValues());
             }
+            return this.props.record.update({
+                ...this.clearedValues(), batch_number: 0,
+                line_ids: [x2ManyCommands.set([])], stock_snapshot: false,
+            });
         }
     }
 
@@ -294,14 +352,6 @@ class CorrectionBatch extends Component {
         return this.available.length > 0 && this.available.every((batch) => this.state.picked[batch.id]);
     }
 
-    setMode(multiple) {
-        if (!multiple) {
-            this.state.picked = {};
-        }
-        this.state.multiple = multiple;
-        this.state.error = "";
-    }
-
     togglePage() {
         const checked = !this.pageSelected;
         for (const batch of this.available) {
@@ -341,7 +391,7 @@ class CorrectionBatch extends Component {
     }
 
     chooseBatch(batch) {
-        if (this.state.multiple) {
+        if (!this.props.record.resId) {
             this.mark(batch, !this.state.picked[batch.id]);
         } else {
             return this.select(batch);
@@ -356,21 +406,57 @@ class CorrectionBatch extends Component {
         const sequence = ++this.sequence;
         Object.assign(state, { busy: true, error: "" });
         try {
+            const record = this.props.record;
+            if (!await record.checkValidity({ displayNotification: true }) || sequence !== this.sequence) {
+                return;
+            }
+            const data = record.data;
+            const values = {
+                kind: data.new_type, price: data.selling_price, reason: data.reason || "",
+                category: data.product_category, unit: data.stock_unit, sales: data.sales_unit,
+            };
+            if (!values.reason.trim()) {
+                this.notifications.add(_t("Enter a reason on a draft correction."), { type: "warning" });
+                return;
+            }
+            if (values.kind === "price" && !(values.price > 0 && values.price < 1e12)) {
+                this.notifications.add(_t("Enter a valid corrected selling price."), { type: "warning" });
+                return;
+            }
             const review = await this.orm.call("ab_inventory_correction", "review_selected_batches",
                 [state.product.id, this.selectionIds]);
             if (sequence !== this.sequence) {
                 return;
             }
+            if (!review.batches.length) {
+                this.dialog.add(BatchResults, { result: { request_ids: [], failed: review.failed } });
+                return this.load(state.page.page);
+            }
+            const openSubmitted = async (ids) => {
+                await record.discard();
+                this.reset();
+                return this.action.doAction({
+                    type: "ir.actions.act_window", name: _t("Batch Corrections"),
+                    res_model: "ab_inventory_correction", views: [[false, "list"], [false, "form"]],
+                    domain: [["id", "in", ids]],
+                }, { stackPosition: "replaceCurrentAction" });
+            };
             this.dialog.add(BatchReview, {
-                review, product: state.product,
+                review, values, product: state.product,
                 remove: (batch) => this.mark(batch, false),
-                done: (ids) => {
-                    this.reset();
-                    this.action.doAction({
-                        type: "ir.actions.act_window", name: _t("Batch Corrections"),
-                        res_model: "ab_inventory_correction", views: [[false, "list"], [false, "form"]],
-                        domain: [["id", "in", ids]],
-                    }, { stackPosition: "replaceCurrentAction" });
+                done: (result, rows) => {
+                    result.failed = [...review.failed, ...result.failed];
+                    if (!result.failed.length) {
+                        return openSubmitted(result.request_ids);
+                    }
+                    const failed = new Set(result.failed.map((batch) => batch.id));
+                    for (const batch of rows) {
+                        if (!failed.has(batch.id)) {
+                            this.mark(batch, false);
+                        }
+                    }
+                    this.dialog.add(BatchResults, { result, openSubmitted });
+                    return this.load(state.page.page);
                 },
             });
         } catch (error) {
@@ -416,7 +502,7 @@ class CorrectionBatch extends Component {
             state.selected = batch;
             state.expanded[batch.id] = true;
             await record.update({
-                ...(keep ? {} : { ...this.clearedValues(), batch_number: batch.id }),
+                ...(keep ? {} : { batch_number: batch.id }),
                 line_ids: commands, stock_snapshot: result.snapshot,
             });
             if (refresh && sequence === this.sequence) {

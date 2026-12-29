@@ -14,7 +14,25 @@ from odoo.addons.ab_transfer.models.workflow import _uuid
 from .stock import RECOUNT_PREFIX, RECOUNT_ENGINE as _RECOUNT
 
 
+_PRICE_HISTORY = object()
+_REVISION_FETCH = object()
+
+
 class _RevisionHistory(fields.Json):
+    def convert_to_record(self, value, record):
+        # Normal reads, exports and stock calculations see only stock revisions.
+        history = super().convert_to_record(value, record)
+        if history and record.env.context.get('_price_history') is not _PRICE_HISTORY:
+            history.pop('price_updates', None)
+        return history or False
+
+    def to_sql(self, model, alias):
+        # Grouping, aggregation and text domains can bypass convert_to_record.
+        # Only ORM field fetches and the scoped history report need the raw column.
+        if model.env.context.get('_revision_fetch') is not _REVISION_FETCH:
+            raise AccessError(_('Batch revisions are maintained by Inventory Management.'))
+        return super().to_sql(model, alias)
+
     def update_db(self, model, columns):
         if not super().update_db(model, columns):
             return False
@@ -28,6 +46,18 @@ class Batch(models.Model):
 
     recount_request_ids = fields.One2many('ab_inventory_correction', 'source_id', readonly=True)
     revision_history = _RevisionHistory(compute='_compute_recount_history', store=True, readonly=True, copy=False)
+
+    def _fetch_query(self, query, fields):
+        if self._fields['revision_history'] not in fields:
+            return super()._fetch_query(query, fields)
+        batches = self.with_context(_revision_fetch=_REVISION_FETCH)
+        return super(Batch, batches)._fetch_query(query, fields).with_env(self.env)
+
+    def _batches_with_history(self):
+        batches = self.with_context(_revision_fetch=_REVISION_FETCH)
+        return batches.search_fetch(
+            fields.Domain('revision_history', '!=', False), ['revision_history'], order='id'
+        ).with_env(self.env)
 
     @api.depends('recount_request_ids.recount_revision', 'recount_request_ids.line_ids.recount_receipt')
     def _compute_recount_history(self):
@@ -44,7 +74,26 @@ class Batch(models.Model):
                     if (line.recount_receipt or {}).get('committed'):
                         stores[str(line.store_id.id)] = revision['version']
                         store_versions.setdefault(str(line.store_id.id), []).append(revision['version'])
-            source.revision_history = dict(history, stores=stores, store_versions=store_versions) if history else False
+            # Recounts rebuild the stock keys. Price changes have an independent lifetime.
+            updates = source._price_events()
+            if history:
+                history.update(stores=stores, store_versions=store_versions)
+            if updates:
+                history['price_updates'] = updates
+            source.revision_history = history or False
+
+    def _price_events(self):
+        self.ensure_one()
+        history = self.with_context(_price_history=_PRICE_HISTORY).revision_history
+        return (history or {}).get('price_updates', [])
+
+    def _append_price_event(self, event):
+        # The purchase confirmation already locked the source and validated the product.
+        self.ensure_one()
+        source = self.sudo().with_context(_price_history=_PRICE_HISTORY)
+        history = source.revision_history or {}
+        history.setdefault('price_updates', []).append(event)
+        super(Batch, self.sudo()).write({'revision_history': history})
 
     def _recount_history(self):
         self.ensure_one()
@@ -52,7 +101,7 @@ class Batch(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
-        if any('revision_history' in vals for vals in vals_list):
+        if 'default_revision_history' in self.env.context or any('revision_history' in vals for vals in vals_list):
             raise AccessError(_('Batch revisions are maintained by Inventory Management.'))
         return super().create(vals_list)
 
