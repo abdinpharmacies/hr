@@ -4,6 +4,7 @@ from math import isfinite
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
+from odoo.tools import sql
 from odoo.tools.misc import format_amount
 
 from odoo.addons.ab_inventory.models.ab_inventory import stock_piece_payload, stock_piece_quantity
@@ -13,11 +14,20 @@ from odoo.addons.ab_transfer.models.workflow import _uuid
 from .stock import RECOUNT_PREFIX, RECOUNT_ENGINE as _RECOUNT
 
 
+class _RevisionHistory(fields.Json):
+    def update_db(self, model, columns):
+        if not super().update_db(model, columns):
+            return False
+        # On a fresh install there is nothing to compute: NULL already means no revision history.
+        corrections = model.env['ab_inventory_correction']
+        return sql.table_exists(model.env.cr, corrections._table) and corrections._table_has_rows()
+
+
 class Batch(models.Model):
     _inherit = 'ab_product_source'
 
     recount_request_ids = fields.One2many('ab_inventory_correction', 'source_id', readonly=True)
-    revision_history = fields.Json(compute='_compute_recount_history', store=True, readonly=True, copy=False)
+    revision_history = _RevisionHistory(compute='_compute_recount_history', store=True, readonly=True, copy=False)
 
     @api.depends('recount_request_ids.recount_revision', 'recount_request_ids.line_ids.recount_receipt')
     def _compute_recount_history(self):
