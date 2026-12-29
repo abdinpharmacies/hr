@@ -119,7 +119,7 @@ class BranchClient(models.AbstractModel):
         if not customer:
             raise UserError(_('Invalid source relation for branch submission.'))
         customer.check_access('read')
-        return {'branch_customer_id': customer.id}
+        return {'branch_customer_id': customer.id, 'code': customer.code}
 
     def _master_record(self, model, value, error):
         if isinstance(value, (list, tuple)):
