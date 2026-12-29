@@ -408,22 +408,32 @@ class ApiPosServices(models.TransientModel):
                                           sort_keys=True).encode()).hexdigest()
         return config, 'customer-' + digest, payload
 
-    def _pull_registered_customer(self, customer_id, code):
+    def _pull_registered_customer(self, customer_id, code, phone):
         if 'ab_odoo_replication' not in self.env.registry:
-            return
+            return False
         replication = self.env['ab_odoo_replication'].sudo()
         Customer = replication.env['ab_customer'].with_context(active_test=False)
         occupied = Customer.browse(customer_id).exists()
         if occupied and occupied.code != code:
-            return
+            return False
+        if (occupied and phone not in [self._normalize_phone(value) for value in
+                                      (occupied.mobile_phone, occupied.work_phone,
+                                       occupied.delivery_phone) if isinstance(value, str)]):
+            return False
         if Customer.search_count(fields.Domain('code', '=', code) & fields.Domain('id', '!=', customer_id), limit=1):
-            return
+            return False
         rows = self.env['ab_sales_central_balance']._central_read(
-            'ab_customer', 'search_read', domain=[['id', '=', customer_id]], fields=['id', 'code', 'active'], limit=1)
+            'ab_customer', 'search_read', domain=[['id', '=', customer_id]],
+            fields=['id', 'code', 'active', 'mobile_phone', 'work_phone', 'delivery_phone'], limit=1)
         if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
-                or rows[0].get('id') != customer_id
-                or rows[0].get('code') != code or not rows[0].get('active')):
-            return
+                or type(rows[0].get('id')) is not int or rows[0].get('id') != customer_id
+                or rows[0].get('code') != code or rows[0].get('active') is not True
+                or phone not in [self._normalize_phone(value) for value in
+                                 (rows[0].get('mobile_phone'), rows[0].get('work_phone'),
+                                  rows[0].get('delivery_phone')) if isinstance(value, str)]):
+            return False
+        if occupied and occupied.active:
+            return True
         Cursor = replication.env['ab_odoo_replication_log']
         cursor = Cursor.search(fields.Domain('model_name', '=', 'ab_customer'), limit=1)
         if cursor:
@@ -432,38 +442,52 @@ class ApiPosServices(models.TransientModel):
         replication.replicate_model('ab_customer', commit=False, replicate_all=True,
                                     extra_domain=[('id', '=', customer_id)])
         imported = Customer.browse(customer_id).exists()
-        if not imported or not imported.active or imported.code != code:
+        if (not imported or not imported.active or imported.code != code
+                or phone not in [self._normalize_phone(value) for value in
+                                 (imported.mobile_phone, imported.work_phone,
+                                  imported.delivery_phone) if isinstance(value, str)]):
             raise UserError(_('Central customer import is pending. Retry customer selection.'))
         if cursor:
             cursor.write(checkpoint)
         else:
             Cursor.search(fields.Domain('model_name', '=', 'ab_customer')).unlink()
+        return True
 
     def _pos_customer_registration_result(self, result, payload, pull=False):
         status = result.get('status')
         details = {name: payload[name] for name in ('phone', 'name', 'address')}
         if status in ('not_found', 'registration_rejected'):
             return {'status': status, 'message': result.get('message', '')}
-        if status in ('registration_queued', 'confirmation_pending', 'replication_pending'):
+        if status in ('registration_queued', 'confirmation_pending'):
             return {'status': status, 'details': details, 'message': result.get('message', '')}
         customer_id, code = result.get('central_customer_id'), result.get('code')
-        if (status not in ('created', 'found') or type(customer_id) is not int or customer_id <= 0
-                or customer_id != result.get('branch_customer_id') or not isinstance(code, str) or not code):
+        valid_reference = type(customer_id) is int and customer_id > 0 and isinstance(code, str) and bool(code)
+        if status == 'replication_pending':
+            branch_id = result.get('branch_customer_id')
+            if (not valid_reference or (branch_id is not None and branch_id is not False
+                                        and (type(branch_id) is not int or branch_id != customer_id))):
+                return {'status': status, 'details': details, 'message': result.get('message', '')}
+        elif (status not in ('created', 'found') or not valid_reference
+              or customer_id != result.get('branch_customer_id')):
             raise UserError(_('The branch returned an invalid customer registration response.'))
         Customer = self.env['ab_customer'].with_context(active_test=False)
         record = Customer.browse(customer_id).exists()
-        record.check_access('read')
-        if pull and not (record and record.active and record.code == code):
+        verified = status != 'replication_pending'
+        if pull and (not verified or not (record and record.active and record.code == code)):
             try:
                 with self.env.cr.savepoint():
-                    self._pull_registered_customer(customer_id, code)
+                    verified = self._pull_registered_customer(customer_id, code, payload['phone'])
             except Exception as error:
                 _logger.warning('Scoped Call Center customer replication did not complete: %s', type(error).__name__)
             record = Customer.browse(customer_id).exists()
+        if (verified and record and record.active and record.code == code
+                and payload['phone'] in [self._normalize_phone(value) for value in
+                                         (record.mobile_phone, record.work_phone, record.delivery_phone)
+                                         if isinstance(value, str)]):
             record.check_access('read')
-        if record and record.active and record.code == code:
             return {'status': status, 'customer': self._customer_payload(record)}
-        return {'status': 'callcenter_replication_pending', 'details': details}
+        return {'status': 'replication_pending' if status == 'replication_pending'
+                else 'callcenter_replication_pending', 'details': details}
 
     @api.model
     def pos_customer_create(self, phone=None, name=None, address=None, store_id=None, is_delivery=False,
@@ -475,13 +499,12 @@ class ApiPosServices(models.TransientModel):
         return self._pos_customer_registration_result(result, payload, pull=True)
 
     @api.model
-    @api.readonly
     def pos_customer_registration_status(self, phone=None, name=None, address=None, store_id=None, is_delivery=False,
                                          pos_hr_session_token=None):
         config, token, payload = self._customer_registration_request(
             phone, name, address, store_id, is_delivery, pos_hr_session_token)
         result = config._native_call('get_customer_registration_v2', token=token, request_timeout=(2, 4))
-        return self._pos_customer_registration_result(result, payload)
+        return self._pos_customer_registration_result(result, payload, pull=True)
 
 
 class ApiProductBalances(models.Model):

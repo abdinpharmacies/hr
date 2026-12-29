@@ -25,9 +25,14 @@ Central is down. The selected Branch durably accepts a new-customer request befo
 Central. The request includes the invoice's delivery flag. **Check for
 customer** reads the original request without registering again. **Retry
 registration** sends the same request if Central has not confirmed it; **Retry
-replication** uses the confirmed customer ID. Call Center pulls that same ID
-after Branch can verify it. A queued request is not a customer and does not
-enable posting a delivery invoice.
+replication** uses the confirmed customer ID. Once Branch reports Central's
+customer ID and code, Call Center verifies the exact active customer and
+requested phone on Central and imports that ID locally. The customer can then
+be selected for a bill while Branch replication is still pending. Branch still
+validates or imports the same ID when the sale is submitted. A queued or
+unconfirmed request is not a customer and does not enable posting a delivery
+invoice. **Check for customer** can also complete the Call Center import after
+a delayed Central confirmation.
 Phone lookup includes archived customers. A unique match can be selected on a
 bill by its existing ID without unarchiving it. Ambiguous matches require
 review; this does not change the rules for new-customer registration.

@@ -832,9 +832,9 @@ class AbSalesPosCustomerLookupDialog extends Component {
             if (result?.customer) {
                 this.state.customer = result.customer;
                 this.state.mode = "found";
-                this.state.message = result.status === "created"
-                    ? _t("Customer created on Central and imported to the branch.")
-                    : _t("Customer found on Central and imported to the branch.");
+                this.state.message = result.status === "replication_pending"
+                    ? _t("Customer confirmed on Central and ready for this bill. Branch replication is pending.")
+                    : _t("Customer confirmed on Central and ready for this bill.");
                 return;
             }
             this.state.registrationDetails = result?.details || null;

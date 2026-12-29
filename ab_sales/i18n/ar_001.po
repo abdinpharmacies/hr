@@ -8855,3 +8855,17 @@ msgstr "إجمالي أرصدة المركز الرئيسي"
 #: code:addons/ab_sales/static/src/pos/store_totals_dialog.xml:0
 msgid "Live from branch"
 msgstr "مباشر من الفرع"
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid "Customer confirmed on Central and ready for this bill."
+msgstr "تم تأكيد العميل في المركز، وهو جاهز لهذه الفاتورة."
+
+#. module: ab_sales
+#. odoo-javascript
+#: code:addons/ab_sales/static/src/pos/pos_action.js:0
+msgid ""
+"Customer confirmed on Central and ready for this bill. Branch replication is"
+" pending."
+msgstr "تم تأكيد العميل في المركز، وهو جاهز لهذه الفاتورة. مزامنته مع الفرع لا تزال قيد الانتظار."
