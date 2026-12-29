@@ -2446,3 +2446,126 @@ msgid ""
 msgstr ""
 "اختر عبوة البيع والوحدة التي جردتها. أدخل الكميات المتبقية بالوحدة التي "
 "جردتها."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Affected Stores"
+msgstr "المخازن المتأثرة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Back"
+msgstr "رجوع"
+
+#. module: ab_inventory_management
+#: model:ir.actions.act_window,name:ab_inventory_management.batch_price_action
+#: model:ir.ui.menu,name:ab_inventory_management.menu_batch_prices
+msgid "Batches"
+msgstr "التشغيلات"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.js:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.batch_price_form
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.batch_price_list
+msgid "Change Selling Price"
+msgstr "تغيير سعر البيع"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.js:0
+msgid "Could not select the matching batches."
+msgstr "تعذّر تحديد التشغيلات المطابقة."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.js:0
+msgid "Could not update batch prices."
+msgstr "تعذّر تحديث أسعار التشغيلات."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/batch_price.py:0
+msgid "Enter a batch ID and a valid selling price on every row."
+msgstr "أدخل رقم التشغيلة وسعر بيع صالحًا في كل صف."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Future receipts only"
+msgstr "للاستلامات المستقبلية فقط"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.js:0
+msgid "Line %s: enter a batch ID and a selling price."
+msgstr "السطر %s: أدخل رقم التشغيلة وسعر البيع."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "New Selling Price"
+msgstr "سعر البيع الجديد"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/batch_price.py:0
+msgid "One or more batch IDs do not exist."
+msgstr "رقم تشغيلة واحد أو أكثر غير موجود."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/batch_price.py:0
+msgid "Only administrators can change batch selling prices."
+msgstr "يمكن لمسؤولي النظام فقط تغيير أسعار بيع التشغيلات."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Paste two columns: Batch ID and New Selling Price."
+msgstr "الصق عمودين: رقم التشغيلة وسعر البيع الجديد."
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Previous Selling Price"
+msgstr "سعر البيع السابق"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Review Prices"
+msgstr "مراجعة الأسعار"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/correction_form.xml:0
+msgid "Select all matching"
+msgstr "تحديد كل النتائج المطابقة"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.xml:0
+msgid "Update Prices"
+msgstr "تحديث الأسعار"
+
+#. module: ab_inventory_management
+#. odoo-javascript
+#: code:addons/ab_inventory_management/static/src/batch_price.js:0
+#: model_terms:ir.ui.view,arch_db:ab_inventory_management.batch_price_list
+msgid "Update Prices from Excel / CSV"
+msgstr "تحديث الأسعار من Excel / CSV"
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/batch_price.py:0
+msgid "Use distinct batch IDs and positive selling prices."
+msgstr "استخدم أرقام تشغيلات غير مكررة وأسعار بيع موجبة."

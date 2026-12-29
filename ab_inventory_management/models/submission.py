@@ -15,7 +15,6 @@ from .stock import RECOUNT_ENGINE, RECOUNT_PREFIX
 
 
 NEW_TYPES = ('price', 'unit')
-FEATURE_PARAMETER = 'ab_inventory_management.correction_submission'
 MODERATOR = 'ab_inventory_management.group_inventory_management_moderator'
 MANAGER = 'ab_inventory_management.group_inventory_management_manager'
 
@@ -71,13 +70,8 @@ class CorrectionSubmission(models.Model):
         pass
 
     @api.model
-    def _submission_replicas(self):
-        configured = self.env['ir.config_parameter'].sudo().get_param(FEATURE_PARAMETER, '')
-        return {int(value) for value in configured.split(',') if value.isdecimal()}
-
-    @api.model
     def _new_batch(self, number, company):
-        if (not self.env.user.has_group(MODERATOR) or company not in self.env.companies
+        if (not (self.env.user.has_group(MODERATOR) or self._admin_price_edit()) or company not in self.env.companies
                 or type(number) is not int or number <= 0):
             raise AccessError(_('Select a batch in the correction company.'))
         inventory = self.env['ab_inventory'].sudo()
@@ -85,9 +79,13 @@ class CorrectionSubmission(models.Model):
             ('source_id', '=', number), ('store_id.sales_company_id', '=', company.id),
             ('status', 'in', ('saved', 'pending_main', 'pending_store')),
         ], limit=1)
-        if not move:
-            raise AccessError(_('Select a batch in the correction company.'))
-        return move.source_id
+        if move:
+            return move.source_id
+        if self._admin_price_edit():
+            source = self.env['ab_product_source'].browse(number).exists()
+            if source and not inventory.search_count(fields.Domain('source_id', '=', number), limit=1):
+                return source
+        raise AccessError(_('Select a batch in the correction company.'))
 
     @api.model
     @api.readonly
@@ -174,10 +172,10 @@ class CorrectionSubmission(models.Model):
     @api.model
     @api.readonly
     def correction_product_batches(self, product_id, page=0, batch_filter='', history=False,
-                                   request_id=False, selected=False):
+                                   request_id=False, selected=False, all_matching=False):
         company = self._picker_company(request_id)
         if (type(page) is not int or page < 0 or not isinstance(batch_filter, str)
-                or len(batch_filter) > 20 or type(history) is not bool):
+                or len(batch_filter) > 20 or type(history) is not bool or type(all_matching) is not bool):
             raise ValidationError(_('Enter a valid batch ID.'))
         if not product_id and request_id:
             product_id = self.browse(request_id).sudo().source_id.product_id.id
@@ -202,6 +200,8 @@ class CorrectionSubmission(models.Model):
             raise ValidationError(_('Enter a valid batch ID.'))
         ids = sorted((key for key in by_batch if (history or key in active or key == selected)
                       and query in str(key)), reverse=True)
+        if all_matching:
+            return [key for key in ids if key in active]
         size = 15
         if selected in ids:
             page = ids.index(selected) // size
@@ -428,7 +428,7 @@ class CorrectionSubmission(models.Model):
         for request, only, preview in zip(requests, batch_only, previews):
             if only:
                 request._set_request_workflow({'recount_revision': {'batch_only': True}})
-            if not request.line_ids:
+            if not request.line_ids and (not request._admin_price_edit() or request._workflow_stock()):
                 request.action_find_affected_branches()
             if preview:
                 request._apply_store_preview(preview)
@@ -492,7 +492,7 @@ class CorrectionSubmission(models.Model):
         # Includes edits to an existing draft, its store rows and the submission action.
         if any(request.correction_type == 'unit' for request in current):
             self._check_unit_manager()
-        if not self.env.user.has_group(MODERATOR):
+        if not (self.env.user.has_group(MODERATOR) or self._admin_price_edit()):
             raise AccessError(_('Inventory Management access is required.'))
         for request in current:
             request._new_batch(request.sudo().source_id.id, request.company_id)
@@ -536,8 +536,6 @@ class CorrectionSubmission(models.Model):
         self._check_correction_scope()
         self.lock_for_update()
         self.invalidate_recordset()
-        if not self._submission_replicas():
-            raise ValidationError(_('Correction submission is unavailable during the upgrade.'))
         if self.state not in ('draft', 'approval') or not (self.reason or '').strip():
             raise ValidationError(_('Enter a reason on a draft correction.'))
         if self.correction_type == 'unit' or self.state == 'approval':
@@ -677,15 +675,16 @@ class CorrectionSubmission(models.Model):
                                      terms.get('batch_sales_factor')) for terms in before.values()}) != 1:
             raise ValidationError(_('Reconcile the batch revisions across affected stores before correcting its price.'))
         plans = []
-        supported_replicas = self._submission_replicas()
         for line in self.line_ids.sudo():
             store = line.store_id
-            replica = receiver._transfer_enrollments(store)
-            if len(replica) != 1 or not (store.active and store.allow_sale and store.allow_transfer):
+            price_only = self.correction_type == 'price'
+            replica = receiver._price_replicas(store) if price_only else receiver._transfer_enrollments(store)
+            if len(replica) > 1 or (not price_only and (
+                    not replica or not (store.active and store.allow_sale and store.allow_transfer))):
                 raise ValidationError(_('Every affected store needs one enrolled transfer replica.'))
-            if replica.id not in supported_replicas:
-                raise ValidationError(_('Upgrade correction support on every affected Branch before submitting.'))
             plan = line._plan_submission(data_by_store[store], before[store.id])
+            if price_only and not replica:
+                plan['saved'] = False
             plans.append((line, replica, plan))
 
         if product_values:
@@ -850,19 +849,27 @@ class CorrectionSubmissionReceiver(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
-    def inventory_management_requests(self, serial, origin, store):
-        replica, selected = self._transfer_scope(serial, origin, store, write=True)
-        rows = self._correction_lines(replica, selected).filtered(
+    def inventory_management_requests(self, serial, origin, store, prices_only=False, after=0):
+        if type(prices_only) is not bool or type(after) is not int or after < 0:
+            raise ValidationError(_('Refresh the correction request.'))
+        replica, selected = self._price_scope(serial, origin, store)
+        if prices_only:
+            rows = self.env['ab_inventory_correction_line'].sudo().search([
+                ('replica_id', '=', replica.id), ('store_id', '=', selected.id), ('id', '>', after),
+                ('correction_id.correction_type', '=', 'price'), ('submission_status', '=', 'awaiting'),
+            ], order='id', limit=100)
+            return dict(store=store, rows=[line._submission_offer() for line in rows],
+                        next=rows[-1].id if len(rows) == 100 else 0)
+        rows = self._visible_correction_lines(replica, selected).filtered(
             lambda line: line.submission_status in ('awaiting', 'applied'))
-        return dict(store=store, enabled=bool(rows) or replica.id in self.env['ab_inventory_correction']._submission_replicas(),
-                    rows=[line._submission_offer() for line in rows])
+        return dict(store=store, enabled=True, rows=[line._submission_offer() for line in rows])
 
     def _submission_line(self, serial, origin, store, key, version):
-        replica, selected = self._transfer_scope(serial, origin, store, write=True)
+        replica, selected = self._price_scope(serial, origin, store)
         key = _uuid(key)
         if type(version) is not int or version != 1:
             raise ValidationError(_('Refresh the correction request.'))
-        lines = self._correction_lines(replica, selected).filtered(
+        lines = self._visible_correction_lines(replica, selected).filtered(
             lambda line: line.hold_key == key and line.submission_status in ('awaiting', 'applied'))
         if len(lines) != 1:
             raise AccessError(_('The correction request does not belong to this store.'))
@@ -944,8 +951,8 @@ class CorrectionSubmissionReceiver(models.Model):
         latest = {}
         for line in lines.sorted(lambda row: row.correction_id.recount_revision['version']):
             offer = line._submission_offer()
-            if offer['kind'] == 'unit':
-                latest[offer['batch']] = {field: offer[field] for field in (
+            if offer['kind'] in ('unit', 'price'):
+                latest[offer['batch'], offer['kind']] = {field: offer[field] for field in (
                     'batch', 'product_id', 'original', 'revision', 'product_values', 'kind',
                 )}
         return dict(result, fixes=list(latest.values())) if latest else result

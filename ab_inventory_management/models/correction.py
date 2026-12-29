@@ -280,17 +280,18 @@ class InventoryCorrectionReceiver(models.Model):
 
     @api.model
     def inventory_management_holds(self, serial, origin, store):
-        replica, selected = self._transfer_scope(serial, origin, store, write=True)
-        return {'store': store, 'holds': [line._hold_payload() for line in self._correction_lines(replica, selected)]}
+        replica, selected = self._price_scope(serial, origin, store)
+        lines = self._visible_correction_lines(replica, selected)
+        return {'store': store, 'holds': [line._hold_payload() for line in lines]}
 
     @api.model
     def inventory_management_acknowledge(self, serial, origin, store, versions):
-        replica, selected = self._transfer_scope(serial, origin, store, write=True)
+        replica, selected = self._price_scope(serial, origin, store)
         if (not isinstance(versions, dict) or len(versions) > 100
                 or any(not isinstance(key, str) or type(version) is not int for key, version in versions.items())):
             raise ValidationError(_('Invalid hold acknowledgement.'))
         self._transfer_lock(selected)
-        for line in self._correction_lines(replica, selected):
+        for line in self._visible_correction_lines(replica, selected):
             if versions.get(line.hold_key) == line.version and not line.delivered:
                 line._set_workflow({'acknowledged_version': line.version, 'acknowledged_at': fields.Datetime.now()})
                 line._record_event('acknowledged', self.env.user.display_name)

@@ -1,0 +1,40 @@
+<templates xml:space="preserve">
+    <t t-name="ab_inventory_management.BatchPriceDialog">
+        <Dialog title="title" size="'lg'">
+            <div t-if="state.error" class="alert alert-danger" role="alert" t-esc="state.error"/>
+            <t t-if="!state.preview">
+                <label t-if="props.batch" class="w-100">
+                    New Selling Price
+                    <input type="text" inputmode="decimal" class="form-control" t-model="state.text" t-att-disabled="state.busy"/>
+                </label>
+                <label t-else="" class="w-100">
+                    Paste two columns: Batch ID and New Selling Price.
+                    <textarea class="form-control" rows="8" t-model="state.text" t-att-disabled="state.busy"/>
+                </label>
+            </t>
+            <t t-else="">
+                <div class="table-responsive overflow-auto" style="max-height: 22rem">
+                    <table class="table table-sm">
+                        <thead><tr><th>Batch ID</th><th>Product</th><th>Previous Selling Price</th><th>New Selling Price</th><th>Affected Stores</th></tr></thead>
+                        <tbody>
+                            <tr t-foreach="state.preview" t-as="row" t-key="row.id">
+                                <td t-esc="row.id"/><td t-esc="row.product"/><td t-esc="row.old_price"/><td t-esc="row.price"/>
+                                <td t-if="row.stores.length" t-esc="row.stores.map((store) => store.name).join(', ')"/>
+                                <td t-else="">Future receipts only</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <label class="w-100">Reason <textarea class="form-control" t-model="state.reason" t-att-disabled="state.busy"/></label>
+            </t>
+            <t t-set-slot="footer">
+                <button t-if="!state.preview" type="button" class="btn btn-primary"
+                        t-att-disabled="state.busy || !state.text.trim()" t-on-click="preview">Review Prices</button>
+                <button t-else="" type="button" class="btn btn-primary"
+                        t-att-disabled="state.busy || !state.reason.trim()" t-on-click="submit">Update Prices</button>
+                <button t-if="state.preview" type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="edit">Back</button>
+                <button type="button" class="btn btn-secondary" t-att-disabled="state.busy" t-on-click="props.close">Cancel</button>
+            </t>
+        </Dialog>
+    </t>
+</templates>

@@ -241,5 +241,5 @@
         <field name="view_mode">list,form</field>
     </record>
     <menuitem id="menu_corrections" name="Batch Corrections" parent="menu_inventory_management"
-              action="action_corrections"/>
+              action="action_corrections" groups="group_inventory_management_moderator"/>
 </odoo>

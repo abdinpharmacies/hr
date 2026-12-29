@@ -309,6 +309,29 @@ class CorrectionBatch extends Component {
         }
     }
 
+    async selectAllMatching() {
+        const sequence = ++this.sequence;
+        const { product, filter, history } = this.state;
+        Object.assign(this.state, { busy: true, error: "" });
+        try {
+            const ids = await this.orm.call("ab_inventory_correction", "correction_product_batches",
+                [product.id, 0, filter, history], { all_matching: true });
+            if (sequence === this.sequence) {
+                for (const id of ids) {
+                    this.state.picked[id] = true;
+                }
+            }
+        } catch (error) {
+            if (sequence === this.sequence) {
+                this.state.error = error.data?.message || _t("Could not select the matching batches.");
+            }
+        } finally {
+            if (sequence === this.sequence) {
+                this.state.busy = false;
+            }
+        }
+    }
+
     mark(batch, checked) {
         if (checked) {
             this.state.picked[batch.id] = true;
