@@ -3990,12 +3990,12 @@ msgid "Transaction Month"
 msgstr "شهر الحركة"
 
 #. module: ab_sales
-<<<<<<< Updated upstream
 #: model:ir.actions.act_window,name:ab_sales.branch_delivery_review_action
 #: model:ir.ui.menu,name:ab_sales.branch_delivery_review_menu
 msgid "Branch Sync Review"
 msgstr "مراجعة مزامنة الفروع"
-=======
+
+#. module: ab_sales
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__sales_returns_ids
 #: model_terms:ir.ui.view,arch_db:ab_sales.ab_sales_header_view_form
 msgid "Returns"
@@ -4005,4 +4005,3 @@ msgstr "المرتجعات"
 #: model:ir.model.fields,field_description:ab_sales.field_ab_sales_header__total_returns_amount
 msgid "Total Returns Amount"
 msgstr "إجمالي قيمة المرتجعات"
->>>>>>> Stashed changes
