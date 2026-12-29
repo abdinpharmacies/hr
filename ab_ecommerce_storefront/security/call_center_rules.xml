@@ -2,16 +2,19 @@
 <odoo>
     <record id="rule_followup_assigned_orders" model="ir.rule">
         <field name="name">Order follow-up: assigned orders only</field>
+        <field name="perm_read" eval="False"/>
         <field name="model_id" ref="sale.model_sale_order"/>
         <field name="domain_force">[] if user.has_group('base.group_system') or user.has_group('ab_ecommerce_storefront.group_staff_call_center_manager') or not user.has_group('ab_ecommerce_storefront.group_staff_orders') else [('website_id', '!=', False), ('company_id', 'in', company_ids), ('user_id', '=', user.id)]</field>
     </record>
     <record id="rule_followup_assigned_order_lines" model="ir.rule">
         <field name="name">Order follow-up: assigned order lines only</field>
+        <field name="perm_read" eval="False"/>
         <field name="model_id" ref="sale.model_sale_order_line"/>
         <field name="domain_force">[] if user.has_group('base.group_system') or user.has_group('ab_ecommerce_storefront.group_staff_call_center_manager') or not user.has_group('ab_ecommerce_storefront.group_staff_orders') else [('order_id.website_id', '!=', False), ('company_id', 'in', company_ids), ('order_id.user_id', '=', user.id)]</field>
     </record>
     <record id="rule_followup_assigned_prescriptions" model="ir.rule">
         <field name="name">Order follow-up: assigned prescriptions only</field>
+        <field name="perm_read" eval="False"/>
         <field name="model_id" ref="model_ab_prescription_order"/>
         <field name="domain_force">[] if user.has_group('base.group_system') or user.has_group('ab_ecommerce_storefront.group_staff_call_center_manager') or not user.has_group('ab_ecommerce_storefront.group_staff_orders') else [('company_id', 'in', company_ids), '|', ('sale_order_id.user_id', '=', user.id), '&amp;', ('sale_order_id', '=', False), ('ab_call_center_user_id', '=', user.id)]</field>
     </record>

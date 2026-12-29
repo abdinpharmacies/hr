@@ -29,6 +29,13 @@ class SaleOrderOverview(models.Model):
         local_start = datetime.combine(local_today, time.min, ZoneInfo(self.env.user.tz or "UTC"))
         utc_start = local_start.astimezone(timezone.utc).replace(tzinfo=None)
         utc_end = (local_start + timedelta(days=1)).astimezone(timezone.utc).replace(tzinfo=None)
+        assigned = fields.Domain("user_id", "!=", False)
+        if (
+            not self.env.user.has_group("base.group_system")
+            and not self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
+            and self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")
+        ):
+            assigned = fields.Domain("user_id", "=", self.env.uid)
         return {
             "all": operational,
             "new": operational & fields.Domain("ab_call_center_status", "in", ("received", "confirmed")),
@@ -36,7 +43,7 @@ class SaleOrderOverview(models.Model):
             "processing": operational
             & fields.Domain("ab_call_center_status", "in", ("preparing", "warehouse_done")),
             "assigned": operational
-            & fields.Domain("user_id", "!=", False)
+            & assigned
             & fields.Domain("ab_call_center_status", "in", ("received", "confirmed", "preparing")),
             "deliveries": base
             & fields.Domain("ab_last_mile_delivered_date", ">=", fields.Datetime.to_string(utc_start))

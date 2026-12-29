@@ -1,5 +1,18 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: follow-up order visibility
+
+- Allow follow-up staff to read all website orders, lines and prescription requests in their existing company scope while preserving assignment-based write restrictions.
+- Limit the employee Assigned Orders section and count to their own assigned orders; preserve the broader manager/administrator section and manager-only reassignment.
+- Keep existing English/Arabic UI strings. See `2026-12-29-order-visibility.md` and `outputs/validation/order-visibility-20261229/README.md`.
+
+Files changed for order visibility:
+
+- `ab_ecommerce_storefront/security/call_center_rules.xml`
+- `ab_ecommerce_storefront/models/order_overview.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/changelog.d/2026-12-29-order-visibility.md`
+
 ## Current changes before commit: customer service assignment
 
 - Rotate automatic website assignments among online follow-up employees with a fresh connection in the website company; preserve the manager's eligible manual assignment.
