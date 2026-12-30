@@ -16,10 +16,6 @@ from .routing import api_request, current_request, request_store
 _logger = logging.getLogger(__name__)
 
 
-class _CustomerReplicationUnavailable(Exception):
-    """The sale can retry the same request after Central recovers."""
-
-
 class BranchNativeApi(models.AbstractModel):
     _inherit = 'ab_branch_api'
 
@@ -41,31 +37,16 @@ class BranchNativeApi(models.AbstractModel):
                 raise UserError(_('Native branch stock and cashier must be ready before posting.'))
         return store
 
-    def _native_customer(self, reference, *, for_sale=False):
+    def _native_customer(self, reference):
         if reference is False:
             return self.env['ab_customer']
-        if not isinstance(reference, dict) or set(reference) not in (
-                {'branch_customer_id'}, {'branch_customer_id', 'code'}):
+        if not isinstance(reference, dict) or set(reference) != {'branch_customer_id'}:
             raise UserError(_('A stable customer reference is required.'))
-        customer_id = reference['branch_customer_id']
-        code = reference.get('code')
-        if (type(customer_id) is not int or not 0 < customer_id < 2**31
-                or ('code' in reference and (not isinstance(code, str) or not code.strip() or len(code) > 16))):
-            raise UserError(_('A stable customer reference is required.'))
-        if for_sale and not self.env['ab_customer'].browse(customer_id).exists():
-            self.env['ab_customer'].check_access('read')
-            try:
-                self._import_central_customer(customer_id, code, for_sale=True)
-            except requests.RequestException as error:
-                raise _CustomerReplicationUnavailable from error
         # Archive and default store do not prevent using an existing customer
-        # by ID. Recheck imported records as the caller, outside replication sudo.
-        customer = self._native_choices('ab_customer', [customer_id],
-                                        _('The customer is missing or ambiguous on this branch.'),
-                                        allow_archived=True)
-        if code is not None and customer.code != code:
-            raise UserError(_('The customer ID and code do not match on this branch. Review the customer before posting.'))
-        return customer
+        # by ID. Record access and the requested sale's scope still apply.
+        return self._native_choices('ab_customer', [reference['branch_customer_id']],
+                                    _('The customer is missing or ambiguous on this branch.'),
+                                    allow_archived=True)
 
     def _native_stock_ready(self, store):
         inventory = self.env['ab_sales_inventory']
@@ -189,7 +170,7 @@ class BranchNativeApi(models.AbstractModel):
         return {**self._identity(store, db_serial), 'contract_version': 2,
                 'customer': {'branch_customer_id': customer.id}}
 
-    def _import_central_customer(self, central_id, code, phone=None, store=None, *, for_sale=False):
+    def _import_central_customer(self, central_id, code, phone, store):
         if 'ab_odoo_replication' not in self.env.registry:
             raise UserError(_('Install the Branch replication service before selecting this customer.'))
         params = self.env['ir.config_parameter'].sudo()
@@ -201,28 +182,16 @@ class BranchNativeApi(models.AbstractModel):
         from odoo.addons.ab_odoo_replication.models.replication_connection import ReplicationJSON2Connection
         replication = self.env['ab_odoo_replication'].sudo()
         connection = ReplicationJSON2Connection(replication.env)
-        if for_sale:
-            # Existing sale customers use the shared ID. Older callers omit the code.
-            rows = connection.execute_kw('ab_customer', 'search_read', [[('id', '=', central_id)]], {
-                'fields': ['id', 'code', 'active'], 'context': {'active_test': False}, 'limit': 1,
-            })
-        else:
-            rows = connection.execute_kw('ab_customer', 'read', [[central_id]], {
-                'fields': ['id', 'code', 'active', 'default_store_id', 'mobile_phone', 'work_phone', 'delivery_phone'],
-                'context': {'active_test': False},
-            })
-        if (not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict)
-                or type(rows[0].get('id')) is not int or rows[0]['id'] != central_id):
+        rows = connection.execute_kw('ab_customer', 'read', [[central_id]], {
+            'fields': ['id', 'code', 'active', 'default_store_id', 'mobile_phone', 'work_phone', 'delivery_phone'],
+            'context': {'active_test': False},
+        })
+        if len(rows) != 1 or rows[0].get('id') != central_id or rows[0].get('code') != code:
             raise UserError(_('Central customer reference changed.'))
         source = rows[0]
-        if for_sale and code is None:
-            code = source.get('code')
-        if not isinstance(code, str) or not code.strip() or len(code) > 16 or source.get('code') != code:
-            raise UserError(_('Central customer reference changed.'))
         assigned_store = source.get('default_store_id')
-        if (source.get('active') is not True or (store and assigned_store and assigned_store[0] != store.id)
-                or (not for_sale and phone not in {
-                    source.get('mobile_phone'), source.get('work_phone'), source.get('delivery_phone')})):
+        if (not source.get('active') or (store and assigned_store and assigned_store[0] != store.id)
+                or phone not in {source.get('mobile_phone'), source.get('work_phone'), source.get('delivery_phone')}):
             raise UserError(_('Central customer is inactive or belongs to another store.'))
         Customer = replication.env['ab_customer'].with_context(active_test=False)
         occupied = Customer.browse(central_id).exists()
@@ -241,8 +210,7 @@ class BranchNativeApi(models.AbstractModel):
                                         extra_domain=[('id', '=', central_id)])
             imported = Customer.browse(central_id).exists()
             if (not imported or not imported.active or imported.code != code
-                    or (not for_sale and phone not in {
-                        imported.mobile_phone, imported.work_phone, imported.delivery_phone})
+                    or phone not in {imported.mobile_phone, imported.work_phone, imported.delivery_phone}
                     or (store and imported.default_store_id and imported.default_store_id != store)):
                 raise UserError(_('Central customer import could not be verified.'))
             if cursor:
@@ -426,7 +394,7 @@ class BranchNativeApi(models.AbstractModel):
         if set(source) - allowed or set(payload['choices']) - {
                 'contract_id', 'doctor_id', 'promotion_id', 'sales_channel_id', 'employee_delivery_id'}:
             raise UserError(_('Unsupported native sale field.'))
-        customer = self._native_customer(payload['customer'], for_sale=True)
+        customer = self._native_customer(payload['customer'])
         employee = self._native_employee(payload['employee'])
         header_fields = self.env['ab_sales_header']._fields
         if source.get('delivery_notify') and 'delivery_notify' not in header_fields:
@@ -584,11 +552,6 @@ class BranchNativeApi(models.AbstractModel):
                 header = self._native_prepare_sale(operation, payload, store)
                 auth = self.env['ab_sales_inventory']._employee_stock_context(store, 'submit')
                 header.with_context(**auth).action_submit()
-        except _CustomerReplicationUnavailable:
-            operation.invalidate_recordset()
-            operation.write({'state': 'retryable', 'message': _(
-                'Customer replication is unavailable. Retry this bill when Central is reachable.')})
-            return self._native_result(operation, db_serial)
         except (AccessError, UserError, ValidationError) as error:
             operation.invalidate_recordset()
             operation.write({'state': 'rejected', 'message': str(error)})
