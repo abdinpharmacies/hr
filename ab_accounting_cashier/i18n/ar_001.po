@@ -65,6 +65,8 @@ msgstr "تفاصيل الحسابات"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__branch_code
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_branch_code
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Branch Code"
 msgstr "كود الفرع"
 
@@ -72,6 +74,8 @@ msgstr "كود الفرع"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__branch_name
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_branch_name
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Branch Name"
 msgstr "إسم الفرع"
 
@@ -86,6 +90,7 @@ msgstr "كاش"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cash_difference
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Cash Difference"
 msgstr "عجز / زيادة درج"
 
@@ -99,6 +104,7 @@ msgstr "حساب الكاشير"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__cashier_code
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cashier_code
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Cashier Code"
 msgstr "كود الكاشير / مسئول الدرج"
 
@@ -111,6 +117,8 @@ msgstr "قيد يومية الكاشير"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__cashier_name
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_cashier_name
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Cashier Name"
 msgstr "إسم الكاشير / مسئول الدرج"
 
@@ -140,6 +148,8 @@ msgstr ""
 #. module: ab_accounting_cashier
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_close_batch_number
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Close Batch Number"
 msgstr "رقم الكلوزباتش"
 
@@ -153,12 +163,15 @@ msgstr "تصنيف تقرير الإغلاق"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__payment_date
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Closing Date"
 msgstr "تاريخ التقفيل"
 
 #. module: ab_accounting_cashier
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_closing_error
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Closing Error"
 msgstr "خطأ تقفيل"
 
@@ -212,6 +225,7 @@ msgstr "المقر به"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__cash_declared
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cash_declared
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Declared Cash"
 msgstr "المبلغ المقر به / النقدية بالدرج"
 
@@ -220,6 +234,7 @@ msgstr "المبلغ المقر به / النقدية بالدرج"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__visa_declared
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__visa_declared
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Declared Visa"
 msgstr "المبلغ المقر به / الكلوزباتش"
 
@@ -228,6 +243,7 @@ msgstr "المبلغ المقر به / الكلوزباتش"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__wallet_declared
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_declared
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Declared Wallet"
 msgstr "المبلغ المقر به / ريسيت المحفظة"
 
@@ -286,6 +302,7 @@ msgstr "المتوقع"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__cash_expected
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cash_expected
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Expected Cash"
 msgstr "المتوقع / السيستم كاش"
 
@@ -294,6 +311,7 @@ msgstr "المتوقع / السيستم كاش"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__visa_expected
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__visa_expected
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Expected Visa"
 msgstr "المتوقع / السيستم فيزا"
 
@@ -302,6 +320,7 @@ msgstr "المتوقع / السيستم فيزا"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__wallet_expected
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_expected
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Expected Wallet"
 msgstr "المتوقع / السيستم محفظة"
 
@@ -368,6 +387,8 @@ msgstr "إجمالي البيع الداخل المحفظة"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__job_title
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_job_title
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Job Title"
 msgstr "المسمى الوظيفى"
 
@@ -393,6 +414,8 @@ msgstr "البنود"
 #. module: ab_accounting_cashier
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__report_manual_adjustments
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Manual Adjustments"
 msgstr "تسويات"
 
@@ -406,6 +429,7 @@ msgstr "لا توجد شيفتات مغلقة بقيود مرحلة خلال ه�
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__notes
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Notes"
 msgstr "ملاحظات"
 
@@ -451,6 +475,7 @@ msgstr "تسليمات الدرج"
 #. module: ab_accounting_cashier
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Shift Number"
 msgstr "رقم الوردية"
 
@@ -504,6 +529,7 @@ msgstr "الإجمالي"
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__total_difference
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__total_difference
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Total Difference"
 msgstr "عجز / زيادة كلى"
 
@@ -519,6 +545,7 @@ msgstr "فيزا"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__visa_difference
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Visa Difference"
 msgstr "عجز / زيادة فيزا"
 
@@ -534,6 +561,7 @@ msgstr "محفظة"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_difference
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Wallet Difference"
 msgstr "عجز / زيادة محفظة"
 
@@ -610,3 +638,15 @@ msgstr "مبالغ الفيزا متاحة"
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_available
 msgid "Wallet Amounts Available"
 msgstr "مبالغ المحفظة متاحة"
+
+#. module: ab_accounting_cashier
+#: model:ir.model.fields,help:ab_accounting_cashier.field_ab_sales_cashier_header__report_close_batch_number
+#: model:ir.model.fields,help:ab_accounting_cashier.field_ab_sales_cashier_header__report_closing_error
+#: model:ir.model.fields,help:ab_accounting_cashier.field_ab_sales_cashier_header__report_manual_adjustments
+msgid "Completed manually in Excel."
+msgstr "تُستكمل يدويًا في Excel."
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Period"
+msgstr "الفترة"

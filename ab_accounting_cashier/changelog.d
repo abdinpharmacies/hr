@@ -22,3 +22,14 @@ Original subject: feat(ab_accounting_cashier): add permanent shift reports and E
 Files changed: __manifest__.py, models/__init__.py, models/close_reporting.py, models/period_filter.py, views/live_report.xml, report/shift_close_xlsx.py, security/ir.model.access.csv, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
 
 Verification: upgraded ab_accounting_cashier on isolated Central database codex_accounting_shift_20261230 using ports 5069/5072. Passed the From/To dialog (inclusive Cairo dates, no report creation), direct readonly action/view routing, Visa/فيزا aliases, posted handover variances, full-shift sales, mixed pending/received/unclassified exports, blank missing figures with notes, POS export/public denial, runtime Arabic UI and PO format checks. Original saved-report models and their data remain unchanged. No live database upgrade or browser test performed.
+
+
+Current changes before commit — template layout and native filtering
+Reference commit: 166d750a — hager yasser — 2026-12-30
+Original subject: fix(ab_accounting_cashier): show existing shift closings with period filtering
+- Match the supplied drawer-handover workbook's font, fills, borders, widths, row heights, RTL, date/number formats and conditional colours using data-free style metadata.
+- Show all 21 sheet columns in the live report, including readonly placeholders for manual Excel inputs.
+- Remove the period toolbar button and its dialog views/actions; use the native Period date filter and Closing Date custom range.
+- Keep financial calculations, incomplete-data handling and existing access restrictions unchanged.
+Files changed: __manifest__.py, models/close_reporting.py, report/shift_close_xlsx.py, report/sheet_layout.json, views/live_report.xml, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
+Verification: targeted upgrade and automated template/style comparison on codex_accounting_shift_20261230. Passed all 21 headers and visible Odoo columns, fonts/fills/borders/alignments/number formats, effective widths, row height, RTL/print settings, native period filter and removal of its button, with calculation/access regression tests.

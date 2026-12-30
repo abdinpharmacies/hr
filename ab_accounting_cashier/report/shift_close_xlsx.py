@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from odoo import fields, models, _
 from odoo.exceptions import UserError
 
@@ -21,9 +24,9 @@ class ShiftCloseXlsx(models.AbstractModel):
 
     def generate_xlsx_report(self, workbook, data, records):
         rows = self._get_export_rows(records)
-        sheet = workbook.add_worksheet(_('Shift Closings'))
+        layout = json.loads(Path(__file__).with_name('sheet_layout.json').read_text())
+        sheet = workbook.add_worksheet(layout['sheet_name'])
         sheet.right_to_left()
-        sheet.freeze_panes(1, 3)
         headers = [
             _('Branch Code'), _('Branch Name'), _('Shift Number'),
             _('Expected Cash'), _('Declared Cash'), _('Cash Difference'), _('Close Batch Number'),
@@ -32,38 +35,54 @@ class ShiftCloseXlsx(models.AbstractModel):
             _('Manual Adjustments'), _('Total Difference'), _('Closing Error'), _('Notes'),
             _('Closing Date'), _('Cashier Name'), _('Cashier Code'), _('Job Title'),
         ]
-        heading = workbook.add_format({'bold': True, 'bg_color': '#DCE6F1', 'text_wrap': True, 'border': 1})
-        money = workbook.add_format({'num_format': '#,##0.00;[Red]-#,##0.00'})
-        date = workbook.add_format({'num_format': 'yyyy-mm-dd hh:mm:ss'})
-        sheet.set_column(0, 20, 20)
-        sheet.set_column(16, 16, 40)
-        sheet.set_column(17, 18, 25)
-        sheet.set_row(0, 45)
+        header_formats = [workbook.add_format(fmt) for fmt in layout['header']]
+        first_formats = [workbook.add_format(fmt) for fmt in layout['first']]
+        body_formats = [workbook.add_format(fmt) for fmt in layout['body']]
+        for col, width in enumerate(layout['widths']):
+            sheet.set_column(col, col, width - 0.7109375)
+        sheet.set_default_row(layout['row_height'])
+        sheet.set_row(0, layout['row_height'])
         for col, title in enumerate(headers):
-            sheet.write_string(0, col, title, heading)
+            sheet.write_string(0, col, title, header_formats[col])
         for index, row in enumerate(sorted(rows, key=lambda r: (r['payment_date'], r['store_id'], r['shift_serial'])), 1):
+            formats = first_formats if index == 1 else body_formats
             totals = row['totals']
+            for col in range(21):
+                sheet.write_blank(index, col, None, formats[col])
             values = {0: row['branch_code'], 1: row['branch_name'], 2: row['shift_serial'],
                       16: row['notes'], 18: row['cashier_name'], 19: row['cashier_code'], 20: row['job_title']}
             for col, value in values.items():
                 if col == 2:
-                    sheet.write_number(index, col, value)
+                    sheet.write_number(index, col, value, formats[col])
                 else:
-                    sheet.write_string(index, col, str(value or ''))
+                    sheet.write_string(index, col, str(value or ''), formats[col])
             for category, col in [('cash', 3), ('visa', 7), ('wallet', 10)]:
                 if row['available'][category]:
-                    sheet.write_number(index, col, float(totals[category]['expected']), money)
-                    sheet.write_number(index, col + 1, float(totals[category]['declared']), money)
-                sheet.write_number(index, col + 2, totals[category]['difference'], money)
-            sheet.write_blank(index, 13, None, money)
+                    sheet.write_number(index, col, float(totals[category]['expected']), formats[col])
+                    sheet.write_number(index, col + 1, float(totals[category]['declared']), formats[col + 1])
+                sheet.write_number(index, col + 2, totals[category]['difference'], formats[col + 2])
+            sheet.write_blank(index, 13, None, formats[13])
             n = index + 1
-            sheet.write_formula(index, 14, f'=SUM(F{n},J{n},M{n},N{n})', money,
+            sheet.write_formula(index, 14, f'=SUM(F{n},J{n},M{n},N{n})', formats[14],
                                 float(sum(totals[c]['difference'] for c in totals)))
             local_date = fields.Datetime.context_timestamp(self, row['payment_date']).replace(tzinfo=None)
-            sheet.write_datetime(index, 17, local_date, date)
-        sheet.autofilter(0, 0, len(rows), 20)
-        sheet.set_landscape()
-        sheet.fit_to_pages(1, 0)
+            sheet.write_datetime(index, 17, local_date, formats[17])
+        if rows:
+            for column in (5, 9, 12, 14):
+                for rule in layout['conditional']:
+                    sheet.conditional_format(1, column, len(rows), column, {
+                        'type': 'cell', 'criteria': rule['operator'], 'value': 0,
+                        'format': workbook.add_format(rule['format']),
+                    })
+            sheet.conditional_format(1, 15, len(rows), 15, {
+                'type': 'cell', 'criteria': '<', 'value': 0,
+                'format': workbook.add_format({'bg_color': '#D9D9D9'}),
+            })
+        sheet.set_paper(9)
+        sheet.set_portrait()
+        sheet.set_margins(0.7, 0.7, 0.75, 0.75)
+        sheet.set_header('', {'margin': 0.3})
+        sheet.set_footer('', {'margin': 0.3})
 
 
 class LiveShiftCloseXlsx(ShiftCloseXlsx):

@@ -54,6 +54,22 @@ class CashierCloseReporting(models.Model):
     wallet_sales = fields.Float(compute='_compute_close_totals', string='Incoming Sales Wallet', digits=(18, 2))
     cashier_code = fields.Char(related='employee_id.accid', string='Cashier Code')
 
+    report_branch_code = fields.Char(compute='_compute_sheet_columns', string='Branch Code')
+    report_branch_name = fields.Char(related='store_id.name', string='Branch Name')
+    report_cashier_name = fields.Char(related='employee_id.name', string='Cashier Name')
+    report_job_title = fields.Char(related='employee_id.job_id.name', string='Job Title')
+    report_close_batch_number = fields.Char(compute='_compute_sheet_columns', string='Close Batch Number', help='Completed manually in Excel.')
+    report_manual_adjustments = fields.Char(compute='_compute_sheet_columns', string='Manual Adjustments', help='Completed manually in Excel.')
+    report_closing_error = fields.Char(compute='_compute_sheet_columns', string='Closing Error', help='Completed manually in Excel.')
+
+    @api.depends('store_id.code')
+    def _compute_sheet_columns(self):
+        for close in self:
+            close.report_branch_code = str(close.store_id.code) if close.store_id else False
+            close.report_close_batch_number = False
+            close.report_manual_adjustments = False
+            close.report_closing_error = False
+
     @api.depends('close_report', 'close_state', 'entry_type', 'line_ids.amount', 'line_ids.account_id')
     def _compute_close_totals(self):
         reports = self._close_report_rows()
