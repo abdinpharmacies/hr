@@ -34,6 +34,7 @@ class PurchaseNoticeHeader(models.Model):
         if journal.is_posted or journal.line_ids:
             raise UserError(_("This document already has journal entries. Review them before submitting."))
         res = super().btn_submit_inventory()
+        journal_total, journal_tax = self._notice_journal_amounts()
 
         sudo_self = self.sudo()
         # today = datetime.date.today()
@@ -47,13 +48,13 @@ class PurchaseNoticeHeader(models.Model):
         # Preparing data
         supplier_data = {
             'account_id': supplier_account_id,
-            'debit_val': self.total_cost,
+            'debit_val': journal_total,
             'credit_val': 0
         }
         inventory_data = {
             'account_id': inventory_account_id,
             'debit_val': 0,
-            'credit_val': self.total_cost - self.total_taxes_value
+            'credit_val': journal_total - journal_tax
         }
 
         taxes_data = {
@@ -61,7 +62,7 @@ class PurchaseNoticeHeader(models.Model):
             # @todo: update res_id '' of 'ab_accounting_account_guide_vat' to
             'account_id': vat_account_id,
             'debit_val': 0,
-            'credit_val': self.total_taxes_value
+            'credit_val': journal_tax
         }
         if self.notice_type == 'debit_notice':
             for amounts in (supplier_data, inventory_data, taxes_data):
@@ -80,7 +81,7 @@ class PurchaseNoticeHeader(models.Model):
         lines = [
             (0, 0, _normalize_je_amounts({**fixed_data, **supplier_data, })),
             (0, 0, _normalize_je_amounts({**fixed_data, **inventory_data, })),
-            round(self.total_taxes_value, 1) and (
+            (journal_tax if self.use_corrected_amounts else round(journal_tax, 1)) and (
                 0, 0, _normalize_je_amounts({**fixed_data, **taxes_data, })
             ),
         ]
@@ -89,6 +90,12 @@ class PurchaseNoticeHeader(models.Model):
         self._post_purchase_journal(lines)
 
         return res
+
+    def _notice_journal_amounts(self):
+        self.ensure_one()
+        if self.use_corrected_amounts:
+            return self.corrected_total, self.corrected_tax
+        return self.total_cost, self.total_taxes_value
 
     def adjust_notice_jes(self, eplus_serials=None):
         domain = [('status', '=', 'saved')]
@@ -109,11 +116,12 @@ class PurchaseNoticeHeader(models.Model):
                 tax_line = lines.filtered(lambda l: l.account_id == tax_account)
 
                 direction = -1 if n.notice_type == 'debit_notice' else 1
-                total_cost = n.total_cost * direction
+                journal_total, journal_tax = n._notice_journal_amounts()
+                total_cost = journal_total * direction
                 supplier_debit_val = total_cost if total_cost > 0 else 0
                 supplier_credit_val = total_cost * -1 if total_cost < 0 else 0
 
-                total_taxes = n.total_taxes_value * direction
+                total_taxes = journal_tax * direction
                 taxes_credit_val = total_taxes if total_taxes > 0 else 0
                 taxes_debit_val = total_taxes * -1 if total_taxes < 0 else 0
 

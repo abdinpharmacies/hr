@@ -76,7 +76,8 @@ class PurchaseNoticeLine(models.Model):
             else:
                 rec.purchase_header_num = 0
 
-    @api.depends('header_id.purchase_header_id', 'header_id.line_ids.source_id')
+    @api.depends('header_id.notice_type', 'header_id.supplier_id', 'header_id.purchase_header_id',
+                 'header_id.line_ids.source_id')
     def _compute_source_id_domain(self):
         for header, lines in self.grouped('header_id').items():
             eligible = []
@@ -96,7 +97,7 @@ class PurchaseNoticeLine(models.Model):
             for line in lines:
                 line.last_inventory_id = inventories.get(line.source_id.id, False)
 
-    @api.depends('source_id', 'source_id.qty', 'source_id.bonus', 'source_id.unit_taxes_value',
+    @api.depends('qty', 'bonus', 'source_id', 'source_id.unit_taxes_value',
                  'source_id.unit_cost', 'source_id.price')
     def _compute_line_calc(self):
         for rec in self:

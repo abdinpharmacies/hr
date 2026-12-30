@@ -44,7 +44,14 @@
                                 name="btn_submit_inventory"
                                 class="btn-info"
                                 groups="ab_purchase.group_ab_purchase_approval"
-                                invisible="status == 'saved'"/>
+                                invisible="status == 'saved' or has_unrelated_return_batches"/>
+                        <button string="Submit"
+                                type="object"
+                                name="btn_submit_inventory"
+                                class="btn-info"
+                                groups="ab_purchase.group_ab_purchase_approval"
+                                invisible="status == 'saved' or not has_unrelated_return_batches"
+                                confirm="This return includes a batch that does not match the invoice or supplier. The selected batch will be deducted. Do you want to continue?"/>
                     </header>
                     <sheet>
                         <field name="active" invisible="1"/>
@@ -96,6 +103,8 @@
                         </div>
                         <field name="status"
                                invisible="1"/>
+                        <field name="has_unrelated_return_batches" invisible="1"/>
+                        <field name="needs_return_amount_correction" invisible="1"/>
                         <widget name="web_ribbon"
                                 title="Saved"
                                 bg_color="bg-success"
@@ -118,6 +127,18 @@
                                     string="Get All Lines"
                                     class="btn-warning"
                                     invisible="status == 'saved'"/>
+                        </group>
+                        <div class="alert alert-warning" role="alert"
+                             invisible="status == 'saved' or not has_unrelated_return_batches">
+                            This return includes a batch that does not match the invoice or supplier.
+                            <div invisible="not needs_return_amount_correction">
+                                Enter the corrected total and tax for the entire notice. These amounts will be used in the journal entry.
+                            </div>
+                        </div>
+                        <group invisible="not needs_return_amount_correction and not use_corrected_amounts">
+                            <field name="use_corrected_amounts" readonly="status == 'saved'"/>
+                            <field name="corrected_total" invisible="not use_corrected_amounts" readonly="status == 'saved'"/>
+                            <field name="corrected_tax" invisible="not use_corrected_amounts" readonly="status == 'saved'"/>
                         </group>
                         <notebook>
                             <page string="Purchase Notice Lines">
