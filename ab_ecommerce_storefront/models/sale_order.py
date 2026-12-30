@@ -420,7 +420,17 @@ class SaleOrder(models.Model):
         return False
 
     def action_ab_mark_delivered(self):
-        self.check_access("write")
+        followup_staff = not (
+            self.env.su or self.env.user.has_group("base.group_system")
+            or self.env.user.has_group("sales_team.group_sale_manager")
+        ) and (
+            self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
+            or self.env.user.has_group("ab_ecommerce_storefront.group_staff_orders")
+        )
+        if followup_staff:
+            self._check_staff_order_workflow_access(access_mode="read")
+        else:
+            self.check_access("write")
         if not self.env.user.has_group("sales_team.group_sale_manager"):
             if not (self.env.user.has_group("ab_ecommerce_storefront.group_call_center")
                     or self.env.user.has_group("ab_ecommerce_storefront.group_staff_call_center_manager")
@@ -441,7 +451,8 @@ class SaleOrder(models.Model):
             if order._ab_call_center_return_moves():
                 raise UserError(self.env._("Returned orders cannot be marked as delivered."))
 
-        self.write({
+        orders = self.sudo() if followup_staff else self
+        orders.write({
             "ab_last_mile_status": "delivered",
             "ab_last_mile_delivered_date": delivered_at,
             "ab_last_mile_delivered_by_id": self.env.user.id,

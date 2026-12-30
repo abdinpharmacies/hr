@@ -1,5 +1,17 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: Mark as Delivered assignment access
+
+- Allow follow-up staff to mark readable website orders delivered regardless of assignee, within existing company/website/warehouse scope.
+- Preserve delivery prerequisites, actor/time logging, direct-write/reassignment restrictions and existing Sales Administrator/Call Center access.
+- Twenty-three focused methods pass, including native dispatch/return checks and prior cancellation/recovery regressions. Stock and price values stay unchanged during the delivery-status action; existing UI strings are unchanged.
+
+Files changed for delivery access:
+
+- `ab_ecommerce_storefront/models/sale_order.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/changelog.d/2026-12-30-mark-delivered-assignment.md`
+
 ## Current changes before commit: follow-up order recovery
 
 - Allow follow-up staff to restore cancelled website orders and set orders to quotation within their permitted company scope regardless of assignment.
