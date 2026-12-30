@@ -274,6 +274,17 @@
     .ab_stocktaking_count_column { width: 12%; }
     .ab_stocktaking_quantity { direction: ltr; text-align: start; width: 100%; min-width: 0; max-width: 8.25rem; min-height: 1.8rem; padding: .2rem .5rem; font-weight: 400; }
     .ab_stocktaking_quantity:focus { border-color: #6aa59c; background: #fff; }
+    .ab_stocktaking_lines tr.is-count-missing { position: relative; }
+    .ab_stocktaking_lines tr.is-count-missing::after {
+        content: ""; position: absolute; inset: 2px; z-index: 2; padding: 3px;
+        border-radius: .55rem; pointer-events: none;
+        background: repeating-conic-gradient(from var(--ab-stocktaking-validation-angle), transparent 0deg 30deg, rgba(244, 63, 84, .12) 45deg, rgba(244, 63, 84, .65) 65deg, #f43f54 85deg, #ff8795 100deg, rgba(244, 63, 84, .5) 115deg, transparent 135deg 180deg);
+        mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+        mask-composite: exclude;
+        filter: drop-shadow(0 0 3px rgba(244, 63, 84, .35));
+        animation: ab_stocktaking_row_validation 2s linear forwards;
+    }
+    .ab_stocktaking_count_validation { animation: ab_stocktaking_validation_enter 180ms ease-out, ab_stocktaking_validation_exit 180ms ease-in 6s forwards; }
     .ab_stocktaking_line_uom { display: block; min-width: 0; padding: .25rem .1rem; border-bottom: 1px solid var(--ab-stocktaking-border); }
     .ab_stocktaking_line_price { display: block; min-width: 0; padding: .25rem .5rem; border: 1px solid var(--ab-stocktaking-border); border-radius: .2rem; background: #fff; }
     .ab_stocktaking_recount_column { width: 2.75rem; }
@@ -291,6 +302,29 @@
     .ab_stocktaking_shortcuts { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem .9rem; margin-bottom: .25rem; color: var(--ab-stocktaking-muted); font-size: .75rem; }
     .ab_stocktaking_shortcuts > span { display: inline-flex; align-items: center; gap: .3rem; }
     .ab_stocktaking_window_resizer { position: absolute; right: 0; bottom: 0; width: 1.15rem; height: 1.15rem; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 55%, #aab7c6 56%); }
+}
+
+@property --ab-stocktaking-validation-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes ab_stocktaking_row_validation {
+    0% { --ab-stocktaking-validation-angle: 0deg; opacity: 0; }
+    15% { opacity: 1; }
+    80% { opacity: 1; }
+    100% { --ab-stocktaking-validation-angle: 360deg; opacity: 0; }
+}
+
+@keyframes ab_stocktaking_validation_enter {
+    from { opacity: 0; transform: translateY(-.25rem); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes ab_stocktaking_validation_exit {
+    from { opacity: 1; transform: translateY(0); }
+    to { opacity: 0; transform: translateY(-.25rem); }
 }
 
 @media (max-width: 1200px) {

@@ -173,6 +173,8 @@ export class StocktakingWindow extends Component {
         onWillDestroy(() => {
             this.catalogRequest++;
             clearTimeout(this.totalsTimer);
+            clearTimeout(this.countValidationTimer);
+            clearTimeout(this.countHighlightTimer);
             this.closedWorkspace = true;
             this.cacheQueue.finally(() => {
                 for (const entry of this.workspaces.values()) entry.storage.close();
@@ -187,6 +189,7 @@ export class StocktakingWindow extends Component {
             reviewGroups: [], localLoaded: false, storageFailed: false, preparing: 0, snapshotAt: "", cacheBusy: false,
             catalogOffline: false, barcodeIncomplete: false,
             busy: false, error: "", canPost: false, remotePending: false,
+            countValidationVisible: false, countValidationDocumentId: null, countValidationAttempt: 0, countHighlightVisible: false,
             documentsOpen: false, documentsRefreshed: false, documentsRefreshError: "",
             documentHeaders: [], documentListingReady: false, documentListingMore: false, documentListingLoading: false,
             documentDetailLoading: false,
@@ -747,8 +750,35 @@ export class StocktakingWindow extends Component {
         });
     }
     persist() { return this.cacheLocal(); }
+    get countValidationMessage() { return _t("Count every selected group, including explicit zero counts."); }
+
+    missingCount(line) {
+        return this.s.countValidationDocumentId === this.s.document?.id && line.counted == null;
+    }
+
     saveDraft() {
         return this.run(async () => {
+            if (this.s.document?.lines.some(line => line.counted == null)) {
+                clearTimeout(this.countValidationTimer);
+                clearTimeout(this.countHighlightTimer);
+                this.s.countValidationDocumentId = this.s.document.id;
+                this.s.countValidationAttempt++;
+                this.s.countValidationVisible = true;
+                this.s.countHighlightVisible = true;
+                this.countHighlightTimer = setTimeout(() => {
+                    this.s.countHighlightVisible = false;
+                }, 2000);
+                this.countValidationTimer = setTimeout(() => {
+                    this.s.countValidationVisible = false;
+                }, 6180);
+                this.s.focusLineId = this.s.document.lines.find(line => line.counted == null).id;
+                return;
+            }
+            clearTimeout(this.countValidationTimer);
+            clearTimeout(this.countHighlightTimer);
+            this.s.countHighlightVisible = false;
+            this.s.countValidationVisible = false;
+            this.s.countValidationDocumentId = null;
             await this.localChange(model => {
                 if (!model.document?.lines.some(line => line.catalog_only)) model.ready();
             });

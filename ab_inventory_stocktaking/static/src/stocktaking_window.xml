@@ -48,6 +48,7 @@
                 <main class="ab_stocktaking_workspace" t-att-class="{'is-documents': s.documentsOpen}">
                     <StocktakingDocuments t-if="s.documentsOpen" rows="documentRows" store="selectedStoreName" snapshotAt="s.snapshotAt" busy="s.busy" refreshed="s.documentsRefreshed" error="s.documentsRefreshError || s.error" refresh="() =&gt; this.refreshDocuments()" open="(row) =&gt; this.openCountingDocument(row)" back="() =&gt; this.backToCounting()" more="s.documentListingMore" loading="s.documentListingLoading" detailLoading="s.documentDetailLoading" select="(row) =&gt; this.loadDocumentDetails(row)" loadMore="() =&gt; this.loadDocumentList(true)" search="(filters) =&gt; this.searchDocuments(filters)"/>
                     <t t-else="">
+                    <div t-if="s.countValidationVisible and s.countValidationDocumentId === s.document?.id" t-key="s.countValidationAttempt" class="alert alert-warning mb-0 ab_stocktaking_count_validation" role="alert" t-esc="countValidationMessage"/>
                     <div t-if="s.error" class="alert alert-warning mb-0" role="alert"><span t-esc="s.error"/>
                         <button t-if="canRetryLocal" type="button" class="btn btn-outline-secondary ms-2" t-att-disabled="s.busy" t-on-click="retryLocal">Retry local save</button>
                     </div>
@@ -187,7 +188,7 @@
                                 <table class="table table-sm table-hover">
                                     <thead><tr><th scope="col">Product</th><th scope="col" class="ab_stocktaking_count_column">Counted</th><th scope="col">UoM</th><th scope="col">Price</th><th scope="col">Batch Group</th><th scope="col">Expiry</th><th scope="col">Expected</th><th scope="col">Short / Over</th><th scope="col" class="ab_stocktaking_recount_column"><span class="visually-hidden">Remove line</span></th></tr></thead>
                                     <tbody>
-                                        <tr t-foreach="s.document?.lines || []" t-as="line" t-key="line.id" t-att-data-count-line="line.id" t-att-class="{'is-selected': s.selectedLineId === line.id}" t-on-click="(ev) =&gt; this.selectLine(line, ev)">
+                                        <tr t-foreach="s.document?.lines || []" t-as="line" t-key="line.id" t-att-data-count-line="line.id" t-att-class="{'is-selected': s.selectedLineId === line.id, 'is-count-missing': s.countHighlightVisible and missingCount(line)}" t-on-click="(ev) =&gt; this.selectLine(line, ev)">
                                             <td><strong t-esc="line.product"/>
                                                 <div class="ab_stocktaking_line_meta">
                                                     <button type="button" class="ab_stocktaking_line_stock" t-att-class="{'is-empty': !(cardTotalBalance(line) > 0)}" title="Stock by store" aria-label="Stock by store" t-att-disabled="s.busy" t-on-click.stop="() =&gt; this.openStockReport(line)"><i class="fa fa-cubes" aria-hidden="true"/><bdi dir="ltr" t-esc="cardTotalBalance(line) === null ? '—' : cardTotalBalance(line)"/></button>
