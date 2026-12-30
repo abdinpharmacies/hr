@@ -92,3 +92,30 @@ Harness/results: /tmp/stocktaking_remote_central_test.py and
 No live destination, real API key or remote stock was used; actual TLS/credential
 provisioning, cross-process traffic and a live pilot remain unverified. No user
 database or remote server was upgraded and no managed process was restarted.
+
+
+## Browser-local drafts protocol — 2026-12-29
+
+Source scope: local `/opt/odoo19/worktrees/custom-addons-dev-migrate19`,
+`dev-migrate19`, Central `ab_inventory_stocktaking` variant. The shared protocol
+was byte-identical to Branch before this change. Add `browser_snapshot` to the
+read allowlist and `commit_browser` to the write allowlist, with identical strict
+validation on both variants. The gateway retains its existing authenticated
+source, destination, company/store and request-identity checks. No controller,
+model field, role, ACL, rule, hook or dependency changed.
+
+17 protocol assertions passed against the shared validator: accepted read,
+partial upload and prepared zero-count post; rejected extra keys, malformed
+owner/identities, invalid types/revisions, empty sessions, posted client states,
+negative quantities, boolean IDs, duplicate groups and an unprepared post.
+Central/Branch protocol parity and Python syntax are required final checks.
+The internal ValueErrors still become the existing translated gateway error;
+no user-facing source string or Arabic entry changed in Central.
+
+No Central database upgrade, user service restart, credential provisioning,
+external database access or deployment was performed for this source-only
+compatibility change. New Branch browser requests require this protocol on
+Central and the new native handler on their owning Branch. Existing wire schema
+and remote identity/result storage remain in use. A live HTTPS multi-instance
+browser run is not established by the pure protocol assertions.
+Harness: `/tmp/stocktaking_browser_protocol_test.py`.
