@@ -32,7 +32,7 @@ export async function openDraftStorage(userId, browserStorage = sessionStorage, 
     const tabKey = `ab_chatter_draft_tab_${userId}`;
     let tabId = browserStorage.getItem(tabKey);
     if (!tabId) {
-        tabId = crypto.randomUUID();
+        tabId = `tab_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
         browserStorage.setItem(tabKey, tabId);
     }
     const db = await new Promise((resolve, reject) => {

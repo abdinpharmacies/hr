@@ -847,7 +847,7 @@ export class SalesWorkspace extends Component {
                 const version = this.navigationVersion;
             const conversation = this.state.detail.id;
             const target = JSON.stringify(this.state.detail.website_target || null);
-            const correlation = crypto.randomUUID();
+            const correlation = String(performance.timeOrigin + performance.now());
             traceTiming('reply_submission', [correlation]);
             if (this.readPromise) {
                 let readWaitTimer;
