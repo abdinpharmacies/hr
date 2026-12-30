@@ -571,7 +571,9 @@ msgid "Branch"
 msgstr "الفرع"
 
 #. module: ab_accounting_cashier
+#. odoo-javascript
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_period_filter_form
+#: code:addons/ab_accounting_cashier/static/src/custom_period.js:0
 msgid "Cancel"
 msgstr "إلغاء"
 
@@ -650,3 +652,16 @@ msgstr "تُستكمل يدويًا في Excel."
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
 msgid "Period"
 msgstr "الفترة"
+
+#. module: ab_accounting_cashier
+#. odoo-javascript
+#: code:addons/ab_accounting_cashier/static/src/custom_period.js:0
+msgid "Apply"
+msgstr "تطبيق"
+
+#. module: ab_accounting_cashier
+#. odoo-javascript
+#: code:addons/ab_accounting_cashier/static/src/custom_period.js:0
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Custom Period"
+msgstr "فترة مخصصة"

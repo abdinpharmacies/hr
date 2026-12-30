@@ -33,3 +33,13 @@ Original subject: fix(ab_accounting_cashier): show existing shift closings with 
 - Keep financial calculations, incomplete-data handling and existing access restrictions unchanged.
 Files changed: __manifest__.py, models/close_reporting.py, report/shift_close_xlsx.py, report/sheet_layout.json, views/live_report.xml, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
 Verification: targeted upgrade and automated template/style comparison on codex_accounting_shift_20261230. Passed all 21 headers and visible Odoo columns, fonts/fills/borders/alignments/number formats, effective widths, row height, RTL/print settings, native period filter and removal of its button, with calculation/access regression tests.
+
+
+Current changes before commit — explicit Custom Period filter
+Reference commit: 7096a7f4 — hager yasser — 2026-12-30
+Original subject: fix(ab_accounting_cashier): match drawer handover sheet layout
+- Add a Custom Period entry directly inside Filters, opening the native Closing Date between editor with timezone-aware day defaults.
+- Scope the custom SearchModel to the cashier live list through its own view registration; ordinary filters and other screens are unchanged.
+- Add Arabic translations, the backend asset declaration and usage documentation.
+Files changed: __manifest__.py, static/src/custom_period.js, views/live_report.xml, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
+Verification: isolated module upgrade, native view registration and actual Odoo backend JS bundle compilation passed. JavaScript behavior tests cover the custom filter, both date inputs, Cairo/New York defaults, apply callback, existing-filter preservation and ordinary-filter delegation.

@@ -1,6 +1,6 @@
 {
     'name': 'Cashier Accounting',
-    'version': '19.0.2.2.0',
+    'version': '19.0.2.2.1',
     'license': 'LGPL-3',
     'category': 'Accounting',
     'author': 'Abdin Pharmacies',
@@ -16,6 +16,9 @@
         'views/live_report.xml',
         'report/shift_close_xlsx.xml',
     ],
+    'assets': {
+        'web.assets_backend': ['ab_accounting_cashier/static/src/custom_period.js'],
+    },
     'installable': True,
     'application': True,
 }
