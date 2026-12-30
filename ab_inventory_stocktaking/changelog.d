@@ -1,3 +1,14 @@
+Commit: 5af493d9fc75c7f9e75e1698c421b05c457eccaf
+Author: Mohamed Fawzy
+Date: 2026-12-30
+Subject: ab_inventory_stocktaking/IMP: highlight missing counts after draft validation
+- highlight missing counts after draft validation.
+Files changed:
+- changelog.d
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.scss
+- static/src/stocktaking_window.xml
+
 Commit: 29267110a685ab942113a1c83ca0d03a2f40bfac
 Author: Mohamed Fawzy
 Date: 2026-12-30
@@ -61,10 +72,7 @@ Files changed:
 - views/stocktaking.xml
 
 Current changes before commit:
-- Highlight uncounted rows briefly after Save Draft and show a timed count-required
-  warning while preserving explicit zero and persistent operational errors.
+- Show native Odoo tooltips below the five window-control icons.
 Files changed:
 - changelog.d
-- static/src/stocktaking_window.js
-- static/src/stocktaking_window.scss
 - static/src/stocktaking_window.xml

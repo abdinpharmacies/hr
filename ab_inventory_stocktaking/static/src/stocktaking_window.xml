@@ -9,11 +9,11 @@
                     <button type="button" class="btn ab_stocktaking_header_button" t-att-disabled="s.busy || !s.localLoaded || s.storageFailed" t-on-click="newDocument"><i class="fa fa-plus" aria-hidden="true"/> New Document</button>
                 </div>
                 <div class="ab_stocktaking_window_controls">
-                    <button type="button" class="btn btn-light btn-sm" title="Save layout" aria-label="Save layout" t-on-click="saveLayout"><i class="fa fa-save" aria-hidden="true"/></button>
-                    <button type="button" class="btn btn-light btn-sm" title="Full Screen" aria-label="Full Screen" t-on-click="fullscreen"><i class="fa fa-expand" aria-hidden="true"/></button>
-                    <button type="button" class="btn btn-light btn-sm" title="Minimize or restore" aria-label="Minimize or restore" t-on-click="() =&gt; s.minimized = !s.minimized"><i class="fa fa-window-minimize" aria-hidden="true"/></button>
-                    <button type="button" class="btn btn-light btn-sm" title="Maximize or restore" aria-label="Maximize or restore" t-on-click="toggleMaximize"><i class="fa fa-window-maximize" aria-hidden="true"/></button>
-                    <button type="button" class="btn btn-light btn-sm" title="Close" aria-label="Close" t-att-disabled="s.busy" t-on-click="closeWindow"><i class="fa fa-times" aria-hidden="true"/></button>
+                    <button type="button" class="btn btn-light btn-sm" data-tooltip="Save layout" data-tooltip-position="bottom" aria-label="Save layout" t-on-click="saveLayout"><i class="fa fa-save" aria-hidden="true"/></button>
+                    <button type="button" class="btn btn-light btn-sm" data-tooltip="Full Screen" data-tooltip-position="bottom" aria-label="Full Screen" t-on-click="fullscreen"><i class="fa fa-expand" aria-hidden="true"/></button>
+                    <button type="button" class="btn btn-light btn-sm" data-tooltip="Minimize or restore" data-tooltip-position="bottom" aria-label="Minimize or restore" t-on-click="() =&gt; s.minimized = !s.minimized"><i class="fa fa-window-minimize" aria-hidden="true"/></button>
+                    <button type="button" class="btn btn-light btn-sm" data-tooltip="Maximize or restore" data-tooltip-position="bottom" aria-label="Maximize or restore" t-on-click="toggleMaximize"><i class="fa fa-window-maximize" aria-hidden="true"/></button>
+                    <button type="button" class="btn btn-light btn-sm" data-tooltip="Close" data-tooltip-position="bottom" aria-label="Close" t-att-disabled="s.busy" t-on-click="closeWindow"><i class="fa fa-times" aria-hidden="true"/></button>
                 </div>
             </header>
             <div t-if="!s.minimized" class="ab_stocktaking_window_body">
