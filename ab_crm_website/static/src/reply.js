@@ -2,6 +2,7 @@ import { SavedReplies } from "@ab_crm_sales_workspace/templates";
 import { _t } from "@web/core/l10n/translation";
 import { patch } from "@web/core/utils/patch";
 import { SalesWorkspace } from "@ab_crm_sales_workspace/workspace";
+import { createUuid } from "@ab_crm_sales_workspace/uuid";
 
 patch(SalesWorkspace.prototype, {
     reply(message) {
@@ -86,7 +87,7 @@ patch(SalesWorkspace.prototype, {
             if (pending && pending.content !== content) throw new Error(_t("Retry the pending message before sending another."));
             if (!pending) {
                 const latest = [...this.state.detail.messages].reverse().find(message => message.direction === "in" && message.item_type !== "information" && message.actions.reply?.enabled);
-                pending = { uuid: crypto.randomUUID(), content, reply: this.state.replyTo?.id || latest?.id || false,
+                pending = { uuid: createUuid(), content, reply: this.state.replyTo?.id || latest?.id || false,
                     target: this.state.replyTo?.website_target || latest?.website_target || this.state.detail.website_target };
                 draft.websiteSubmission = pending;
             }
