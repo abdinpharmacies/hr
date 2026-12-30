@@ -19,6 +19,8 @@
           'data/queue_job.xml',
           'views/stocktaking.xml'],
  'installable': True,
- 'assets': {'web.assets_backend': ['ab_inventory_stocktaking/static/src/stocktaking_window.js',
+ 'assets': {'web.assets_backend': ['ab_inventory_stocktaking/static/src/draft_storage.js',
+                                   'ab_inventory_stocktaking/static/src/draft_workspace.js',
+                                   'ab_inventory_stocktaking/static/src/stocktaking_window.js',
                                    'ab_inventory_stocktaking/static/src/stocktaking_window.xml',
                                    'ab_inventory_stocktaking/static/src/stocktaking_window.scss']}}

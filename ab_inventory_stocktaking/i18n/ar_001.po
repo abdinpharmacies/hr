@@ -111,8 +111,10 @@ msgid "Count Lines"
 msgstr "بنود الجرد"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
 msgid "Count every selected group, including explicit zero counts."
 msgstr "أدخل عد كل مجموعة محددة، بما في ذلك الصفر صراحة."
 
@@ -130,7 +132,9 @@ msgid "Counted quantity"
 msgstr "الكمية المعدودة"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #: model:ir.ui.menu,name:ab_inventory_stocktaking.menu_stocktaking_workspace
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Counting Workspace"
 msgstr "مساحة عمل الجرد"
 
@@ -182,8 +186,11 @@ msgid "Document"
 msgstr "المستند"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_session__document_ids
 #: model:ir.ui.menu,name:ab_inventory_stocktaking.menu_stocktaking_documents
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
 msgid "Documents"
 msgstr "المستندات"
 
@@ -191,6 +198,7 @@ msgstr "المستندات"
 #. odoo-javascript
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
 #: model:ir.model.fields.selection,name:ab_inventory_stocktaking.selection__ab_stocktaking_document__state__draft
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Draft"
 msgstr "مسودة"
 
@@ -201,8 +209,10 @@ msgid "Enter a nonnegative counted quantity."
 msgstr "أدخل كمية معدودة لا تقل عن صفر."
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
 msgid "Enter a nonnegative quantity with at most six decimals."
 msgstr "أدخل كمية لا تقل عن صفر وبحد أقصى ست منازل عشرية."
 
@@ -280,8 +290,10 @@ msgid "Invalid count line."
 msgstr "بند الجرد غير صالح."
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
 msgid "Invalid product search."
 msgstr "بحث المنتج غير صالح."
 
@@ -379,8 +391,12 @@ msgid "No authorized stores are available."
 msgstr "لا توجد مخازن مصرح بها."
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "No verified eligible batch exists; review this group."
 msgstr "لا توجد دفعة مؤهلة موثقة؛ راجع هذه المجموعة."
 
@@ -412,6 +428,7 @@ msgstr "يمكن حفظ المستندات الجاهزة فقط إلى المخ
 #. odoo-javascript
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
 #: model:ir.model.fields.selection,name:ab_inventory_stocktaking.selection__ab_stocktaking_document__state__posted
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Posted"
 msgstr "مرحّل"
 
@@ -475,6 +492,7 @@ msgstr "في انتظار الإرسال"
 #. odoo-javascript
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
 #: model:ir.model.fields.selection,name:ab_inventory_stocktaking.selection__ab_stocktaking_document__state__ready
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Ready"
 msgstr "جاهز"
 
@@ -495,14 +513,18 @@ msgid "Recovery"
 msgstr "العجز المسترد"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
 msgid "Reference Units"
 msgstr "وحدات مرجعية"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #. odoo-python
 #: code:addons/ab_inventory_stocktaking/models/stocktaking.py:0
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
 msgid "Reopen dependent ready documents first."
 msgstr "أعد فتح المستندات الجاهزة التابعة أولًا."
 
@@ -599,13 +621,17 @@ msgid "Signed Quantity"
 msgstr "الكمية الموجبة أو السالبة"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_allocation__source_id
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Source"
 msgstr "الدفعة"
 
 #. module: ab_inventory_stocktaking
+#. odoo-javascript
 #: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_document__state
 #: model:ir.model.fields,field_description:ab_inventory_stocktaking.field_ab_stocktaking_remote_operation__state
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "State"
 msgstr "الحالة"
 
@@ -1140,3 +1166,837 @@ msgstr "المجموعات المعدودة"
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Close"
 msgstr "إغلاق"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Advanced Search"
+msgstr "بحث متقدم"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Price From"
+msgstr "السعر من"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Price To"
+msgstr "السعر إلى"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Product Type"
+msgstr "نوع المنتج"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "All"
+msgstr "الكل"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Medicine"
+msgstr "دواء"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Non-medicine"
+msgstr "غير دوائي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "In Stock Only"
+msgstr "المتوفر بالمخزون فقط"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Custom Filter"
+msgstr "فلتر مخصص"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Apply Filters"
+msgstr "تطبيق الفلاتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Clear Filters"
+msgstr "مسح الفلاتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Enter a valid price range."
+msgstr "أدخل نطاق أسعار صحيحًا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Loading stock groups…"
+msgstr "جارٍ تحميل مجموعات المخزون…"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "No matching stock groups."
+msgstr "لا توجد مجموعات مخزون مطابقة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Prices"
+msgstr "الأسعار"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Batch groups"
+msgstr "مجموعات الباتشات"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Completed draft saved"
+msgstr "تم حفظ مسودة الجرد المكتمل"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "A stored draft cannot drop its existing stock groups."
+msgstr "لا يمكن حذف مجموعات المخزون الموجودة من مسودة محفوظة بقاعدة البيانات."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "A submission is pending. Retry the original upload or save."
+msgstr "يوجد طلب قيد الانتظار. أعد محاولة الرفع أو الحفظ الأصلي."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Add Filter"
+msgstr "إضافة فلتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid "Close other stocktaking windows and retry opening local drafts."
+msgstr "أغلق نوافذ الجرد الأخرى ثم أعد محاولة فتح المسودات المحلية."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Delivery is uncertain. Retry the same upload or save request."
+msgstr "نتيجة الإرسال غير مؤكدة. أعد محاولة طلب الرفع أو الحفظ نفسه."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Draft saved locally and prepared"
+msgstr "تم حفظ المسودة محليًا وتجهيزها"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Drafts are stored in this browser."
+msgstr "المسودات محفوظة في هذا المتصفح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Filter field"
+msgstr "حقل الفلتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Filter operator"
+msgstr "شرط الفلتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Filter value"
+msgstr "قيمة الفلتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid ""
+"IndexedDB is unavailable. Stocktaking changes cannot be saved in this "
+"browser."
+msgstr "IndexedDB غير متاحة. لا يمكن حفظ تعديلات الجرد في هذا المتصفح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Invalid local count line."
+msgstr "سطر الجرد المحلي غير صالح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "Invalid local counting document."
+msgstr "مستند الجرد المحلي غير صالح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Invalid local counting session."
+msgstr "جلسة الجرد المحلية غير صالحة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid "Invalid local stocktaking draft."
+msgstr "مسودة الجرد المحلية غير صالحة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "Invalid local stocktaking submission."
+msgstr "طلب إرسال الجرد المحلي غير صالح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "No"
+msgstr "لا"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Only local drafts can be edited."
+msgstr "يمكن تعديل المسودات المحلية فقط."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Only prepared local drafts can be reopened."
+msgstr "يمكن إعادة فتح المسودات المحلية المجهزة فقط."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Opening stock snapshot:"
+msgstr "لقطة المخزون عند الفتح:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Preparing other stores:"
+msgstr "جارٍ تجهيز المخازن الأخرى:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Remove filter"
+msgstr "إزالة الفلتر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Reopen the workspace before editing local drafts."
+msgstr "أعد فتح شاشة الجرد قبل تعديل المسودات المحلية."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Retry local save"
+msgstr "إعادة محاولة الحفظ المحلي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Retry the original submission before editing this store."
+msgstr "أعد محاولة الطلب الأصلي قبل تعديل جرد هذا المخزن."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Retry the original upload or save before starting another submission."
+msgstr "أعد محاولة الرفع أو الحفظ الأصلي قبل بدء طلب آخر."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Save Draft locally before saving to store."
+msgstr "احفظ المسودة محليًا أولًا قبل الحفظ بالمخزن."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Saving locally…"
+msgstr "جارٍ الحفظ محليًا…"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Select a local counting document first."
+msgstr "اختر مستند جرد محليًا أولًا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "Select an authorized counting document."
+msgstr "اختر مستند جرد مسموحًا لك به."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "Select authorized products for this counting document."
+msgstr "اختر منتجات مسموحًا بها لمستند الجرد هذا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid ""
+"Stock changed since the local draft was prepared. Reopen the workspace, then"
+" recount the affected groups."
+msgstr ""
+"تغيّر المخزون منذ تجهيز المسودة المحلية. أعد فتح شاشة الجرد ثم أعد عدّ "
+"المجموعات المتأثرة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Stocktaking saved to store."
+msgstr "تم حفظ الجرد بالمخزن."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "The counting document changed. Reopen the workspace before submitting."
+msgstr "تغيّر مستند الجرد. أعد فتح شاشة الجرد قبل الإرسال."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "The counting session changed. Reopen the workspace before submitting."
+msgstr "تغيّرت جلسة الجرد. أعد فتح شاشة الجرد قبل الإرسال."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "The draft was uploaded without changing stock."
+msgstr "تم رفع المسودة دون تغيير المخزون."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid ""
+"The local stocktaking draft could not be saved. Keep this window open and "
+"retry."
+msgstr "تعذّر حفظ مسودة الجرد المحلية. اترك هذه النافذة مفتوحة وأعد المحاولة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "The original local stocktaking request was changed."
+msgstr "تم تغيير طلب الجرد المحلي الأصلي."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "The projected stock changed. Reopen and recount this document."
+msgstr "تغيّر المخزون المتوقع لهذا المستند. أعد فتحه وإعادة العدّ."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid ""
+"The server document changed. Keep the local draft and review the conflict."
+msgstr "تغيّر المستند على السيرفر. احتفظ بالمسودة المحلية وراجع التعارض."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "The server rejected this submission. Your local drafts have been kept."
+msgstr "رفض السيرفر هذا الطلب. تم الاحتفاظ بمسوداتك المحلية."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid "The stocktaking draft database could not be opened."
+msgstr "تعذّر فتح قاعدة بيانات مسودات الجرد المحلية."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "The stocktaking owner changed. Keep the local drafts for review."
+msgstr "تغيّرت الجهة المالكة للجرد. احتفظ بالمسودات المحلية للمراجعة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "The stocktaking owner changed. Reopen the workspace before submitting."
+msgstr "تغيّرت الجهة المالكة للجرد. أعد فتح شاشة الجرد قبل الإرسال."
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid ""
+"This local document identity has already been used. Retry its original "
+"request."
+msgstr "تم استخدام هوية المستند المحلي من قبل. أعد محاولة طلبه الأصلي."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "This stock group is not in the opening snapshot."
+msgstr "مجموعة المخزون هذه غير موجودة في لقطة المخزون المحمّلة عند الفتح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_storage.js:0
+msgid ""
+"This stocktaking draft changed in another tab. Reopen it before editing."
+msgstr "تغيّرت مسودة الجرد هذه في تبويب آخر. أعد فتحها قبل التعديل."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid ""
+"This store has not finished loading. Reopen the workspace to prepare its "
+"data."
+msgstr "لم يكتمل تحميل هذا المخزن. أعد فتح شاشة الجرد لتجهيز بياناته."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Upload draft to database"
+msgstr "رفع المسودة إلى قاعدة البيانات"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Upload or save the earlier local documents first."
+msgstr "ارفع أو احفظ المستندات المحلية السابقة أولًا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Yes"
+msgstr "نعم"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "contains"
+msgstr "يحتوي على"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "does not include"
+msgstr "لا يتضمن"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "includes"
+msgstr "يتضمن"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "is at least"
+msgstr "أكبر من أو يساوي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "is at most"
+msgstr "أقل من أو يساوي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "is equal to"
+msgstr "يساوي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "is not equal to"
+msgstr "لا يساوي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Recover the earlier completed submission before starting another one."
+msgstr "استعد نتيجة الطلب السابق المكتمل قبل بدء طلب آخر."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Retry original submission"
+msgstr "إعادة محاولة الطلب الأصلي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-python
+#: code:addons/ab_inventory_stocktaking/models/browser_drafts.py:0
+msgid "Select your original local stocktaking request."
+msgstr "اختر طلب الجرد المحلي الأصلي الخاص بك."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Some stock groups require review before preparation."
+msgstr "تحتاج بعض مجموعات المخزون إلى المراجعة قبل التجهيز."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Stock groups requiring review:"
+msgstr "مجموعات المخزون التي تحتاج إلى مراجعة:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid ""
+"This submission is too large. Upload or save fewer documents at a time."
+msgstr ""
+"حجم هذا الطلب كبير جدًا. ارفع أو احفظ عددًا أقل من المستندات في كل مرة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Details"
+msgstr "التفاصيل"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Return to search"
+msgstr "العودة للبحث"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Current"
+msgstr "الحالي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Stock Report"
+msgstr "تقرير المخزون"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Report"
+msgstr "تقرير"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Cached"
+msgstr "محفوظ مؤقتًا"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "LE"
+msgstr "ج.م"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Refresh cached balances"
+msgstr "تحديث الأرصدة من الكاش"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Stock by store"
+msgstr "المخزون حسب الفرع"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Cached balances are from the opening snapshot."
+msgstr "الأرصدة المعروضة محفوظة من لقطة البيانات عند فتح الشاشة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Batch Group"
+msgstr "مجموعة الباتش"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Remove line"
+msgstr "حذف السطر"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Document, session, product or code"
+msgstr "المستند أو الجلسة أو الصنف أو الكود"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Browser draft"
+msgstr "مسودة المتصفح"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Database copy"
+msgstr "نسخة قاعدة البيانات"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Reset"
+msgstr "إعادة تعيين"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Refresh from server"
+msgstr "تحديث من الخادم"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Updated from server."
+msgstr "تم التحديث من الخادم."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Showing cached documents and browser drafts."
+msgstr "عرض المستندات المخزنة مؤقتًا ومسودات المتصفح."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Only documents already loaded for this store are listed. Refresh requires the store owner to be reachable."
+msgstr "تُعرض فقط المستندات التي سبق تحميلها لهذا المخزن. يتطلب التحديث إمكانية الاتصال بالجهة المالكة للمخزن."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Cached documents remain available."
+msgstr "تظل المستندات المخزنة مؤقتًا متاحة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "No matching documents."
+msgstr "لا توجد مستندات مطابقة."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Previous"
+msgstr "السابق"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Next"
+msgstr "التالي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Open in Counting Workspace"
+msgstr "فتح في مساحة عمل الجرد"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Code"
+msgstr "الكود"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Browser drafts open locally. Server documents load in pages; select a document to load its details."
+msgstr "تُفتح مسودات المتصفح محليًا. تُحمّل مستندات الخادم على صفحات؛ اختر مستندًا لتحميل تفاصيله."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Last server read:"
+msgstr "آخر قراءة من الخادم:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Select a document to view its details."
+msgstr "اختر مستندًا لعرض تفاصيله."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Server unavailable. Searching loaded products only."
+msgstr "الخادم غير متاح. يقتصر البحث على الأصناف المحملة مسبقًا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Barcode matches may be incomplete. Select the product explicitly."
+msgstr "قد تكون نتائج الباركود غير مكتملة. اختر الصنف صراحةً."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Counting documents"
+msgstr "مستندات الجرد"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Create a new counting document or open Documents to restore an existing one in its owning session."
+msgstr "أنشئ مستند جرد جديدًا أو افتح المستندات لاستعادة مستند موجود ضمن جلسة الجرد التابعة له."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Create or restore"
+msgstr "إنشاء أو استعادة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Delete All Drafts"
+msgstr "حذف كل المسودات"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Empty"
+msgstr "فارغة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Empty:"
+msgstr "الفارغ:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Later documents depend on this prepared count."
+msgstr "تعتمد مستندات لاحقة على هذا الجرد المُجهّز."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Locked:"
+msgstr "المقفل:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "No eligible local drafts can be removed."
+msgstr "لا توجد مسودات محلية مؤهلة للحذف."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "Only local drafts can be removed."
+msgstr "يمكن حذف المسودات المحلية فقط."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Ready:"
+msgstr "الجاهز:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Remove"
+msgstr "حذف"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Remove Draft"
+msgstr "حذف المسودة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Remove all eligible local drafts in this session? Uploaded documents and drafts needed by later counts will be kept."
+msgstr "هل تريد حذف كل المسودات المحلية المؤهلة في هذه الجلسة؟ ستبقى المستندات المرفوعة والمسودات التي يعتمد عليها الجرد اللاحق."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Remove this draft and its local counts?"
+msgstr "هل تريد حذف هذه المسودة وكميات الجرد المسجلة فيها محليًا؟"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Slot"
+msgstr "خانة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Slot %s: %s"
+msgstr "الخانة %s: %s"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Slot %s: Empty. Create or restore a counting document."
+msgstr "الخانة %s: فارغة. أنشئ مستند جرد أو استعد مستندًا موجودًا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Store code:"
+msgstr "كود المخزن:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/draft_workspace.js:0
+msgid "This slot is no longer empty. Choose another slot."
+msgstr "لم تعد هذه الخانة فارغة. اختر خانة أخرى."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Uploaded or posted documents cannot be removed here."
+msgstr "لا يمكن حذف المستندات المرفوعة أو المُرحّلة من هنا."
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Used:"
+msgstr "المستخدم:"

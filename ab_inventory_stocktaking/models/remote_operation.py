@@ -97,6 +97,7 @@ class RemoteOperation(models.Model):
                     lang=self.env.user.lang or 'en_US', **route)
 
     @api.model
+    @api.readonly
     def read_remote(self, store_id, action, payload):
         self._operator(store_id)
         try:
@@ -161,6 +162,7 @@ class RemoteOperation(models.Model):
                     result=record.result if record.state == 'done' else False)
 
     @api.model
+    @api.readonly
     def pending(self, store_id):
         self._operator(store_id)
         record = engine(self).search(fields.Domain('direction', '=', 'out')
@@ -310,7 +312,8 @@ class RemoteOperation(models.Model):
         store = self.env['ab_stocktaking_session']._store(request['store'], posting=True)
         if store.sudo().company_id.id != request['company'] or store.code != request['store_code']:
             raise ValidationError(_('The remote store identity does not match.'))
-        store._sales_ledger_lock()
+        if request['action'] in WRITE_ACTIONS:
+            store._sales_ledger_lock()
         language = request['lang'] if self.env['res.lang']._lang_get(request['lang']) else 'en_US'
         performer = self.with_context(lang=language)
         records = engine(self)
@@ -347,7 +350,11 @@ class RemoteOperation(models.Model):
     def _perform(self, store_id, action, payload):
         sessions = self.env['ab_stocktaking_session']
         session = sessions.browse()
-        if action == 'workspace':
+        if action == 'browser_snapshot':
+            result = sessions.browser_snapshot(store_id)
+        elif action == 'commit_browser':
+            result = sessions._apply_browser(store_id, payload)
+        elif action == 'workspace':
             result = sessions.workspace(store_id, payload['session_id'])
             session = sessions.browse(result['session_id'])
         elif action == 'start_session':
@@ -365,7 +372,7 @@ class RemoteOperation(models.Model):
             if len(document) != 1 or document.store_id.id != store_id:
                 raise AccessError(_('Select an authorized store.'))
             session = document.session_id
-            if action in WRITE_ACTIONS and document._payload()['revision'] != payload['revision']:
+            if action in WRITE_ACTIONS and document._payload(include_prices=False)['revision'] != payload['revision']:
                 raise ValidationError(_('The remote document changed; refresh before continuing.'))
             if action == 'save_all_to_store' and session._remote_revision() != payload['session_revision']:
                 raise ValidationError(_('The remote session changed; refresh before continuing.'))

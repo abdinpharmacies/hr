@@ -1,4 +1,5 @@
 from decimal import Decimal
+from math import isfinite
 from uuid import uuid4
 
 import requests
@@ -67,6 +68,7 @@ class Session(models.Model):
         return store
 
     @api.model
+    @api.readonly
     def workspace(self, store_id=False, session_id=False):
         if not store_id:
             if not self.env.is_system() and not self.env.user.has_group(
@@ -80,7 +82,8 @@ class Session(models.Model):
                     lambda store: store.active and store.company_id in self.env.companies)
             replica = self.env['ab_sales_inventory']._offline_replica().sudo()
             enrolled = set(replica.allowed_sales_store_ids.ids) if replica.active else set()
-            return dict(stores=[dict(id=store.id, name=store.name, remote=store.id not in enrolled) for store in stores],
+            return dict(database_uuid=self.env['ir.config_parameter'].sudo().get_param('database.uuid'), browser_lazy=True,
+                        stores=[dict(id=store.id, name=store.name, remote=store.id not in enrolled) for store in stores],
                         can_post=self.env.is_system() or self.env.user.has_group(
                             'ab_inventory_stocktaking.group_stocktaking_poster'))
         self._store(store_id)
@@ -100,7 +103,7 @@ class Session(models.Model):
 
     def _remote_revision(self):
         self.ensure_one()
-        return digest([[document.id, document._payload()['revision']]
+        return digest([[document.id, document._payload(include_prices=False)['revision']]
                        for document in self.document_ids.sorted('id')])
 
     @api.model
@@ -205,6 +208,7 @@ class Document(models.Model):
             saved = sum((number(row.qty) for row in rows if row.status == 'saved'), Decimal(0))
             evidence.append([source.id, source.res_id, price, fields.Date.to_string(source.exp_date),
                              source.sales_reference_per_piece, source.uom_id.id, source.uom_id.factor,
+                             source.uom_sales_id.id, source.uom_sales_id.factor, source.uom_sales_id.category_id.id,
                              [[row.id, row.qty, row.status, fields.Datetime.to_string(row.write_date)]
                               for row in rows if row.header_ref not in ignore]])
             if hold < 0:
@@ -266,7 +270,17 @@ class Document(models.Model):
                                     product=line.product_id.display_name, price=line.price,
                                     expiry=line.expiry or _('No Expiry')))
 
-    def _payload(self):
+    def _count_unit(self, baseline):
+        sources = self.env['ab_product_source'].sudo().browse([
+            row['source'] for row in (baseline or {}).get('batches', [])])
+        units = sources.uom_sales_id
+        if (len(units) == 1 and units.category_id and isfinite(units.factor) and units.factor > 0
+                and all(source.uom_sales_id == units and source.uom_id.category_id == units.category_id
+                        for source in sources)):
+            return dict(uom=units.name, uom_factor=units.factor)
+        return dict(uom=_('Reference Units'), uom_factor=1)
+
+    def _payload(self, include_prices=True):
         result = dict(id=self.id, name=self.name, state=self.state, sync_state=self.sync_state,
                     sync_error=self.sync_error, correction_id=self.correction_id.id,
                     lines=[dict(id=line.id, key=line.group_key, product=line.product_id.display_name or line.product_id.code,
@@ -277,7 +291,35 @@ class Document(models.Model):
         result['revision'] = digest([result, [[line.id, (line.baseline or {}).get('fingerprint'),
             [[row.id, row.source_id.id, row.quantity, row.recovery_id.id] for row in line.allocation_ids]]
             for line in self.line_ids.sudo()]])
+        prices = self._price_groups() if include_prices else {}
+        for line, values in zip(self.line_ids, result['lines']):
+            values['prices'] = prices.get(line.product_id.id, [])
+            values['product_id'] = line.product_id.id
+            values.update(self._count_unit(line.sudo().baseline))
         return result
+
+    def _price_groups(self, products=None):
+        self.ensure_one()
+        self.check_access('read')
+        store = self.env['ab_stocktaking_session']._store(self.store_id.id)
+        products = self.line_ids.product_id if products is None else products
+        products.check_access('read')
+        if not products:
+            return {}
+        replica = self.env['ab_sales_inventory']._offline_replica()
+        if not replica.active or store not in replica.sudo().allowed_sales_store_ids:
+            return {}
+        inventory = self.env['ab_sales_inventory'].sudo().with_company(store.company_id)
+        payloads = inventory._sales_stock_payloads(store, products)
+        pos = self.env['ab_sales_pos_api']
+        return {product.id: [dict(
+            key=option['badge_key'], price=option['price'], quantity=option['qty'],
+            unit=(option.get('package') or {}).get('name') or product.uom_id.name,
+            package=(option.get('package') or {}).get('label') or '',
+            batch_id=(option.get('group') or {}).get('batch_id') or False,
+            expiry=(option.get('group') or {}).get('expiry') or False,
+        ) for option in pos._available_prices_from_inventory(product, payloads[product.id])]
+                for product in products}
 
     def catalog(self, query='', offset=0, limit=60):
         self.ensure_one()
@@ -290,8 +332,11 @@ class Document(models.Model):
         return dict(groups=[{key: value for key, value in row.items() if key != 'baseline'}
                             for row in groups[offset:offset + limit]], more=len(groups) > offset + limit)
 
-    def _catalog_groups(self, query=''):
+    def _catalog_groups(self, query='', previous=None, issues=None, products=None):
         domain = fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('source_id', '!=', False)
+        if products is not None:
+            products.check_access('read')
+            domain &= fields.Domain('source_id.product_id', 'in', products.ids)
         if query:
             domain &= (fields.Domain('source_id.product_id.name', 'ilike', query)
                        | fields.Domain('source_id.product_id.code', '=', query)
@@ -301,22 +346,39 @@ class Document(models.Model):
         group_moves, descriptors = {}, {}
         for source in moves.source_id.sorted('id'):
             if not source.res_id or not source.sales_reference_per_piece or not source.uom_id.factor:
+                if issues is not None:
+                    issues.append(dict(product_id=source.product_id.id, product=source.product_id.display_name,
+                                       reason=_('The batch has no verified receipt conversion.')))
                 continue
-            key, price = self._group(source)
+            try:
+                key, price = self._group(source)
+            except ValidationError as error:
+                if issues is None:
+                    raise
+                issues.append(dict(product_id=source.product_id.id, product=source.product_id.display_name, reason=str(error)))
+                continue
             group_moves.setdefault(key, []).extend(by_source[source].ids)
             descriptors[key] = (source, price)
-        previous = self._previous()
-        negative = self.env['ab_stocktaking_allocation'].sudo().search(
-            fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('quantity', '<', 0)
+        previous = self._previous() if previous is None else previous
+        shortage_domain = (fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('quantity', '<', 0)
             & (fields.Domain('line_id.document_id.state', '=', 'posted')
-               | fields.Domain('line_id.document_id', 'in', previous.ids)), order='id')
+               | fields.Domain('line_id.document_id', 'in', previous.ids)))
+        if products is not None:
+            shortage_domain &= fields.Domain('line_id.product_id', 'in', products.ids)
+        negative = self.env['ab_stocktaking_allocation'].sudo().search(shortage_domain, order='id')
         shortages_by_group = negative.grouped(lambda row: row.line_id.group_key)
         blocked = (self.env['ab_inventory_batch_hold']._blocked_batches(self.store_id)
                    if 'ab_inventory_batch_hold' in self.env.registry else set())
         groups = []
         for key, (source, price) in descriptors.items():
-            snapshot = self._snapshot(source.product_id.id, key, previous,
-                                      moves.browse(group_moves[key]), blocked)
+            try:
+                snapshot = self._snapshot(source.product_id.id, key, previous,
+                                          moves.browse(group_moves[key]), blocked)
+            except ValidationError as error:
+                if issues is None:
+                    raise
+                issues.append(dict(key=key, product_id=source.product_id.id, product=source.product_id.display_name, reason=str(error)))
+                continue
             total = sum(number(row['quantity']) * Decimal(str(row['rate'])) for row in snapshot['batches'])
             shortages = self._shortages(key, shortages_by_group.get(key, negative.browse()), previous)
             if total or shortages:
@@ -324,7 +386,8 @@ class Document(models.Model):
                                    product=source.product_id.display_name or source.product_id.code,
                                    code=source.product_id.code, price=price, baseline=snapshot,
                                    expiry=fields.Date.to_string(source.exp_date),
-                                   expected=float(total.quantize(Decimal('0.000001')))))
+                                   expected=float(total.quantize(Decimal('0.000001'))),
+                                   **self._count_unit(snapshot)))
         return groups
 
     def add_group(self, product_id, group_key):

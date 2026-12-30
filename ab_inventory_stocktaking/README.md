@@ -4,29 +4,134 @@ This is the Branch variant. Install it from `branch19`; the Central variant is
 maintained separately on `dev-migrate19`. Install Central first. Use the existing
 queue runner; this module adds no cron or additional runner.
 
+The workspace follows the POS layout: document cards in the side rail, store
+and session context above, counting totals and save actions beside it, product
+search cards on one side and counted lines on the other. Product results stay empty until a nonblank search is entered and clear again
+when it is removed. Inline price, product type and in-stock controls share the
+existing local Advanced Search filters; they do not populate an empty query.
+Click a line to focus Counted; press Enter from Counted to return to search.
+Cards show Current from the selected group's projected Expected at the top,
+with the cached POS aggregate below. The aggregate is read at opening under the
+existing POS permissions and normalized for display; it never changes a count or
+stock proof. Missing or denied cache values remain unavailable. Refresh recalculates
+from the opening data, and the yellow Report opens a read-only report of loaded
+stocktaking snapshots. Both actions stay local, including for barcode-only items.
+Counted sits directly before Expected; price-option pills are headed Batch Group.
+The document cloud remains inside its card. Smaller windows stack the panels;
+the count table keeps its own horizontal scroll rather than squeezing quantities.
+
 Open **Stocktaking → Counting Workspace**, select an enrolled store, and create a
 session. A session holds multiple documents. Search by barcode, product code or
 name, select a price/expiry group, or preload expected groups for a store count.
 The stocktaking officer selects groups, never individual batches. A repeated scan focuses
 the existing row and preserves its count.
 
-Prices and counts use the batch's recorded reference unit. The screen labels it
-**Reference Units** because the recorded Sales conversion is authoritative; the
-current product's box or selling unit can change. Different recorded prices and
-expiry dates form separate groups. No expiry is a distinct group. Blank means
-**Not Counted**; enter `0` explicitly for zero stock.
+In Barcode mode (F9), a completed unique barcode adds the item and focuses
+Counted automatically; shared barcodes or multiple stock groups remain selectable.
+Opening snapshots include a compact, permission-filtered local barcode directory
+for active products absent from the store's verified groups. These items can be
+counted and saved in IndexedDB as Draft for review. Their price, expiry and UoM
+remain unresolved; database upload and stock posting require a verified eligible
+batch. No batch is invented from the product master. Groups already flagged for
+stock review do not receive a zero-balance catalog fallback.
 
-- **Save Draft** persists editable counts without inventory movements or jobs.
-- **Mark Ready** fixes the proposed batch allocations without posting. Later
-  documents project earlier ready documents in that session.
-- **Save to Store** posts locally and queues delivery in the same transaction.
-  It does not contact Central. Save earlier ready documents first.
-- **Save All to Store** posts ready documents in session order. A conflict rolls
-  back the complete set, including its inventory movements and delivery jobs.
-- **Reopen for Recount** archives a ready document's proposed allocations and
-  clears its counts. Reopen dependent ready documents first.
-- **Correct Document** creates a linked document. Posted history is never edited
-  or deleted.
+The UoM column uses the batch's recorded `ab_product_source.uom_sales_id`.
+Price, Expected, Counted and Short/Over are displayed in that unit; inputs are
+converted to reference units for native allocation and posting. The current
+product default unit is not substituted. Missing, invalid or mixed batch sales
+units retain the explicit Reference Units representation. Different recorded
+prices and expiry dates form separate groups. No expiry is a distinct group.
+Blank means **Not Counted**; enter `0` explicitly for zero stock.
+
+At opening, native Branch stores read only the authorized directory, owner/store
+identity, product-filter metadata and pending-request recovery. Existing browser
+sessions, documents and stock caches remain in IndexedDB. Other stores initialize
+only when selected; there is no background full-store download. The server
+advertises `browser_lazy` so a browser using newer assets can keep the previous
+snapshot path until the running Python service has been reloaded.
+
+Typing searches at most 24 candidate products per request, prioritizes an exact
+code and prepares verified price/expiry groups only for those product IDs.
+Shortage history remains included for the requested products, including exhausted
+recoverable groups. Additional POS display totals load after the results, without
+blocking them. Clearing the query makes no catalog request. Failed connections
+search previously loaded data and show that limitation; authorization/business
+errors are not treated as offline responses. Barcode auto-selection requires a
+complete cached lookup or a full prepared catalog. Partial offline matches stay
+explicit choices rather than guessing a product.
+
+**Preload Expected Groups** explicitly reads the full snapshot and adds its
+eligible groups to the current local document. It can take longer and prepares
+broad offline coverage. Ordinary offline search/counting covers only previously
+loaded products. A remote store retains its existing authenticated owner snapshot
+route when first selected; the new native read APIs do not alter the Central
+protocol or silently use source-local IDs for another Branch. Held or unverifiable
+groups remain visible for review and cannot be prepared for posting.
+
+- Each count edit is saved in this browser's IndexedDB. Blank and explicit zero
+  remain distinct. Browser storage is isolated by database identity, user and
+  store, and the snapshot is bound to the actual owning database/company/store.
+- The **sidebar** uses the POS slot layout for the selected counting session:
+  ten numbered cards per page, Empty/Ready/Used counters, create-or-restore choices
+  and integrated cloud upload. More pages keep larger sessions available. Slot
+  positions persist in IndexedDB and never change document chronology or appear
+  in owner posting payloads. Ready still means a prepared stocktaking count;
+  Used counts the other occupied slots on the visible page, including Posted.
+- **Remove / Delete All Drafts** discard eligible browser-only proposals in the
+  current session after confirmation. Uploaded/posted records, conflicts and
+  unresolved submissions remain protected. A local Ready proposal is kept when
+  later retained counts use its stock groups; unrelated groups remain independent.
+  Bulk removal can discard a whole local dependency chain together. Confirmations
+  retain their original store/session and document set; no server delete RPC is
+  sent. Restoring opens the existing document in its owning session.
+- **Documents** opens a list-and-details section for the selected store. Browser
+  drafts are available immediately. Native server documents load as 20-header
+  pages; searching by document/session/product/code and state uses the server
+  without downloading every document's count lines. Selecting a server card
+  loads its detail and required Ready predecessors from that session, preserving
+  deferred projection and Save All ordering. Detail rows render in batches of
+  100 with **Load More**. Visited headers/details remain cached for outages.
+  **Refresh from server** refreshes recovery metadata and document headers without
+  reloading all stock. Modified drafts and uncertain-delivery locks remain intact.
+  This does not provide offline cold-start access to an unavailable Odoo web
+  client or an owner never contacted.
+- **Save Draft** durably saves and prepares the complete local document. It
+  replaces **Mark Ready** in the workspace. It sends no RPC, creates no database
+  draft/allocation/job, and never moves stock. Later local documents project the
+  earlier prepared counts. Partial editing remains cached without this button.
+- The **cloud upload on each sidebar document card** optionally uploads that
+  document to its owner's database without posting stock. Partial drafts remain
+  editable database drafts; prepared drafts use native Ready validation and
+  allocations. Upload earlier local documents first to preserve native ordering.
+  Local-only drafts live in this browser; use the card upload for a database copy.
+- **Save to Store** submits the selected prepared document to its owner. The
+  server rechecks the snapshot, scope, session/document revisions, projected
+  expected counts and exact native batch allocations before posting and queuing
+  delivery in one transaction. It does not synchronously push stock to Central.
+- **Save All to Store** submits prepared documents in session order. Any native
+  conflict or queue failure rolls back the entire business action and movements.
+- **Reopen for Recount** is local and clears prepared counts. Reopen dependent
+  ready documents first. The row's **Recount** refreshes only that explicit
+  product ID from the native server before replacing its baseline and clearing
+  its count. During an outage it can use an existing cached group; the server
+  still verifies stock/revisions before posting. Posted history remains immutable.
+- **Correct Document** creates a local correction linked to the explicit posted
+  owner document. No database record is created until upload or Save to Store.
+
+The percentage becomes a one-shot check after a successful local Save Draft.
+IndexedDB errors block further edits; retry a failed local save from the message.
+A conflicting tab must reopen instead of overwriting a newer cached version.
+The Prices column remains descriptive POS batch-group data, distinct from the
+batch sales-unit presentation of Price/Expected used for stocktaking.
+
+Before explicit upload/post the immutable request and its identity are saved in
+IndexedDB. Unknown delivery keeps that store locked to the original request.
+Use **Retry original submission** for the same body. Completed local submissions
+also retain an owner-side receipt until the browser has persisted the result and
+acknowledged it; a cleared browser cache can recover that receipt at opening.
+A confirmed business rejection preserves the local counts and a durable rejected
+receipt, with no partial native documents or movements. An HTTP/auth/transport
+failure alone does not unlock an uncertain request.
 
 Enter the total physically present. With expected batches `12 + 8 + 5`, counting
 `5` deducts `12` then `8`. A later total count of `25` restores those same batches.
@@ -56,7 +161,8 @@ company and product IDs must match Central; local batches must have verified
 Central batch references and recorded conversions. The original delivery body
 and destination are retained. Recoveries wait for the shortage acknowledgment.
 **Queued**, **Synced** and **Needs Attention** describe delivery. A failed delivery
-does not undo local stock. **Retry Delivery** reuses the original identity.
+does not undo local stock. Delivery recovery uses the existing queue and native
+retry workflow with its original identity.
 
 The runner uses the module-owned `root.stocktaking` channel. Delivery retries are
 bounded to 20 attempts, with delays defined in the queue function. Exhausted or
@@ -78,7 +184,10 @@ the source and every receiving Branch. No extra fields are added to the counting
 screen. The new `ab_stocktaking_remote_operation` table is an internal audit and
 delivery ledger, not a second stock ledger.
 
-For a remote store, the source persists the original request and existing
+Opening a remote store uses the read-only `browser_snapshot` contract. These
+reads create no operation record or native ledger revision. Only an explicit card
+upload or Save-to-Store action starts a write. For that write, the source persists
+the original request and existing
 queue_job job in one transaction before attempting delivery. Central resolves
 exactly one active enrolled owner and forwards an allowlisted JSON-2 action over
 HTTPS. The receiver validates its configured service user, Central UUID, its own
