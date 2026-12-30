@@ -81,6 +81,19 @@ class TestStorefrontStockAvailability(TransactionCase):
         self.assertEqual(picking.state, "done")
         return picking
 
+    def test_shortage_keeps_stock_and_blocks_public_reenable(self):
+        self.assertEqual(self.available(), 10.0)
+        self.source.write({'ab_storefront_shortage': True})
+        self.assertEqual(self.available(), 0.0)
+        self.assertTrue(self.product.with_user(self.website.user_id)._is_sold_out())
+        self.assertEqual(self.on_hand(), 10.0)
+        self.assertEqual(self.snapshot.itm_qty, 100.0)
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            self.source.with_user(self.website.user_id).write({'ab_storefront_shortage': False})
+        self.source.write({'ab_storefront_shortage': False})
+        self.assertEqual(self.available(), 10.0)
+        self.assertEqual(self.on_hand(), 10.0)
+
     def test_reservation_delivery_and_last_mile_deduct_once(self):
         order = self.order()
         self.assertEqual(self.available(), 10.0)

@@ -503,6 +503,11 @@ class Website(models.Model):
         programs = self.env["loyalty.program"].sudo().search(
             self._ab_storefront_offer_program_domain()
         )
+        rules = programs.rule_ids.filtered(lambda rule: rule.active and rule.mode == "auto")
+        rules.product_ids.fetch(["active"])
+        rewards = programs.reward_ids.filtered("active")
+        rewards.discount_product_ids.fetch(["active"])
+        rewards.reward_product_ids.fetch(["active"])
         candidate_variants = candidates.product_variant_ids
         details = {}
         sheet_offers = {}
@@ -671,6 +676,16 @@ class Website(models.Model):
                 & Domain("offer_type", "in", ("price", "percent", "amount"))
                 & Domain("active", "=", True)
                 & (
+                    (Domain("use_odoo_promotion", "=", True) & Domain("program_id", "in", programs.ids))
+                    | (
+                        Domain("use_odoo_promotion", "=", False)
+                        & Domain("pricelist_id", "=", pricelist.id)
+                        & Domain("price_rule_ids", "!=", False)
+                        & (Domain("date_from", "=", False) | Domain("date_from", "<=", today))
+                        & (Domain("date_to", "=", False) | Domain("date_to", ">=", today))
+                    )
+                )
+                & (
                     Domain("card_badge_text", "!=", False)
                     | Domain("card_button_text", "!=", False)
                     | (Domain("offer_type", "=", "price") & Domain("second_product_ids", "!=", False))
@@ -678,13 +693,6 @@ class Website(models.Model):
                 order="sequence, id",
             )
             for offer in custom_price_offers:
-                if not (
-                    offer.use_odoo_promotion and offer.program_id in programs
-                    or not offer.use_odoo_promotion and offer.pricelist_id == pricelist and offer.price_rule_ids
-                    and (not offer.date_from or offer.date_from <= today)
-                    and (not offer.date_to or offer.date_to >= today)
-                ):
-                    continue
                 eligible = offer._qualifying_products()
                 for product in eligible.product_tmpl_id & candidates:
                     if details.get(product.id, {}).get("bundle_offer"):

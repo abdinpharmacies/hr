@@ -1,5 +1,21 @@
 # Abdin Odoo Ecommerce Storefront changelog
 
+## Current changes before commit: Offer query batching and period filtering
+
+- Batch active-product reads for applicable promotion rules and rewards instead of repeating them for each promotion.
+- Select eligible price-card offers using their promotion or pricelist/date conditions before evaluating products.
+- Add query-growth, period-boundary, website/pricelist, rule-alternative and archived-product regressions, plus a shortage/stock/access check.
+- Read-only profiling on the demo's measured product reduced offer-detail SQL from 1,401 queries to 24 with identical output. Validation details are in `2026-12-30-offer-query-cost.md`.
+
+Files changed:
+
+- `ab_ecommerce_storefront/models/website.py`
+- `ab_ecommerce_storefront/tests/__init__.py`
+- `ab_ecommerce_storefront/tests/test_offer_query_cost.py`
+- `ab_ecommerce_storefront/tests/test_stock_availability.py`
+- `ab_ecommerce_storefront/changelog.d/current.md`
+- `ab_ecommerce_storefront/changelog.d/2026-12-30-offer-query-cost.md`
+
 ## Current changes before commit: Mark as Delivered assignment access
 
 - Allow follow-up staff to mark readable website orders delivered regardless of assignee, within existing company/website/warehouse scope.
