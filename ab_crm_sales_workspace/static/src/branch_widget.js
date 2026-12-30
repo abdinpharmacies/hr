@@ -3,7 +3,6 @@ import {Component, onWillUnmount, onWillUpdateProps, useState} from "@odoo/owl";
 import {registry} from "@web/core/registry";
 import {useService} from "@web/core/utils/hooks";
 import {standardWidgetProps} from "@web/views/widgets/standard_widget_props";
-import {user} from "@web/core/user";
 import {_t} from "@web/core/l10n/translation";
 import {LocationDialog} from "./composer";
 import {ChatterLoginDialog} from "./login";
@@ -28,9 +27,7 @@ export class BranchShareWidget extends Component {
             const bootstrap = await this.feedback.call(this.orm, "ab_crm_chatter_api", "bootstrap", [], {token: cached?.token || false});
             if (!bootstrap.session) {
                 this.dialog.add(ChatterLoginDialog, {employees: bootstrap.employees, onLogin: async (profileId, pin) => {
-                    let device = sessionStorage.getItem(`ab_chatter_device_${user.userId}`);
-                    if (!device) { device = crypto.randomUUID(); sessionStorage.setItem(`ab_chatter_device_${user.userId}`, device); }
-                    const result = await this.feedback.call(this.orm, "ab_crm_chatter_api", "employee_login", [], {profile_id: profileId, pin, device_uid: device});
+                    const result = await this.feedback.call(this.orm, "ab_crm_chatter_api", "employee_login", [], {profile_id: profileId, pin});
                     if (result.error) throw new Error(result.error);
                     this.session.set(result);
                     this.show();

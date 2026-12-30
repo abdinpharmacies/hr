@@ -7,6 +7,7 @@ from psycopg2.errors import SerializationFailure
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError
+from odoo.http import request
 from odoo.tools import SQL
 
 
@@ -182,15 +183,15 @@ class ChatterAPI(models.AbstractModel):
         }
 
     @api.model
-    def employee_login(self, profile_id, pin, device_uid):
+    def employee_login(self, profile_id, pin):
         self._require_staff()
-        if (
-            type(profile_id) is not int
-            or not isinstance(pin, str)
-            or not isinstance(device_uid, str)
-            or not 1 <= len(device_uid) <= 128
-        ):
+        if type(profile_id) is not int or not isinstance(pin, str):
             raise AccessError(_('Invalid chatter login.'))
+        try:
+            session_id = request.session.sid
+        except (AttributeError, RuntimeError):
+            session_id = None
+        device_uid = sha256(session_id.encode()).hexdigest() if session_id else secrets.token_urlsafe(32)
         user = self.env.user.sudo()
         user.lock_for_update()
         user.invalidate_recordset(['chatter_failed_attempts', 'chatter_blocked_until'])

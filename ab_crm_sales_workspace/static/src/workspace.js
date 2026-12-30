@@ -13,7 +13,6 @@ import {ChatterLoginDialog} from "./login";
 import {useBus} from "@web/core/utils/hooks";
 import {useService} from "@web/core/utils/hooks";
 import {_t} from "@web/core/l10n/translation";
-import {user} from "@web/core/user";
 import {MessageQuote, MessagePreview, MessageActions, MessageMedia, messageDate, compactUpdateTime, visibleMessageId, mediaBlob} from "./message";
 import {localization} from "@web/core/l10n/localization";
 
@@ -236,9 +235,7 @@ export class SalesWorkspace extends Component {
         } catch (error) { this.state.error = feedbackError(this, error); }
     }
     async login(profileId, pin) {
-        let device = sessionStorage.getItem(`ab_chatter_device_${user.userId}`);
-        if (!device) { device = crypto.randomUUID(); sessionStorage.setItem(`ab_chatter_device_${user.userId}`, device); }
-        const result = await this.call("ab_crm_chatter_api", "employee_login", [], {profile_id: profileId, pin, device_uid: device});
+        const result = await this.call("ab_crm_chatter_api", "employee_login", [], {profile_id: profileId, pin});
         if (result.error) throw new Error(result.error);
         this.restoreEmployeeDrafts(result.employee_id);
         this.state.token = result.token;
