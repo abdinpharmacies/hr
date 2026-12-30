@@ -14,7 +14,7 @@ import { useDebounced } from "@web/core/utils/timing";
 import { ConnectionLostError, ConnectionAbortedError } from "@web/core/network/rpc";
 import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_dialog";
 
-const EMPTY_FILTERS = { item_type: "all", in_stock: false, price_from: "", price_to: "", custom_domain: [] };
+const EMPTY_FILTERS = { item_type: "all", in_stock: false, any_stock: false, price_from: "", price_to: "", custom_domain: [] };
 const SIDEBAR_SLOTS = 10;
 
 class StocktakingSlotDialog extends Component {
@@ -964,7 +964,8 @@ export class StocktakingWindow extends Component {
         const allowed = new Set(products.filter(product => domain.contains(product)).map(product => product.id));
         let groups = this.local.groups(this.s.query, this.s.barcode ? {} : this.s.filters, this.s.barcode ? null : allowed)
             .filter(group => !this.s.barcode || !term || (group.barcodes || []).some(code => String(code).toLocaleLowerCase() === term))
-            .filter(group => this.s.barcode || !this.s.filters.in_stock || group.expected > 0);
+            .filter(group => this.s.barcode || !this.s.filters.in_stock || group.expected > 0)
+            .filter(group => this.s.barcode || !this.s.filters.any_stock || this.cardTotalBalance(group) > 0);
         const scope = this.catalogScope;
         if (scope?.storeId === this.s.storeId && scope.query === this.s.query && scope.barcode === this.s.barcode) {
             groups = groups.filter(row => scope.products.has(row.product_id));
@@ -1050,6 +1051,10 @@ export class StocktakingWindow extends Component {
                 if (target) target.cached_reference_balance = Number.isFinite(value) && product.cached_uom_factor > 0
                     ? value * product.cached_uom_factor : null;
             }
+            const selectedKey = this.s.groups[this.s.productIndex]?.key;
+            await this.findCachedStock();
+            const selectedIndex = this.s.groups.findIndex(row => row.key === selectedKey);
+            if (selectedIndex >= 0) this.s.productIndex = selectedIndex;
             this.cacheLocal().catch(() => {});
         } catch {}
     }

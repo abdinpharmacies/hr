@@ -2000,3 +2000,15 @@ msgstr "لا يمكن حذف المستندات المرفوعة أو المُر
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Used:"
 msgstr "المستخدم:"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Has balance (any)"
+msgstr "له رصيد (إجمالي)"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Has balance in current store"
+msgstr "له رصيد في المخزن الحالي"

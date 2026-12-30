@@ -1,3 +1,12 @@
+Commit: c1964e2a2a9b73a7d989a97cc956d3957207fa78
+Author: Mohamed Fawzy
+Date: 2026-12-30
+Subject: ab_inventory_stocktaking/IMP: show tooltips for window controls
+- show tooltips for window controls.
+Files changed:
+- changelog.d
+- static/src/stocktaking_window.xml
+
 Commit: 5af493d9fc75c7f9e75e1698c421b05c457eccaf
 Author: Mohamed Fawzy
 Date: 2026-12-30
@@ -72,7 +81,13 @@ Files changed:
 - views/stocktaking.xml
 
 Current changes before commit:
-- Show native Odoo tooltips below the five window-control icons.
+- Add separate cached-total and current-store balance switches with result count,
+  cube/cart icons, delayed-total filter refresh and both Arabic translations.
 Files changed:
+- VALIDATION.md
 - changelog.d
+- i18n/ar.po
+- i18n/ar_001.po
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.scss
 - static/src/stocktaking_window.xml

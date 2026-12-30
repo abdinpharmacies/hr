@@ -209,6 +209,14 @@
     .ab_stocktaking_price_range { display: flex; align-items: center; gap: .35rem; color: var(--ab-stocktaking-muted); font-size: .75rem; }
     .ab_stocktaking_price_range .form-control { flex: 1; width: 0; min-height: 1.75rem; font-size: .75rem; }
     .ab_stocktaking_quick_filters { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .4rem; }
+    .ab_stocktaking_balance_filters { display: inline-flex; align-items: center; gap: .5rem; }
+    .ab_stocktaking_balance_filters .ab_stocktaking_result_count { min-width: 2.25rem; padding: .1rem .4rem; }
+    .ab_stocktaking_stock_switch { display: inline-flex; align-items: center; gap: .4rem; min-height: 1.75rem; color: var(--ab-stocktaking-muted); }
+    .ab_stocktaking_stock_switch input { appearance: none; position: relative; flex: 0 0 auto; width: 1.75rem; height: .9rem; margin: 0; border-radius: 1rem; background: #cbd5dd; cursor: pointer; transition: background-color 160ms ease; }
+    .ab_stocktaking_stock_switch input::after { position: absolute; left: .15rem; top: .15rem; width: .6rem; height: .6rem; border-radius: 50%; background: #fff; content: ""; transition: transform 160ms ease; }
+    .ab_stocktaking_stock_switch input:checked { background: #249f53; }
+    .ab_stocktaking_stock_switch input:checked::after { transform: translateX(.85rem); }
+    .ab_stocktaking_stock_switch input:disabled { cursor: default; opacity: .55; }
     .ab_stocktaking_type_filters { display: inline-flex; flex-wrap: wrap; }
     .ab_stocktaking_type_filters button { min-height: 1.75rem; padding: .2rem .45rem; border: 1px solid var(--ab-stocktaking-border); border-inline-end-width: 0; background: #fff; color: var(--ab-stocktaking-ink); font-size: .75rem; }
     .ab_stocktaking_type_filters button:first-child { border-start-start-radius: .2rem; border-end-start-radius: .2rem; }
@@ -378,7 +386,7 @@
 
 @media (pointer: coarse) {
     .o_ab_stocktaking_pos_window {
-        .btn, .form-control, .form-select, .ab_stocktaking_store_option, .ab_stocktaking_type_filters button { min-height: 2.75rem; }
+        .btn, .form-control, .form-select, .ab_stocktaking_store_option, .ab_stocktaking_type_filters button, .ab_stocktaking_stock_switch { min-height: 2.75rem; }
         .ab_stocktaking_slot_select, .ab_stocktaking_slot_empty { min-height: 3rem; }
         .ab_stocktaking_sidebar.is-collapsed .ab_stocktaking_slot_upload { display: none; }
     }

@@ -229,3 +229,21 @@ Files changed:
   `/tmp/stocktaking_sidebar_http_ar.json`, `/tmp/stocktaking_sidebar_http_ar_001.json`.
   Runtime addons contain no new test files or fixtures. Live owner HTTPS was not
   exercised by this sidebar-only task; pending delivery was simulated.
+## POS-style balance filters — 2026-12-30
+
+- Mounted the actual Owl template, component and IndexedDB workspace with mocked
+  ORM responses: 10 checks passed for strip order/count, independent and combined
+  cached-total/current-store filters, delayed totals and barcode bypass/disable.
+- Browser layout checks passed at 1600px/768px LTR and 375px RTL without page
+  overflow. Results: `/tmp/stocktaking_balance_filters_browser_results.json`;
+  layouts: `/tmp/stocktaking_balance_filters_layouts.json`.
+- Exported the module POT through Odoo 19 and appended the two new tooltip
+  translations to both Arabic catalogs. Both passed `msgfmt --check-format`.
+- Targeted upgrade on `codex_stocktaking_branch_20261226` completed with exit 0,
+  HTTP/gevent 5069/5072, workers/cron disabled and stop-after-init. No running
+  user process was stopped. The isolated temporary filestore logged a missing
+  pre-existing attachment; module loading completed. Log:
+  `/tmp/stocktaking-filter-upgrade.log`.
+- Runtime webclient translation reads returned both new tooltips in `ar` and
+  `ar_001`; the workspace action differs between `en_US` and `ar_001`.
+  The user's live browser session was not exercised.

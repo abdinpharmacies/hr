@@ -140,7 +140,17 @@
                                     <button type="button" class="btn btn-primary" t-att-disabled="s.barcode" t-on-click="openAdvancedSearch"><i class="fa fa-filter me-1" aria-hidden="true"/>Advanced Search</button>
                                 </div>
                                 <div class="ab_stocktaking_quick_filters">
-                                    <label class="ab_stocktaking_stock_filter"><input type="checkbox" t-att-checked="s.filters.in_stock" t-att-disabled="s.barcode" t-on-change="(ev) =&gt; this.quickFilter('in_stock', ev.target.checked)"/> In Stock Only</label>
+                                    <div class="ab_stocktaking_balance_filters">
+                                        <span class="ab_stocktaking_result_count" aria-label="Search Results" t-esc="s.groups.length"/>
+                                        <label class="ab_stocktaking_stock_switch" data-tooltip="Has balance (any)">
+                                            <input type="checkbox" role="switch" aria-label="Has balance (any)" t-att-checked="s.filters.any_stock" t-att-disabled="s.barcode" t-on-change="(ev) =&gt; this.quickFilter('any_stock', ev.target.checked)"/>
+                                            <i class="fa fa-cubes" aria-hidden="true"/>
+                                        </label>
+                                        <label class="ab_stocktaking_stock_switch" data-tooltip="Has balance in current store">
+                                            <input type="checkbox" role="switch" aria-label="Has balance in current store" t-att-checked="s.filters.in_stock" t-att-disabled="s.barcode" t-on-change="(ev) =&gt; this.quickFilter('in_stock', ev.target.checked)"/>
+                                            <i class="fa fa-shopping-cart" aria-hidden="true"/>
+                                        </label>
+                                    </div>
                                     <div class="ab_stocktaking_type_filters" role="group" aria-label="Product Type">
                                         <button type="button" t-att-disabled="s.barcode" t-att-class="{active: s.filters.item_type === 'all'}" t-att-aria-pressed="s.filters.item_type === 'all' ? 'true' : 'false'" t-on-click="() =&gt; this.quickFilter('item_type', 'all')">All</button>
                                         <button type="button" t-att-disabled="s.barcode" t-att-class="{active: s.filters.item_type === 'medicine'}" t-att-aria-pressed="s.filters.item_type === 'medicine' ? 'true' : 'false'" t-on-click="() =&gt; this.quickFilter('item_type', 'medicine')">Medicine</button>
