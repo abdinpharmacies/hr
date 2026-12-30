@@ -11,3 +11,14 @@ Current changes before commit:
 - Preserve existing account links, transfer review and company/store source restrictions, with matching restrictions on stored snapshots.
 - Add Arabic translations and usage/verification documentation.
 Files changed: __init__.py, __manifest__.py, models/__init__.py, models/close_reporting.py, models/shift_report.py, report/__init__.py, report/shift_close_xlsx.py, report/shift_close_xlsx.xml, views/shift_report.xml, security/ir.model.access.csv, security/record_rules.xml, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
+
+
+Current correction after 438ba8c6 — hager yasser — 2026-12-30
+Original subject: feat(ab_accounting_cashier): add permanent shift reports and Excel export
+- Route the main report directly to existing posted handovers, with a From/To filter dialog and readonly list/form; no report creation or generation step.
+- Recognize exact existing Visa/فيزا and wallet labels without requiring a new saved category.
+- Keep incomplete/unclassified rows visible with warnings and export missing expected/declared amounts as blanks rather than blocking an entire period.
+- Preserve existing saved period reports and journal/company/store protections.
+Files changed: __manifest__.py, models/__init__.py, models/close_reporting.py, models/period_filter.py, views/live_report.xml, report/shift_close_xlsx.py, security/ir.model.access.csv, i18n/ar.po, i18n/ar_001.po, README.md, changelog.d.
+
+Verification: upgraded ab_accounting_cashier on isolated Central database codex_accounting_shift_20261230 using ports 5069/5072. Passed the From/To dialog (inclusive Cairo dates, no report creation), direct readonly action/view routing, Visa/فيزا aliases, posted handover variances, full-shift sales, mixed pending/received/unclassified exports, blank missing figures with notes, POS export/public denial, runtime Arabic UI and PO format checks. Original saved-report models and their data remain unchanged. No live database upgrade or browser test performed.

@@ -76,9 +76,9 @@ msgid "Branch Name"
 msgstr "إسم الفرع"
 
 #. module: ab_accounting_cashier
-#. odoo-python
 #: code:addons/ab_accounting_cashier/models/close_reporting.py:0
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.shift_report_form
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_form
 msgid "Cash"
 msgstr "كاش"
 
@@ -152,6 +152,7 @@ msgstr "تصنيف تقرير الإغلاق"
 #. odoo-python
 #: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__payment_date
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
 msgid "Closing Date"
 msgstr "تاريخ التقفيل"
 
@@ -177,22 +178,26 @@ msgstr "حدد تصنيف فيزا أو محفظة للحساب: %s"
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__create_uid
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__create_uid
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__create_uid
 msgid "Created by"
 msgstr "أنشئ بواسطة"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__create_date
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__create_date
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__date_from
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__date_from
 msgid "Date From"
 msgstr "من تاريخ"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__date_to
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__date_to
 msgid "Date To"
 msgstr "إلى تاريخ"
 
@@ -253,6 +258,8 @@ msgstr "عجز / زيادة المحفظة"
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_account__display_name
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__display_name
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_report_ab_accounting_cashier_shift_close_xlsx__display_name
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__display_name
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_report_ab_accounting_cashier_live_shift_xlsx__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -264,6 +271,7 @@ msgstr "مسودة"
 #. module: ab_accounting_cashier
 #: model:ir.actions.act_window,name:ab_accounting_cashier.shift_report_action
 #: model:ir.ui.menu,name:ab_accounting_cashier.shift_report_menu
+#: model:ir.actions.act_window,name:ab_accounting_cashier.live_shift_action
 msgid "Drawer Handover Reports"
 msgstr "تقارير تسليمات الدرج"
 
@@ -300,6 +308,8 @@ msgstr "المتوقع / السيستم محفظة"
 #. module: ab_accounting_cashier
 #: model:ir.actions.report,name:ab_accounting_cashier.shift_close_xlsx
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.shift_report_form
+#: model:ir.actions.report,name:ab_accounting_cashier.live_shift_xlsx
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_form
 msgid "Export Shift Excel"
 msgstr "تصدير الشيفتات Excel"
 
@@ -331,21 +341,26 @@ msgstr "التسليم"
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_account__id
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__id
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_report_ab_accounting_cashier_shift_close_xlsx__id
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__id
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_report_ab_accounting_cashier_live_shift_xlsx__id
 msgid "ID"
 msgstr "المعرّف"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__cash_sales
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cash_sales
 msgid "Incoming Sales Cash"
 msgstr "إجمالي البيع الداخل الكاش"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__visa_sales
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__visa_sales
 msgid "Incoming Sales Visa"
 msgstr "إجمالي البيع الداخل الفيزا"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__wallet_sales
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_sales
 msgid "Incoming Sales Wallet"
 msgstr "إجمالي البيع الداخل المحفظة"
 
@@ -359,12 +374,14 @@ msgstr "المسمى الوظيفى"
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__write_uid
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__write_uid
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__write_uid
 msgid "Last Updated by"
 msgstr "آخر تعديل بواسطة"
 
 #. module: ab_accounting_cashier
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report__write_date
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_report_line__write_date
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_accounting_cashier_period_filter__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تعديل"
 
@@ -445,6 +462,7 @@ msgstr "رقم الوردية"
 #. module: ab_accounting_cashier
 #. odoo-python
 #: code:addons/ab_accounting_cashier/models/shift_report.py:0
+#: code:addons/ab_accounting_cashier/models/period_filter.py:0
 msgid "Start date must not be after end date."
 msgstr "يجب ألا يكون تاريخ البداية بعد تاريخ النهاية."
 
@@ -477,6 +495,7 @@ msgstr "المنطقة الزمنية"
 
 #. module: ab_accounting_cashier
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.shift_report_form
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
 msgid "Total"
 msgstr "الإجمالي"
 
@@ -489,10 +508,10 @@ msgid "Total Difference"
 msgstr "عجز / زيادة كلى"
 
 #. module: ab_accounting_cashier
-#. odoo-python
 #: code:addons/ab_accounting_cashier/models/close_reporting.py:0
 #: model:ir.model.fields.selection,name:ab_accounting_cashier.selection__ab_sales_cashier_account__close_report_category__visa
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.shift_report_form
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_form
 msgid "Visa"
 msgstr "فيزا"
 
@@ -504,10 +523,10 @@ msgid "Visa Difference"
 msgstr "عجز / زيادة فيزا"
 
 #. module: ab_accounting_cashier
-#. odoo-python
 #: code:addons/ab_accounting_cashier/models/close_reporting.py:0
 #: model:ir.model.fields.selection,name:ab_accounting_cashier.selection__ab_sales_cashier_account__close_report_category__wallet
 #: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.shift_report_form
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_form
 msgid "Wallet"
 msgstr "محفظة"
 
@@ -517,3 +536,77 @@ msgstr "محفظة"
 #: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_difference
 msgid "Wallet Difference"
 msgstr "عجز / زيادة محفظة"
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Branch"
+msgstr "الفرع"
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_period_filter_form
+msgid "Cancel"
+msgstr "إلغاء"
+
+#. module: ab_accounting_cashier
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__cash_available
+msgid "Cash Amounts Available"
+msgstr "مبالغ الكاش متاحة"
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Cashier"
+msgstr "الكاشير"
+
+#. module: ab_accounting_cashier
+#: model:ir.model,name:ab_accounting_cashier.model_ab_accounting_cashier_period_filter
+msgid "Cashier Report Period Filter"
+msgstr "تحديد فترة تقرير الكاشير"
+
+#. module: ab_accounting_cashier
+#: model:ir.model,name:ab_accounting_cashier.model_report_ab_accounting_cashier_live_shift_xlsx
+msgid "Live Cashier Shift Excel"
+msgstr "تصدير الشيفتات الحالية Excel"
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Pending Reconciliation"
+msgstr "لم تكتمل المطابقة"
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_search
+msgid "Received"
+msgstr "تم الاستلام"
+
+#. module: ab_accounting_cashier
+#: model:ir.actions.act_window,name:ab_accounting_cashier.live_period_filter_action
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_period_filter_form
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_shift_list
+msgid "Select Period"
+msgstr "تحديد الفترة"
+
+#. module: ab_accounting_cashier
+#. odoo-python
+#: code:addons/ab_accounting_cashier/report/shift_close_xlsx.py:0
+msgid "Select shift closing entries only."
+msgstr "اختر قيود إغلاق الشيفتات فقط."
+
+#. module: ab_accounting_cashier
+#: model_terms:ir.ui.view,arch_db:ab_accounting_cashier.live_period_filter_form
+msgid "Show Shifts"
+msgstr "عرض الشيفتات"
+
+#. module: ab_accounting_cashier
+#. odoo-python
+#: code:addons/ab_accounting_cashier/models/close_reporting.py:0
+msgid "Unclassified"
+msgstr "غير مصنف"
+
+#. module: ab_accounting_cashier
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__visa_available
+msgid "Visa Amounts Available"
+msgstr "مبالغ الفيزا متاحة"
+
+#. module: ab_accounting_cashier
+#: model:ir.model.fields,field_description:ab_accounting_cashier.field_ab_sales_cashier_header__wallet_available
+msgid "Wallet Amounts Available"
+msgstr "مبالغ المحفظة متاحة"

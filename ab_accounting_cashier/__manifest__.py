@@ -1,6 +1,6 @@
 {
     'name': 'Cashier Accounting',
-    'version': '19.0.2.0.0',
+    'version': '19.0.2.1.0',
     'license': 'LGPL-3',
     'category': 'Accounting',
     'author': 'Abdin Pharmacies',
@@ -13,6 +13,7 @@
         'security/cashier_menu_access.xml',
         'views/treasury_transfer.xml',
         'views/shift_report.xml',
+        'views/live_report.xml',
         'report/shift_close_xlsx.xml',
     ],
     'installable': True,
