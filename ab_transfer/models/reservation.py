@@ -343,53 +343,12 @@ class ReservationReceiver(models.Model):
         return {'totals': dict(totals)}
 
 
-class PurchaseNoticeLine(models.Model):
-    _inherit = 'ab_purchase_notice_line'
-
-    @api.depends('source_id', 'header_id.purchase_header_id.store_id')
-    def _compute_last_inventory_id(self):
-        super()._compute_last_inventory_id()
-        # An invoice-linked notice must use its own store even when the same
-        # batch was also received at another branch.
-        for line in self.filtered(lambda record: record.purchase_header_id and record.source_id):
-            store = line.purchase_header_id.store_id
-            if not self.env['ab_purchase_header']._uses_store_ledger(store):
-                line.last_inventory_id = self.env['ab_inventory'].search([
-                    ('store_id', '=', store.id), ('source_id', '=', line.source_id.id),
-                    ('status', '=', 'pending_main'),
-                ], limit=1, order='id desc')
-
-    @api.depends('last_inventory_id')
-    def _compute_invoice_available_qty(self):
-        super()._compute_invoice_available_qty()
-        lines = self.filtered(lambda line: line.last_inventory_id and line.source_id
-                              and line.source_id._has_purchase_stock_basis())
-        stores = lines.last_inventory_id.store_id
-        rows = self.env['ab_inventory']._read_group([
-            ('source_id', 'in', lines.source_id.ids), ('store_id', 'in', stores.ids),
-            ('status', 'in', ('saved', 'pending_main', 'pending_store')),
-        ], ['store_id', 'source_id', 'status'], ['qty:sum'])
-        totals, pending = {}, {}
-        for store, source, status, qty in rows:
-            key = (store.id, source.id)
-            totals[key] = totals.get(key, 0) + qty
-            if status == 'pending_main':
-                pending[key] = qty
-        for line in lines:
-            store = line.last_inventory_id.store_id
-            if self.env['ab_purchase_header']._uses_store_ledger(store):
-                continue
-            key = (store.id, line.source_id.id)
-            physical = max(0, min(pending.get(key, 0), totals.get(key, 0)))
-            line.available_qty = max(0, line.source_id._from_physical(physical) - line.available_bonus)
-
-
 class PurchaseNoticeHeader(models.Model):
     _inherit = 'ab_purchase_notice_header'
 
     def _validate_notice(self):
         lines = super()._validate_notice()
-        if self.purchase_header_id:
+        if self.purchase_header_id or self.notice_type == 'credit_notice':
             return lines
         moves = self.env['ab_inventory'].sudo().search([
             ('source_id', 'in', lines.source_id.ids),

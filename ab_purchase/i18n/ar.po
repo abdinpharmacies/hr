@@ -12,6 +12,70 @@ msgstr ""
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
 
 #. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__corrected_tax
+msgid "Corrected Tax"
+msgstr "الضريبة المصححة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__corrected_total
+msgid "Corrected Total (Including Tax)"
+msgstr "الإجمالي المصحح (شامل الضريبة)"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__use_corrected_amounts
+msgid "Use Corrected Amounts"
+msgstr "استخدام المبالغ المصححة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_unrelated_return_batches
+msgid "Has Unrelated Return Batches"
+msgstr "يتضمن دفعات مرتجع غير مرتبطة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__needs_return_amount_correction
+msgid "Needs Return Amount Correction"
+msgstr "يتطلب تصحيح مبلغ المرتجع"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Corrected amounts can only be changed on a draft purchase notice."
+msgstr "لا يمكن تعديل المبالغ المصححة إلا في مسودة إشعار الشراء."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Corrected amounts require an unrelated return batch and a nonnegative tax no greater than the corrected total."
+msgstr "تتطلب المبالغ المصححة وجود دفعة مرتجع غير مرتبطة، وألا تقل الضريبة عن صفر أو تتجاوز الإجمالي المصحح."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Enter a positive corrected total for a return of paid stock."
+msgstr "أدخل إجمالياً مصححاً أكبر من صفر لإرجاع مخزون مدفوع الثمن."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+msgid "Enter the corrected total and tax on the purchase notice before submitting."
+msgstr "أدخل الإجمالي المصحح والضريبة المصححة في إشعار الشراء قبل الاعتماد."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Enter the corrected total and tax for the entire notice. These amounts will be used in the journal entry."
+msgstr "أدخل الإجمالي المصحح والضريبة المصححة للإشعار بالكامل. ستُستخدم هذه المبالغ في القيد المحاسبي."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "This return includes a batch that does not match the invoice or supplier."
+msgstr "يتضمن هذا المرتجع دفعة لا تطابق الفاتورة أو المورد."
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "This return includes a batch that does not match the invoice or supplier. The selected batch will be deducted. Do you want to continue?"
+msgstr "يتضمن هذا المرتجع دفعة لا تطابق الفاتورة أو المورد. ستُخصم الكمية من الدفعة المحددة. هل تريد المتابعة؟"
+
+#. module: ab_purchase
 #: model:ir.ui.menu,name:ab_purchase.ab_purchase_notice_line_menu
 #: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
 msgid "Purchase Notice Lines"
