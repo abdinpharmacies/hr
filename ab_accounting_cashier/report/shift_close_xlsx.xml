@@ -1,0 +1,12 @@
+<odoo>
+    <record id="shift_close_xlsx" model="ir.actions.report">
+        <field name="name">Export Shift Excel</field>
+        <field name="model">ab_accounting_cashier_report</field>
+        <field name="report_type">xlsx</field>
+        <field name="report_name">ab_accounting_cashier.shift_close_xlsx</field>
+        <field name="report_file">cashier_shift_closings</field>
+        <field name="binding_model_id" ref="model_ab_accounting_cashier_report"/>
+        <field name="binding_type">report</field>
+        <field name="group_ids" eval="[Command.link(ref('ab_sales_cashier.group_treasury_finance')), Command.link(ref('base.group_system'))]"/>
+    </record>
+</odoo>

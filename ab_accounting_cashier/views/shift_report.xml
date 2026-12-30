@@ -1,0 +1,26 @@
+<odoo>
+    <record id="cashier_report_category" model="ir.ui.view">
+        <field name="name">cashier.account.report.category</field><field name="model">ab_sales_cashier_account</field>
+        <field name="inherit_id" ref="ab_sales_cashier.wallet_list"/>
+        <field name="arch" type="xml"><field name="account_type" position="after"><field name="close_report_category" invisible="account_type != 'wallet'"/></field></field>
+    </record>
+    <record id="shift_report_list" model="ir.ui.view">
+        <field name="name">cashier.shift.report.list</field><field name="model">ab_accounting_cashier_report</field>
+        <field name="arch" type="xml"><list delete="0"><field name="date_from"/><field name="date_to"/><field name="company_id"/><field name="state"/></list></field>
+    </record>
+    <record id="shift_report_form" model="ir.ui.view">
+        <field name="name">cashier.shift.report.form</field><field name="model">ab_accounting_cashier_report</field>
+        <field name="arch" type="xml"><form delete="0" duplicate="0">
+            <header><button name="action_generate" type="object" string="Generate Report" class="btn-primary" invisible="state != 'draft'"/>
+                <button name="action_export_shift_excel" type="object" string="Export Shift Excel" invisible="state != 'done'"/><field name="state" widget="statusbar"/></header>
+            <sheet><group><field name="date_from" readonly="state != 'draft'"/><field name="date_to" readonly="state != 'draft'"/><field name="company_id" readonly="state != 'draft'"/><field name="timezone" readonly="1"/></group>
+                <field name="line_ids" readonly="1"><list create="0" edit="0" delete="0"><field name="branch_code"/><field name="branch_name"/><field name="shift_serial"/><field name="payment_date"/><field name="cashier_name"/>
+<field name="cash_expected" sum="Total"/><field name="cash_declared" sum="Total"/><field name="cash_difference" sum="Total"/><field name="visa_expected" sum="Total"/><field name="visa_declared" sum="Total"/><field name="visa_difference" sum="Total"/><field name="wallet_expected" sum="Total"/><field name="wallet_declared" sum="Total"/><field name="wallet_difference" sum="Total"/><field name="total_difference" sum="Total"/></list><form create="0" edit="0" delete="0"><sheet><group><field name="handover_id"/><field name="branch_name"/><field name="shift_serial"/><field name="cashier_name"/><field name="cashier_code"/><field name="job_title"/><field name="payment_date"/></group>
+<group string="Cash"><field name="cash_expected"/><field name="cash_declared"/><field name="cash_difference"/><field name="cash_sales"/></group><group string="Visa"><field name="visa_expected"/><field name="visa_declared"/><field name="visa_difference"/><field name="visa_sales"/></group><group string="Wallet"><field name="wallet_expected"/><field name="wallet_declared"/><field name="wallet_difference"/><field name="wallet_sales"/></group><field name="account_details" nolabel="1"/><field name="notes"/></sheet></form></field>
+            </sheet></form></field>
+    </record>
+    <record id="shift_report_action" model="ir.actions.act_window"><field name="name">Drawer Handover Reports</field><field name="res_model">ab_accounting_cashier_report</field><field name="view_mode">list,form</field></record>
+    <menuitem id="accounting_cashier_root" name="Cashier Accounting" sequence="35" groups="group_accounting_head_cashier,group_pos_accountant,ab_sales_cashier.group_treasury_finance,base.group_system"/>
+    <menuitem id="shift_report_menu" name="Drawer Handover Reports" groups="group_pos_accountant,ab_sales_cashier.group_treasury_finance,base.group_system" parent="accounting_cashier_root" action="shift_report_action" sequence="10"/>
+    <record id="review_transfer_menu" model="ir.ui.menu"><field name="parent_id" ref="accounting_cashier_root"/></record>
+</odoo>
