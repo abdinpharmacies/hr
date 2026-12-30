@@ -5,7 +5,7 @@ import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 
 const EPSILON = 1e-7;
-export const groupKey = group => group ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}:${group.batch_id || ""}:${group.revision || ""}` : "";
+export const groupKey = group => group ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}:${group.batch_id || ""}:${group.revision || ""}:${group.pooled ? "pooled" : ""}` : "";
 const unitRatio = line => (line.uom_factor || line.default_uom_factor || 1) / (line.default_uom_factor || 1);
 const samePrice = (left, right) => Math.abs(left - right) <= 1e-8;
 

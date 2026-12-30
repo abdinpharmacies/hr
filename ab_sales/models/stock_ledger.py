@@ -419,6 +419,7 @@ class StockCache(models.Model):
         visible = self.env['ab_product'].search([('id', 'in', [source.product_id.id for source, qty in groups if qty > 0])])
         visible_ids = set(visible.ids)
         result = defaultdict(float)
+        unpriced_rows = defaultdict(list)
         for source, qty in groups:
             product = source.product_id
             if qty > 0 and product.id in visible_ids:
@@ -426,7 +427,15 @@ class StockCache(models.Model):
                 package = source._stock_sale_package(terms)
                 factor = package.get('factor', product.uom_id.factor)
                 if factor > 0 and source._stock_package_available(terms):
-                    result[product.id] += qty * terms['reference_per_piece'] / factor
+                    quantity = qty * terms['reference_per_piece'] / factor
+                    result[product.id] += quantity
+                    if not product._pos_uses_batch_prices():
+                        unpriced_rows[product.id].append(dict(qty=quantity, package=package))
+        for product in visible:
+            rows = unpriced_rows[product.id]
+            factor = _unpriced_pool_factor(product, rows)
+            if factor:
+                result[product.id] = sum(row['qty'] * row['package'].get('factor', factor) / factor for row in rows)
         return result
 
     @api.model
@@ -447,6 +456,13 @@ class StockCache(models.Model):
                 qty_in_small_unit=row['pieces'] * rate, price=row['reference_price'] * factor,
                 exp_date=row['expiry'], store_id=store.id, product_id=product.id,
             ))
+        for product in products:
+            rows = payloads[product.id]['data']
+            factor = _unpriced_pool_factor(product, rows)
+            if factor:
+                for row in rows:
+                    ratio = factor / row['package'].get('factor', factor)
+                    row.update(qty=row['qty'] / ratio, price=row['price'] * ratio, package={})
         return payloads
 
 def _ledger_price_options(product, quantities):
@@ -455,7 +471,7 @@ def _ledger_price_options(product, quantities):
     highest = max(quantities, default=None)
     if not product._pos_uses_batch_prices():
         billed = catalog if highest is None else max(catalog, highest)
-        qty = quantities.get(highest, 0.0)
+        qty = sum(quantities.values())
         return [dict(price=billed, qty=qty, stock_price=highest, stock_qty=qty,
                      is_default=billed == catalog, badge_key='only-price')]
 
@@ -469,6 +485,22 @@ def _ledger_price_options(product, quantities):
         for price in prices
         for stock_price in [price if price in quantities else highest]
     ]
+
+
+def _unpriced_pool_factor(product, rows):
+    if product._pos_uses_batch_prices() or not rows:
+        return None
+    unit = product.uom_id
+    factor = unit.factor if unit else 1.0
+    if not isfinite(factor) or factor <= 0:
+        return None
+    for row in rows:
+        package = row.get('package') or {}
+        if package and (not unit or not unit.active or package.get('category') != unit.category_id.id
+                        or unit.category_id != product.uom_category_id
+                        or not isfinite(package.get('factor', 0)) or package.get('factor', 0) <= 0):
+            return None
+    return factor
 
 
 def _group_price_options(product, rows):
@@ -485,6 +517,16 @@ def _group_price_options(product, rows):
             batch = package.get('batch_id', 0)
             packages[batch] = package
             grouped[(price, expiry, batch)] += row['qty']
+    eligible = [row for row in rows if row.get('qty', 0) > 0
+                and (not row.get('exp_date') or row['exp_date'] >= today)]
+    pool_factor = _unpriced_pool_factor(product, eligible)
+    if pool_factor:
+        pooled = defaultdict(float)
+        for row in eligible:
+            ratio = pool_factor / (row.get('package') or {}).get('factor', pool_factor)
+            pooled[round(row['price'] * ratio, 8)] += row['qty'] / ratio
+        option = _ledger_price_options(product, pooled)[0]
+        return [dict(option, package={}, group=dict(stock_price=option['stock_price'], expiry=False, pooled=True))]
     options = _ledger_price_options(product, quantities)
     result = []
     for (price, expiry, batch), qty in sorted(grouped.items(), key=lambda item: (item[0][0], item[0][1] or '')):
@@ -571,6 +613,18 @@ class StockSale(models.Model):
         products = {product.code: product for product in stock_products}
         by_product = defaultdict(list)
         quantities = defaultdict(lambda: defaultdict(float))
+        pool_batches = list(batches_available)
+        if reconcile:
+            for row in lines:
+                for reserved in row['batches']:
+                    source = local.get(reserved['source'], (None, 0))[0]
+                    if source:
+                        terms = source._stock_batch_revision(self.store_id)
+                        pool_batches.append(dict(product=source.product_id.code,
+                                                 package=source._stock_sale_package(terms)))
+        pool_factors = {code: _unpriced_pool_factor(product, [batch for batch in pool_batches
+                                                            if batch['product'] == code])
+                        for code, product in products.items()}
         for batch in sorted(batches_available, key=lambda row: row['source']):
             ref, code = batch['source'], batch['product']
             by_product[code].append(ref)
@@ -581,7 +635,7 @@ class StockSale(models.Model):
             rate = batch['reference_per_piece']
             if (pieces > 0 and source.product_id == products[code] and rate > 0
                     and abs(source._stock_batch_revision(self.store_id)['reference_per_piece'] - rate) <= 1e-8):
-                factor = batch['package'].get('factor', products[code].uom_id.factor)
+                factor = pool_factors[code] or batch['package'].get('factor', products[code].uom_id.factor)
                 quantities[code][round(batch['reference_price'] * factor, 8)] += pieces * rate / factor
         options = {
             code: {option['price']: option['stock_price']
@@ -591,18 +645,24 @@ class StockSale(models.Model):
 
         def verified_rate(ref, row, stock_price):
             batch = batches.get(ref)
-            if (ref not in local or not batch or batch['product'] != row['product']
-                    or stock_price != round(batch['reference_price'] * batch.get('package', {}).get('factor', products[row['product']].uom_id.factor), 8)):
-                return None
             group = row.get('group')
-            if not reconcile and group and ((batch.get('expiry') or False) != group['expiry']
-                                            or (group['expiry'] and group['expiry'] < today)):
+            pooled = bool(pool_factors[row['product']] and (reconcile or group and group.get('pooled') is True))
+            if (ref not in local or not batch or batch['product'] != row['product']
+                    or (not pooled and stock_price != round(batch['reference_price'] * batch.get('package', {}).get('factor', products[row['product']].uom_id.factor), 8))):
                 return None
+            if not reconcile and group:
+                if pooled:
+                    if batch.get('expiry') and batch['expiry'] < today:
+                        return None
+                elif ((batch.get('expiry') or False) != group['expiry']
+                      or (group['expiry'] and group['expiry'] < today)):
+                    return None
             source = local[ref][0]
             terms = source._stock_batch_revision(self.store_id)
             package = batch.get('package') or {}
             if package:
-                if (not group or group.get('batch_id') != ref or group.get('revision') != terms['version']
+                if ((not pooled and (not group or group.get('batch_id') != ref
+                                     or group.get('revision') != terms['version']))
                         or sale_units[row['line']].category_id.id != package['category']):
                     return None
             elif (group and group.get('batch_id')
@@ -628,6 +688,9 @@ class StockSale(models.Model):
             selected = row.get('group')
             if selected is not None and not isinstance(selected, dict):
                 raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
+            pooled = bool(selected and selected.get('pooled') is True or reconcile and pool_factors[code])
+            if pooled and not pool_factors[code]:
+                raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
             if selected and 'batch_id' in selected:
                 ref = selected['batch_id']
                 if type(ref) is not int or type(selected.get('revision')) is not int or ref not in batches:
@@ -641,7 +704,7 @@ class StockSale(models.Model):
             elif sale_units[row['line']].category_id != product.uom_category_id:
                 raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
             elif (not selected and not reconcile and row.get('stock_mode') != 'shortage'
-                  and any(batches[ref]['package'] for ref in by_product[code])):
+                  and not pool_factors[code] and any(batches[ref]['package'] for ref in by_product[code])):
                 raise ValidationError(product._pos_line_message(_('Select a stock group for every item.')))
             billed = round(row['price'] * product_factor / row['factor'], 8)
             # A shortage can use any available, unexpired batch at the original billed price.
@@ -660,7 +723,8 @@ class StockSale(models.Model):
                     group = row['group'] = next(iter(unique.values()))
             if group is not None:
                 if (not isinstance(group, dict) or frozenset(group) not in (
-                        {'stock_price', 'expiry'}, {'stock_price', 'expiry', 'batch_id', 'revision'})
+                        {'stock_price', 'expiry'}, {'stock_price', 'expiry', 'batch_id', 'revision'},
+                        {'stock_price', 'expiry', 'pooled'})
                         or type(group['stock_price']) not in (int, float) or not isfinite(group['stock_price'])
                         or (group['expiry'] is not False and not isinstance(group['expiry'], str))):
                     raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
@@ -671,9 +735,13 @@ class StockSale(models.Model):
                     except (ValueError, TypeError):
                         raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 stock_price = round(group['stock_price'], 8)
+                if 'pooled' in group:
+                    if (group['pooled'] is not True or not pool_factors[code] or group['expiry'] is not False
+                            or stock_price != max(quantities[code], default=None)):
+                        raise ValidationError(product._pos_line_message(_('Invalid stock group.')))
                 candidate_terms = ((source, source._stock_batch_revision(self.store_id))
                                    for source, _qty in local.values() if source.product_id == product)
-                if not any(
+                if not group.get('pooled') and not any(
                     source._stock_sale_package(terms).get('batch_id') == group.get('batch_id')
                     and terms['expiry'] == group['expiry'] and terms['unit_factor'] > 0
                     and source._stock_revision_matches_sales_unit(terms, sale_units[row['line']])
@@ -716,7 +784,7 @@ class StockSale(models.Model):
                 if reserved_price is None:
                     reserved_price = original_price
                 rate = verified_rate(ref, row, reserved_price)
-                if original_price != reserved_price or not rate:
+                if (not pooled and original_price != reserved_price) or not rate:
                     raise ValidationError(product._pos_line_message(_('A reserved batch is no longer available at the billed price.')))
                 # Previously reserved pieces already reduce the Branch balance.
                 quantity -= count * rate
@@ -791,6 +859,8 @@ class StockSale(models.Model):
                            if b['product'] == code and b['package']}
                 product = next(line.product_id for line in self.line_ids if line.product_id.code == code)
                 catalog_factor = product.uom_id.factor
+                if _unpriced_pool_factor(product, [batch for batch in local if batch['product'] == code]):
+                    factors = {}
                 requested = sum(row['qty'] * row['factor'] /
                                 factors.get((row.get('group') or {}).get('batch_id'), catalog_factor)
                                 for row in rows if row['product'] == code) * catalog_factor
