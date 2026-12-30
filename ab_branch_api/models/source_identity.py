@@ -12,6 +12,9 @@ class SourceAPI(models.AbstractModel):
         # This is deliberately independent of destination routing and user bindings.
         if not self.env.user.has_group('ab_sales.group_call_center'):
             raise AccessError(_('Only a Call Center user can submit source identity.'))
+        return self._source_identity_values(serial, source)
+
+    def _source_identity_values(self, serial, source=None):
         if type(serial) is not int or serial <= 0:
             raise AccessError(_('Source DB serial must be a positive integer.'))
         replicas = self.env['ab_replica_db'].sudo().search(

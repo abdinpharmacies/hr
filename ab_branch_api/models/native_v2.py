@@ -14,6 +14,7 @@ from .routing import api_request, current_request, request_store
 
 
 _logger = logging.getLogger(__name__)
+_CALL_CENTER_PROMOTION_DB_SERIAL = 1
 
 
 class BranchNativeApi(models.AbstractModel):
@@ -536,15 +537,22 @@ class BranchNativeApi(models.AbstractModel):
         if (not isinstance(audit, dict) or set(audit) - {'pos_hr_device_uid', 'pos_hr_device_name', 'pos_hr_device_ip'}
                 or any(not isinstance(value, str) or len(value) > 250 for value in audit.values())):
             raise UserError(_('Invalid sale metadata context.'))
-        header._write_sale_metadata({'callcenter_operator': {'employee_id': payload['employee']}, **audit})
-        self.env['ab_sales_line'].create(self._native_sale_lines(payload, header))
-        if values.get('contract_id'):
-            header._ab_contract_validate()
-            header._ab_contract_validate_store_allowed(check_status=False)
+        metadata = {'callcenter_operator': {'employee_id': payload['employee']}, **audit}
+        program = None
         if 'promotion_id' in payload['choices']:
             if 'applied_program_ids' not in header._fields:
                 raise UserError(_('Branch promotions are unavailable.'))
             program = self._native_choice('ab_promo_program', payload['choices']['promotion_id'])
+            if program.replica_db_ids:
+                # The native sale endpoint has already authorized this Call Center sale.
+                origin = self._source_identity_values(_CALL_CENTER_PROMOTION_DB_SERIAL)
+                metadata.update(origin, source_promotion_id=program.id)
+        header._write_sale_metadata(metadata)
+        self.env['ab_sales_line'].create(self._native_sale_lines(payload, header))
+        if values.get('contract_id'):
+            header._ab_contract_validate()
+            header._ab_contract_validate_store_allowed(check_status=False)
+        if program:
             header.applied_program_ids = [fields.Command.set(program.ids)]
             header.btn_apply_promotion()
             if program not in header.applied_program_ids:
