@@ -1,3 +1,17 @@
+Commit: bf81b5d2a1d149f572df01ed83687d91e6517682
+Author: Mohamed Fawzy
+Date: 2026-12-30
+Subject: ab_inventory_stocktaking/IMP: add total and current-store balance filters
+- add total and current-store balance filters.
+Files changed:
+- VALIDATION.md
+- changelog.d
+- i18n/ar.po
+- i18n/ar_001.po
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.scss
+- static/src/stocktaking_window.xml
+
 Commit: c1964e2a2a9b73a7d989a97cc956d3957207fa78
 Author: Mohamed Fawzy
 Date: 2026-12-30
@@ -81,13 +95,12 @@ Files changed:
 - views/stocktaking.xml
 
 Current changes before commit:
-- Add separate cached-total and current-store balance switches with result count,
-  cube/cart icons, delayed-total filter refresh and both Arabic translations.
+- Confirm empty-slot creation with New Document/Restore Draft tabs, the read-only
+  current store and explicit Create; preserve the session and slot on confirmation.
 Files changed:
 - VALIDATION.md
 - changelog.d
 - i18n/ar.po
 - i18n/ar_001.po
 - static/src/stocktaking_window.js
-- static/src/stocktaking_window.scss
 - static/src/stocktaking_window.xml

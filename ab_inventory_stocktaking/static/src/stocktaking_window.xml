@@ -250,10 +250,21 @@
         </section>
     </t>
     <t t-name="ab_inventory_stocktaking.SlotDialog">
-        <Dialog title="title" size="'md'">
+        <Dialog title="title" size="'lg'">
             <div t-if="s.error" class="alert alert-warning" role="alert" t-esc="s.error"/>
-            <p>Create a new counting document or open Documents to restore an existing one in its owning session.</p>
-            <t t-set-slot="footer"><button type="button" class="btn btn-primary" t-att-disabled="s.busy" t-on-click="create">New Document</button><button type="button" class="btn btn-outline-secondary" t-att-disabled="s.busy" t-on-click="browse">Documents</button><button type="button" class="btn btn-secondary" t-att-disabled="s.busy" t-on-click="props.close">Close</button></t>
+            <div class="nav nav-tabs mb-3" role="tablist">
+                <button type="button" t-att-class="{'nav-link': true, active: s.tab === 'new'}" role="tab" t-att-aria-selected="s.tab === 'new' ? 'true' : 'false'" t-att-disabled="s.busy" t-on-click="() => this.s.tab = 'new'">New Document</button>
+                <button type="button" t-att-class="{'nav-link': true, active: s.tab === 'restore'}" role="tab" t-att-aria-selected="s.tab === 'restore' ? 'true' : 'false'" t-att-disabled="s.busy" t-on-click="() => this.s.tab = 'restore'"><i class="fa fa-history me-1" aria-hidden="true"/> Restore Draft</button>
+            </div>
+            <div role="tabpanel">
+                <label class="d-block mb-3"><span class="d-block mb-2">Store</span><input class="form-control-plaintext border-bottom" type="text" t-att-value="props.storeName" readonly="readonly"/></label>
+                <button t-if="s.tab === 'new'" type="button" class="btn btn-primary" t-att-disabled="s.busy" t-on-click="create">Create</button>
+                <t t-else="">
+                    <p>Create a new counting document or open Documents to restore an existing one in its owning session.</p>
+                    <button type="button" class="btn btn-primary" t-att-disabled="s.busy" t-on-click="browse">Documents</button>
+                </t>
+            </div>
+            <t t-set-slot="footer"><button type="button" class="btn btn-secondary" t-att-disabled="s.busy" t-on-click="props.close">Close</button></t>
         </Dialog>
     </t>
     <t t-name="ab_inventory_stocktaking.Documents">

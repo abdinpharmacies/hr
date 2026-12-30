@@ -20,10 +20,10 @@ const SIDEBAR_SLOTS = 10;
 class StocktakingSlotDialog extends Component {
     static template = "ab_inventory_stocktaking.SlotDialog";
     static components = { Dialog };
-    static props = { create: Function, browse: Function, close: Function };
+    static props = { storeName: String, create: Function, browse: Function, close: Function };
 
-    setup() { this.s = useState({ busy: false, error: "" }); }
-    get title() { return _t("Create or restore"); }
+    setup() { this.s = useState({ busy: false, error: "", tab: "new" }); }
+    get title() { return _t("Draft Slot"); }
 
     async create() {
         if (this.s.busy) return;
@@ -547,6 +547,7 @@ export class StocktakingWindow extends Component {
         const storeId = this.s.storeId;
         const sessionId = this.local.data.sessionId;
         this.dialog.add(StocktakingSlotDialog, {
+            storeName: this.s.stores.find(store => store.id === storeId).name,
             create: async () => {
                 let created = false;
                 await this.run(async () => {

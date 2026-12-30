@@ -247,3 +247,24 @@ Files changed:
 - Runtime webclient translation reads returned both new tooltips in `ar` and
   `ar_001`; the workspace action differs between `en_US` and `ar_001`.
   The user's live browser session was not exercised.
+
+## Draft-slot confirmation — 2026-12-30
+
+- The module-scoped dialog now uses New Document/Restore Draft tabs, a read-only
+  store and a separate Create action. Existing occupied slots retain their normal
+  selection behavior. The native stock, authorization and upload paths are unchanged.
+- Ten isolated browser checks passed with the actual Owl component/templates and
+  IndexedDB, mocked core Dialog/ORM: opening/closing does not create, store display,
+  tab switching, exactly one document in the selected slot and original session,
+  persistence, no server writes on creation, and restore navigation.
+  Results: `/tmp/stocktaking_slot_browser_results.json`.
+- Targeted module upgrade passed on `codex_stocktaking_branch_20261226`, ports
+  5069/5072, workers/cron disabled, stop-after-init. Log:
+  `/tmp/stocktaking-slot-upgrade.log`. No user-managed process was restarted.
+- Exported `/tmp/stocktaking-slot.pot` through Odoo 19; appended three translated
+  terms to both Arabic catalogs. Both pass `msgfmt --check-format`. Five dialog
+  terms match their Arabic catalogs through the real webclient translation
+  endpoint in both `ar` and `ar_001`. Temporary HTTP server stopped and both
+  ports were verified released.
+- This verifies local UI behavior with mocked transport, not the user's active
+  browser or live cross-Branch HTTPS. No security configuration or schema changed.

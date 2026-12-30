@@ -2012,3 +2012,21 @@ msgstr "له رصيد (إجمالي)"
 #: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
 msgid "Has balance in current store"
 msgstr "له رصيد في المخزن الحالي"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.js:0
+msgid "Draft Slot"
+msgstr "خانة المسودة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Restore Draft"
+msgstr "استعادة مسودة"
+
+#. module: ab_inventory_stocktaking
+#. odoo-javascript
+#: code:addons/ab_inventory_stocktaking/static/src/stocktaking_window.xml:0
+msgid "Create"
+msgstr "إنشاء"
