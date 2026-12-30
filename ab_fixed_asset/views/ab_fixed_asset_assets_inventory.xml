@@ -117,8 +117,8 @@
                             <group>
                                 <field name="image"
                                        widget="image"
-                                       options='{"size": [300, 300]}'
-                                       class="oe_avatar"/>
+                                       options='{"size": [300, 400]}'
+                                       class="float-start me-3 mb-3"/>
                             </group>
                         </group>
 
@@ -230,9 +230,9 @@
                 <xpath expr="//sheet/div[contains(@class,'oe_title')]" position="before">
                     <xpath expr="//field[@name=&quot;image&quot;]" position="move"/>
                 </xpath>
-                <xpath expr="(//field[@name=&quot;image&quot;])[not(@class=&quot;oe_avatar float-start me-3 mb-3&quot;)]" position="attributes">
-                    <attribute name="options">{"size": [160, 160]}</attribute>
-                    <attribute name="class">oe_avatar float-start me-3 mb-3</attribute>
+                <xpath expr="//field[@name=&quot;image&quot;]" position="attributes">
+                    <attribute name="options">{"size": [300, 400]}</attribute>
+                    <attribute name="class">float-start me-3 mb-3</attribute>
                 </xpath>
                 <xpath expr="(//sheet/div[contains(@class,&quot;oe_title&quot;)])[not(@class=&quot;oe_title mb-4&quot;)]" position="attributes">
                     <attribute name="class">oe_title mb-4</attribute>
