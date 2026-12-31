@@ -2770,3 +2770,12 @@ msgstr "عرض التصحيحات المرسلة"
 #: code:addons/ab_inventory_management/static/src/correction_form.xml:0
 msgid "Enter the remaining quantities in the corrected stock unit."
 msgstr "أدخل الكميات المتبقية بوحدة المخزون المصححة."
+
+#. module: ab_inventory_management
+#. odoo-python
+#: code:addons/ab_inventory_management/models/price_history.py:0
+msgid ""
+"Reviewing product price updates requires Purchase Manager or Data Entry "
+"access."
+msgstr ""
+"تتطلب مراجعة تحديثات أسعار الأصناف صلاحية مدير المشتريات أو إدخال البيانات."

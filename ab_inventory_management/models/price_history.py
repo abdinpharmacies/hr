@@ -50,8 +50,10 @@ class PurchaseHeader(models.Model):
 
     @api.model
     def purchase_price_history(self, filters=None, offset=0):
-        if not self.env.user.has_group('ab_purchase.group_ab_purchase_manager'):
-            raise AccessError(_('Only Purchase Managers can review product price updates.'))
+        user = self.env.user
+        if not (user.has_group('ab_purchase.group_ab_purchase_manager')
+                or user.has_group('ab_purchase.group_ab_purchase_data_entry')):
+            raise AccessError(_('Reviewing product price updates requires Purchase Manager or Data Entry access.'))
         self.check_access('read')
         filters = filters or {}
         search = (filters.get('search') or '').strip().casefold()

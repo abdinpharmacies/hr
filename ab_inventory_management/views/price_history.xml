@@ -4,6 +4,10 @@
         <field name="name">Product Price Updates</field>
         <field name="tag">ab_inventory_management.price_history</field>
     </record>
+    <record id="ab_purchase.reports_menu" model="ir.ui.menu" forcecreate="0">
+        <field name="group_ids" eval="[Command.link(ref('ab_purchase.group_ab_purchase_data_entry'))]"/>
+    </record>
     <menuitem id="price_history_menu" name="Product Price Updates" parent="ab_purchase.reports_menu"
-              action="price_history_action" groups="ab_purchase.group_ab_purchase_manager" sequence="20"/>
+              action="price_history_action" sequence="20"
+              groups="ab_purchase.group_ab_purchase_manager,ab_purchase.group_ab_purchase_data_entry"/>
 </odoo>

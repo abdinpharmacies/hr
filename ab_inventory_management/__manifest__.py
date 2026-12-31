@@ -1,6 +1,6 @@
 {
     'name': 'Inventory Management',
-    'version': '19.0.1.2.6',
+    'version': '19.0.1.2.7',
     'license': 'LGPL-3',
     'author': 'Abdin Pharmacies',
     'developer': "'hossam elsheikh',",
