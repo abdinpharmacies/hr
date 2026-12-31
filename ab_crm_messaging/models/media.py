@@ -298,7 +298,7 @@ class MessagingAPI(models.AbstractModel):
         media = event.media_id or event.message_id.media_ids
         if (
             len(media) != 1
-            or media.message_id.conversation_id.channel_id != account.channel_id
+            or media.message_id.conversation_id.messaging_account_id != account
         ):
             raise AccessError(_('Invalid media.'))
         media.lock_for_update()

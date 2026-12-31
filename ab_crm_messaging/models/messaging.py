@@ -48,9 +48,6 @@ class Account(models.Model):
         string='Previous Worker Disabled', default=False
     )
     _code_unique = models.Constraint('UNIQUE(code)', 'Account code must be unique.')
-    _channel_unique = models.Constraint(
-        'UNIQUE(channel_id)', 'A channel can have only one messaging account.'
-    )
     _provider_unique = models.Constraint(
         'UNIQUE(provider, provider_account)', 'Provider account must be unique.'
     )
@@ -112,7 +109,7 @@ class Account(models.Model):
             or not self.legacy_worker_disabled
         ):
             return 'account_disabled', _('Messaging is disabled for this account.')
-        if conversation.channel_id != self.channel_id or not conversation.external_key:
+        if conversation.messaging_account_id != self or not conversation.external_key:
             return 'invalid_destination', _('Invalid messaging destination.')
         return False, False
 
@@ -157,26 +154,44 @@ class Channel(models.Model):
         return super().write(values)
 
 
+def _check_route(records):
+    for record in records:
+        account = record.messaging_account_id
+        if account and account.channel_id != record.channel_id:
+            raise ValidationError(_('Select a messaging account for this channel.'))
+        if not account and record.channel_id.provider in ('telegram', 'whatsapp', 'website'):
+            raise ValidationError(_('Select a messaging account for this channel.'))
+
+
+class Identity(models.Model):
+    _inherit = 'ab_crm_identity'
+
+    messaging_account_id = fields.Many2one('ab_crm_messaging_account', readonly=True, copy=False, index=True, ondelete='restrict')
+    _identity_unique = models.Constraint('UNIQUE(channel_id, messaging_account_id, external_key)', 'This identity is already linked.')
+    _unmapped_identity = models.UniqueIndex('(channel_id, external_key) WHERE messaging_account_id IS NULL')
+
+    @api.constrains('channel_id', 'messaging_account_id')
+    def _check_account_route(self):
+        _check_route(self)
+
+    def write(self, values):
+        if {'messaging_account_id', 'channel_id', 'external_key'} & values.keys():
+            raise UserError(_('Messaging destinations cannot be changed.'))
+        return super().write(values)
+
+
 class Conversation(models.Model):
     _inherit = 'ab_crm_conversation'
 
     messaging_last_inbound = fields.Datetime(readonly=True, copy=False)
-    messaging_account_id = fields.Many2one(
-        'ab_crm_messaging_account', compute='_compute_messaging_account'
-    )
-    messaging_enabled = fields.Boolean(compute='_compute_messaging_account')
+    messaging_account_id = fields.Many2one('ab_crm_messaging_account', readonly=True, copy=False, index=True, ondelete='restrict')
+    messaging_enabled = fields.Boolean(related='messaging_account_id.enabled')
+    _thread_unique = models.Constraint('UNIQUE(channel_id, messaging_account_id, external_key)', 'This conversation already exists.')
+    _unmapped_thread = models.UniqueIndex('(channel_id, external_key) WHERE messaging_account_id IS NULL')
 
-    @api.depends('channel_id')
-    def _compute_messaging_account(self):
-        accounts = (
-            self.env['ab_crm_messaging_account']
-            .with_context(active_test=False)
-            .search([('channel_id', 'in', self.channel_id.ids)])
-        )
-        mapping = {account.channel_id.id: account for account in accounts}
-        for record in self:
-            record.messaging_account_id = mapping.get(record.channel_id.id)
-            record.messaging_enabled = record.messaging_account_id.enabled
+    @api.constrains('channel_id', 'messaging_account_id')
+    def _check_account_route(self):
+        _check_route(self)
 
     @api.model_create_multi
     def create(self, values_list):
@@ -191,6 +206,8 @@ class Conversation(models.Model):
     def write(self, values):
         if 'messaging_last_inbound' in values and not _MUTATION.get():
             raise AccessError(_('Messaging evidence is managed by the gateway.'))
+        if 'messaging_account_id' in values:
+            raise UserError(_('Messaging destinations cannot be changed.'))
         if set(values) & {'channel_id', 'external_key'}:
             accounts = (
                 self.env['ab_crm_messaging_account']
@@ -239,14 +256,7 @@ class Message(models.Model):
                 'telegram',
             ):
                 continue
-            account = (
-                self.env['ab_crm_messaging_account']
-                .with_context(active_test=False)
-                .search(
-                    [('channel_id', '=', message.conversation_id.channel_id.id)],
-                    limit=1,
-                )
-            )
+            account = message.conversation_id.messaging_account_id
             if not account:
                 raise UserError(
                     _('Configure a messaging account before approving replies.')
@@ -302,7 +312,7 @@ class Event(models.Model):
     @api.constrains('account_id', 'message_id')
     def _check_message_route(self):
         for record in self:
-            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+            if record.message_id and record.message_id.conversation_id.messaging_account_id != record.account_id:
                 raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'event_key'
 
@@ -326,7 +336,7 @@ class Operation(models.Model):
     @api.constrains('account_id', 'message_id')
     def _check_message_route(self):
         for record in self:
-            if record.message_id and record.message_id.conversation_id.channel_id != record.account_id.channel_id:
+            if record.message_id and record.message_id.conversation_id.messaging_account_id != record.account_id:
                 raise ValidationError(_('The message must use the selected source account.'))
     _rec_name = 'token'
 
@@ -609,7 +619,7 @@ class MessagingAPI(models.AbstractModel):
             .with_context(active_test=False)
             .search(
                 [
-                    ('channel_id', '=', account.channel_id.id),
+                    ('messaging_account_id', '=', account.id),
                     ('external_key', '=', event['sender']),
                 ],
                 limit=1,
@@ -623,7 +633,7 @@ class MessagingAPI(models.AbstractModel):
                     self.env['ab_crm_identity']
                     .sudo()
                     .search(
-                        [('channel_id', '=', account.channel_id.id), ('external_key', '=', event['sender'])],
+                        [('messaging_account_id', '=', account.id), ('external_key', '=', event['sender'])],
                         limit=1,
                     )
                 )
@@ -637,6 +647,7 @@ class MessagingAPI(models.AbstractModel):
                             name=event['sender'],
                             external_key=event['sender'],
                             channel_id=account.channel_id.id,
+                            messaging_account_id=account.id,
                             customer_id=identity.customer_id.id,
                         )
                     )

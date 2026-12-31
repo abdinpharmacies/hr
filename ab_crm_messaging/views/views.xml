@@ -1,4 +1,26 @@
 <odoo>
+  <record id="view_channel_connection" model="ir.ui.view">
+    <field name="name">crm.channel.connection</field>
+    <field name="model">ab_crm_channel</field>
+    <field name="inherit_id" ref="ab_crm_core.view_ab_crm_channel_form"/>
+    <field name="arch" type="xml">
+      <xpath expr="//sheet/group" position="after">
+        <group string="Service Connection" groups="base.group_system" invisible="provider == 'phone'">
+          <field name="service_url"/>
+          <field name="service_connection_key" password="1"/>
+        </group>
+        <field name="messaging_account_ids" groups="ab_crm_core.group_user,base.group_system" readonly="1" invisible="provider == 'phone'">
+          <list create="0" delete="0">
+            <field name="name"/>
+            <field name="code"/>
+            <field name="provider_account"/>
+            <field name="enabled"/>
+            <field name="outgoing_enabled"/>
+          </list>
+        </field>
+      </xpath>
+    </field>
+  </record>
   <record id="view_account_list" model="ir.ui.view">
     <field name="name">messaging.account.list</field>
     <field name="model">ab_crm_messaging_account</field>
@@ -33,9 +55,6 @@
             <field name="active"/>
           </group>
           <group string="Service Connection" groups="base.group_system">
-            <p>Install the channel service, enter its URL and connection key, then test the connection. Reception and sending are enabled separately.</p>
-            <field name="service_url" placeholder="https://channel.example.com"/>
-            <field name="service_connection_key" password="1"/>
             <field name="service_connection_state"/>
             <field name="service_checked_at"/>
             <button name="action_test_connection" type="object" string="Test Connection" class="btn-primary"/>

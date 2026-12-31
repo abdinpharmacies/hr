@@ -9,23 +9,25 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 
 
-class Account(models.Model):
-    _inherit = 'ab_crm_messaging_account'
+class Channel(models.Model):
+    _inherit = 'ab_crm_channel'
+
+    _single_service = models.UniqueIndex("(provider) WHERE active AND provider IN ('telegram', 'whatsapp', 'website')",
+                                         'A channel already exists for this provider.')
+    messaging_account_ids = fields.One2many('ab_crm_messaging_account', 'channel_id', string='Messaging Accounts')
 
     service_url = fields.Char(string='Service URL', groups='base.group_system', copy=False)
     service_connection_key = fields.Char(string='Connection Key', groups='base.group_system', copy=False)
-    service_connection_state = fields.Selection([
-        ('untested', 'Not Tested'), ('ready', 'Connected'), ('failed', 'Connection Failed')],
-        string='Connection Status', default='untested', readonly=True, copy=False, groups='base.group_system')
-    service_checked_at = fields.Datetime(string='Last Connection Test', readonly=True, copy=False, groups='base.group_system')
 
-    @api.constrains('service_url')
+    @api.constrains('service_url', 'provider')
     def _check_service_url(self):
         for account in self:
             if not account.service_url:
                 continue
             try:
                 url = urlsplit(account.service_url)
+                if account.provider == 'telegram' and (url.scheme != 'http' or url.hostname not in ('127.0.0.1', '::1') or not url.port):
+                    raise ValueError()
                 valid = (url.hostname and not url.username and not url.password
                          and not url.query and not url.fragment and url.path in ('', '/')
                          and (url.scheme == 'https' or url.scheme == 'http' and url.hostname in ('127.0.0.1', '::1'))
@@ -36,9 +38,26 @@ class Account(models.Model):
                 raise ValidationError(_('Use an HTTPS service URL, or HTTP on the same server loopback address.'))
 
     def write(self, values):
+        result = super().write(values)
         if {'service_url', 'service_connection_key'} & values.keys():
-            values = dict(values, service_connection_state='untested', service_checked_at=False)
-        return super().write(values)
+            accounts = self.sudo().with_context(active_test=False).messaging_account_ids
+            accounts.write({'service_connection_state': 'untested', 'service_checked_at': False})
+        return result
+
+
+class Account(models.Model):
+    _inherit = 'ab_crm_messaging_account'
+
+    service_url = fields.Char(related='channel_id.service_url', groups='base.group_system')
+    service_connection_key = fields.Char(related='channel_id.service_connection_key', groups='base.group_system')
+
+    service_connection_state = fields.Selection([
+        ('untested', 'Not Tested'), ('ready', 'Connected'), ('failed', 'Connection Failed')],
+        string='Connection Status', default='untested', readonly=True, copy=False, groups='base.group_system')
+    service_checked_at = fields.Datetime(string='Last Connection Test', readonly=True, copy=False, groups='base.group_system')
+
+    def _check_service_url(self):
+        self.channel_id._check_service_url()
 
     def _connection_admin(self):
         self.ensure_one()

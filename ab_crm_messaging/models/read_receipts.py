@@ -57,8 +57,7 @@ class Conversation(models.Model):
         self.ensure_one()
         account = self.messaging_account_id
         if (account.provider != 'whatsapp' or not account.sudo().read_receipts_enabled
-                or account._queue_eligibility(self)[0]
-                or account.channel_id != self.channel_id):
+                or account._queue_eligibility(self)[0]):
             return
         event = self.env['ab_crm_messaging_event'].search([
             ('account_id', '=', account.id), ('message_id.conversation_id', '=', self.id),
@@ -135,7 +134,7 @@ class MessagingAPI(models.AbstractModel):
         receipt = self.env['ab_crm_read_receipt'].sudo().search([
             ('account_id', '=', account.id), ('token', '=', token),
         ], limit=1)
-        if not receipt or receipt.message_id.conversation_id.channel_id != account.channel_id:
+        if not receipt or receipt.message_id.conversation_id.messaging_account_id != account:
             raise AccessError(_('The messaging account is not authorized.'))
         receipt.lock_for_update()
         if status not in ('accepted', 'retry', 'rejected'):

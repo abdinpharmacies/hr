@@ -419,12 +419,14 @@ msgstr "الرسالة"
 #: model:ir.model,name:ab_crm_messaging.model_ab_crm_messaging_account
 #: model:ir.model,name:ab_crm_telegram.model_ab_crm_messaging_account
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_conversation__messaging_account_id
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_identity__messaging_account_id
 msgid "Messaging Account"
 msgstr "حساب المراسلة"
 
 #. module: ab_crm_messaging
 #: model:ir.actions.act_window,name:ab_crm_messaging.action_accounts
 #: model:ir.ui.menu,name:ab_crm_messaging.menu_accounts
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_channel__messaging_account_ids
 msgid "Messaging Accounts"
 msgstr "حسابات المراسلة"
 
@@ -1085,11 +1087,13 @@ msgstr "المحادثة مشغولة. يرجى المحاولة مرة أخرى
 
 #. module: ab_crm_messaging
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_url
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_channel__service_url
 msgid "Service URL"
 msgstr "رابط الخدمة"
 
 #. module: ab_crm_messaging
 #: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_messaging_account__service_connection_key
+#: model:ir.model.fields,field_description:ab_crm_messaging.field_ab_crm_channel__service_connection_key
 msgid "Connection Key"
 msgstr "مفتاح الاتصال"
 
@@ -1140,6 +1144,7 @@ msgstr "أدخل رابط الخدمة ومفتاح الاتصال أولاً."
 #. odoo-python
 #: code:addons/ab_crm_messaging/models/connection.py:0
 #: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_account_form
+#: model_terms:ir.ui.view,arch_db:ab_crm_messaging.view_channel_connection
 msgid "Service Connection"
 msgstr "اتصال الخدمة"
 
@@ -1273,3 +1278,24 @@ msgstr ""
 "يستخدم هذا المفتاح الإضافي صلاحيات حساب المراسلة المعيّن لمستخدم الخدمة. تظل"
 " المفاتيح الحالية صالحة. احفظ المفتاح الجديد في إعدادات مُثبّت القناة "
 "المحمية."
+
+#. module: ab_crm_messaging
+#: model:ir.model.constraint,message:ab_crm_messaging.constraint_ab_crm_channel_single_service
+msgid "A channel already exists for this provider."
+msgstr "توجد قناة بالفعل لمزوّد الخدمة هذا."
+
+#. module: ab_crm_messaging
+#. odoo-python
+#: code:addons/ab_crm_messaging/models/messaging.py:0
+msgid "Select a messaging account for this channel."
+msgstr "اختر حساب مراسلة لهذه القناة."
+
+#. module: ab_crm_messaging
+#: model:ir.model.constraint,message:ab_crm_messaging.constraint_ab_crm_conversation_thread_unique
+msgid "This conversation already exists."
+msgstr "هذه المحادثة موجودة بالفعل."
+
+#. module: ab_crm_messaging
+#: model:ir.model.constraint,message:ab_crm_messaging.constraint_ab_crm_identity_identity_unique
+msgid "This identity is already linked."
+msgstr "هذه الهوية مرتبطة بالفعل."
