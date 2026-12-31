@@ -42,7 +42,15 @@ class CashierAPI(models.TransientModel):
         accounts = self.env['ab_sales_cashier_account'].sudo()
         accounts = accounts.search(accounts._store_domain(store)
                                    & fields.Domain('account_type', 'in', ('treasury', 'central')))
-        return [dict(reference=a.reference, name=a.name, kind=a.account_type) for a in accounts]
+        balances = self._balances(store)
+        currency = store.company_id.currency_id or self.env.company.currency_id
+        options = []
+        for account in accounts:
+            option = dict(reference=account.reference, name=account.name, kind=account.account_type)
+            if account.account_type == 'treasury':
+                option.update(balance=float(balances.get(account, 0)), currency=currency.name)
+            options.append(option)
+        return options
 
     @api.model
     def cashier_transfer_treasury_to_central(self, store_id, session_token, reference, treasury, central, value):

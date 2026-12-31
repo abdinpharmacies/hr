@@ -217,3 +217,9 @@ msgstr "تم تسجيل تحويل الخزينة."
 #: code:addons/ab_employee_access_sales_cashier/models/treasury_transfer.py:0
 msgid "You are not allowed to transfer treasury funds to Central."
 msgstr "ليس لديك صلاحية تحويل مبالغ الخزينة إلى المركز."
+
+#. module: ab_employee_access_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml:0
+msgid "Branch Treasury Balance"
+msgstr "رصيد خزينة الفرع"

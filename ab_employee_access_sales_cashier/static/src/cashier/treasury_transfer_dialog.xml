@@ -13,6 +13,12 @@
                 <option t-foreach="treasuries" t-as="account" t-key="account.reference"
                         t-att-value="account.reference" t-esc="account.name"/>
             </select>
+            <div class="d-flex justify-content-between mb-3" aria-live="polite">
+                <t t-if="selectedBalance">
+                    <span>Branch Treasury Balance</span>
+                    <bdi class="fw-bold" dir="ltr" t-esc="selectedBalance"/>
+                </t>
+            </div>
             <label for="ab_treasury_transfer_destination" class="form-label">Central Account</label>
             <select id="ab_treasury_transfer_destination" class="form-select mb-3" t-model="state.central"
                     t-att-disabled="state.busy || state.pending">

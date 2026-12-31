@@ -1,4 +1,4 @@
-Current changes before commit:
+67ebaa20 | emadco88 | 2026-12-19 | ab_employee_access_sales_cashier/ UPD move permission from employee to role
 
 - Configure online treasury transfer access once on a POS role. The cashier UI and transfer endpoint require an active role granting that permission; per-employee overrides no longer apply.
 
@@ -72,9 +72,7 @@ Files changed:
 - `i18n/ar.po`, `i18n/ar_001.po`
 
 
-67ebaa20 | emadco88 | 2026-12-19 | ab_employee_access_sales_cashier/ UPD move permission from employee to role
-
-Current changes before commit:
+0e5255b4 | hager yasser | 2026-12-23 | ab_employee_access_sales_cashier/FIX: preserve treasury transfer references in IndexedDB across retries
 
 - Persist pending Treasury-to-Central transfer references in IndexedDB, including migration of existing ab.cashier.treasury.v1 keys.
 - Commit or recover the existing reference before sending; keep the original reference after lost replies.
@@ -109,7 +107,7 @@ Files changed:
 - ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js
 - ab_employee_access_sales_cashier/changelog.d
 
-## Current changes before commit:
+c9f6b6d6 | emadco88 | 2026-12-25 | ab_employee_access_sales_cashier: send treasury account IDs
 
 - Send the verified local treasury and Central account IDs to Central instead of account references.
 
@@ -117,3 +115,17 @@ Files changed:
 
 - ab_employee_access_sales_cashier/models/treasury_transfer.py
 - ab_employee_access_sales_cashier/changelog.d
+
+Current changes before commit:
+
+- Show the selected treasury's posted balance and currency for the current store in Transfer to Central, including when restoring a pending transfer.
+- Keep the existing permission checks and Central transfer validation. Provide the balance label in English and Arabic.
+
+Files changed:
+
+- ab_employee_access_sales_cashier/changelog.d
+- ab_employee_access_sales_cashier/i18n/ar.po
+- ab_employee_access_sales_cashier/i18n/ar_001.po
+- ab_employee_access_sales_cashier/models/treasury_transfer.py
+- ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.js
+- ab_employee_access_sales_cashier/static/src/cashier/treasury_transfer_dialog.xml

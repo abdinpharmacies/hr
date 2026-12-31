@@ -35,6 +35,17 @@ export class TreasuryTransferDialog extends Component {
         });
     }
 
+    get selectedBalance() {
+        const account = this.treasuries.find(item => item.reference === this.state.treasury);
+        if (!Number.isFinite(account?.balance)) {
+            return "";
+        }
+        const value = account.balance.toLocaleString("en-US", {
+            minimumFractionDigits: 2, maximumFractionDigits: 2,
+        });
+        return `${value} ${account.currency}`;
+    }
+
     async submit() {
         if (this.state.busy) {
             return;
