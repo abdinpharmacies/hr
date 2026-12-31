@@ -1695,3 +1695,23 @@ msgstr "العميل المركزي غير نشط أو يتبع متجراً آ�
 #: code:addons/ab_branch_api/models/native_v2.py:0
 msgid "Central customer reference changed."
 msgstr "تغير مرجع العميل المركزي."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid ""
+"Customer replication is unavailable. Retry this bill when Central is "
+"reachable."
+msgstr ""
+"تعذرت مزامنة العميل. أعد محاولة إرسال هذه الفاتورة عند عودة الاتصال بالمركز "
+"الرئيسي."
+
+#. module: ab_branch_api
+#. odoo-python
+#: code:addons/ab_branch_api/models/native_v2.py:0
+msgid ""
+"The customer ID and code do not match on this branch. Review the customer "
+"before posting."
+msgstr ""
+"معرّف العميل وكوده غير متطابقين في هذا الفرع. راجع بيانات العميل قبل ترحيل "
+"الفاتورة."
