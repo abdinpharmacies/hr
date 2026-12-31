@@ -479,6 +479,7 @@ class AbSalesCashierApi(models.TransientModel):
     @api.model
     def cashier_set_delivery_employee(
         self, invoice_id, employee_id, expected_employee_id, store_id, session_token=False,
+        expected_is_delivery=True,
     ):
         self._require_cashier_entry_access()
         if type(store_id) is not int or store_id <= 0:
@@ -489,15 +490,15 @@ class AbSalesCashierApi(models.TransientModel):
             raise UserError(_("Invalid invoice id."))
         sale = self._get_cashier_sale_header_from_odoo(store, invoice_id, pending_only=True)
         if not sale:
-            raise UserError(_("Only pending delivery bills can be reassigned."))
+            raise UserError(_("Delivery can only be updated on pending sales."))
 
         # Serialize with payment and recheck the assignment shown to the cashier.
         sale.lock_for_update(allow_referencing=True)
         sale.invalidate_recordset()
-        if sale.store_id != store or not sale.is_delivery or not sale._can_settle_sales_stock():
-            raise UserError(_("Only pending delivery bills can be reassigned."))
-        if sale.employee_delivery_id.id != expected_employee_id:
-            raise UserError(_("The delivery employee has changed. Refresh the bill and try again."))
+        if sale.store_id != store or not sale.sales_stock_sale or not sale._can_settle_sales_stock():
+            raise UserError(_("Delivery can only be updated on pending sales."))
+        if sale.is_delivery is not expected_is_delivery or sale.employee_delivery_id.id != expected_employee_id:
+            raise UserError(_("Delivery details have changed. Refresh the bill and try again."))
         if type(employee_id) is not int or not self.env["ab_hr_employee"].search(
             fields.Domain("id", "=", employee_id)
             & fields.Domain("active", "=", True)
@@ -505,9 +506,11 @@ class AbSalesCashierApi(models.TransientModel):
             limit=1,
         ):
             raise UserError(_("Select a working delivery employee."))
-        if employee_id != expected_employee_id:
-            # Pending bills stay read-only outside this single-field workflow.
-            sale.with_context({}).sudo()._write_submission_state({"employee_delivery_id": employee_id})
+        if not sale.is_delivery or employee_id != expected_employee_id:
+            values = {"employee_delivery_id": employee_id}
+            if not sale.is_delivery:
+                values["is_delivery"] = True
+            sale.with_context({}).sudo()._write_submission_state(values)
         return self._sale_snapshot_source_odoo(store, invoice_id)
 
     @api.model

@@ -200,13 +200,20 @@ class AbSalesCashierStoreDialog extends Component {
 class DeliveryEmployeeDialog extends Component {
     static template = "ab_sales_cashier.DeliveryEmployeeDialog";
     static components = {Dialog, ABMany2one};
-    static props = {employee: [Object, Boolean], finish: Function, close: Function};
+    static props = {title: String, employee: [Object, Boolean], finish: Function, close: Function};
 
     setup() {
         this.state = useState({employee: this.props.employee});
     }
 
+    get canSave() {
+        return Boolean(this.state.employee?.id) && this.state.employee.id !== this.props.employee?.id;
+    }
+
     save() {
+        if (!this.canSave) {
+            return;
+        }
         this.props.finish(this.state.employee.id);
         this.props.close();
     }
@@ -1053,16 +1060,21 @@ class AbSalesCashierAction extends Component {
         };
     }
 
+    get canEditDelivery() {
+        const bill = this.selectedInvoice;
+        return bill?.documentType === "sale" && bill.status === "pending" && !this.state.selectedStale;
+    }
+
     async changeDelivery() {
         const bill = this.selectedInvoice;
-        const {selectedStoreId, sessionToken, editingDelivery, selectedStale, isSaving, loadingSnapshot} = this.state;
-        if (!bill?.isDelivery || bill.documentType !== "sale" || bill.status !== "pending"
-            || editingDelivery || selectedStale || isSaving || loadingSnapshot) {
+        const {selectedStoreId, sessionToken, editingDelivery, isSaving, loadingSnapshot} = this.state;
+        if (!this.canEditDelivery || editingDelivery || isSaving || loadingSnapshot) {
             return;
         }
         this.state.editingDelivery = true;
         try {
             const employeeId = await new Promise(resolve => this.dialog.add(DeliveryEmployeeDialog, {
+                title: bill.isDelivery ? _t("Change Delivery") : _t("Mark as Delivery"),
                 employee: bill.deliveryEmployee,
                 finish: resolve,
             }, {onClose: () => resolve(false)}));
@@ -1072,12 +1084,18 @@ class AbSalesCashierAction extends Component {
             }
             const snapshot = await this.orm.call("ab_sales_cashier_api", "cashier_set_delivery_employee", [bill.id], {
                 employee_id: employeeId,
+                expected_is_delivery: bill.isDelivery,
                 expected_employee_id: bill.deliveryEmployee?.id || false,
                 store_id: selectedStoreId,
                 session_token: sessionToken,
             });
-            if (this.selectedInvoice === bill) {
+            if (this.selectedInvoice === bill && this.state.sessionToken === sessionToken
+                && this.state.selectedStoreId === selectedStoreId && !this.state.selectedStale) {
                 this.state.selectedInvoiceSnapshot = this.normalizeSnapshot(snapshot);
+                if (this.pendingInvoices.has(bill.key)) {
+                    this.pendingInvoices.set(bill.key, this.normalizeInvoice(snapshot));
+                    this.state.listVersion += 1;
+                }
             }
         } catch (err) {
             this.notification.add(this._rpcError(err, _t("Could not update the delivery employee.")), {type: "danger"});

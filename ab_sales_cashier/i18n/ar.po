@@ -2285,6 +2285,7 @@ msgstr "من الخزينة إلى المركز"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Change Delivery"
 msgstr "تغيير موظف التوصيل"
@@ -2490,3 +2491,22 @@ msgstr "المتابعة إلى نافذة الإغلاق"
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Go Back and Save Pending Bills"
 msgstr "العودة لحفظ الفواتير المعلقة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Mark as Delivery"
+msgstr "تحويل إلى توصيل"
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Delivery can only be updated on pending sales."
+msgstr "يمكن تعديل بيانات التوصيل لفواتير البيع المعلقة فقط."
+
+#. module: ab_sales_cashier
+#. odoo-python
+#: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
+msgid "Delivery details have changed. Refresh the bill and try again."
+msgstr "تغيّرت بيانات التوصيل. حدّث الفاتورة وحاول مرة أخرى."
