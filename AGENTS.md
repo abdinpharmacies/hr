@@ -436,6 +436,10 @@ Use this order for new modules:
 
 - Legacy XML-RPC and JSON-RPC are deprecated.
 - Do not build new features around them.
+- Mark a Branch-to-Central document delivery job **Done** only after Central
+  acknowledges receipt of the original document. Keep temporary failures
+  retryable and surface rejection reasons without marking the job **Done**.
+  A Central receipt that needs review acknowledges delivery, not reconciliation.
 
 ### Record Identity and Shared Master Data Sync
 
