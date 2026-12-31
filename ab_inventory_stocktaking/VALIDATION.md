@@ -346,3 +346,24 @@ Files changed:
   existing frontend translation references. No browser storage format or data
   was changed, and the exploratory storage-wait edit was excluded after the
   Firefox timeout stack identified rendering as the observed failure.
+
+2026-12-31: POS-style search result keyboard navigation
+- Target: local /opt/odoo19/worktrees/custom-addons-branch19, branch19.
+- Sixteen mounted Owl/Chrome checks passed using the actual module JavaScript,
+  template, styles and real IndexedDB with mocked ORM transport: initially no
+  selected result, Down selects/focuses the first card, active styling, next/last
+  result boundaries, previous result, Up returns to selected search text, tab
+  focus synchronization, Enter adds the focused group, native quantity arrows,
+  quantity Enter returns to search, F2 reset, independent refresh/report controls,
+  busy guard, empty results and no stock submission during navigation.
+  Artifact: /tmp/stocktaking_keyboard_browser_results.json. Harness:
+  /tmp/build_stocktaking_keyboard_browser.py and
+  /tmp/run_stocktaking_keyboard_browser.py. Chrome focus emulation is enabled;
+  these checks do not exercise a live Odoo browser session or stock posting.
+- Targeted ab_inventory_stocktaking upgrade passed on isolated database
+  codex_stocktaking_branch_20261226, /tmp/stocktaking-filter-validation.conf,
+  ports 5069/5072, workers=0, cron=0 and stop-after-init. Log:
+  /tmp/stocktaking_keyboard_upgrade.log. No user-managed service was restarted.
+- JavaScript module syntax, XML/Owl template compilation, both unchanged Arabic
+  catalogs with msgfmt --check-format and git diff --check passed. No user-facing
+  strings were added or changed, so no translation entries were required.

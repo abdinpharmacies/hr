@@ -168,7 +168,7 @@
                                     <p t-if="s.searching">Loading stock groups…</p><p t-else="">No matching stock groups.</p>
                                 </div>
                                 <div t-foreach="s.groups" t-as="group" t-key="group.key" class="ab_stocktaking_result" t-att-class="{active: group_index === s.productIndex, 'is-disabled': s.busy || !editable}" t-att-data-stocktaking-result="group_index">
-                                    <button type="button" class="ab_stocktaking_card_select" t-att-disabled="s.busy || !editable" t-att-title="group.product" t-att-aria-label="group.product" t-on-click="() =&gt; this.chooseGroup(group)"/>
+                                    <button type="button" class="ab_stocktaking_card_select" t-att-disabled="s.busy || !editable" t-att-title="group.product" t-att-aria-label="group.product" t-on-focus="() =&gt; this.selectSearchResult(group_index)" t-on-click="() =&gt; this.chooseGroup(group)"/>
                                     <div class="ab_stocktaking_card_body">
                                         <div class="ab_stocktaking_result_code"><span><i class="fa fa-barcode" aria-hidden="true"/><bdi dir="ltr" t-esc="group.code"/></span>
                                             <span class="ab_stocktaking_card_balance" title="Current">

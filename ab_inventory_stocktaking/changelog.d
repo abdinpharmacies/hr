@@ -122,7 +122,10 @@ Files changed:
 - static/src/stocktaking_window.xml
 - views/stocktaking.xml
 
-Current changes before commit:
+Commit: e186ea0c4f9e64bf21ffa464fdaeb658c104ea55
+Author: Mohamed Fawzy
+Date: 2026-12-31
+Subject: ab_inventory_stocktaking/FIX: prevent timeouts when rendering large count documents
 - Avoid Firefox render timeouts on large cached count documents by indexing
   product balances/variant counts and rendering 100 counting lines per page.
 - Keep barcode and missing-count focus on the relevant page, retain all local
@@ -131,6 +134,17 @@ Current changes before commit:
   restores plus upload/replay regressions without clearing browser data.
 Files changed:
 - README.md
+- VALIDATION.md
+- changelog.d
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.xml
+
+Current changes before commit:
+- Match POS result navigation: Down focuses the first result, arrows move
+  between cards, and Up from the first result returns to the selected search text.
+- Add the focused stock group with Enter and synchronize keyboard/tab focus
+  with the highlighted result without intercepting quantity or report controls.
+Files changed:
 - VALIDATION.md
 - changelog.d
 - static/src/stocktaking_window.js

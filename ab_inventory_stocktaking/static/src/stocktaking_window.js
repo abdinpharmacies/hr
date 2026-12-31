@@ -186,7 +186,7 @@ export class StocktakingWindow extends Component {
         this.storePicker = useRef("storePicker");
         this.s = useState({
             stores: [], storeId: 0, storeQuery: "", storePickerOpen: false, recentStoreIds: [], sessions: [], sessionId: 0, documents: [], document: null,
-            focusLineId: null, selectedLineId: null, groups: [], more: false, searching: false, filters: { ...EMPTY_FILTERS }, filterExpression: "[]", query: "", productIndex: 0, barcode: false,
+            focusLineId: null, selectedLineId: null, groups: [], more: false, searching: false, filters: { ...EMPTY_FILTERS }, filterExpression: "[]", query: "", productIndex: -1, barcode: false,
             reviewGroups: [], localLoaded: false, storageFailed: false, preparing: 0, snapshotAt: "", cacheBusy: false,
             catalogOffline: false, barcodeIncomplete: false,
             busy: false, error: "", canPost: false, remotePending: false,
@@ -913,6 +913,7 @@ export class StocktakingWindow extends Component {
         this.s.query = event.target.value;
         this.catalogRequest++;
         this.s.groups = [];
+        this.s.productIndex = -1;
         this.s.more = false;
         this.lastQuery = null;
         this.autoSearch();
@@ -965,7 +966,7 @@ export class StocktakingWindow extends Component {
             this.s.barcodeIncomplete = false;
             this.s.groups = [];
             this.s.more = false;
-            this.s.productIndex = 0;
+            this.s.productIndex = -1;
             this.lastQuery = null;
             return true;
         }
@@ -984,14 +985,14 @@ export class StocktakingWindow extends Component {
             groups = groups.filter(row => scope.products.has(row.product_id));
             this.s.groups = groups;
             this.s.more = scope.more;
-            this.s.productIndex = 0;
+            this.s.productIndex = -1;
             this.lastQuery = this.s.query;
             return true;
         }
         const limit = more ? this.s.groups.length + 60 : 60;
         this.s.groups = groups.slice(0, limit);
         this.s.more = groups.length > limit;
-        this.s.productIndex = 0;
+        this.s.productIndex = -1;
         this.lastQuery = this.s.query;
         if (this.s.barcode && submit && barcodeComplete && groups.length === 1) await this.addGroup(groups[0]);
         return true;
@@ -1142,6 +1143,19 @@ export class StocktakingWindow extends Component {
 
     chooseGroup(group) { return this.run(() => this.addGroup(group)); }
 
+    selectSearchResult(index) {
+        if (!this.s.groups.length || this.s.busy || !this.editable) return;
+        this.s.productIndex = Math.max(-1, Math.min(index, this.s.groups.length - 1));
+        if (this.s.productIndex < 0) {
+            this.search.el?.focus();
+            this.search.el?.select();
+            return;
+        }
+        const card = this.root.el?.querySelector(`[data-stocktaking-result="${this.s.productIndex}"]`);
+        card?.scrollIntoView({ block: "nearest" });
+        card?.querySelector(".ab_stocktaking_card_select")?.focus();
+    }
+
     focusLine(id) {
         const index = this.s.document?.lines.findIndex(line => line.id === id) ?? -1;
         if (index >= 0) this.s.countPage = Math.floor(index / COUNT_PAGE_SIZE) + 1;
@@ -1197,6 +1211,7 @@ export class StocktakingWindow extends Component {
 
     toggleBarcode(value = !this.s.barcode) {
         this.s.barcode = value;
+        this.s.productIndex = -1;
         this.catalogRequest++;
         this.s.searching = false;
         if (!value) this.autoSearch();
@@ -1207,6 +1222,8 @@ export class StocktakingWindow extends Component {
     handleKey(event) {
         if (event.isComposing || this.s.closed || this.s.minimized || this.s.documentsOpen || document.body.classList.contains("modal-open")) return;
         const search = this.search.el;
+        const result = event.target.matches?.(".ab_stocktaking_card_select")
+            ? event.target.closest("[data-stocktaking-result]") : null;
         const key = event.key;
         let action;
         if (["F2", "F8", "F9", "F10", "F12"].includes(key)) {
@@ -1217,12 +1234,13 @@ export class StocktakingWindow extends Component {
             }
         } else if (event.target === search && key === "Escape") {
             action = () => this.toggleBarcode(false);
-        } else if (event.target === search && ["ArrowUp", "ArrowDown"].includes(key)) {
-            action = () => {
-                this.s.productIndex = Math.max(0, Math.min(this.s.groups.length - 1,
-                    this.s.productIndex + (key === "ArrowUp" ? -1 : 1)));
-                this.root.el?.querySelector(`[data-stocktaking-result="${this.s.productIndex}"]`)?.scrollIntoView({ block: "nearest" });
-            };
+        } else if ((event.target === search || result) && ["ArrowUp", "ArrowDown"].includes(key)) {
+            if (!this.s.groups.length || this.s.searching) return;
+            const index = result ? Number(result.dataset.stocktakingResult) : -1;
+            action = () => this.selectSearchResult(index + (key === "ArrowUp" ? -1 : 1));
+        } else if (result && key === "Enter") {
+            const group = this.s.groups[Number(result.dataset.stocktakingResult)];
+            if (group) action = () => this.chooseGroup(group);
         } else if (key === "Enter" && event.target.matches?.(".ab_stocktaking_quantity")) {
             action = () => {
                 search?.focus();
