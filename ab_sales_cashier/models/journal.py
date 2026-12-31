@@ -225,17 +225,7 @@ class Line(models.Model):
     store_id = fields.Many2one(related='header_id.store_id', store=True, index=True)
     shift_serial = fields.Integer(related='header_id.shift_serial', store=True)
     handover_id = fields.Many2one(related='header_id.handover_id', store=True, index=True)
-    handover_employee_id = fields.Many2one(
-        'ab_hr_employee', string='Shift Handed Over By',
-        compute='_compute_handover_employee_id', compute_sudo=False,
-    )
     notes = fields.Char()
-
-    @api.depends('header_id.entry_type', 'header_id.employee_id', 'handover_id.employee_id')
-    def _compute_handover_employee_id(self):
-        for line in self:
-            handover = line.header_id if line.header_id.entry_type == 'handover' else line.handover_id
-            line.handover_employee_id = handover.employee_id
 
     @api.model_create_multi
     def create(self, vals_list):

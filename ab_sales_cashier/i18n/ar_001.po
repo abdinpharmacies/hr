@@ -2415,8 +2415,3 @@ msgid ""
 "The selected treasury account is no longer available. Choose another account"
 " or remove the transfer."
 msgstr "حساب الخزينة المحدد لم يعد متاحًا. اختر حسابًا آخر أو أزل التحويل."
-
-#. module: ab_sales_cashier
-#: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_line__handover_employee_id
-msgid "Shift Handed Over By"
-msgstr "اسم مسلّم الشفت"
