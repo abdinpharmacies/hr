@@ -34,40 +34,14 @@ class BranchServices(models.AbstractModel):
         return self._product_balance_snapshot(store, products)
 
     def _product_balance_snapshot(self, store, products):
-        products.check_access('read')
-        by_id = {product.id: product for product in products}
-        config = self._config(store)
-        result = []
-        product_ids = list(by_id)
-        for offset in range(0, len(product_ids), 200):
-            ids = product_ids[offset:offset + 200]
-            response = config._native_call('get_stock_snapshot_v2', product_ids=ids)
-            rows = response.get('data')
-            if not isinstance(rows, list) or len(rows) != len(ids):
-                raise UserError(_('The branch returned invalid stock data.'))
-            seen = set()
-            for row in rows:
-                product_id = row.get('product_id')
-                if (type(product_id) is not int or product_id not in ids or product_id in seen
-                        or type(row.get('balance')) not in (int, float)):
-                    raise UserError(_('The branch returned invalid stock data.'))
-                seen.add(product_id)
-                prices = [item.get('price') for item in row.get('batches', [])]
-                if any(type(price) not in (int, float) or not math.isfinite(price) for price in prices):
-                    raise UserError(_('The branch returned invalid stock data.'))
-                factor = row.get('unit_factor')
-                if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
-                    raise UserError(_('The branch returned invalid stock data.'))
-                product = by_id[product_id]
-                ratio = factor / (product.uom_id.factor or factor)
-                result.append({'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
-                               'product_code': product.code, 'store_code': store.code,
-                               'balance': float(row['balance']) * ratio,
-                               'default_price': max(prices) / ratio if prices else product.default_price,
-                               'last_sync_at': response.get('fetched_at')})
-            if seen != set(ids):
-                raise UserError(_('The branch returned incomplete stock data.'))
-        return result
+        stock = self._stock(store, products, include_groups=False)
+        return [
+            {'product_eplus_serial': product.eplus_serial, 'product_id': product.id,
+             'product_code': product.code, 'store_code': store.code,
+             'balance': stock[product.id]['balance'], 'default_price': stock[product.id]['default_price'],
+             'last_sync_at': stock[product.id]['last_sync_at']}
+            for product in products
+        ]
 
     def _balances(self, store, serials):
         return self._balance_snapshot(store, serials)
@@ -78,9 +52,11 @@ class BranchServices(models.AbstractModel):
             product_id = row.get('product_id')
             if (type(product_id) is not int or product_id <= 0 or product_id in serials
                     or row.get('store_code') != store.code
-                    or any(type(row.get(key)) not in (int, float)
-                           or not math.isfinite(row[key]) or row[key] < 0
-                           for key in ('balance', 'default_price'))):
+                    or 'balance' not in row
+                    or (row['balance'] is not None and (type(row['balance']) not in (int, float)
+                                                       or not math.isfinite(row['balance']) or row['balance'] < 0))
+                    or type(row.get('default_price')) not in (int, float)
+                    or not math.isfinite(row['default_price']) or row['default_price'] < 0):
                 raise UserError(_('The branch returned invalid stock data.'))
             serials.add(product_id)
 
@@ -157,6 +133,10 @@ class ApiInventory(models.Model):
             timestamps = [r.balance_refreshed_at or r.branch_refreshed_at for r in records]
             latest = max((t for t in timestamps if t), default=False)
             if latest and (latest > started or (scheduled and latest > cutoff)):
+                continue
+            if row['balance'] is None:
+                # A mixed-package balance cannot refresh the catalog-unit cache.
+                records.write({'balance_refreshed_at': False})
                 continue
             values = {'balance': row['balance'], 'balance_refreshed_at': now, 'balance_source': source,
                       'product_id': product.id, 'product_code': product.code,
@@ -345,25 +325,17 @@ class ApiPosServices(models.TransientModel):
         products = self.env['ab_product'].browse([int(p) for p in product_ids or []]).exists()
         products.check_access('read')
         self.env['ab_sales_ui_api']._inventory_balance_store_ids(store.id)
-        rows = client._product_balance_snapshot(store, products)
-        result = {row['product_id']: row['balance'] for row in rows}
+        stocks = client._stock(store, products, include_groups=include_sync_metadata)
+        result = {product_id: stock['balance'] for product_id, stock in stocks.items()}
         if include_sync_metadata:
-            # Use the existing validated branch API, including successful empty
-            # snapshots. These display reads never change the cashier's line.
-            stock_rows, group_support = client._stock(store, products, include_group_support=True)
-            stock_by_product = {}
-            for row in stock_rows:
-                stock_by_product.setdefault(row['product_id'], []).append(row)
-            metadata = {row['product_id']: {'balance': row['balance'], 'last_sync_at': row['last_sync_at']} for row in rows}
+            # Sellable groups and the display balance come from the same read.
             totals = self.pos_cached_balance_totals(products.ids, store.id, include_sync_metadata=True)
             result = {}
             for product in products:
-                if product.id not in metadata:
-                    continue
-                details = dict(metadata[product.id], refresh_success=True, **totals[product.id])
+                payload = stocks[product.id]
+                details = dict(balance=payload['balance'], last_sync_at=payload['last_sync_at'],
+                               refresh_success=True, **totals[product.id])
                 result[product.id] = details
-                payload = {'data': [dict(row, store_id=store.id) for row in stock_by_product.get(product.id, [])],
-                           'sales_stock_groups': group_support}
                 details.update(inventory_json=payload,
                                available_prices=self._available_prices_from_inventory(product, payload),
                                is_priced=bool(product.is_priced), is_service=bool(product.is_service))

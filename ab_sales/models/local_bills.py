@@ -409,9 +409,12 @@ class LocalSubmission(models.TransientModel):
         for source in payload.get('lines') or []:
             vals = self._pos_editable_line_vals(source)
             product = self.env['ab_product'].browse(int(vals.get('product_id') or 0)).exists()
-            vals.update(header_id=header.id, uom_id=self._pos_line_uom_id(product, vals.get('uom_id')),
+            intent = self._pos_native_stock_intent(source)
+            vals.update(intent, header_id=header.id,
+                        uom_id=self._pos_line_uom_id(product, vals.get('uom_id'), intent.get('selected_group')),
                         qty_str=vals.get('qty_str') or '1')
             line_values.append(vals)
+        self._pos_fill_inventory_json_for_price_validation(header, line_values)
         self.env['ab_sales_line'].with_context(_ab_callcenter_workflow=_CC_WORKFLOW).create(line_values)
         self._pos_apply_payload_promotion(header._branch_records(), payload)
 
@@ -472,6 +475,9 @@ class LocalSubmission(models.TransientModel):
                 wire = client._sale_payload(payload)
                 if (capabilities.get('sales_stock_groups') is not True
                         and any('selected_group' in line or 'stock_mode' in line for line in wire['lines'])):
+                    raise UserError(_('The selected branch does not support stock groups yet.'))
+                if (capabilities.get('stock_group_version') != 2
+                        and any('batch_id' in line.get('selected_group', {}) for line in wire['lines'])):
                     raise UserError(_('The selected branch does not support stock groups yet.'))
                 if duplicate:
                     with self.env.cr.savepoint():

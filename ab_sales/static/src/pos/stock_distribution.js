@@ -5,15 +5,37 @@ import {Dialog} from "@web/core/dialog/dialog";
 import {_t} from "@web/core/l10n/translation";
 
 const EPSILON = 1e-7;
-export const groupKey = group => group ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}` : "";
+export const groupKey = group => group
+    ? `${Number(group.stock_price).toFixed(8)}:${group.expiry || ""}:${group.batch_id || ""}:${group.revision || ""}`
+    : "";
 const unitRatio = line => (line.uom_factor || line.default_uom_factor || 1) / (line.default_uom_factor || 1);
 const samePrice = (left, right) => Math.abs(left - right) <= 1e-8;
+
+export function setPackageUnit(line, pack) {
+    if (pack?.batch_id && !line.catalogUnit) {
+        line.catalogUnit = {id: line.default_uom_id, name: line.default_uom_name,
+            factor: line.default_uom_factor, category: line.uom_category_id};
+    }
+    const unit = pack?.batch_id ? pack : line.catalogUnit;
+    if (!unit) return;
+    Object.assign(line, {
+        uom_category_id: unit.category,
+        default_uom_id: unit.id,
+        default_uom_name: unit.name,
+        default_uom_factor: unit.factor,
+        uom_id: unit.id,
+        uom_name: unit.name,
+        uom_factor: unit.factor,
+    });
+    if (!pack?.batch_id) delete line.catalogUnit;
+}
 
 export function distributionPlan(lines, details) {
     const originalSources = new Map();
     for (const source of details.inventory_json?.data || []) {
         if (!(source.qty > 0) || !Number.isFinite(source.source_id)) continue;
-        const key = groupKey({stock_price: source.branch_price, expiry: source.exp_date || false});
+        const key = groupKey({stock_price: source.branch_price, expiry: source.exp_date || false,
+            batch_id: source.package?.batch_id, revision: source.package?.revision});
         originalSources.set(key, Math.min(originalSources.get(key) ?? Infinity, source.source_id));
     }
     const grouped = new Map();
@@ -43,14 +65,17 @@ export function distributionPlan(lines, details) {
         const take = row ? Math.min(amount, Math.max(0, row.qty - row.allocated)) : 0;
         if (row) row.allocated += take;
         excess += amount - take;
-        if (amount - take > EPSILON || (row && !row.allowedPrices.some(price =>
-            samePrice(price, line.sell_price / unitRatio(line))))) valid = false;
+        if (amount - take > EPSILON || (row?.package?.batch_id && row.package.id !== line.uom_id)
+            || (row && !row.allowedPrices.some(price => samePrice(price, line.sell_price / unitRatio(line))))) {
+            valid = false;
+        }
     }
     const deficit = Math.max(0, total - rows.reduce((sum, row) => sum + row.qty, 0));
     const requestedShortage = lines.filter(line => line.stock_mode === "shortage")
         .reduce((sum, line) => sum + line.qty * unitRatio(line), 0);
     if (Math.abs(requestedShortage - deficit) > EPSILON) valid = false;
-    if (!valid) {
+    const hasPackages = rows.some(row => row.package?.batch_id) || lines.some(line => line.selected_group?.batch_id);
+    if (!valid && !hasPackages) {
         for (const row of rows) {
             const take = Math.min(excess, Math.max(0, row.qty - row.allocated));
             row.allocated += take;
@@ -59,10 +84,12 @@ export function distributionPlan(lines, details) {
     }
     const anchor = lines.find(line => line.stock_mode === "shortage")
         || lines.find(line => line.selected_group) || lines[0];
-    rows.push({key: "shortage", price: anchor.sell_price / unitRatio(anchor), qty: deficit,
-        allocated: valid ? requestedShortage : excess, shortage: true});
+    rows.push({key: "shortage",
+        price: hasPackages && anchor.stock_mode !== "shortage"
+            ? (anchor.default_sell_price || 0) : anchor.sell_price / unitRatio(anchor),
+        qty: deficit, allocated: valid ? requestedShortage : hasPackages ? 0 : excess, shortage: true});
     return {rows, total, valid, lines: JSON.parse(JSON.stringify(lines)),
-        unit: lines[0].default_uom_name || lines[0].uom_name};
+        unit: hasPackages ? "" : lines[0].default_uom_name || lines[0].uom_name};
 }
 
 export function distributionLines(lines, rows, generateId) {
@@ -71,6 +98,7 @@ export function distributionLines(lines, rows, generateId) {
     const result = [];
     const append = (original, row, amount, keepId) => {
         const line = JSON.parse(JSON.stringify(original));
+        setPackageUnit(line, row.package);
         const ratio = unitRatio(line);
         const originalPrice = line.sell_price / ratio;
         const price = !row.shortage && row.allowedPrices?.some(value => samePrice(value, originalPrice))

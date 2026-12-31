@@ -13,6 +13,8 @@
                             <td><t t-if="row.shortage">Sold Without Stock</t>
                                 <t t-elif="row.group.expiry" t-esc="row.group.expiry.split('-').reverse().join('/')"/>
                                 <t t-else="">No expiry date</t>
+                                <span t-if="row.package?.batch_id"
+                                      t-esc="' · ' + row.package.name + ' #' + row.package.batch_id"/>
                             </td>
                             <td t-esc="row.price.toFixed(2)"/>
                             <td t-esc="row.qty"/>

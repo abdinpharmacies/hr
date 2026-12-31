@@ -495,7 +495,7 @@
                                                            t-att-disabled="!promotionEditable(currentBill)" t-on-input="(ev) => updateLineQty(line, ev.target.value)"/>
                                                 </td>
                                                 <td class="ab_pos_line_cell_uom">
-                                                    <fieldset t-att-disabled="!billEditable(currentBill)">
+                                                    <fieldset t-att-disabled="!billEditable(currentBill) || !!line.selected_group?.batch_id">
                                                 <ABMany2one
                                                             relation="'ab_product_uom'"
                                                             value="lineUomValue(line)"
@@ -534,6 +534,8 @@
                                                                            t-esc="formatQty(_remainingStockBadgeQty(line, p))"/>
                                                                     <span t-if="p.exp_date"
                                                                           t-esc="' · ' + p.exp_date.split('-').reverse().join('/')"/>
+                                                                    <span t-if="p.package?.batch_id"
+                                                                          t-esc="' · ' + p.package.name + ' #' + p.package.batch_id"/>
                                                                 </button>
                                                             </t>
                                                         </t>
