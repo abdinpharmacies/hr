@@ -72,8 +72,6 @@ class InventoryQuarantinedReturn(models.Model):
 
     @api.model
     def _validate_quarantined_return_quantities(self, db_serial, values, quarantine):
-        source_ids = {vals['source_id'] for vals in values}
-        store_ids = {vals['store_id'] for vals in values}
         existing = {move.res_id: move for move in self.search([
             ('db_serial', '=', db_serial), ('res_id', 'in', [vals['res_id'] for vals in values]),
         ])}
@@ -82,7 +80,25 @@ class InventoryQuarantinedReturn(models.Model):
             raise ValidationError(_('A return stock movement was received with a different disposition.'))
         if not pending:
             return
-        headers = self.env['ab_inventory_header'].browse({row['header_id'] for row in pending})
+        header_ids = {row['header_id'] for row in pending}
+        headers = self.env['ab_inventory_header'].browse(header_ids).exists()
+        if len(headers) != len(header_ids):
+            raise ValidationError(_('Invalid quarantined return delivery.'))
+        receipt_headers = headers.filtered(lambda header: header.model_ref == 'ab_sales_sync_request')
+        if receipt_headers:
+            receipt_header_ids = set(receipt_headers.ids)
+            self._validate_historical_return_stock(db_serial, receipt_headers, [
+                row for row in pending if row['header_id'] in receipt_header_ids
+            ], quarantine)
+            pending = [row for row in pending if row['header_id'] not in receipt_header_ids]
+            headers -= receipt_headers
+            if not pending:
+                return
+        if any(header.model_ref != 'ab_sales_return_line' for header in headers):
+            raise ValidationError(_('Invalid quarantined return delivery.'))
+
+        source_ids = {row['source_id'] for row in pending}
+        store_ids = {row['store_id'] for row in pending}
         returns = self.env['ab_sales_return_line'].browse(headers.mapped('res_id'))
         line_by_header = {header.id: returns.browse(header.res_id) for header in headers}
         sold = returns.sale_line_id
@@ -141,6 +157,40 @@ class InventoryQuarantinedReturn(models.Model):
         if any(by_line[line.id] > _number(line.qty) * _number(line.factor, True) + Decimal('0.000001')
                for line in returns):
             raise ValidationError(_('The return exceeds the available quantity from the original batch.'))
+
+    @api.model
+    def _validate_historical_return_stock(self, db_serial, headers, movements, quarantine):
+        if quarantine:
+            raise ValidationError(_('Invalid quarantined return delivery.'))
+
+        # Historical headers point to accepted sync receipts, not native return lines.
+        receipts = self.env['ab_sales_sync_request'].browse(headers.mapped('res_id')).exists()
+        receipts_by_id = {receipt.id: receipt for receipt in receipts}
+        authorized = {}
+        for header in headers:
+            receipt = receipts_by_id.get(header.res_id)
+            if not receipt or receipt.replica_id.db_serial != db_serial:
+                raise ValidationError(_('Invalid quarantined return delivery.'))
+            snapshot, result = receipt.snapshot or {}, receipt.result or {}
+            return_id = result.get('res_id')
+            if (snapshot.get('schema') != 'branch-historical-return-1' or result.get('state') != 'received'
+                    or receipt.source_reference != f'{header.store_id.code}:return:{return_id}'
+                    or header.header_ref != f'branch-return/historical/{db_serial}/{return_id}'):
+                raise ValidationError(_('Invalid quarantined return delivery.'))
+            for row in snapshot['rows']:
+                key = (header.id, header.store_id.id, row['res_id'], row['source'])
+                authorized[key] = stock_piece_quantity(row['qty'])
+
+        held_batches = {
+            (hold.store_id.id, hold.correction_id.source_id.id)
+            for hold in self.env['ab_inventory_correction_line']._active_batch_holds(headers.store_id)
+        }
+        for row in movements:
+            key = (row['header_id'], row['store_id'], row['res_id'], row['source_id'])
+            if authorized.get(key) != stock_piece_quantity(row['qty']):
+                raise ValidationError(_('Invalid quarantined return delivery.'))
+            if (row['store_id'], row['source_id']) in held_batches:
+                raise ValidationError(_('Return stock for a held batch must be delivered to quarantine.'))
 
     def _return_evidence_movements(self, model_name, line_ids, store_ids, states):
         # Native mirrors keep the Branch movement ID on the movement and
