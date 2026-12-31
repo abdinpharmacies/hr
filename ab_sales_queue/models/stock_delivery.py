@@ -2,11 +2,28 @@ import logging
 from contextlib import contextmanager
 
 from odoo import SUPERUSER_ID, _, api, fields, models
-from odoo.exceptions import LockError
-from odoo.addons.queue_job.exception import RetryableJobError
+from odoo.exceptions import LockError, UserError
+from odoo.addons.queue_job.exception import FailedJobError, RetryableJobError
 
 
 _logger = logging.getLogger(__name__)
+
+_DOCUMENT_DELIVERY_JOBS = {
+    ('ab_inventory_header', '_retry_sales_purchase_receipt'),
+    ('ab_store', '_run_record_inventory_job'),
+    ('ab_sales_header', '_run_record_document_job'),
+    ('ab_sales_return_header', '_run_record_document_job'),
+    ('ab_sales_cashier_header', '_run_cashier_delivery'),
+}
+
+
+class QueueJob(models.Model):
+    _inherit = 'queue.job'
+
+    def button_done(self):
+        if any((job.model_name, job.method_name) in _DOCUMENT_DELIVERY_JOBS for job in self):
+            raise UserError(_('Retry the delivery to get Central’s acknowledgement before marking it done.'))
+        return super().button_done()
 
 
 class _DeliveryRejected(Exception):
@@ -30,7 +47,7 @@ def _retry_delivery_job(records):
     try:
         with records.env.cr.savepoint():
             yield
-    except RetryableJobError:
+    except (FailedJobError, RetryableJobError):
         raise
     except LockError as exc:
         raise RetryableJobError(str(exc), seconds=10) from exc
@@ -49,14 +66,21 @@ class InventoryHeader(models.Model):
 
     def _retry_sales_purchase_receipt(self):
         self.ensure_one()
-        if self.sales_purchase_state != 'queued':
-            return
         try:
-            self._deliver_sales_purchase_receipt(self.env['ab_sales_inventory']._offline_destination())
+            # Keep any rejection and receipt metadata when the queue job fails.
+            with self.env.registry.cursor() as delivery_cr:
+                delivery_env = api.Environment(delivery_cr, self.env.uid, self.env.context)
+                receipt = self.with_env(delivery_env)
+                receipt._deliver_sales_purchase_receipt(delivery_env['ab_sales_inventory']._offline_destination())
+                state = receipt.sales_purchase_state
+                reason = (receipt.sales_purchase_payload or {}).get('central_state')
         except LockError as exc:
             raise RetryableJobError(str(exc), seconds=10) from exc
-        if self.sales_purchase_state == 'queued':
+        if state == 'queued':
             raise RetryableJobError(_('Central has not confirmed the purchase receipt.'), seconds=60)
+        if state != 'received':
+            message = _('Central has not acknowledged this delivery.')
+            raise FailedJobError(f'{message} {reason}' if reason else message)
 
 
 class Store(models.Model):
@@ -100,8 +124,11 @@ class RecordDelivery(models.AbstractModel):
 
     def _run_record_document_job(self):
         with _retry_delivery_job(self):
-            if self._deliver_record_document() == 'retry':
+            state = self._deliver_record_document()
+            if state == 'retry':
                 raise RetryableJobError(_('The bill or refund has not reached Central yet.'), seconds=60)
+            if self.sync_state != 'received':
+                raise FailedJobError(_('Central has not acknowledged this delivery.'))
 
 
 class SalesHeader(models.Model):

@@ -2,11 +2,11 @@ from uuid import UUID, uuid5
 
 import requests
 
-from odoo import SUPERUSER_ID, _, fields, models
+from odoo import SUPERUSER_ID, _, api, fields, models
 from odoo.exceptions import LockError, UserError, ValidationError
 from odoo.addons.ab_sales.models.record_sync import _record_retryable
 from odoo.addons.ab_sales_cashier.models.journal import amount
-from odoo.addons.queue_job.exception import RetryableJobError
+from odoo.addons.queue_job.exception import FailedJobError, RetryableJobError
 
 
 class CashierEntry(models.Model):
@@ -93,22 +93,36 @@ class CashierEntry(models.Model):
         }
 
     def _run_cashier_delivery(self):
-        self = self.exists()
-        if not self:
-            return
-        if job_uuid := self.env.context.get('job_uuid'):
-            job = self.env['queue.job'].sudo().search(fields.Domain('uuid', '=', job_uuid), limit=1)
-            if job and job.identity_key != f'cashier-record/{self.reference}':
-                # A reset may reuse a record ID, but never an already queued reference.
-                return
+        self.ensure_one()
+        rejection = None
         try:
-            state = self._deliver_cashier_record()
+            # Commit the delivery state independently of the queue job, which
+            # rolls back its own transaction when a job fails.
+            with self.env.registry.cursor() as delivery_cr:
+                delivery_env = api.Environment(delivery_cr, self.env.uid, self.env.context)
+                entry = self.with_env(delivery_env).exists()
+                if not entry:
+                    raise FailedJobError(_('The original cashier entry is no longer available.'))
+                if job_uuid := delivery_env.context.get('job_uuid'):
+                    job = delivery_env['queue.job'].sudo().search(fields.Domain('uuid', '=', job_uuid), limit=1)
+                    if not job or job.identity_key != f'cashier-record/{entry.reference}':
+                        # A reset may reuse a record ID, but never an already queued reference.
+                        raise FailedJobError(_('The job does not match the original cashier entry.'))
+                try:
+                    state = entry._deliver_cashier_record(raise_rejection=True)
+                except FailedJobError as exc:
+                    rejection = exc
+                else:
+                    if state != 'retry' and entry.sync_state != 'received':
+                        raise FailedJobError(_('Central has not acknowledged this delivery.'))
         except LockError as exc:
             raise RetryableJobError(str(exc), seconds=10) from exc
+        if rejection:
+            raise rejection
         if state == 'retry':
             raise RetryableJobError(_('Central could not accept the cashier entry yet.'), seconds=60)
 
-    def _deliver_cashier_record(self, *, manual=False):
+    def _deliver_cashier_record(self, *, manual=False, raise_rejection=False):
         self.ensure_one()
         self.lock_for_update(allow_referencing=True)
         self.invalidate_recordset()
@@ -125,13 +139,15 @@ class CashierEntry(models.Model):
             known = {value for value in (self.sales_queue_destination, store.sudo().sales_stock_destination) if value}
             if not known or known - {destination}:
                 raise ValidationError(_('Cashier delivery is pinned to another Central destination.'))
+            if self.entry_type == 'handover' and not self.close_report:
+                raise ValidationError(_('The handover has no closing report to send to Central.'))
             api = self.env['ab_sales_cashier_api']
             journal = api._send_central_wallet_request(store, 'journal', self._cashier_entry_payload())
             self._check_cashier_sync_result(journal, ('received', 'waiting_document'))
             if journal['state'] == 'waiting_document':
                 self._write_transport_metadata({'sync_state': 'queued'})
                 return 'retry'
-            if self.entry_type == 'handover' and self.close_report:
+            if self.entry_type == 'handover':
                 result = api._send_central_wallet_request(store, 'confirm', self._cashier_close_payload())
                 self._check_cashier_sync_result(result, ('received', 'needs_review', 'waiting_journal'))
                 # The close may already be durably stored but still awaiting
@@ -145,6 +161,20 @@ class CashierEntry(models.Model):
                 self._write_transport_metadata({'sync_state': 'queued'})
                 return 'retry'
             self._write_transport_metadata({'sync_state': 'attention'})
+            if raise_rejection:
+                if isinstance(exc, requests.HTTPError) and exc.response is not None:
+                    reason = _('Central refused the cashier entry (HTTP %s).', exc.response.status_code)
+                    try:
+                        body = exc.response.json()
+                    except ValueError:
+                        body = {}
+                    if isinstance(body, dict):
+                        detail = body.get('message') or body.get('error')
+                        if isinstance(detail, str) and detail.strip():
+                            reason = f'{reason} {detail.strip()[:400]}'
+                else:
+                    reason = str(exc)
+                raise FailedJobError(reason) from None
             return 'attention'
         self._write_transport_metadata({'sync_state': 'received'})
         return 'done'

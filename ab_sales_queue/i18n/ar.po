@@ -77,3 +77,29 @@ msgstr "لم يُضبط الاتصال بالمركز."
 #: code:addons/ab_sales_queue/models/cashier_delivery.py:0
 msgid "The bill or refund has not reached Central yet."
 msgstr "لم تصل الفاتورة أو عملية رد المبلغ إلى المركز بعد."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "The original cashier entry is no longer available."
+msgstr "لم يعد قيد أمين الصندوق الأصلي متاحًا."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "The job does not match the original cashier entry."
+msgstr "لا تتطابق المهمة مع قيد أمين الصندوق الأصلي."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+#: code:addons/ab_sales_queue/models/stock_delivery.py:0
+msgid "Central has not acknowledged this delivery."
+msgstr "لم يؤكد المركز استلام هذا المستند."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/cashier_delivery.py:0
+msgid "The handover has no closing report to send to Central."
+msgstr "لا يوجد تقرير إقفال لهذه الوردية لإرساله إلى المركز."
+
+#. module: ab_sales_queue
+#: code:addons/ab_sales_queue/models/stock_delivery.py:0
+msgid "Retry the delivery to get Central’s acknowledgement before marking it done."
+msgstr "أعد محاولة الإرسال للحصول على تأكيد الاستلام من المركز قبل وضع علامة تم."
