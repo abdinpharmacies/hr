@@ -116,6 +116,7 @@ export class StocktakingDraftWorkspace {
             throw new Error(_t("The stocktaking owner changed. Keep the local drafts for review."));
         }
         const ids = new Set(packet.product_ids || []);
+        const keys = Array.isArray(packet.group_keys) ? new Set(packet.group_keys) : null;
         const products = new Map((previous?.products || []).map(row => [row.id, row]));
         for (const row of packet.products || []) {
             const old = products.get(row.id);
@@ -129,10 +130,10 @@ export class StocktakingDraftWorkspace {
             metadata[name] = { ...field, values: [...values.values()] };
         }
         this.data.snapshot = { ...previous, ...copy(packet),
-            groups: [...(previous?.groups || []).filter(row => !ids.has(row.product_id))
+            groups: [...(previous?.groups || []).filter(row => keys ? !keys.has(row.key) : !ids.has(row.product_id))
                 .map(row => row.loaded_at ? row : { ...row, loaded_at: previous.loaded_at }),
                 ...(packet.groups || []).map(row => ({ ...copy(row), loaded_at: packet.loaded_at }))],
-            issues: [...(previous?.issues || []).filter(row => !ids.has(row.product_id)), ...copy(packet.issues || [])],
+            issues: [...(previous?.issues || []).filter(row => keys && row.key ? !keys.has(row.key) : !ids.has(row.product_id)), ...copy(packet.issues || [])],
             products: [...products.values()], product_fields: metadata,
             barcode_products: [...(previous?.barcode_products || []).filter(row => !ids.has(row.id)),
                 ...copy(packet.barcode_products || [])], catalog_complete: previous?.catalog_complete || false };

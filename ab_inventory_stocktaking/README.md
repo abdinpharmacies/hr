@@ -110,6 +110,14 @@ groups remain visible for review and cannot be prepared for posting.
   delivery in one transaction. It does not synchronously push stock to Central.
 - **Save All to Store** submits prepared documents in session order. Any native
   conflict or queue failure rolls back the entire business action and movements.
+- Upload and Save-to-Store requests validate only their submitted products and
+  price/expiry groups, retaining the related batch evidence, shortage history and
+  session-order checks. Their durable acknowledgment contains only the submitted
+  documents and refreshed groups, not a full-store stock/barcode download or
+  aggregate display totals. The browser merges this partial response without
+  discarding other cached products, price groups, documents or local edits.
+  Existing stored receipts keep their original response on replay. Full-store
+  loading remains an explicit **Preload Expected Groups** action.
 - **Reopen for Recount** is local and clears prepared counts. Reopen dependent
   ready documents first. The row's **Recount** refreshes only that explicit
   product ID from the native server before replacing its baseline and clearing

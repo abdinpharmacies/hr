@@ -1,3 +1,17 @@
+Commit: f95786d96df62fea86a141d280d77488cee2878a
+Author: Mohamed Fawzy
+Date: 2026-12-30
+Subject: ab_inventory_stocktaking/IMP: confirm document creation in the selected draft slot
+- Confirm empty-slot document creation with a read-only store, explicit Create
+  and restore navigation while retaining the session and slot.
+Files changed:
+- VALIDATION.md
+- changelog.d
+- i18n/ar.po
+- i18n/ar_001.po
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.xml
+
 Commit: bf81b5d2a1d149f572df01ed83687d91e6517682
 Author: Mohamed Fawzy
 Date: 2026-12-30
@@ -95,12 +109,17 @@ Files changed:
 - views/stocktaking.xml
 
 Current changes before commit:
-- Confirm empty-slot creation with New Document/Restore Draft tabs, the read-only
-  current store and explicit Create; preserve the session and slot on confirmation.
+- Scope upload and posting validation, stock catalogs and response groups to the
+  submitted product IDs and price/expiry keys while retaining native evidence,
+  session ordering, shortage recovery, authorization and atomic delivery rules.
+- Return only submitted documents and affected stock in the durable receipt;
+  preserve unrelated cached groups, browser drafts, slot positions and retry IDs.
+- Keep full-store preload explicit and unchanged; verify scoped native/remote
+  operations, mounted browser recovery, translations and targeted module loading.
 Files changed:
+- README.md
 - VALIDATION.md
 - changelog.d
-- i18n/ar.po
-- i18n/ar_001.po
-- static/src/stocktaking_window.js
-- static/src/stocktaking_window.xml
+- models/browser_drafts.py
+- models/stocktaking.py
+- static/src/draft_workspace.js

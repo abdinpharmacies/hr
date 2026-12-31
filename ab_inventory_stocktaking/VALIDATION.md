@@ -268,3 +268,47 @@ Files changed:
   ports were verified released.
 - This verifies local UI behavior with mocked transport, not the user's active
   browser or live cross-Branch HTTPS. No security configuration or schema changed.
+
+## Scoped upload and posting — 2026-12-31
+
+- Limit pre-submit verification and document-line catalog construction to the
+  explicit submitted product IDs and price/expiry group keys. Return a partial
+  acknowledgment with only the submitted documents and refreshed groups. Keep
+  native source-batch, shortage/recovery, projected quantity, session revision,
+  actor, store, company and request-identity checks in place.
+- 32 focused ORM assertions passed on `codex_stocktaking_branch_20261226`, with
+  rolled-back fixtures and mocked Central transport. Tests forbid full snapshots,
+  global barcode loading and display-total queries during upload/post. They cover
+  blank and prepared uploads, empty documents, updates, exact 25→5→25 movements,
+  Save All, cross-document recovery, replay, stale stock/quantity, wrong owner,
+  company/product, public/foreign-store denial and queue-failure rollback.
+  No ordinary non-officer internal user existed in this isolated database; its
+  direct native-submit variant was not executed. Remote tests below cover an
+  explicit ordinary internal fixture.
+- The first single-line upload in that isolated fixture took 0.1279 seconds,
+  executed 96 queries and returned 3,478 JSON bytes. Empty upload took 0.0211
+  seconds/36 queries; the two-document post took 0.1788 seconds/193 queries.
+  These local fixture timings are not before/after measurements of a deployed
+  Branch. Results: `/tmp/stocktaking_scoped_native_results.json`; harness:
+  `/tmp/stocktaking_scoped_native_test.py`.
+- 66 remote ORM/protocol assertions passed with mocked transport, including the
+  compact response, exact movements, replay, queue reload, unauthorized actors,
+  uncertain delivery, destination changes, durable acknowledgments and both
+  Arabic language codes. Results: `/tmp/stocktaking_scoped_remote_results.json`.
+- 12 workspace merge checks passed for same-product untouched price groups,
+  unrelated products/barcodes/issues, cached balances, slot/session identity,
+  dependent stock proofs, removed affected groups and owner mismatch. Eleven
+  mounted Owl/real IndexedDB browser checks passed for upload, Save All, compact
+  replay after a lost response and persistence without full preload. An additional
+  32 existing sidebar/workspace checks passed. Artifacts:
+  `/tmp/stocktaking_scoped_merge_results.json`,
+  `/tmp/stocktaking_scoped_browser_results.json`.
+- Targeted `-u ab_inventory_stocktaking` passed on the isolated Branch database,
+  with ports 5069/5072, workers/cron disabled and stop-after-init. Log:
+  `/tmp/stocktaking_scoped_upgrade.log`. The test filestore still contains the
+  previously observed missing attachment reference; the upgrade completed.
+- No UI source text changed. Both unchanged Arabic catalogs pass
+  `msgfmt --check-format`. No fields, dependencies, security records, wire action
+  allowlists or Central source files changed. Deploy the Branch Python and JS
+  together; old stored full receipts remain readable. No remote deployment,
+  managed-service restart or live stock operation was performed for this change.

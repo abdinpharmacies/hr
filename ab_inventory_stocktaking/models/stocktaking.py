@@ -332,7 +332,7 @@ class Document(models.Model):
         return dict(groups=[{key: value for key, value in row.items() if key != 'baseline'}
                             for row in groups[offset:offset + limit]], more=len(groups) > offset + limit)
 
-    def _catalog_groups(self, query='', previous=None, issues=None, products=None):
+    def _catalog_groups(self, query='', previous=None, issues=None, products=None, group_keys=None):
         domain = fields.Domain('store_id', '=', self.store_id.id) & fields.Domain('source_id', '!=', False)
         if products is not None:
             products.check_access('read')
@@ -357,6 +357,8 @@ class Document(models.Model):
                     raise
                 issues.append(dict(product_id=source.product_id.id, product=source.product_id.display_name, reason=str(error)))
                 continue
+            if group_keys is not None and key not in group_keys:
+                continue
             group_moves.setdefault(key, []).extend(by_source[source].ids)
             descriptors[key] = (source, price)
         previous = self._previous() if previous is None else previous
@@ -365,6 +367,8 @@ class Document(models.Model):
                | fields.Domain('line_id.document_id', 'in', previous.ids)))
         if products is not None:
             shortage_domain &= fields.Domain('line_id.product_id', 'in', products.ids)
+        if group_keys is not None:
+            shortage_domain &= fields.Domain('line_id.group_key', 'in', sorted(group_keys))
         negative = self.env['ab_stocktaking_allocation'].sudo().search(shortage_domain, order='id')
         shortages_by_group = negative.grouped(lambda row: row.line_id.group_key)
         blocked = (self.env['ab_inventory_batch_hold']._blocked_batches(self.store_id)

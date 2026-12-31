@@ -12,10 +12,13 @@ class BrowserStocktakingSession(models.Model):
     _inherit = 'ab_stocktaking_session'
 
     @api.model
-    def _browser_groups(self, store, issues=None, products=None):
+    def _browser_groups(self, store, issues=None, products=None, group_keys=None):
+        if products is not None and not products:
+            return []
         temporary = self.env['ab_stocktaking_document'].new(dict(
             session_id=self.new(dict(store_id=store.id, company_id=store.company_id.id))))
-        groups = temporary._catalog_groups(previous=self.env['ab_stocktaking_document'], issues=issues, products=products)
+        groups = temporary._catalog_groups(previous=self.env['ab_stocktaking_document'], issues=issues,
+                                           products=products, group_keys=group_keys)
         products = self.env['ab_product'].browse(list({row['product_id'] for row in groups}))
         prices = temporary._price_groups(products)
         return [dict({key: value for key, value in row.items() if key != 'baseline'},
@@ -283,6 +286,28 @@ class BrowserStocktakingSession(models.Model):
                     barcode_products=self._browser_barcode_products([*groups, *issues], store), loaded_at=fields.Datetime.to_string(fields.Datetime.now()))
 
     @api.model
+    def _browser_submission_snapshot(self, store, documents, products, group_keys):
+        issues = []
+        groups = self._browser_groups(store, issues, products, group_keys)
+        by_key = {row['key']: row for row in groups}
+        by_product = {row['product_id']: row['prices'] for row in groups}
+        sessions = []
+        for session in documents.session_id.sorted('id'):
+            values = []
+            for document in documents.filtered(lambda row: row.session_id == session).sorted('id'):
+                value = document._payload(include_prices=False)
+                for line in value['lines']:
+                    line['stock_revision'] = by_key.get(line['key'], {}).get('stock_revision')
+                    line['prices'] = by_product.get(line['product_id'], [])
+                values.append(value)
+            sessions.append(dict(id=session.id, name=session.name, revision=session._remote_revision(), documents=values))
+        rows, metadata = self._browser_products(groups, store, products, totals=False)
+        result = self._browser_scope_packet(store)
+        result.update(groups=groups, issues=issues, products=rows, product_fields=metadata,
+                      product_ids=products.ids, group_keys=sorted(group_keys), sessions=sessions)
+        return result
+
+    @api.model
     def _apply_browser(self, store_id, payload):
         try:
             validate('commit_browser', payload)
@@ -292,8 +317,17 @@ class BrowserStocktakingSession(models.Model):
         if (payload['owner_uuid'] != self.env['ir.config_parameter'].sudo().get_param('database.uuid')
                 or payload['store_code'] != store.code or payload['company_id'] != store.company_id.id):
             raise AccessError(_('The stocktaking owner changed. Reopen the workspace before submitting.'))
+        submitted_lines = [line for packet in payload['sessions'] for document in packet['documents']
+                           for line in document['lines']]
+        product_ids = {line['product_id'] for line in submitted_lines}
+        products = self.env['ab_product'].browse(sorted(product_ids)).exists()
+        products.check_access('read')
+        if set(products.ids) != product_ids:
+            raise AccessError(_('Select authorized products for this counting document.'))
+        group_keys = {line['key'] for line in submitted_lines}
         store._sales_ledger_lock()
-        groups = {row['key']: row for row in self._browser_groups(store, issues=[])}
+        groups = {row['key']: row for row in self._browser_groups(
+            store, issues=[], products=products, group_keys=group_keys)}
         documents, mapping = self.env['ab_stocktaking_document'], []
         with self.env.cr.savepoint():
             for packet in payload['sessions']:
@@ -327,11 +361,6 @@ class BrowserStocktakingSession(models.Model):
                                 raise AccessError(_('Select a posted document from this store.'))
                         document = engine(self.env['ab_stocktaking_document']).create(dict(
                             session_id=session.id, name=draft['identity'], correction_id=correction.id)).with_user(self.env.user)
-                    product_ids = {row['product_id'] for row in draft['lines']}
-                    products = self.env['ab_product'].browse(list(product_ids)).exists()
-                    products.check_access('read')
-                    if set(products.ids) != product_ids:
-                        raise AccessError(_('Select authorized products for this counting document.'))
                     for row in draft['lines']:
                         group = groups.get(row['key'])
                         if (not group or group['product_id'] != row['product_id']
@@ -353,7 +382,9 @@ class BrowserStocktakingSession(models.Model):
                             raise ValidationError(_('A stored draft cannot drop its existing stock groups.'))
                         additions = [row for row in draft['lines'] if row['key'] not in by_key]
                         if additions:
-                            catalog = {row['key']: row for row in document._catalog_groups(issues=[])}
+                            addition_products = products.browse(sorted({row['product_id'] for row in additions}))
+                            catalog = {row['key']: row for row in document._catalog_groups(
+                                issues=[], products=addition_products, group_keys={row['key'] for row in additions})}
                             values = []
                             for row in additions:
                                 group = catalog.get(row['key'])
@@ -380,7 +411,7 @@ class BrowserStocktakingSession(models.Model):
             if payload['post']:
                 for document in documents.sorted('id'):
                     document.save_to_store()
-            return dict(mapping=mapping, snapshot=self.browser_snapshot(store.id))
+            return dict(mapping=mapping, snapshot=self._browser_submission_snapshot(store, documents, products, group_keys))
 
 
 class BrowserStocktakingOperation(models.Model):
