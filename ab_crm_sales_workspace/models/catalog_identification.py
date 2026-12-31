@@ -84,7 +84,7 @@ class Conversation(models.Model):
         if not selected:
             raise UserError(_('Select an Abdin customer.'))
         identity = self.env['ab_crm_identity'].with_context(active_test=False).search([
-            ('channel_id', '=', self.channel_id.id), ('external_key', '=', self.external_key)], limit=1)
+            ('messaging_account_id', '=', self.messaging_account_id.id), ('external_key', '=', self.external_key)], limit=1)
         identity._authorize('read')
         customer = self.customer_id or identity.customer_id
         customer._authorize('write')
@@ -128,7 +128,7 @@ class Conversation(models.Model):
                     customer = self.env['ab_crm_contacts'].create({'name': selected.name, 'phone': preview['verified_phone']})
                 customer.write({'catalog_customer_id': selected.id})
                 if not identity:
-                    identity = self.env['ab_crm_identity'].create({'customer_id': customer.id, 'channel_id': self.channel_id.id, 'external_key': self.external_key})
+                    identity = self.env['ab_crm_identity'].create({'customer_id': customer.id, 'channel_id': self.channel_id.id, 'messaging_account_id': self.messaging_account_id.id, 'external_key': self.external_key})
                 if self.customer_id != customer:
                     self.write({'customer_id': customer.id})
             finally:

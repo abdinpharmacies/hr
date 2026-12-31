@@ -96,7 +96,7 @@ class Conversation(models.Model):
 
     def _customer_link_preview(self, customer, account):
         identity = self.env['ab_crm_identity'].with_context(active_test=False).search([
-            ('channel_id', '=', self.channel_id.id), ('external_key', '=', self.external_key),
+            ('messaging_account_id', '=', self.messaging_account_id.id), ('external_key', '=', self.external_key),
         ], limit=1)
         identity._authorize()
         previous = self.customer_id | identity.customer_id
@@ -157,7 +157,7 @@ class Conversation(models.Model):
             if identity:
                 identity.write({'customer_id': customer.id, 'active': True})
             else:
-                identity = self.env['ab_crm_identity'].create({'channel_id': self.channel_id.id, 'external_key': self.external_key, 'customer_id': customer.id})
+                identity = self.env['ab_crm_identity'].create({'channel_id': self.channel_id.id, 'messaging_account_id': self.messaging_account_id.id, 'external_key': self.external_key, 'customer_id': customer.id})
             self.write({'customer_id': customer.id})
         finally:
             _WORKSPACE.reset(flag)
@@ -176,8 +176,8 @@ class Conversation(models.Model):
             raise UserError(_('Select a customer with linked conversations.'))
         for stream in streams:
             stream._customer_link_scope(customer_id)
-        keys = {(stream.channel_id.id, stream.external_key) for stream in streams}
-        identities = self.env['ab_crm_identity'].with_context(active_test=False).search([('channel_id', 'in', streams.channel_id.ids), ('external_key', 'in', streams.mapped('external_key'))]).filtered(lambda identity: (identity.channel_id.id, identity.external_key) in keys).sorted('id')
+        keys = {(stream.messaging_account_id.id, stream.external_key) for stream in streams}
+        identities = self.env['ab_crm_identity'].with_context(active_test=False).search([('messaging_account_id', 'in', streams.messaging_account_id.ids), ('external_key', 'in', streams.mapped('external_key'))]).filtered(lambda identity: (identity.messaging_account_id.id, identity.external_key) in keys).sorted('id')
         identities._authorize()
         if identities.filtered(lambda identity: identity.customer_id != customer):
             raise UserError(_('The customer link changed. Preview it again.'))
@@ -213,9 +213,9 @@ class Conversation(models.Model):
             raise UserError(_('The customer link changed. Preview it again.'))
         token = _WORKSPACE.set(True)
         try:
-            identity_keys = {(identity.channel_id.id, identity.external_key) for identity in identities}
-            values = [{'customer_id': customer.id, 'channel_id': stream.channel_id.id, 'external_key': stream.external_key, 'active': False}
-                      for stream in streams if (stream.channel_id.id, stream.external_key) not in identity_keys]
+            identity_keys = {(identity.messaging_account_id.id, identity.external_key) for identity in identities}
+            values = [{'customer_id': customer.id, 'channel_id': stream.channel_id.id, 'messaging_account_id': stream.messaging_account_id.id, 'external_key': stream.external_key, 'active': False}
+                      for stream in streams if (stream.messaging_account_id.id, stream.external_key) not in identity_keys]
             if values:
                 self.env['ab_crm_identity'].create(values)
             identities.write({'active': False})
@@ -243,7 +243,7 @@ class Conversation(models.Model):
             return False
         customer, account, session = self._customer_link_scope(matches.id)
         identities = self.env['ab_crm_identity'].with_context(active_test=False).search([
-            ('channel_id', '=', self.channel_id.id), ('external_key', '=', self.external_key),
+            ('messaging_account_id', '=', self.messaging_account_id.id), ('external_key', '=', self.external_key),
         ])
         identities.invalidate_recordset()
         if identities and (not identities.active or identities.customer_id != customer):
@@ -299,7 +299,7 @@ class Conversation(models.Model):
             raise ValidationError(_('Invalid conversation search.'))
         accounts = self.env['ab_crm_messaging_account'].search([])
         domain = self._workspace_inbox_domain(query) + [
-            ('channel_id.active', '=', True), ('channel_id', 'in', accounts.channel_id.ids)]
+            ('channel_id.active', '=', True), ('messaging_account_id', 'in', accounts.ids)]
         if conversation_ids is not None:
             domain.append(('id', 'in', conversation_ids))
         conversations = self.search(domain)

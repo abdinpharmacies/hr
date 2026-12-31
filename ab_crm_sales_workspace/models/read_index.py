@@ -611,7 +611,7 @@ class Account(models.Model):
 
     def write(self, values):
         result = super().write(values)
-        conversations = self.env['ab_crm_conversation'].sudo().search([('channel_id', 'in', self.channel_id.ids)])
+        conversations = self.env['ab_crm_conversation'].sudo().search([('messaging_account_id', 'in', self.ids)])
         conversations._queue_read_index()
         conversations._invalidate_workspace('metadata')
         return result

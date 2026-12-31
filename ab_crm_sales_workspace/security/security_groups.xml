@@ -5,7 +5,7 @@
         <field name="implied_ids" eval="[(4, ref('ab_crm_core.group_user'))]"/>
     </record>
     <record id="ab_sales.group_call_center" model="res.groups">
-        <field name="implied_ids" eval="[(4, ref('group_agent'))]"/>
+        <field name="implied_ids" eval="[(3, ref('group_agent'))]"/>
     </record>
     <record id="base.group_system" model="res.groups">
         <field name="implied_ids" eval="[(4, ref('group_agent'))]"/>

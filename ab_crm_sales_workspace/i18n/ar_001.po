@@ -4602,3 +4602,367 @@ msgstr "سجلات تحويلات إدارة العملاء للقراءة فق�
 #: code:addons/ab_crm_sales_workspace/static/src/workspace.xml:0
 msgid "Back to Inbox"
 msgstr "العودة إلى الوارد"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Advanced connection settings"
+msgstr "إعدادات الاتصال المتقدمة"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Bot identity:"
+msgstr "هوية البوت:"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Bot:"
+msgstr "البوت:"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "BotFather token"
+msgstr "رمز BotFather"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Complete all three Telegram checks before enabling intake."
+msgstr "أكمل فحوصات تيليجرام الثلاثة قبل تفعيل استقبال الرسائل."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Configure the FastTelegram connection in Advanced settings first."
+msgstr "اضبط اتصال FastTelegram في الإعدادات المتقدمة أولاً."
+
+
+#. module: ab_crm_sales_workspace
+#: model:ir.actions.client,name:ab_crm_sales_workspace.action_telegram_token_setup
+msgid "Connect Telegram"
+msgstr "ربط تيليجرام"
+
+
+#. module: ab_crm_sales_workspace
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_account_list_setup
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_account_setup
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_channel_setup
+msgid "Connect Telegram Bot"
+msgstr "ربط بوت تيليجرام"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Connection key"
+msgstr "مفتاح الاتصال"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.js:0
+msgid "Could not load Telegram settings."
+msgstr "تعذر تحميل إعدادات تيليجرام."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Enable Telegram intake in Odoo first."
+msgstr "فعّل استقبال تيليجرام في أودو أولاً."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Enable intake"
+msgstr "تفعيل الاستقبال"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid ""
+"Enter a BotFather token to identify and prepare the bot. The token stays in "
+"this request and FastTelegram's protected configuration."
+msgstr ""
+"أدخل رمز BotFather للتعرف على البوت وإعداده. يبقى الرمز في هذا الطلب وفي "
+"إعدادات FastTelegram المحمية."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Existing Telegram account"
+msgstr "حساب تيليجرام موجود"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "FastAPI readiness:"
+msgstr "جاهزية FastAPI:"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "FastAPI to Odoo authorization:"
+msgstr "صلاحية FastAPI للوصول إلى أودو:"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "FastTelegram is unavailable. Check its local service and retry."
+msgstr "خدمة FastTelegram غير متاحة. تحقق من الخدمة المحلية وأعد المحاولة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "FastTelegram rejected this check. Verify the connection and retry."
+msgstr "رفض FastTelegram هذا الفحص. تحقق من الاتصال وأعد المحاولة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "FastTelegram returned an invalid response."
+msgstr "أعاد FastTelegram استجابة غير صالحة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid ""
+"Install FastTelegram locally and set its Odoo service key before pairing."
+msgstr "ثبّت FastTelegram محلياً واضبط مفتاح خدمته في أودو قبل الربط."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Local service URL"
+msgstr "رابط الخدمة المحلية"
+
+
+#. module: ab_crm_sales_workspace
+#: model:ir.actions.act_window,name:ab_crm_sales_workspace.action_telegram_setup
+msgid "Messaging Accounts"
+msgstr "حسابات المراسلة"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Messaging Service user"
+msgstr "مستخدم خدمة المراسلة"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Only administrators can enable Telegram intake."
+msgstr "يمكن للمسؤولين فقط تفعيل استقبال تيليجرام."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Pair bot"
+msgstr "ربط البوت"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Retry checks"
+msgstr "إعادة الفحوصات"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Retry polling activation"
+msgstr "إعادة تفعيل الاستطلاع"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Save connection settings"
+msgstr "حفظ إعدادات الاتصال"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Select a Telegram messaging account."
+msgstr "اختر حساب مراسلة تيليجرام."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Select a dedicated Messaging Service user."
+msgstr "اختر مستخدماً مخصصاً لخدمة المراسلة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Select a service user"
+msgstr "اختر مستخدم خدمة"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Select an account"
+msgstr "اختر حساباً"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Select an active Messaging Service user in Advanced settings."
+msgstr "اختر مستخدم خدمة مراسلة نشطاً في الإعدادات المتقدمة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.js:0
+msgid "Telegram setup failed. Review the settings and retry."
+msgstr "فشل إعداد تيليجرام. راجع الإعدادات وأعد المحاولة."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "This bot is already mapped to another account."
+msgstr "هذا البوت مرتبط بحساب آخر بالفعل."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Use Telegram setup to enable intake."
+msgstr "استخدم إعداد تيليجرام لتفعيل الاستقبال."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Use the local FastTelegram loopback URL with its port."
+msgstr "استخدم رابط FastTelegram المحلي مع رقم المنفذ."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "http://127.0.0.1:5089"
+msgstr "http://127.0.0.1:5089"
+
+#. module: ab_crm_sales_workspace
+#: model:ir.actions.client,name:ab_crm_sales_workspace.action_telegram_advanced_setup
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_account_list_setup
+#: model_terms:ir.ui.view,arch_db:ab_crm_sales_workspace.view_telegram_account_setup
+msgid "Advanced Telegram Settings"
+msgstr "إعدادات تيليجرام المتقدمة"
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Configure FastTelegram in Advanced Telegram Settings before pairing."
+msgstr "اضبط FastTelegram في إعدادات تيليجرام المتقدمة قبل الربط."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid ""
+"Configure the FastTelegram connection in Advanced Telegram Settings first."
+msgstr "اضبط اتصال FastTelegram في إعدادات تيليجرام المتقدمة أولاً."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Connection settings saved."
+msgstr "تم حفظ إعدادات الاتصال."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Enter the connection key."
+msgstr "أدخل مفتاح الاتصال."
+
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Select an active Messaging Service user in Advanced Telegram Settings."
+msgstr "اختر مستخدم خدمة مراسلة نشطاً في إعدادات تيليجرام المتقدمة."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Configure a dedicated Messaging Service account for Telegram before pairing."
+msgstr "اضبط حساباً مخصصاً لخدمة مراسلة تيليجرام قبل الربط."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Telegram rejected the BotFather token. Check the token and pair again."
+msgstr "رفض تيليجرام رمز البوت من BotFather. تحقق من الرمز وأعد الربط."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "FastTelegram could not verify the bot with Telegram. Retry pairing later."
+msgstr "تعذّر على FastTelegram التحقق من البوت عبر تيليجرام. أعد محاولة الربط لاحقاً."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Run checks"
+msgstr "تشغيل الفحوصات"
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Manage existing bots"
+msgstr "إدارة البوتات الحالية"
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid ""
+"Polling activation failed. Check the bot and Odoo authorization, then retry "
+"activation."
+msgstr ""
+"تعذّر بدء استقبال الرسائل. تحقق من البوت وصلاحية الاتصال بأودو ثم أعد "
+"التفعيل."
+
+#. module: ab_crm_sales_workspace
+#. odoo-javascript
+#: code:addons/ab_crm_sales_workspace/static/src/telegram_setup.xml:0
+msgid "Polling started. Incoming messages will appear in Sales Chatter."
+msgstr "بدأ استقبال الرسائل. ستظهر الرسائل الواردة في محادثات المبيعات."
+
+#. module: ab_crm_sales_workspace
+#. odoo-python
+#: code:addons/ab_crm_sales_workspace/models/telegram_setup.py:0
+msgid "Disable this bot before replacing its token."
+msgstr "عطّل هذا البوت قبل استبدال رمزه."

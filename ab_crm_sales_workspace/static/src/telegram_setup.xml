@@ -1,0 +1,45 @@
+<templates xml:space="preserve">
+    <t t-name="ab_crm_sales_workspace.TelegramSetupDialog">
+        <Dialog title="'Connect Telegram Bot'" size="'md'">
+            <p>Enter a BotFather token to identify and prepare the bot. The token stays in this request and FastTelegram's protected configuration.</p>
+            <label class="form-label" for="ab_telegram_token">BotFather token</label>
+            <input id="ab_telegram_token" class="form-control" type="password" autocomplete="off" t-model="state.token" t-att-disabled="state.busy"/>
+            <button class="btn btn-primary mt-2" t-on-click="pair" t-att-disabled="state.busy || !state.token || !state.connectionReady">Pair bot</button>
+            <p t-if="!state.connectionReady" class="alert alert-info mt-3">Configure FastTelegram in Advanced Telegram Settings before pairing.</p>
+            <details t-if="state.accounts.length" class="mt-3">
+                <summary>Manage existing bots</summary>
+                <label class="form-label" for="ab_telegram_account">Existing Telegram account</label>
+                <select id="ab_telegram_account" class="form-select" t-att-disabled="state.busy" t-model="state.accountId" t-on-change="selectAccount">
+                    <option value="0">Select an account</option>
+                    <option t-foreach="state.accounts" t-as="account" t-key="account.id" t-att-value="account.id" t-esc="account.name"/>
+                </select>
+                <button t-if="state.accountId > 0 &amp;&amp; !state.checks" class="btn btn-secondary mt-2" t-on-click="check" t-att-disabled="state.busy">Run checks</button>
+            </details>
+            <p t-if="state.code" class="mt-3">Bot: <bdi t-esc="state.identity"/> · <bdi t-esc="state.code"/></p>
+            <div t-if="state.checks" class="mt-3">
+                <p>Bot identity: <strong t-esc="status(state.checks.identity)"/></p>
+                <p>FastAPI readiness: <strong t-esc="status(state.checks.readiness)"/></p>
+                <p>FastAPI to Odoo authorization: <strong t-esc="status(state.checks.authorization)"/></p>
+                <button class="btn btn-secondary me-2" t-on-click="check" t-att-disabled="state.busy">Retry checks</button>
+                <button t-if="!state.enabled" class="btn btn-primary" t-on-click="enable" t-att-disabled="state.busy || !state.checks.identity || !state.checks.readiness || !state.checks.authorization">Enable intake</button>
+                <p t-elif="state.polling" class="alert alert-success mt-2">Polling started. Incoming messages will appear in Sales Chatter.</p>
+                <button t-else="" class="btn btn-primary" t-on-click="activate" t-att-disabled="state.busy || !state.checks.identity || !state.checks.readiness || !state.checks.authorization">Retry polling activation</button>
+            </div>
+            <div t-if="state.error" class="alert alert-warning mt-3" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+        </Dialog>
+    </t>
+    <t t-name="ab_crm_sales_workspace.TelegramAdvancedDialog">
+        <Dialog title="'Advanced Telegram Settings'" size="'md'">
+            <p>Install FastTelegram locally and set its Odoo service key before pairing.</p>
+            <label class="form-label" for="ab_telegram_url">Local service URL</label>
+            <input id="ab_telegram_url" class="form-control" t-model="state.url" placeholder="http://127.0.0.1:5089"/>
+            <label class="form-label mt-2" for="ab_telegram_key">Connection key</label>
+            <input id="ab_telegram_key" class="form-control" type="password" autocomplete="off" t-model="state.key"/>
+            <button class="btn btn-primary mt-3" t-on-click="save" t-att-disabled="state.busy">Save connection settings</button>
+            <p t-if="state.saved" class="alert alert-success mt-3">Connection settings saved.</p>
+            <div t-if="state.error" class="alert alert-warning mt-3" role="alert" t-esc="state.error"/>
+            <t t-set-slot="footer"><button class="btn btn-secondary" t-on-click="props.close">Close</button></t>
+        </Dialog>
+    </t>
+</templates>

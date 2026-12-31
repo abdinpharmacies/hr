@@ -44,11 +44,22 @@ Server-side checks cover workspace actions and direct message/order ORM/RPC call
 
 ## Telegram connection
 
-The token is entered **only in Settings → Technical → Parameters → System Parameters**, with developer mode enabled. Use key `ab_crm_sales_workspace.telegram_token.tg-callcenter` and paste the BotFather token as its value. Existing keys must be edited rather than duplicated.
+Administrators open **Messaging Accounts → Connect Telegram Bot**. Before pairing,
+configure the local FastTelegram URL and its diagnostics connection key through
+**Advanced Telegram Settings** in Messaging Accounts. These settings apply to all bots
+on the Telegram channel. Pairing another bot adds a messaging account under the same
+channel. Pairing a disabled bot again reuses its account. Each Telegram account uses
+its mapped Messaging Service user. That user must already have an Odoo credential,
+and the service must have an initialized private queue.
 
-For this development workspace the exact key is displayed in **Sales → Configurations → Telegram Connection**. That configuration contains only the account code, bot username, parameter key and connection status. **Prepare connection** reads the parameter and prepares the disabled account using the configured source channel and account. There is no token field or Intake selector, and no Telegram setup control in the Chatter workspace. Staff cannot read system parameters or the dedicated service's credential endpoint. Reception and sending remain disabled until gateway verification and explicit activation.
-
-Chatter sessions are separate from POS sessions, last eight hours and can be closed with **Sign out**. They use existing employee PINs without changing POS authentication. Channel notifications refresh through bus invalidations and polling while a Chatter session is active, including when viewing another action. Notifications remain scoped to the employee and Odoo user. One sticky notification combines all authorized channels and order targets: **You have n unread messages and order updates**. The total sums unread counts once per conversation/order target, including paginated results; it counts unread updates rather than all orders in the system. One **Open** button always navigates to Sales Chatter, then acknowledges the exact message/order alert snapshot represented by the popup and dismisses it. Acknowledgement suppresses those alerts on later polls without marking conversations read; concurrent new arrivals remain eligible. Navigation or acknowledgement failures retain a retryable notification. Reopening the workspace retains its existing draft-restoration behavior. Dismissing the popup does not acknowledge messages; it stays dismissed for the unchanged snapshot and returns when the snapshot changes. Reading messages reduces the total, zero pending items removes the notification, and sign-out clears it. They require a running gateway for real incoming traffic.
+Enter only the BotFather token in the main setup form. FastTelegram verifies the bot,
+derives its immutable ID and account code, and keeps the token in its mode-0600
+configuration. Odoo stores the bot identity and account mapping but never the token.
+The dialog shows bot identity, FastAPI readiness, and FastAPI-to-Odoo authorization
+separately. All three must pass before intake can be enabled. A failed check remains
+retryable; the account remains available in the dialog if it is closed. Enabling
+Odoo intake precedes FastTelegram polling activation, and pending Telegram updates
+are preserved. Outgoing sending remains a separate administrator decision.
 
 ## Contacts and status
 

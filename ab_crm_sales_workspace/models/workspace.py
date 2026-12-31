@@ -467,8 +467,7 @@ class Conversation(models.Model):
         if (
             not _INTERNAL.get()
             or account.service_user_id.id != self.env.uid
-            or self.channel_id != account.channel_id
-            or self.channel_id != account.channel_id
+            or self.messaging_account_id != account
             or message.conversation_id != self
             or not message.telegram_contact_owned
         ):
@@ -651,7 +650,7 @@ class Conversation(models.Model):
                 .with_context(active_test=False)
                 .search(
                     [
-                        ('channel_id', '=', self.channel_id.id),
+                        ('messaging_account_id', '=', self.messaging_account_id.id),
                         ('external_key', '=', self.external_key),
                     ],
                     limit=1,
@@ -696,7 +695,7 @@ class Conversation(models.Model):
             self.write(values)
             if verified and not identity:
                 self.env['ab_crm_identity'].create(
-                    {'customer_id': customer.id, 'channel_id': self.channel_id.id, 'external_key': self.external_key}
+                    {'customer_id': customer.id, 'channel_id': self.channel_id.id, 'messaging_account_id': self.messaging_account_id.id, 'external_key': self.external_key}
                 )
         finally:
             _WORKSPACE.reset(token)
