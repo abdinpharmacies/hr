@@ -6,6 +6,7 @@ from odoo.exceptions import AccessError, ValidationError
 
 from odoo.addons.ab_inventory.models.ab_inventory import _BRANCH_MOVEMENT_SYNC, stock_piece_quantity
 from odoo.addons.ab_sales.models.receiver import _number
+from odoo.addons.ab_sales.models.record_sync import _UNLINKED_STOCK
 
 
 _QUARANTINE_SYNC = object()
@@ -23,6 +24,27 @@ class InventoryQuarantineSync(models.Model):
     @api.model
     def _branch_sync_handlers(self):
         return dict(super()._branch_sync_handlers(), **{'inventory.quarantine': self._sync_quarantined_returns})
+
+    @api.model
+    def _unlinked_branch_return_holds(self, replica, store, sources):
+        blocked = super()._unlinked_branch_return_holds(replica, store, sources)
+        if not sources:
+            return blocked
+        holds = self.env['ab_inventory_correction_line'].sudo()
+        active = holds._active_batch_holds(store).filtered(lambda hold: hold.correction_id.source_id in sources)
+        acknowledged = holds.search([
+            ('store_id', '=', store.id), ('replica_id', '=', replica.id), ('acknowledged_version', '>', 0),
+            ('correction_id.source_id', 'in', sources.ids),
+        ])
+        for hold in active | acknowledged:
+            batch = hold.correction_id.source_id.id
+            if hold.correction_id.correction_type != 'price':
+                blocked[batch] = None
+            elif batch not in blocked:
+                blocked[batch] = hold.create_date
+            elif blocked[batch] is not None:
+                blocked[batch] = min(blocked[batch], hold.create_date)
+        return blocked
 
     @api.model
     def _sync_quarantined_returns(self, serial, origin, store, payload, optional):
@@ -92,6 +114,15 @@ class InventoryQuarantinedReturn(models.Model):
             ], quarantine)
             pending = [row for row in pending if row['header_id'] not in receipt_header_ids]
             headers -= receipt_headers
+            if not pending:
+                return
+        unlinked = headers.filtered(lambda header: not header.model_ref and not header.res_id)
+        if unlinked:
+            if quarantine or self.env.context.get('_unlinked_branch_stock') is not _UNLINKED_STOCK:
+                raise ValidationError(_('Invalid quarantined return delivery.'))
+            unlinked_ids = set(unlinked.ids)
+            pending = [row for row in pending if row['header_id'] not in unlinked_ids]
+            headers -= unlinked
             if not pending:
                 return
         if any(header.model_ref != 'ab_sales_return_line' for header in headers):

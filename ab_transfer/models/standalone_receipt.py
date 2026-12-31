@@ -95,6 +95,29 @@ class StandalonePendingReceipt(models.Model):
     _inherit = 'ab_sales_sync_request'
 
     @api.model
+    def _released_branch_stock_sources(self, replica, store, sources):
+        released = super()._released_branch_stock_sources(replica, store, sources)
+        registrations = self.env['ab_inventory'].sudo().search([
+            ('store_id', '=', store.id), ('source_id', 'in', (sources - released).ids),
+            ('model_ref', '=', 'ab_purchase_ob_line'), ('qty', '=', 0), ('status', '=', 'saved'),
+        ])
+        if not registrations:
+            return released
+        headers = set(registrations.mapped('header_id'))
+        confirmed = set()
+        events = self.env['ab_transfer_report_event'].sudo().search_fetch(
+            [('replica_id', '=', replica.id)], ['event', 'result'],
+        )
+        for entry in events:
+            event, result = entry.event or {}, entry.result or {}
+            header = event.get('header_id')
+            if (header in headers and event.get('action') == ZERO_OPENING and event.get('store') == store.code
+                    and result.get('state') == 'saved' and result.get('registration') is True
+                    and result.get('store') == store.code and result.get('header_id') == header):
+                confirmed.update((header, movement_id) for movement_id in event.get('movements', ()))
+        return released | registrations.filtered(lambda move: (move.header_id, move.id) in confirmed).source_id
+
+    @api.model
     def _zero_opening_pending(self, header, moves, store):
         marker = (header.json_metadata or {}).get(ZERO_OPENING) if header else None
         if not marker or marker['store'] != store.id:
