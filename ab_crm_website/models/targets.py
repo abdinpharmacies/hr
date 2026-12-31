@@ -650,7 +650,7 @@ class ChatterAPI(models.AbstractModel):
             uuid_field, message_field = (
                 ('order_uuid', 'website_order_id') if preference.kind == 'order'
                 else ('session_uuid', 'website_session_id'))
-            channel = fields.Domain('conversation_id.channel_id', '=', preference.account_id.channel_id.id)
+            channel = fields.Domain('conversation_id.messaging_account_id', '=', preference.account_id.id)
             target = fields.Domain(message_field + '.' + uuid_field, '=', preference.target_uuid) & channel
             if preference.kind == 'order':
                 target |= (channel & fields.Domain('website_order_id', '=', False)

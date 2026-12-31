@@ -59,7 +59,7 @@ class Account(models.Model):
         code, reason = super()._queue_eligibility(conversation)
         if not code and self.provider == 'website':
             available = self.env['ab_crm_message'].search_count([
-                ('conversation_id.channel_id', '=', self.channel_id.id),
+                ('conversation_id.messaging_account_id', '=', self.id),
                 ('direction', '=', 'in'), '|', ('website_chat_event_id', '!=', False), ('website_order_id.chat_ready', '=', True),
                 '|', ('conversation_id', '=', (conversation.website_canonical_id or conversation).id),
                 ('conversation_id.website_canonical_id', '=', (conversation.website_canonical_id or conversation).id),
@@ -98,7 +98,7 @@ class WebsiteCustomer(models.Model):
     def _check_identity_scope(self):
         for record in self:
             account, conversation = record.account_id, record.conversation_id
-            if (account.provider != 'website' or conversation.channel_id != account.channel_id
+            if (account.provider != 'website' or conversation.messaging_account_id != account
                     or (record.latest_order_id and (
                         record.latest_order_id.account_id != account
                         or record.latest_order_id.conversation_id != conversation))):
@@ -114,7 +114,7 @@ class WebsiteOrder(models.Model):
     def _check_order_route(self):
         for record in self:
             if (record.account_id.provider != 'website'
-                    or record.conversation_id.channel_id != record.account_id.channel_id
+                    or record.conversation_id.messaging_account_id != record.account_id
                     or (record.website_customer_id and record.website_customer_id.account_id != record.account_id)):
                 raise ValidationError(_('Invalid website source.'))
     _rec_name = 'reference'
@@ -664,7 +664,7 @@ class Gateway(models.AbstractModel):
                     .sudo()
                     .search(
                         [
-                            ('channel_id', '=', account.channel_id.id),
+                            ('messaging_account_id', '=', account.id),
                             ('external_key', '=', sender),
                         ],
                         limit=1,
@@ -768,8 +768,8 @@ class Message(models.Model):
                 or ((target.conversation_id.website_canonical_id or target.conversation_id) != (conversation.website_canonical_id or conversation)
                     and not (self.website_order_id and target.account_identity
                              and target.account_identity == conversation.website_account_identity))
-                or conversation.channel_id != account.channel_id
-                or target.conversation_id.channel_id != account.channel_id
+                or conversation.messaging_account_id != account
+                or target.conversation_id.messaging_account_id != account
                 or (self.website_order_id and not self.website_order_id.chat_ready)):
             raise AccessError(_('Invalid website order.'))
         _lock_website_target(target)
@@ -838,15 +838,15 @@ class Conversation(models.Model):
     website_canonical_id = fields.Many2one('ab_crm_conversation', readonly=True, ondelete='restrict', index=True)
 
 
-    @api.depends('customer_id', 'website_phone', 'channel_id.provider', 'external_key', 'channel_id', 'website_canonical_id', 'website_account_identity')
+    @api.depends('customer_id', 'website_phone', 'messaging_account_id', 'channel_id.provider', 'external_key', 'channel_id', 'website_canonical_id', 'website_account_identity')
     def _compute_customer_group_key(self):
         super()._compute_customer_group_key()
         for record in self:
             if record.channel_id.provider == 'website':
                 record.customer_group_key = (
-                    f'{record.channel_id.id}:website-account:{record.website_account_identity}'
+                    f'{record.messaging_account_id.id}:website-account:{record.website_account_identity}'
                     if record.website_account_identity else (
-                    f'{record.channel_id.id}:website-order:{record.external_key or record.id}'
+                    f'{record.messaging_account_id.id}:website-order:{record.external_key or record.id}'
                 ))
 
     @api.model_create_multi
@@ -901,7 +901,7 @@ class Conversation(models.Model):
         self._workspace_scope()
         canonical = self.website_canonical_id or self
         candidates = self.with_context(active_test=False).search([
-            ('channel_id', '=', self.channel_id.id),
+            ('messaging_account_id', '=', self.messaging_account_id.id),
             '|', ('id', '=', canonical.id), ('website_canonical_id', '=', canonical.id),
         ])
         for conversation in candidates:

@@ -21,7 +21,7 @@ class Session(models.Model):
     def _check_scope(self):
         for record in self:
             if (record.account_id.provider != 'website'
-                    or record.conversation_id.channel_id != record.account_id.channel_id):
+                    or record.conversation_id.messaging_account_id != record.account_id):
                 raise ValidationError(_('Invalid website source.'))
 
     def write(self, values):

@@ -265,7 +265,7 @@ class WebsiteOrder(models.Model):
 
     def _read_index_related_conversations(self):
         identities = fields.Domain.OR([
-            fields.Domain('channel_id', '=', record.account_id.channel_id.id)
+            fields.Domain('messaging_account_id', '=', record.account_id.id)
             & fields.Domain('website_account_identity', '=', record.account_identity)
             for record in self if record.account_identity])
         owners = self.env['ab_crm_conversation'].sudo().with_context(active_test=False).search(
