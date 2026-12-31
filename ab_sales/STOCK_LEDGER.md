@@ -66,18 +66,10 @@ Draft access still requires the employee's verified POS session.
 Priced products list each sellable batch price. The catalog price appears
 at zero stock only when it is strictly above every stocked price (or when
 no sellable batches exist). Selecting it charges the catalog price and
-deducts from the highest stocked price group. Priced lines never spill into a lower price group. Unpriced products combine
-all eligible batches into one **All batches** option, using the greater of the
-catalog price and the highest stocked price. Compatible batch selling units
-are converted to the product default sales unit before quantities and prices
-are combined. Batches with incompatible unit categories retain their separate
-options. Expired batches and stock outside the selected store are excluded.
-
-A pooled unpriced line can consume different stock prices and expiry dates;
-its original batch IDs, physical quantities and revisions remain available for
-stock reconciliation and returns. Existing reservations are not deducted
-again, and later shortage reconciliation preserves the original billed price.
-An insufficient combined balance still uses the existing shortage workflow.
+deducts from the highest stocked price group. Unpriced products list only
+the greater of the catalog price and the highest stocked price, deducting
+from that same highest stocked group. A line never spills into a lower
+price group; an insufficient quantity uses the shortage workflow.
 
 Promotions convert the price per selected sales unit to the promotion's unit
 when they differ. The POS preview does not reserve stock or replace the

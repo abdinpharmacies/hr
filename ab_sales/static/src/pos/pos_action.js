@@ -3516,22 +3516,10 @@ class AbSalesPosAction extends Component {
             prices = [{price: Math.max(...prices.map(row => row.price)),
                 qty: prices.reduce((qty, row) => qty + row.qty, 0), is_default: true, badge_key: "default"}];
         }
-        const pooled = prices.length === 1 && prices[0].group?.pooled;
-        if (prices.length && (line.selected_group?.batch_id || line.selected_group?.pooled || pooled)
-            && line.selected_group && !prices.some(p => this._sameStockGroup(p.group, line.selected_group))) {
-            const quantity = Number(line.qty || 0) * Number(line.uom_factor || 1);
-            const price = Number(line.sell_price || 0) / Number(line.uom_factor || 1);
-            const category = line.uom_category_id;
+        if (prices.length && line.selected_group?.batch_id && !prices.some(p => this._sameStockGroup(p.group, line.selected_group))) {
             setPackageUnit(line, null);
-            if (pooled && category === line.uom_category_id) {
-                line.qty = quantity / Number(line.uom_factor || 1);
-                line.qty_str = String(line.qty);
-                line.sell_price = price * Number(line.uom_factor || 1);
-                line.sell_price_str = String(line.sell_price);
-                line.base_sell_price = line.sell_price / this._saleUnitRatio(line);
-            }
             line.selected_group = null;
-            line.group_selection_required = !pooled;
+            line.group_selection_required = true;
         }
         const ratio = this._saleUnitRatio(line);
         if (prices.some(row => row.group?.batch_id) && !line.selected_group) line.group_selection_required = true;
@@ -4294,7 +4282,7 @@ class AbSalesPosAction extends Component {
     }
 
     _sameStockGroup(a, b) {
-        return !!a && !!b && a.batch_id === b.batch_id && a.revision === b.revision && !!a.pooled === !!b.pooled && a.expiry === b.expiry && this._sameSalePrice(a.stock_price, b.stock_price);
+        return !!a && !!b && a.batch_id === b.batch_id && a.revision === b.revision && a.expiry === b.expiry && this._sameSalePrice(a.stock_price, b.stock_price);
     }
 
     _priceGroupActive(line, badge) {

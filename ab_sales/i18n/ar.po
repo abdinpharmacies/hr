@@ -4164,10 +4164,3 @@ msgstr "%s: %s"
 #: code:addons/ab_sales/models/ab_sales_pos_api.py:0
 msgid "Line %s: %s"
 msgstr "السطر %s: %s"
-
-#. module: ab_sales
-#. odoo-javascript
-#: code:addons/ab_sales/static/src/pos/pos_action.xml:0
-#: code:addons/ab_sales/static/src/pos/stock_distribution.xml:0
-msgid "All batches"
-msgstr "كل الدفعات"
