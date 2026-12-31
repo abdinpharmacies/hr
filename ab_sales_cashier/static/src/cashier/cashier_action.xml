@@ -26,6 +26,49 @@
         <bdi t-if="bill.salespersonCode" class="ms-1" dir="ltr">(<t t-esc="bill.salespersonCode"/>)</bdi>
     </t>
 
+    <t t-name="ab_sales_cashier.PendingInvoicesDialog">
+        <Dialog title="title" size="'lg'">
+            <div class="alert alert-warning" role="alert">
+                <span>Unsaved bills</span>
+                <strong class="ms-2" t-esc="props.invoices.length"/>
+                <div t-if="atLimit">Only the first 2,000 bills are shown.</div>
+            </div>
+            <div class="table-responsive overflow-auto mb-3" style="max-height: 42vh">
+                <table class="table table-sm table-striped align-middle mb-0">
+                    <thead class="sticky-top table-light">
+                        <tr>
+                            <th>Invoice Number</th>
+                            <th>Type</th>
+                            <th>Customer</th>
+                            <th>Salesperson</th>
+                            <th>Date</th>
+                            <th class="text-end">Amount</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr t-foreach="props.invoices" t-as="bill" t-key="bill.key">
+                            <td><bdi t-esc="bill.invoiceNumber"/></td>
+                            <td><t t-if="bill.documentType === 'return'">Return</t><t t-else="">Sale</t></td>
+                            <td t-esc="bill.customerName"/>
+                            <td><t t-call="ab_sales_cashier.Salesperson"/></td>
+                            <td t-esc="bill.createDateLabel"/>
+                            <td class="text-end"><bdi dir="ltr" t-esc="bill.amountLabel"/></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="form-check">
+                <input id="ab_cashier_pending_confirm" class="form-check-input" type="checkbox" t-model="state.confirmed"/>
+                <label class="form-check-label fw-bold" for="ab_cashier_pending_confirm">I understand that there are pending invoices that have not been saved yet, and I want to proceed with closing the cashier.</label>
+            </div>
+            <t t-set-slot="footer">
+                <button type="button" class="btn btn-primary" t-on-click="proceed"
+                        t-att-disabled="!state.confirmed">Proceed to Close Window</button>
+                <button type="button" class="btn btn-secondary" t-on-click="() => props.close()">Go Back and Save Pending Bills</button>
+            </t>
+        </Dialog>
+    </t>
+
     <t t-name="ab_sales.CashierAction">
         <t t-if="!state.windowClosed">
             <div t-attf-class="ab_cashier_window_root o_ab_sales_pos_window #{state.windowMaximized ? 'is-maximized' : ''} #{state.windowMinimized ? 'is-minimized' : ''}"
@@ -108,6 +151,7 @@
                         <button class="btn btn-outline-light btn-sm"
                                 type="button"
                                 t-if="state.allowCashierHandover &amp;&amp; (!state.requirePinLogin || state.isAuthenticated)"
+                                t-att-disabled="state.openingHandover || state.isSaving"
                                 t-on-click="openCloseCashierDialog">
                             Close Cashier
                         </button>

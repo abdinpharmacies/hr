@@ -537,6 +537,7 @@ msgstr "قيد الانتظار"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
 #: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 msgid "Pending Invoices"
 msgstr "فواتير معلقة"
@@ -987,6 +988,7 @@ msgstr "السماح بصرف المرتجعات"
 
 #. module: ab_sales_cashier
 #. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: code:addons/ab_sales_cashier/static/src/cashier/drawer_dialog.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_native_cash_balance__amount
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__amount
@@ -1311,6 +1313,8 @@ msgid "Reopen handover to refresh or recover the confirmation."
 msgstr "أعد فتح شاشة التسليم لتحديث البيانات أو استعادة التأكيد."
 
 #. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__return_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__return_id
 msgid "Return"
@@ -1322,6 +1326,8 @@ msgstr "رقم المراجعة"
 
 #. module: ab_sales_cashier
 #. odoo-python
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
 #: code:addons/ab_sales_cashier/models/ab_sales_cashier_api.py:0
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_payment__sale_id
 #: model:ir.model.fields,field_description:ab_sales_cashier.field_ab_sales_cashier_header__sale_id
@@ -2415,3 +2421,72 @@ msgid ""
 "The selected treasury account is no longer available. Choose another account"
 " or remove the transfer."
 msgstr "حساب الخزينة المحدد لم يعد متاحًا. اختر حسابًا آخر أو أزل التحويل."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Invoice Number"
+msgstr "رقم الفاتورة"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Type"
+msgstr "النوع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Customer"
+msgstr "العميل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Salesperson"
+msgstr "البائع"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Date"
+msgstr "التاريخ"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Unsaved bills"
+msgstr "فواتير لم تُحفظ بعد"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Only the first 2,000 bills are shown."
+msgstr "تظهر أول 2,000 فاتورة فقط."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.js:0
+msgid "No Customer"
+msgstr "بدون عميل"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid ""
+"I understand that there are pending invoices that have not been saved yet, "
+"and I want to proceed with closing the cashier."
+msgstr ""
+"أقر بأن هناك فواتير معلقة لم تُحفظ بعد، وأرغب في متابعة إغلاق الكاشير."
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Proceed to Close Window"
+msgstr "المتابعة إلى نافذة الإغلاق"
+
+#. module: ab_sales_cashier
+#. odoo-javascript
+#: code:addons/ab_sales_cashier/static/src/cashier/cashier_action.xml:0
+msgid "Go Back and Save Pending Bills"
+msgstr "العودة لحفظ الفواتير المعلقة"

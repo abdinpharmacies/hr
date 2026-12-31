@@ -18,6 +18,7 @@ import {_t} from "@web/core/l10n/translation";
 const DEFAULT_POLL_MIN_SECONDS = 5;
 const DEFAULT_POLL_MAX_SECONDS = 20;
 const MAX_LIST_SIZE = 500;
+const CLOSE_CHECK_LIMIT = 2000;
 const SORT_STORAGE_KEY = "ab_sales_cashier_sort_mode_v1";
 const DEFAULT_SORT_MODE = "oldest";
 const ALLOWED_SORT_MODES = new Set(["all", "oldest", "highest"]);
@@ -211,6 +212,24 @@ class DeliveryEmployeeDialog extends Component {
     }
 }
 
+class PendingInvoicesDialog extends Component {
+    static template = "ab_sales_cashier.PendingInvoicesDialog";
+    static components = {Dialog};
+    static props = {invoices: Array, close: Function};
+
+    setup() {
+        this.title = _t("Pending Invoices");
+        this.atLimit = this.props.invoices.length >= CLOSE_CHECK_LIMIT;
+        this.state = useState({confirmed: false});
+    }
+
+    proceed() {
+        if (this.state.confirmed) {
+            this.props.close({proceed: true});
+        }
+    }
+}
+
 class AbSalesCashierAction extends Component {
     static template = "ab_sales.CashierAction";
     static components = {ABMany2one};
@@ -263,6 +282,7 @@ class AbSalesCashierAction extends Component {
             employeeName: "",
             isAuthenticated: false,
             pendingCount: 0,
+            openingHandover: false,
             newArrivalsCount: 0,
             selectedInvoiceKey: null,
             selectedInvoiceSnapshot: null,
@@ -677,7 +697,41 @@ class AbSalesCashierAction extends Component {
         }
     }
 
+    async confirmPendingInvoices(context, sameSession) {
+        const payload = await this.orm.call("ab_sales_cashier_api", "get_pending_invoices", [], {
+            ...context, limit: CLOSE_CHECK_LIMIT,
+        });
+        if (!sameSession()) {
+            return false;
+        }
+        if (payload?.store_id !== context.store_id || !Array.isArray(payload.invoices)) {
+            throw new Error(_t("Failed to refresh pending invoices."));
+        }
+        if (!payload.invoices.length) {
+            return true;
+        }
+        const invoices = payload.invoices.map(raw => {
+            const invoice = this.normalizeInvoice(raw);
+            return {...invoice, amountLabel: this.formatMoney(invoice.totalAmount)};
+        });
+        const result = await new Promise(resolve => {
+            this.dialog.add(PendingInvoicesDialog, {invoices}, {onClose: resolve});
+        });
+        if (!sameSession()) {
+            return false;
+        }
+        if (!result?.proceed) {
+            this.state.query = "";
+            await this.refreshPending({manual: true});
+            return false;
+        }
+        return true;
+    }
+
     async openCloseCashierDialog() {
+        if (this.state.openingHandover || this.state.isSaving) {
+            return;
+        }
         if (this.state.requirePinLogin && !this.state.sessionToken) {
             this.notification.add(_t("Cashier PIN login is required."), {type: "warning"});
             return;
@@ -692,7 +746,14 @@ class AbSalesCashierAction extends Component {
         const receipt = reference => this.orm.call("ab_sales_cashier_api", "cashier_confirm_handover", [], {
             ...context, reference,
         });
+        const sameSession = () => !this.state.windowClosed
+            && (this.state.sessionToken || false) === context.session_token
+            && Number(this.state.selectedStoreId || this.state.defaultStoreId) === selectedStoreId;
+        this.state.openingHandover = true;
         try {
+            if (!await this.confirmPendingInvoices(context, sameSession) || !sameSession()) {
+                return;
+            }
             let cache;
             try {
                 cache = new HandoverDraftCache(browserStorage, scope);
@@ -715,6 +776,9 @@ class AbSalesCashierAction extends Component {
                 await cache.remove(cached);
             } else if (cache) {
                 prepared = cache.restore(prepared, cached);
+            }
+            if (!sameSession()) {
+                return;
             }
             this.dialog.add(HandoverDialog, {prepared,
                 previous: () => receipt(prepared.previous),
@@ -742,6 +806,8 @@ class AbSalesCashierAction extends Component {
             });
         } catch (err) {
             this.notification.add(this._rpcError(err, _t("Failed to open handover.")), {type:"danger"});
+        } finally {
+            this.state.openingHandover = false;
         }
     }
 
@@ -848,7 +914,7 @@ class AbSalesCashierAction extends Component {
         const documentType = String(raw?.document_type || "sale").toLowerCase() === "return" ? "return" : "sale";
         const key = id ? `${documentType}:${id}` : "";
         const invoiceNumber = raw?.invoice_number || id;
-        const customerName = (raw?.customer_name || "").trim() || "\u0628\u062f\u0648\u0646 \u0639\u0645\u064a\u0644";
+        const customerName = (raw?.customer_name || "").trim() || _t("No Customer");
         const customerPhone = (raw?.customer_phone || "").trim();
         const totalAmount = toNumber(raw?.total_amount, 0);
         const itemCount = toNumber(raw?.item_count, 0);
@@ -1206,7 +1272,7 @@ class AbSalesCashierAction extends Component {
     }
 
     onKeyDown(ev) {
-        if (this.state.editingDelivery || document.querySelector(
+        if (this.state.openingHandover || this.state.editingDelivery || document.querySelector(
             ".ab_cashier_tender, .ab_cashier_handover, #ab_cashier_receipt_copies"
         )) return;
         const key = ev.key;
