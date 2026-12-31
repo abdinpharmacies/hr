@@ -139,7 +139,10 @@ class AbSalesPosApi(models.TransientModel):
         if 'selected_group' in line:
             group = line['selected_group']
             if (result.get('stock_mode') == 'shortage' or not isinstance(group, dict)
-                    or set(group) != {'stock_price', 'expiry'} or type(group['stock_price']) not in (int, float)):
+                    or set(group) not in ({'stock_price', 'expiry'}, {'stock_price', 'expiry', 'batch_id', 'revision'})
+                    or type(group['stock_price']) not in (int, float)
+                    or ('batch_id' in group and (type(group['batch_id']) is not int or group['batch_id'] <= 0
+                                                or type(group['revision']) is not int or group['revision'] <= 0))):
                 raise UserError(_("Invalid stock group."))
             try:
                 price = float(group['stock_price'])
@@ -150,7 +153,7 @@ class AbSalesPosApi(models.TransientModel):
                     raise ValueError()
             except (ValueError, OverflowError):
                 raise UserError(_("Invalid stock group.")) from None
-            result['selected_group'] = {'stock_price': price, 'expiry': expiry}
+            result['selected_group'] = dict(group)
         if result and (not isinstance(line.get('qty_str'), str) or not line['qty_str'].strip()):
             raise UserError(_("Enter a positive quantity for every item."))
         return result
@@ -630,6 +633,8 @@ class AbSalesPosApi(models.TransientModel):
         if not isinstance(payload, dict):
             payload = {}
         rows = payload.get("data") or []
+        if payload.get("stock_group_version") == 2:
+            return payload["stock_options"]
         if payload.get("sales_stock_groups") and not product.is_service:
             return self._pos_stock_group_badges(product, rows)
 
@@ -720,7 +725,8 @@ class AbSalesPosApi(models.TransientModel):
         # trust browser snapshots or turn a failed stock read into default prices.
         lines._recompute_inventory_json()
         for vals, line in zip(vals_list, lines):
-            vals["inventory_json"] = line.inventory_json
+            intent = {key: vals.pop(key) for key in ('selected_group', 'stock_mode') if key in vals}
+            vals["inventory_json"] = dict(line.inventory_json or {}, **intent)
         return vals_list
 
     @api.model
@@ -950,12 +956,12 @@ class AbSalesPosApi(models.TransientModel):
         }
 
     @api.model
-    def _pos_line_uom_id(self, product, uom_val=False):
+    def _pos_line_uom_id(self, product, uom_val=False, selected_group=None):
         if not product:
             return False
 
         default_uom_id = product.uom_id.id if product.uom_id else False
-        if product.only_default_sales_uom:
+        if product.only_default_sales_uom and not (selected_group or {}).get('batch_id'):
             return default_uom_id
 
         if isinstance(uom_val, (list, tuple)):
@@ -1044,7 +1050,10 @@ class AbSalesPosApi(models.TransientModel):
             if not vals.get("product_id"):
                 continue
             product_id = int(vals.get("product_id"))
-            vals["uom_id"] = self._pos_line_uom_id(product_by_id.get(product_id), vals.get("uom_id"))
+            intent = self._pos_native_stock_intent(line)
+            vals["uom_id"] = self._pos_line_uom_id(
+                product_by_id.get(product_id), vals.get("uom_id"), intent.get('selected_group'))
+            vals.update(intent)
             vals["header_id"] = header.id
             vals["qty_str"] = vals.get("qty_str") or "1"
             lines_to_create.append(vals)

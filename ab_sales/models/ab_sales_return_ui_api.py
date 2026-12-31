@@ -44,7 +44,8 @@ class AbSalesReturnUiApi(models.TransientModel):
         options = []
         seen = set()
         candidates = line.uom_id
-        category = line.product_uom_category_id
+        category = (line.uom_id.category_id if line.header_id.branch_contract_version == 2
+                    else line.product_uom_category_id)
         if category:
             candidates |= self.env["ab_product_uom"].search([("category_id", "=", category.id)])
         for uom in candidates.sorted(lambda rec: (rec.factor or 0.0, rec.display_name or "")):
@@ -216,6 +217,9 @@ class AbSalesReturnUiApi(models.TransientModel):
         if uom_id:
             target_uom = self.env["ab_product_uom"].browse(int(uom_id)).exists()
             if not target_uom:
+                raise UserError(_("Selected unit of measure was not found."))
+            if header.branch_contract_version == 2 and (
+                    not target_uom.active or target_uom.category_id != line.uom_id.category_id):
                 raise UserError(_("Selected unit of measure was not found."))
             write_vals.update(self._uom_change_vals(line, target_uom, qty_str=qty_str))
 

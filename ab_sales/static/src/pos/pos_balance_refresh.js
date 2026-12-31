@@ -131,12 +131,12 @@ export async function refreshPosBalances(orm, rows, storeId, productKey, isCurre
             row.total_balance_age_label = balanceAgeLabel(row.total_refreshed_at);
         }
         row.pos_balance_unavailable = !(metadata?.refresh_success === true && Number.isFinite(metadata.balance));
+        if (metadata?.refresh_success && onInventory && Array.isArray(metadata.inventory_json?.data)
+            && Array.isArray(metadata.available_prices)) {
+            onInventory(row, metadata);
+        }
         if (!row.pos_balance_unavailable) {
             row.pos_balance_age_label = "";
-            if (onInventory && Array.isArray(metadata.inventory_json?.data)
-                && Array.isArray(metadata.available_prices)) {
-                onInventory(row, metadata);
-            }
         } else if (showAge && (!wasUnavailable || manual)) {
             row.pos_balance_age_label = balanceAgeLabel(row.pos_balance_last_sync_at);
         }

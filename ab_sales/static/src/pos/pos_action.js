@@ -11,7 +11,7 @@ import {user} from "@web/core/user";
 import {ABMany2one} from "@ab_widgets/ab_many2one";
 import {bindPrinterActions, printerStateDefaults} from "./pos_printer";
 import {AbSalesPosBarcodeLinkDialog} from "./pos_barcode_link";
-import {StockDistributionDialog, distributionPlan, distributionLines, groupKey} from "./stock_distribution";
+import {StockDistributionDialog, distributionPlan, distributionLines, groupKey, setPackageUnit} from "./stock_distribution";
 import {balanceAgeLabel, refreshPosBalances} from "./pos_balance_refresh";
 import {StoreTotalsDialog, normalizeReport, readCachedReport, saveCachedReport, clearCachedReport} from "./store_totals_dialog";
 
@@ -3005,7 +3005,7 @@ class AbSalesPosAction extends Component {
     }
 
     lineUomDomain(line) {
-        if (line?.only_default_sales_uom) {
+        if (line?.only_default_sales_uom || line?.selected_group?.batch_id) {
             return line.default_uom_id ? [["id", "=", line.default_uom_id]] : [["id", "=", false]];
         }
         return line?.uom_category_id ? [["category_id", "=", line.uom_category_id]] : [["id", "=", false]];
@@ -3035,7 +3035,7 @@ class AbSalesPosAction extends Component {
         if (!this.currentBill?.lines.includes(line)) {
             return;
         }
-        if (!this.billEditable(this.currentBill)) {
+        if (!this.billEditable(this.currentBill) || line.selected_group?.batch_id) {
             return;
         }
         const bill = this.currentBill;
@@ -3105,6 +3105,7 @@ class AbSalesPosAction extends Component {
         this.state.productResults = [];
         if (bill.header.store_id !== (value?.id || null)) {
             for (const line of bill.lines) {
+                setPackageUnit(line);
                 line.selected_group = null;
                 line.group_selection_required = false;
                 line.stock_mode = "stock";
@@ -3696,7 +3697,8 @@ class AbSalesPosAction extends Component {
     _remainingStockBadgeQty(line, badge, earlierOnly = true) {
         if (!badge.group) return badge.qty;
         const key = groupKey(badge.group);
-        let baseQty = badge.qty * this._saleUnitRatio(line);
+        const ratio = badge.package?.batch_id || line.catalogUnit ? 1 : this._saleUnitRatio(line);
+        let baseQty = badge.qty * ratio;
         for (const other of this.currentBill?.lines || []) {
             if (other === line) {
                 if (earlierOnly) break;
@@ -3707,7 +3709,7 @@ class AbSalesPosAction extends Component {
                 baseQty -= Math.max(0, other.qty || 0) * this._saleUnitRatio(other);
             }
         }
-        return Math.max(0, baseQty / this._saleUnitRatio(line));
+        return Math.max(0, baseQty / ratio);
     }
 
     _syncAvailablePricesForUom(line) {
@@ -3719,14 +3721,15 @@ class AbSalesPosAction extends Component {
             : Array.isArray(line.available_prices)
                 ? line.available_prices
                 : [];
-        const ratio = this._saleUnitRatio(line);
+        const ratio = line.catalogUnit ? 1 : this._saleUnitRatio(line);
         const availablePrices = baseList.map((row, index) => {
             const price = parseFloat(row?.price || 0) || 0;
+            const scale = row.package?.batch_id ? 1 : ratio;
             return {
                 ...row,
                 badge_key: row?.badge_key || `price-${index}`,
-                price: price * ratio,
-                qty: (row.qty || 0) / ratio,
+                price: price * scale,
+                qty: (row.qty || 0) / scale,
             };
         });
         if (line.product_is_priced === false && availablePrices.length && !availablePrices.some(row => row.group)) {
@@ -4465,6 +4468,14 @@ class AbSalesPosAction extends Component {
     selectStockPriceBadge(line, badge) {
         const bill = this.currentBill;
         if (!this.billEditable(bill) || !bill.lines.includes(line)) return;
+        this._selectStockPriceBadge(line, badge);
+        this._recomputeLine(line);
+        this._recomputeBill(bill);
+        this.schedulePromoRefresh(bill);
+    }
+
+    _selectStockPriceBadge(line, badge) {
+        setPackageUnit(line, badge.package);
         line.selected_group = badge.group ? {...badge.group} : null;
         line.group_selection_required = false;
         line.stock_mode = "stock";
@@ -4472,8 +4483,10 @@ class AbSalesPosAction extends Component {
             line.unavailable_reason = "";
             line.unavailable_reason_other = "";
         }
-        this.onAvailablePriceSelect(line, badge.price);
-        this.schedulePromoRefresh(bill);
+        line.sell_price = badge.price;
+        line.sell_price_str = String(badge.price);
+        line.base_sell_price = badge.price / this._saleUnitRatio(line);
+        this._syncAvailablePricesForUom(line);
     }
 
     duplicateLine(line) {
@@ -4729,7 +4742,7 @@ class AbSalesPosAction extends Component {
             });
             if (!this.billEditable(bill) || this.currentBill !== bill || bill.header.store_id !== storeId
                 || !bill.lines.includes(line)) return;
-            line.balance = details.balance || 0;
+            line.balance = details.balance;
             const totalBalance = Number.isFinite(details?.total_balance)
                 ? details.total_balance
                 : parseFloat(details?.total_balance || NaN);
@@ -4748,6 +4761,7 @@ class AbSalesPosAction extends Component {
             if (Number.isFinite(posBalance)) {
                 line.pos_balance = posBalance;
             }
+            line.pos_balance_unavailable = details.pos_balance_unavailable === true;
             line.cost = details.cost || 0;
             if ("is_priced" in details) {
                 line.product_is_priced = !!details.is_priced;
@@ -4758,14 +4772,12 @@ class AbSalesPosAction extends Component {
                 this._uomFactorCache.set(defaultUomId, defaultUomFactor);
             }
             line.only_default_sales_uom = !!details.only_default_sales_uom;
-            line.default_uom_id = line.only_default_sales_uom ? defaultUomId : (line.default_uom_id || defaultUomId);
-            line.default_uom_name = line.only_default_sales_uom
-                ? (details.uom_name || "")
-                : (line.default_uom_name || details.uom_name || "");
-            if (defaultUomFactor > 0) {
-                line.default_uom_factor = defaultUomFactor;
-            } else if (!line.default_uom_factor) {
-                line.default_uom_factor = 1;
+            if (!line.catalogUnit) {
+                line.default_uom_id = line.only_default_sales_uom ? defaultUomId : (line.default_uom_id || defaultUomId);
+                line.default_uom_name = line.only_default_sales_uom
+                    ? (details.uom_name || "")
+                    : (line.default_uom_name || details.uom_name || "");
+                line.default_uom_factor = defaultUomFactor || line.default_uom_factor || 1;
             }
             if (line.default_uom_id && line.default_uom_factor > 0) {
                 this._uomFactorCache.set(line.default_uom_id, line.default_uom_factor);
@@ -4786,7 +4798,7 @@ class AbSalesPosAction extends Component {
             line.inventory_json = details.inventory_json || null;
             line.available_prices_base = Array.isArray(details.available_prices) ? details.available_prices : [];
             line.inventory_table_html = details.inventory_table_html || "";
-            if (details.uom_id) {
+            if (details.uom_id && !line.catalogUnit) {
                 if (line.only_default_sales_uom) {
                     line.uom_id = details.uom_id;
                     line.uom_name = details.uom_name || line.uom_name || "";
@@ -4809,8 +4821,19 @@ class AbSalesPosAction extends Component {
             }
             this._syncAvailablePricesForUom(line);
             if (!line.group_selection_required && !line.selected_group && line.stock_mode !== "shortage") {
-                const matches = line.available_prices.filter(p => p.group && this._sameStockPrice(line.sell_price, p.price));
-                if (matches.length === 1) line.selected_group = {...matches[0].group};
+                const packages = line.available_prices.filter(p => p.package?.batch_id);
+                if (packages.length) {
+                    const keys = new Set(line.available_prices.filter(p => p.group).map(p => groupKey(p.group)));
+                    if (keys.size === 1 && shouldSyncPrice) {
+                        const preferred = packages.find(p => this._sameStockPrice(p.price, p.group.stock_price));
+                        this._selectStockPriceBadge(line, preferred || packages[0]);
+                    } else {
+                        line.group_selection_required = true;
+                    }
+                } else {
+                    const matches = line.available_prices.filter(p => p.group && this._sameStockPrice(line.sell_price, p.price));
+                    if (matches.length === 1) line.selected_group = {...matches[0].group};
+                }
             }
             this._recomputeLine(line);
             this._recomputeBill(bill);
@@ -5129,7 +5152,8 @@ class AbSalesPosAction extends Component {
         const working = lines.map(line => {
             const copy = {...line, qty: parseQtyExpression(line.qty_str)};
             if (!copy.selected_group && copy.stock_mode !== "shortage" && !copy.group_selection_required) {
-                const matching = copy.available_prices.filter(p => p.group && this._sameStockPrice(p.price, copy.sell_price));
+                const matching = copy.available_prices.filter(p => p.group && !p.package?.batch_id
+                    && this._sameStockPrice(p.price, copy.sell_price));
                 if (matching.length === 1) copy.selected_group = matching[0].group;
             }
             return copy;
@@ -5147,8 +5171,9 @@ class AbSalesPosAction extends Component {
             if (selected) this.persistCache();
             return true;
         }
-        if (!force && !details.inventory_json.data.length) {
+        if (!force && !details.inventory_json.data.length && !lines.some(line => line.selected_group?.batch_id)) {
             for (const line of lines) {
+                setPackageUnit(line);
                 line.stock_mode = "shortage";
                 line.selected_group = null;
                 line.group_selection_required = false;

@@ -32,45 +32,117 @@ class BranchClient(models.AbstractModel):
         return config
 
     @api.model
-    def _stock(self, store, products, *, include_group_support=False):
+    def _stock(self, store, products, *, include_groups=True):
         products.check_access('read')
-        local_factors = {product.id: product.uom_id.factor for product in products}
-        if any(not math.isfinite(factor) or factor <= 0 for factor in local_factors.values()):
-            raise UserError(_('Invalid product unit.'))
-        ids = sorted(local_factors)
+        if not products:
+            return {}
+        by_id = {product.id: product for product in products}
+        ids = sorted(by_id)
         config = self._config(store)
-        rows = []
-        group_support = bool(ids)
+        versioned = config._native_capabilities().get('stock_group_version') == 2
+        params = {'stock_group_version': 2} if versioned else {}
+        result = {}
         for offset in range(0, len(ids), 200):
             batch = ids[offset:offset + 200]
-            response = config._native_call('get_stock_snapshot_v2', product_ids=batch)
-            group_support &= response.get('sales_stock_groups') is True
-            if not isinstance(response.get('data'), list):
-                raise UserError(_('The branch returned invalid stock data.'))
+            response = config._native_call('get_stock_snapshot_v2', product_ids=batch, **params)
+            error = _('The branch returned invalid stock data.')
+            if (not isinstance(response.get('data'), list)
+                    or (versioned and response.get('stock_group_version') != 2)):
+                raise UserError(error)
             seen = set()
-            for product in response['data']:
-                product_id = product.get('product_id')
+            for source in response['data']:
+                if not isinstance(source, dict):
+                    raise UserError(error)
+                product_id = source.get('product_id')
                 if (type(product_id) is not int or product_id not in batch or product_id in seen
-                        or not isinstance(product.get('batches'), list)):
-                    raise UserError(_('The branch returned invalid stock data.'))
+                        or not isinstance(source.get('batches'), list)):
+                    raise UserError(error)
                 seen.add(product_id)
-                factor = product.get('unit_factor')
-                if type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0:
-                    raise UserError(_('The branch returned invalid stock data.'))
-                ratio = factor / local_factors[product_id]
-                for item in product['batches']:
+                product = by_id[product_id]
+                factor = source.get('unit_factor')
+                local_factor = product.uom_id.factor
+                balance = source.get('balance')
+                if (type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0
+                        or not math.isfinite(local_factor) or local_factor <= 0
+                        or (not (versioned and balance is None)
+                            and (type(balance) not in (int, float) or not math.isfinite(balance) or balance < 0))):
+                    raise UserError(error)
+                ratio = factor / local_factor
+                catalog_matches = (source.get('balance_uom_id') == product.uom_id.id
+                                   and math.isclose(factor, local_factor, rel_tol=0, abs_tol=1e-8))
+                if versioned and not catalog_matches:
+                    balance = None
+                rows = []
+                for item in source['batches']:
+                    if not isinstance(item, dict):
+                        raise UserError(error)
                     qty, price = item.get('qty'), item.get('price')
                     if (type(qty) not in (int, float) or type(price) not in (int, float)
                             or not math.isfinite(qty) or not math.isfinite(price)
                             or qty < 0 or price < 0):
-                        raise UserError(_('The branch returned invalid stock data.'))
-                    rows.append({'product_id': product_id, 'source_id': item.get('branch_batch_id'),
-                                 'qty': qty * ratio, 'qty_in_small_unit': qty * factor, 'price': price / ratio,
+                        raise UserError(error)
+                    package = item.get('package', {})
+                    if (not isinstance(package, dict) or (package and (
+                            type(package.get('factor')) not in (int, float)
+                            or not math.isfinite(package['factor']) or package['factor'] <= 0))):
+                        raise UserError(error)
+                    rows.append({'product_id': product_id, 'store_id': store.id,
+                                 'source_id': item.get('branch_batch_id'), 'package': package,
+                                 'qty': qty if versioned else qty * ratio,
+                                 'price': price if versioned else price / ratio,
+                                 'qty_in_small_unit': qty * (package.get('factor', factor) if versioned else factor),
                                  'cost': 0.0, 'exp_date': item.get('expires_on') or False,
                                  'branch_price': price})
+                options = (self._batch_stock_options(source.get('stock_options'), product)
+                           if versioned and include_groups else [])
+                if not catalog_matches and any(option.get('group') and not option.get('package') for option in options):
+                    raise UserError(_('Invalid product unit.') + ' ' + product.display_name)
+                result[product_id] = {
+                    'data': rows, 'sales_stock_groups': response.get('sales_stock_groups') is True,
+                    'stock_group_version': 2 if versioned else 1, 'stock_options': options,
+                    'balance': balance if versioned else balance * ratio,
+                    'default_price': max((row['price'] for row in rows), default=product.default_price)
+                                     if balance is not None else product.default_price,
+                    'last_sync_at': response.get('fetched_at'),
+                }
             if seen != set(batch):
                 raise UserError(_('The branch returned incomplete stock data.'))
-        return (rows, group_support) if include_group_support else rows
+        return result
+
+    def _batch_stock_options(self, options, product):
+        error = _('The branch returned invalid stock data.')
+        if not isinstance(options, list):
+            raise UserError(error)
+        packages = []
+        for option in options:
+            if not isinstance(option, dict) or any(
+                    type(option.get(key)) not in (int, float) or not math.isfinite(option[key]) or option[key] < 0
+                    for key in ('price', 'qty')):
+                raise UserError(error)
+            if 'group' not in option:
+                continue
+            group = self.env['ab_sales_pos_api']._pos_native_stock_intent(
+                {'selected_group': option['group'], 'qty_str': '1'})['selected_group']
+            if 'batch_id' not in group:
+                continue
+            package = option.get('package')
+            if (not isinstance(package, dict) or package.get('batch_id') != group['batch_id']
+                    or package.get('revision') != group['revision']
+                    or type(package.get('id')) is not int or package['id'] <= 0
+                    or type(package.get('factor')) not in (int, float)
+                    or not math.isfinite(package['factor']) or package['factor'] <= 0):
+                raise UserError(error)
+            packages.append(package)
+        unit_ids = {package['id'] for package in packages}
+        units = self.env['ab_product_uom'].browse(list(unit_ids)).exists()
+        units.check_access('read')
+        by_id = {unit.id: unit for unit in units}
+        if len(units) != len(unit_ids) or any(
+                not by_id[package['id']].active or by_id[package['id']].category_id.id != package.get('category')
+                or not math.isclose(by_id[package['id']].factor, package['factor'], rel_tol=0, abs_tol=1e-8)
+                for package in packages):
+            raise UserError(_('Invalid product unit.') + ' ' + product.display_name)
+        return [dict(option, exp_date=option.get('group', {}).get('expiry')) for option in options]
 
     @api.model
     def _sale_relation_ids(self, field, value, allow_inactive=False):
@@ -183,11 +255,14 @@ class BranchClient(models.AbstractModel):
             vals = pos._pos_editable_line_vals(item)
             product = self._master_record('ab_product', vals.get('product_id'),
                                           _('Invalid source relation for branch submission.'))
-            uom = self._master_record('ab_product_uom', vals.get('uom_id') or product.uom_id.id,
+            intent = pos._pos_native_stock_intent(item)
+            versioned = 'batch_id' in intent.get('selected_group', {})
+            unit_id = vals.get('uom_id') if versioned else vals.get('uom_id') or product.uom_id.id
+            uom = self._master_record('ab_product_uom', unit_id,
                                       _('Invalid product unit.'))
-            if (uom.category_id != product.uom_category_id
-                    or not math.isfinite(uom.factor) or uom.factor <= 0
-                    or (product.only_default_sales_uom and uom != product.uom_id)):
+            if (not math.isfinite(uom.factor) or uom.factor <= 0
+                    or (not versioned and (uom.category_id != product.uom_category_id
+                                          or (product.only_default_sales_uom and uom != product.uom_id)))):
                 raise UserError(_('Invalid product unit.'))
             line = {'product_id': product.id, 'uom_id': uom.id,
                     'qty_str': str(vals.get('qty_str') or '1'),
@@ -196,7 +271,7 @@ class BranchClient(models.AbstractModel):
                          'unavailable_reason', 'unavailable_reason_other'):
                 if name in vals:
                     line[name] = vals[name]
-            line.update(pos._pos_native_stock_intent(item))
+            line.update(intent)
             lines.append(line)
         audit = {name: values[name] for name in ('pos_hr_device_uid', 'pos_hr_device_name', 'pos_hr_device_ip')
                  if values.get(name)}
@@ -211,13 +286,24 @@ class BranchStockLine(models.Model):
         client = self.env['ab_sales_branch_client']
         for store in self.header_id.store_id:
             lines = self.filtered(lambda line: line.header_id.store_id == store)
-            rows, group_support = client._stock(store, lines.product_id, include_group_support=True)
-            by_product = {}
-            for row in rows:
-                by_product.setdefault(row['product_id'], []).append(dict(row, store_id=store.id))
+            by_product = client._stock(store, lines.product_id)
             for line in lines:
-                line.inventory_json = {'data': by_product.get(line.product_id.id, []),
-                                       'sales_stock_groups': group_support}
+                line.inventory_json = by_product.get(line.product_id.id, {})
+
+    def _price_badge_allowed_sell_prices(self):
+        self.ensure_one()
+        stock = self.inventory_json or {}
+        if stock.get('stock_group_version') != 2 or not self.uom_id:
+            return super()._price_badge_allowed_sell_prices()
+        options = stock['stock_options']
+        prices = [option['price'] for option in options
+                  if (option.get('package') or {}).get('id') == self.uom_id.id]
+        if self.uom_id.category_id == self.product_id.uom_category_id:
+            ratio = self.uom_id.factor / self.product_id.uom_id.factor
+            prices.extend(option['price'] * ratio for option in options if not option.get('package'))
+            if stock.get('stock_mode') == 'shortage':
+                prices.append(self.product_id.default_price * ratio)
+        return prices
 
 
 class BranchPos(models.TransientModel):
@@ -231,17 +317,21 @@ class BranchPos(models.TransientModel):
         product.check_access('read')
         store = self.env['ab_store'].browse(int(store_id))
         client = self.env['ab_sales_branch_client']
+        stock = response.get('inventory_json') or {}
         try:
-            rows = client._product_balance_snapshot(store, product)
-            live = rows[0] if rows else {}
-        except (AccessError, UserError):
+            live = stock or client._stock(store, product).get(product.id, {})
+        except BranchBeforeDispatch:
             live = self.env['ab_sales_inventory']._product_sync_metadata(store, product).get(product.id, {})
             response['pos_balance_stale'] = True
         response['pos_balance'] = live.get('balance')
+        response['pos_balance_unavailable'] = response['pos_balance'] is None
         response['pos_balance_last_sync_at'] = live.get('last_sync_at', False)
         response['balance'] = response['pos_balance']
         response.update(self.pos_cached_balance_totals([product_id], store_id, include_sync_metadata=True).get(int(product_id), {}))
         response['total_balance_unavailable'] = not response.get('total_refresh_success', False)
+        if live.get('stock_group_version') == 2:
+            response['inventory_json'] = live
+            response['available_prices'] = live['stock_options']
         response['sell_price'] = float(live.get('default_price') or product.default_price or 0.0)
         response['default_price'] = response['sell_price']
         return response
@@ -340,7 +430,7 @@ class BranchReturn(models.Model):
             factor = row.get('unit_factor')
             uom = by_unit.get(row['uom_id'])
             if (type(factor) not in (int, float) or not math.isfinite(factor) or factor <= 0
-                    or not uom or uom.category_id != product.uom_category_id
+                    or not uom or not uom.active
                     or not math.isclose(uom.factor, factor, rel_tol=0, abs_tol=1e-5)):
                 raise UserError(_('Return product unit is missing in callcenter.'))
             batches = row.get('batches') or []
@@ -361,7 +451,7 @@ class BranchReturn(models.Model):
             if current:
                 if current.product_id != product:
                     raise UserError(_('Return product does not match the original sale line.'))
-                current.write(values)
+                current.with_context(_ab_callcenter_return_workflow=_CC_RETURN_WORKFLOW).write(values)
             else:
                 self.env['ab_sales_return_line'].create(dict(values, header_id=self.id, qty_str='0'))
 
@@ -608,6 +698,11 @@ class BranchReturnLine(models.Model):
         if any(line.header_id.sudo().branch_submission_payload and line.header_id.status != 'rejected'
                for line in self):
             raise UserError(_('This return request is frozen. Reconcile it on the branch.'))
+        if 'uom_id' in vals and not self.env['ab_sales_return_header']._return_internal():
+            unit = self.env['ab_product_uom'].browse(vals['uom_id'] or []).exists()
+            if any(line.header_id.branch_contract_version == 2 and line.uom_id
+                   and (not unit.active or unit.category_id != line.uom_id.category_id) for line in self):
+                raise UserError(_('Return product unit is missing in callcenter.'))
         return super().write(vals)
 
     def unlink(self):
