@@ -183,7 +183,7 @@ class MessagingAPI(models.AbstractModel):
         message = history.crm_message_id
         if (history.crm_account_id != account or not message or not message.historical
                 or message.direction != 'out'
-                or message.conversation_id.channel_id != account.channel_id
+                or message.conversation_id.messaging_account_id != account
                 or message.conversation_id.external_key != destination
                 or message.provider_reference != reference
                 or message.messaging_operation_ids):

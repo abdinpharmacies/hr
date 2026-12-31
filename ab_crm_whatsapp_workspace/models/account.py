@@ -241,7 +241,7 @@ class Account(models.Model):
             .with_context(active_test=False)
             .search(
                 [
-                    ('channel_id', '=', self.channel_id.id),
+                    ('messaging_account_id', '=', self.id),
                     ('external_key', '=', destination),
                 ],
                 limit=1,
@@ -249,13 +249,13 @@ class Account(models.Model):
         )
         if not conversation:
             identity = self.env['ab_crm_identity'].search(
-                [('channel_id', '=', self.channel_id.id), ('external_key', '=', destination)],
+                [('messaging_account_id', '=', self.id), ('external_key', '=', destination)],
                 limit=1,
             )
             from .common import bridge_mutation
             with bridge_mutation():
                 conversation = self.env['ab_crm_conversation'].create(
-                    {'name': destination, 'external_key': destination, 'channel_id': self.channel_id.id, 'customer_id': identity.customer_id.id}
+                    {'name': destination, 'external_key': destination, 'channel_id': self.channel_id.id, 'messaging_account_id': self.id, 'customer_id': identity.customer_id.id}
                 )
         return conversation
 
@@ -328,28 +328,29 @@ class Account(models.Model):
     def action_prepare_whatsapp_pilot(self):
         if not self.env.user.has_group('base.group_system'):
             raise AccessError(_('Only system administrators can prepare the WhatsApp pilot.'))
-        telegram = self.search([('code', '=', 'tg-callcenter'), ('provider', '=', 'telegram')], limit=1)
-        telegram._authorize('read')
-        if not telegram:
-            raise UserError(_('Prepare the Telegram intake mapping first.'))
         settings = self.env['ab_crm_whatsapp_service']._settings()
         phone = self.env['ab_crm_whatsapp_service']._validate_phone_number_id(settings['default_phone_number_id'])
         if self.env['ab_crm_whatsapp_service']._config_value('whatsapp_api_version') != 'v26.0':
             raise UserError(_('WhatsApp requires the validated Graph API version v26.0.'))
-        telegram.lock_for_update()
+        channels = self.env['ab_crm_channel']
+        channel = channels.search([('provider', '=', 'whatsapp')])
+        if channel:
+            channel.lock_for_update()
         service = self.env.ref('ab_crm_whatsapp_workspace.user_whatsapp_gateway')
         existing = self.with_context(active_test=False).search([
-            '|', ('code', '=', 'wa-callcenter'), '&', ('provider', '=', 'whatsapp'), ('provider_account', '=', phone),
+            ('provider', '=', 'whatsapp'), ('provider_account', '=', phone),
         ])
         if existing:
             existing._authorize('read')
-            if len(existing) != 1 or existing.code != 'wa-callcenter' or existing.provider_account != phone or existing.provider != 'whatsapp' or existing.service_user_id != service:
+            if len(existing) != 1 or existing.provider_account != phone or existing.provider != 'whatsapp' or existing.service_user_id != service:
                 raise UserError(_('Review the existing WhatsApp account mapping.'))
             return {'account_id': existing.id, 'created': False}
         if service.active:
             raise UserError(_('Review the existing WhatsApp account mapping.'))
-        channel = self.env['ab_crm_channel'].create({'name': 'WhatsApp', 'code': 'wa-callcenter', 'provider': 'whatsapp'})
-        account = self.create({'name': 'WhatsApp', 'code': 'wa-callcenter', 'provider': 'whatsapp', 'provider_account': phone, 'channel_id': channel.id, 'service_user_id': service.id, 'legacy_worker_disabled': True, 'whatsapp_migrated': True, 'whatsapp_webhook_enabled': False, 'whatsapp_extended_enabled': False, 'enabled': False, 'outgoing_enabled': False})
+        code = 'wa_' + phone if channel else 'wa-callcenter'
+        if not channel:
+            channel = channels.create({'name': 'WhatsApp', 'code': 'wa-callcenter', 'provider': 'whatsapp'})
+        account = self.create({'name': 'WhatsApp ' + phone, 'code': code, 'provider': 'whatsapp', 'provider_account': phone, 'channel_id': channel.id, 'service_user_id': service.id, 'legacy_worker_disabled': True, 'whatsapp_migrated': True, 'whatsapp_webhook_enabled': False, 'whatsapp_extended_enabled': False, 'enabled': False, 'outgoing_enabled': False})
         return {'account_id': account.id, 'created': True}
 
     def action_link_whatsapp_history_batch(self):

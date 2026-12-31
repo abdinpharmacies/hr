@@ -74,7 +74,7 @@ class WhatsAppMessage(models.Model):
             if (
                 not message
                 or account.provider_account != record.phone_number_id
-                or account.channel_id != message.conversation_id.channel_id
+                or account != message.conversation_id.messaging_account_id
                 or record.wa_id != message.conversation_id.external_key
             ):
                 raise ValidationError(
