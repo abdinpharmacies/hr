@@ -49,7 +49,7 @@
             <field name="groups" eval="[Command.link(ref('group_ab_purchase_data_entry'))]"/>
             <field name="domain_force">[('header_id.status', '=', 'pending')]</field>
             <field name="perm_read" eval="False"/>
-            <field name="perm_unlink" eval="False"/>
+            <field name="perm_unlink" eval="True"/>
         </record>
         <record id="rule_ab_purchase_notice_line_system" model="ir.rule">
             <field name="name">Purchase notice line: administrator</field>

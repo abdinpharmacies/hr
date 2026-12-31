@@ -48,4 +48,4 @@ Files changed:
 
 ## Permission gate
 
-Purchase Data Entry unlink access and the pending-notice rule's unlink flag remain unchanged. The explicit `carrot` approval required by the requested plan has not been received. Existing authorized administrators can remove draft lines; granting that ability to Data Entry remains pending approval.
+The user explicitly submitted `carrot` after reviewing the existing-role permission change. The follow-up permission commit enables unlink only on purchase notice lines for Purchase Data Entry and applies the existing pending-notice rule to unlink. Header and invoice unlink grants remain unchanged; server guards still deny posted or saved line removal.
