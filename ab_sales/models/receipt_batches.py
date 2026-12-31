@@ -150,7 +150,7 @@ class ReceiptBatch(models.Model):
         pending = []
         updates = []
         defaults = {'uom_sales_id': False, 'uom_category_id': False}
-        tolerate_purchase_price = store.company_id.currency_id.name == 'EGP'
+        tolerate_price_difference = store.company_id.currency_id.name == 'EGP'
         for ref, vals in values.items():
             source = by_ref.get(ref)
             if not source:
@@ -160,7 +160,7 @@ class ReceiptBatch(models.Model):
             for name, value in vals.items():
                 current = source[name]
                 kind = model._fields[name].type
-                if name == 'purchase_price' and source.id in used and tolerate_purchase_price:
+                if name in ('price', 'purchase_price') and source.id in used and tolerate_price_difference:
                     same = abs(Decimal(str(current)) - Decimal(str(value))) <= Decimal(1)
                 elif kind == 'float':
                     same = _same_number(current, value)
