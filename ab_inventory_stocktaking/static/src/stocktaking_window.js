@@ -16,6 +16,7 @@ import { ConfirmationDialog } from "@web/core/confirmation_dialog/confirmation_d
 
 const EMPTY_FILTERS = { item_type: "all", in_stock: false, any_stock: false, price_from: "", price_to: "", custom_domain: [] };
 const SIDEBAR_SLOTS = 10;
+const COUNT_PAGE_SIZE = 100;
 
 class StocktakingSlotDialog extends Component {
     static template = "ab_inventory_stocktaking.SlotDialog";
@@ -194,7 +195,7 @@ export class StocktakingWindow extends Component {
             documentHeaders: [], documentListingReady: false, documentListingMore: false, documentListingLoading: false,
             documentDetailLoading: false,
             minimized: false, maximized: true, closed: false,
-            collapsed: false, sidebarPage: 1, x: 0, y: 0, w: 1150, h: 720,
+            collapsed: false, sidebarPage: 1, countPage: 1, x: 0, y: 0, w: 1150, h: 720,
         });
         useEffect(() => {
             if (this.s.busy || !this.editable || !this.s.focusLineId) return;
@@ -298,6 +299,7 @@ export class StocktakingWindow extends Component {
         this.s.localLoaded = Boolean(model?.data.snapshot);
         if (!this.s.localLoaded) return;
         const value = model.document;
+        if (this.s.document?.id !== value?.id) this.s.countPage = 1;
         this.s.sessions = model.data.sessions.map(row => ({ id: row.id, name: row.name }));
         this.s.sessionId = model.data.sessionId;
         this.s.documents = (model.session?.documents || []).map(row => ({ ...row }));
@@ -375,6 +377,16 @@ export class StocktakingWindow extends Component {
         const counted = lines.filter(line => line.counted !== null && line.counted !== undefined).length;
         const percent = lines.length ? Math.floor(counted * 100 / lines.length) : 0;
         return { total: lines.length, counted, remaining: lines.length - counted, percent };
+    }
+
+    get countPageCount() { return Math.max(1, Math.ceil((this.s.document?.lines.length || 0) / COUNT_PAGE_SIZE)); }
+    get countPage() { return Math.max(1, Math.min(this.s.countPage, this.countPageCount)); }
+    get visibleCountLines() {
+        return (this.s.document?.lines || []).slice((this.countPage - 1) * COUNT_PAGE_SIZE, this.countPage * COUNT_PAGE_SIZE);
+    }
+
+    moveCountPage(offset) {
+        if (!this.s.busy) this.s.countPage = Math.max(1, Math.min(this.countPageCount, this.countPage + offset));
     }
 
     get draftComplete() {
@@ -772,7 +784,7 @@ export class StocktakingWindow extends Component {
                 this.countValidationTimer = setTimeout(() => {
                     this.s.countValidationVisible = false;
                 }, 6180);
-                this.s.focusLineId = this.s.document.lines.find(line => line.counted == null).id;
+                this.focusLine(this.s.document.lines.find(line => line.counted == null).id);
                 return;
             }
             clearTimeout(this.countValidationTimer);
@@ -1076,13 +1088,32 @@ export class StocktakingWindow extends Component {
     }
 
     cardTotalBalance(group) {
-        const product = this.local?.data.snapshot.products.find(row => row.id === group.product_id);
+        const product = this.catalogLookup.products.get(group.product_id);
         const balance = product?.cached_reference_balance ?? group.cached_reference_balance;
         return balance == null ? null : this.unitQuantity(group, balance);
     }
 
     cardHasVariants(group) {
-        return (this.local?.data.snapshot.groups || []).filter(row => row.product_id === group.product_id).length > 1;
+        return (this.catalogLookup.variants.get(group.product_id) || 0) > 1;
+    }
+
+    get catalogLookup() {
+        const snapshot = this.local?.data.snapshot;
+        const products = snapshot?.products || [];
+        const groups = snapshot?.groups || [];
+        if (this.catalogSnapshot !== snapshot || this.catalogProducts !== products || this.catalogGroups !== groups
+                || this.catalogProductCount !== products.length
+                || this.catalogGroupCount !== groups.length) {
+            const variants = new Map();
+            for (const group of groups) variants.set(group.product_id, (variants.get(group.product_id) || 0) + 1);
+            this.catalogSnapshot = snapshot;
+            this.catalogProducts = products;
+            this.catalogGroups = groups;
+            this.catalogProductCount = products.length;
+            this.catalogGroupCount = groups.length;
+            this.catalogIndex = { products: new Map(products.map(product => [product.id, product])), variants };
+        }
+        return this.catalogIndex;
     }
 
     refreshCard() {
@@ -1112,6 +1143,8 @@ export class StocktakingWindow extends Component {
     chooseGroup(group) { return this.run(() => this.addGroup(group)); }
 
     focusLine(id) {
+        const index = this.s.document?.lines.findIndex(line => line.id === id) ?? -1;
+        if (index >= 0) this.s.countPage = Math.floor(index / COUNT_PAGE_SIZE) + 1;
         this.s.selectedLineId = id || null;
         this.s.focusLineId = id || null;
     }

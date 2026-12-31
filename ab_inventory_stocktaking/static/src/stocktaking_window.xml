@@ -198,7 +198,7 @@
                                 <table class="table table-sm table-hover">
                                     <thead><tr><th scope="col">Product</th><th scope="col" class="ab_stocktaking_count_column">Counted</th><th scope="col">UoM</th><th scope="col">Price</th><th scope="col">Batch Group</th><th scope="col">Expiry</th><th scope="col">Expected</th><th scope="col">Short / Over</th><th scope="col" class="ab_stocktaking_recount_column"><span class="visually-hidden">Remove line</span></th></tr></thead>
                                     <tbody>
-                                        <tr t-foreach="s.document?.lines || []" t-as="line" t-key="line.id" t-att-data-count-line="line.id" t-att-class="{'is-selected': s.selectedLineId === line.id, 'is-count-missing': s.countHighlightVisible and missingCount(line)}" t-on-click="(ev) =&gt; this.selectLine(line, ev)">
+                                        <tr t-foreach="visibleCountLines" t-as="line" t-key="line.id" t-att-data-count-line="line.id" t-att-class="{'is-selected': s.selectedLineId === line.id, 'is-count-missing': s.countHighlightVisible and missingCount(line)}" t-on-click="(ev) =&gt; this.selectLine(line, ev)">
                                             <td><strong t-esc="line.product"/>
                                                 <div class="ab_stocktaking_line_meta">
                                                     <button type="button" class="ab_stocktaking_line_stock" t-att-class="{'is-empty': !(cardTotalBalance(line) > 0)}" title="Stock by store" aria-label="Stock by store" t-att-disabled="s.busy" t-on-click.stop="() =&gt; this.openStockReport(line)"><i class="fa fa-cubes" aria-hidden="true"/><bdi dir="ltr" t-esc="cardTotalBalance(line) === null ? '—' : cardTotalBalance(line)"/></button>
@@ -227,6 +227,11 @@
                                         </tr>
                                     </tbody>
                                 </table>
+                                <div t-if="countPageCount > 1" class="d-flex align-items-center justify-content-center gap-2 py-2">
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy || countPage === 1" t-on-click="() =&gt; this.moveCountPage(-1)">Previous</button>
+                                    <span dir="ltr"><t t-esc="countPage"/> / <t t-esc="countPageCount"/></span>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" t-att-disabled="s.busy || countPage === countPageCount" t-on-click="() =&gt; this.moveCountPage(1)">Next</button>
+                                </div>
                                 <div t-if="!countProgress.total" class="ab_stocktaking_empty">
                                     <i class="fa fa-clipboard" aria-hidden="true"/>
                                     <p t-if="s.document">Select a stock group to start counting.</p>

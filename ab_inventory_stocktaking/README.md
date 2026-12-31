@@ -10,6 +10,10 @@ search cards on one side and counted lines on the other. Product results stay em
 when it is removed. Inline price, product type and in-stock controls share the
 existing local Advanced Search filters; they do not populate an empty query.
 Click a line to focus Counted; press Enter from Counted to return to search.
+Large counting documents display 100 lines per page with Previous/Next controls.
+Barcode selection and count validation move to the page containing the focused
+line. Progress, Save Draft and posting still cover the complete document;
+pagination never drops local lines or limits the submitted counts.
 Cards show Current from the selected group's projected Expected at the top,
 with the cached POS aggregate below. The aggregate is read at opening under the
 existing POS permissions and normalized for display; it never changes a count or

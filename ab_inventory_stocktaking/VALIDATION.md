@@ -312,3 +312,37 @@ Files changed:
   allowlists or Central source files changed. Deploy the Branch Python and JS
   together; old stored full receipts remain readable. No remote deployment,
   managed-service restart or live stock operation was performed for this change.
+
+## Large cached-document rendering — 2026-12-31
+
+- User-supplied Firefox console evidence identifies a script timeout inside
+  `cardTotalBalance` while Owl renders the counting table. The deployed server
+  returned workspace/bootstrap requests in approximately 12–20ms; completed
+  historical receipts were acknowledged and no active stocktaking database wait
+  was observed. Prior receipts contain about 21MB of full-store data with 12,685
+  groups, 11,523 products and 16,207 barcode entries. This distinguishes the
+  observed frontend timeout from an unconfirmed IndexedDB lock.
+- Replace repeated linear product/variant searches during rendering with
+  snapshot-scoped lookup maps. Preserve cache updates and rebuild indexes when
+  their source snapshot, arrays or lengths change. Render at most 100 count
+  rows per page, keeping progress and business actions over all document lines.
+  Barcode/focus and missing-count validation select the appropriate page.
+- Eighteen mounted Owl/real IndexedDB assertions passed with synthetic cached
+  data of the same group/product/barcode counts and a 12,685-line draft. Restore
+  plus initial render took 1,790.5ms in isolated Chrome. Checks cover bounded
+  DOM rows, 20,000 indexed lookups, paging, last-row focus, busy-state protection,
+  off-page blank-count validation, explicit zero, index refresh, document
+  switching and complete durable draft/slot retention without upload/post RPC.
+  This is a synthetic Chrome reproduction, not access to the user's Firefox
+  storage. Artifact: `/tmp/stocktaking_large_restore_browser_results.json`.
+- Reuse the existing English Previous/Next labels and their existing Arabic
+  translations in both catalogs. No schema, access configuration, native stock
+  workflow or IndexedDB format/data deletion is part of this fix.
+- Eleven existing mounted upload/Save-All/lost-response recovery checks passed
+  with the final templates. Targeted module upgrade passed on isolated database
+  `codex_stocktaking_branch_20261226`, ports 5069/5072, workers/cron disabled,
+  stop-after-init; log `/tmp/stocktaking_render_upgrade.log`. Both unchanged
+  Arabic catalogs pass `msgfmt --check-format`; Previous/Next retain their
+  existing frontend translation references. No browser storage format or data
+  was changed, and the exploratory storage-wait edit was excluded after the
+  Firefox timeout stack identified rendering as the observed failure.

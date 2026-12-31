@@ -1,3 +1,17 @@
+Commit: fa016e153eb31d6f7fbed78e397f908a32043bd1
+Author: Mohamed Fawzy
+Date: 2026-12-31
+Subject: ab_inventory_stocktaking/PERF: scope upload and posting to submitted stock groups
+- Limit upload/post verification and durable responses to the submitted stock
+  groups while preserving native validation and replay safety.
+Files changed:
+- README.md
+- VALIDATION.md
+- changelog.d
+- models/browser_drafts.py
+- models/stocktaking.py
+- static/src/draft_workspace.js
+
 Commit: f95786d96df62fea86a141d280d77488cee2878a
 Author: Mohamed Fawzy
 Date: 2026-12-30
@@ -109,17 +123,15 @@ Files changed:
 - views/stocktaking.xml
 
 Current changes before commit:
-- Scope upload and posting validation, stock catalogs and response groups to the
-  submitted product IDs and price/expiry keys while retaining native evidence,
-  session ordering, shortage recovery, authorization and atomic delivery rules.
-- Return only submitted documents and affected stock in the durable receipt;
-  preserve unrelated cached groups, browser drafts, slot positions and retry IDs.
-- Keep full-store preload explicit and unchanged; verify scoped native/remote
-  operations, mounted browser recovery, translations and targeted module loading.
+- Avoid Firefox render timeouts on large cached count documents by indexing
+  product balances/variant counts and rendering 100 counting lines per page.
+- Keep barcode and missing-count focus on the relevant page, retain all local
+  lines and slots, and apply progress, preparation and posting to the whole document.
+- Reuse existing English/Arabic navigation labels and verify large IndexedDB
+  restores plus upload/replay regressions without clearing browser data.
 Files changed:
 - README.md
 - VALIDATION.md
 - changelog.d
-- models/browser_drafts.py
-- models/stocktaking.py
-- static/src/draft_workspace.js
+- static/src/stocktaking_window.js
+- static/src/stocktaking_window.xml
