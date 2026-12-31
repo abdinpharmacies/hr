@@ -74,20 +74,23 @@ def guided_configuration(channel, ask=input, secret=getpass.getpass):
     value['odoo_url'] = ask('Callcenter Odoo HTTPS URL: ').strip()
     value['odoo_database'] = ask('Callcenter database: ').strip()
     value['odoo_key'] = secret('Scoped service-to-Odoo API key: ').strip()
-    code = ask('Existing account code (keep its identity): ').strip()
-    account = next(iter(value['accounts'].values()))
-    account['provider_account'] = ask('Provider account ID or website source UUID: ').strip()
-    account['token'] = secret('Provider or website exchange credential: ').strip()
-    if channel == 'fastwhatsapp':
-        account['webhook_secret'] = secret('WhatsApp webhook application secret: ').strip()
-        account['verify_token'] = secret('WhatsApp webhook verification token: ').strip()
-    if channel == 'fastecommerce':
-        account['website_url'] = ask('Ecommerce HTTPS URL: ').strip()
-        account['website_database'] = ask('Ecommerce database: ').strip()
-        account['odoo_key'] = value['odoo_key']
-    if not code or len(code) > 100:
-        raise ValueError('A stable account code is required')
-    value['accounts'] = {code: account}
+    if channel == 'fastelegram':
+        value['accounts'] = {}
+    else:
+        code = ask('Existing account code (keep its identity): ').strip()
+        account = next(iter(value['accounts'].values()))
+        account['provider_account'] = ask('Provider account ID or website source UUID: ').strip()
+        account['token'] = secret('Provider or website exchange credential: ').strip()
+        if channel == 'fastwhatsapp':
+            account['webhook_secret'] = secret('WhatsApp webhook application secret: ').strip()
+            account['verify_token'] = secret('WhatsApp webhook verification token: ').strip()
+        if channel == 'fastecommerce':
+            account['website_url'] = ask('Ecommerce HTTPS URL: ').strip()
+            account['website_database'] = ask('Ecommerce database: ').strip()
+            account['odoo_key'] = value['odoo_key']
+        if not code or len(code) > 100:
+            raise ValueError('A stable account code is required')
+        value['accounts'] = {code: account}
     value['diagnostics_token'] = secrets.token_urlsafe(32)
     validate_configuration(channel, value)
     return value
@@ -256,6 +259,14 @@ class Installer:
             if target_unit.is_symlink() or (target_unit.exists() and target_unit.read_bytes() != template.read_bytes()):
                 raise ValueError('Existing shared service template differs')
             shutil.copyfile(template, target_unit)
+        if channel == 'fastelegram':
+            override_directory = units / 'crm-channel@fastelegram.service.d'
+            override_directory.mkdir(exist_ok=True)
+            override = override_directory / 'pairing.conf'
+            content = '[Service]\nReadWritePaths=/etc/fastelegram\n'
+            if override.is_symlink() or (override.exists() and override.read_text() != content):
+                raise ValueError('Existing FastTelegram service override differs')
+            override.write_text(content)
         if not current.exists():
             self.switch(release)
         state['channels'][channel] = {'port': port}
@@ -324,10 +335,14 @@ class Installer:
         self.save(state)
         return {'upgraded': list(state['channels']), 'restarted': active, 'schema_changed': False}
 
-    def check(self):
+    def check(self, channel_name=None):
         state = self.state()
         results = {}
+        if channel_name and channel_name not in state['channels']:
+            raise ValueError('Channel is not installed: ' + channel_name)
         for channel, item in state['channels'].items():
+            if channel_name and channel != channel_name:
+                continue
             path = self.path('/etc/' + channel + '/config.json')
             if path.stat().st_mode & 0o077:
                 raise ValueError('Configuration permissions are not private')
@@ -381,7 +396,7 @@ def main():
             auth_configuration = json.loads(args.adopt_auth.read_text())
         result = installer.install(args.channel, args.release, configuration, args.port, auth_configuration)
     elif args.command in ('check', 'status'):
-        result = installer.check()
+        result = installer.check(args.channel)
     elif args.command == 'upgrade':
         if not args.release:
             parser.error('Upgrade requires --release')

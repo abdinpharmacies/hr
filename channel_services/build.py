@@ -13,15 +13,15 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 
 ROOT = Path(__file__).resolve().parent
-TRANSPORT_VERSION = '1.1.3'
-ADAPTER_VERSION = '1.0.3'
+TRANSPORT_VERSION = '1.1.6'
+ADAPTER_VERSION = '1.0.6'
 ADDONS = ('ab_crm_messaging', 'ab_crm_sales_workspace', 'ab_crm_website',
           'ab_crm_telegram', 'ab_crm_whatsapp_workspace', 'ab_sales')
 MODULES = ('__init__', 'durable_auth_worker', 'auth_config', 'auth_receiver', 'auth_worker', 'backup',
            'channel_registry', 'channel_supervisor', 'queue_owner', 'channel_runtime', 'channel_partition', 'channel_monitor', 'config',
            'health', 'main', 'media', 'observability', 'odoo', 'ops', 'providers',
            'queue_transfer', 'receiver', 'reconcile', 'sqlite_storage', 'storage',
-           'telegram_setup', 'timing', 'worker', 'website', 'website_media_protocol')
+           'telegram_pairing', 'telegram_setup', 'timing', 'worker', 'website', 'website_media_protocol')
 
 
 def wheel(destination, name, version, files, dependencies):

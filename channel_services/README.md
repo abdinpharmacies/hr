@@ -10,7 +10,7 @@ For future deployment, follow the [approved production topology](CUTOVER.md#appr
 
 ## Packages and identity
 
-`channel-transport` 1.1.2 is built from the maintained gateway source in
+`channel-transport` 1.1.6 is built from the maintained gateway source in
 `../crm_messaging_gateway/app`. It reuses the durable SQLite lifecycle, deduplication,
 ordering, media, uncertain-send review, authentication and website v1-v4 exchanges.
 The legacy PostgreSQL implementation is lazy-loaded only by legacy deployments and
@@ -60,7 +60,7 @@ wheels into that environment. For example, on the reviewed staging host:
 
 ```sh
 /opt/crm-channels/venv/bin/pip install -r /private/release/requirements.lock
-/opt/crm-channels/venv/bin/pip install --no-deps /private/release/channel_transport-1.1.2-py3-none-any.whl /private/release/fastelegram-1.0.2-py3-none-any.whl
+/opt/crm-channels/venv/bin/pip install --no-deps /private/release/channel_transport-1.1.6-py3-none-any.whl /private/release/fastelegram-1.0.6-py3-none-any.whl
 ```
 
 Create `/etc/<service>` and `/var/lib/<service>` with mode 0700 and service ownership;
@@ -73,12 +73,32 @@ SQLite are unsupported. Give each channel a separate volume/quota to contain dis
 exhaustion; separate files on one full filesystem do not provide disk isolation.
 Monitor volume free space and quota limits as well as the supplied checks.
 
+Use one active channel per provider. Configure its service URL and diagnostics key
+once on the channel. Keep separate messaging accounts for each bot, phone number or
+storefront. Each account keeps its own provider identity and intake and sending controls.
+FastEcommerce checks both endpoints before fetching media. Stores without media support
+continue to exchange orders, lifecycle updates and text chats.
+
+For a new FastTelegram installation, the guided installer accepts the Odoo connection
+and creates an empty account registry. Configure the local service URL and diagnostics
+key once in **Messaging Accounts → Advanced Telegram Settings**. The Telegram
+account uses its mapped Messaging Service user. The connection dialog asks for
+only the BotFather token. FastTelegram validates `getMe`, derives `tg_<bot_id>`, and
+saves the token in its mode-0600 configuration. An existing bot ID reuses its code.
+The FastTelegram systemd instance has a narrow write exception for its own
+`/etc/fastelegram` directory so pairing can save that configuration atomically.
+The dialog reports bot identity, FastAPI readiness, and FastAPI-to-Odoo authorization
+separately. Only after all checks pass can the administrator enable Odoo intake and
+start polling. Polling preserves pending provider updates and existing queue offsets.
+Outgoing sending remains separately disabled until explicitly configured.
+
 FastWhatsApp also needs `/etc/fastwhatsapp/auth.json`. Start from the disabled,
 empty example and supply the verified existing source/account/template inventory.
 Ecommerce keeps OTP creation, expiry, validation and replay protection. Callbacks
-and OTP transport remain inside FastWhatsApp. Migrate protected provider tokens
-from Odoo System Parameters through private host administration before starting a
-receiver; do not print them or keep the old Odoo token-fetch startup dependency.
+and OTP transport remain inside FastWhatsApp. Migrate any existing WhatsApp
+credentials from Odoo System Parameters through private host administration before
+starting a receiver. FastTelegram pairing writes its token directly to protected
+service configuration; do not keep the old Odoo token-fetch startup dependency.
 
 Run explicit initialization as the channel user:
 
@@ -225,3 +245,8 @@ to a new private state directory, and point a private configuration at it. Keep
 sending, auth and all account enable flags off; run `ops status`, verify matching
 counts/digests/offsets and inspect representative Odoo attachments/history. Never
 start a cloned queue's poller or sender against real provider credentials.
+
+Use `install.py status --channel fastelegram` to check Telegram independently.
+Upgrade Odoo Messaging and Sales Chatter before installing transport 1.1.6.
+Both controller and JSON-2 clients now call `telegram_status` with the selected
+account code and bot ID. Each bot has its own polling loop and offset.
