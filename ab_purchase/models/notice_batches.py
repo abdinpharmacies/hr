@@ -27,6 +27,8 @@ class NoticeBatches(models.Model):
         return records
 
     def write(self, vals):
+        if _CORRECTED_AMOUNT_FIELDS.intersection(vals) or 'line_ids' in vals:
+            self._check_notice_draft_editable()
         if _CORRECTED_AMOUNT_FIELDS.intersection(vals):
             if any(row.status != 'pending' or row.sudo().je_header_id.is_posted for row in self):
                 raise ValidationError(_('Corrected amounts can only be changed on a draft purchase notice.'))
@@ -92,9 +94,9 @@ class NoticeBatches(models.Model):
             notice.has_unrelated_return_batches = unrelated
             notice.needs_return_amount_correction = correction
 
-    def _notice_native_stock_sources(self):
+    def _notice_native_stock_sources(self, sources=None):
         if self.env['ab_purchase_header']._uses_store_ledger(self.purchase_header_id.store_id):
-            return self.purchase_header_id.line_ids.source_id
+            return sources if sources is not None else self._notice_candidate_sources()
         return self.env['ab_product_source']
 
     def _notice_source_inventories(self, sources=None, source_domain=None):
@@ -107,15 +109,6 @@ class NoticeBatches(models.Model):
             self.purchase_header_id.check_access('read')
             domain &= fields.Domain('store_id', '=', store.id)
         result = {}
-        native_sources = self._notice_native_stock_sources()
-        if native_sources:
-            native_domain = (fields.Domain('source_id', 'in', native_sources.ids)
-                             & fields.Domain('status', '=', 'saved')
-                             & fields.Domain('native_source_unit_id', '!=', False)
-                             & fields.Domain('model_ref', '=', 'ab_purchase_line'))
-            movements = inventory.sudo().search(domain & native_domain)
-            result.update({source.id: rows[:1] for source, rows in movements.grouped('source_id').items()})
-            domain &= fields.Domain('source_id', 'not in', native_sources.ids)
         having = fields.Domain('qty:sum', '>', 0) if self.notice_type == 'credit_notice' else fields.Domain.TRUE
         groups = inventory._read_group(
             domain & fields.Domain('status', '=', 'pending_main'), ['source_id', 'store_id'], ['id:max'],
@@ -127,6 +120,14 @@ class NoticeBatches(models.Model):
             if selected in stores and move_id > move_ids.get(source.id, 0):
                 move_ids[source.id] = move_id
         result.update({source_id: inventory.browse(move_id) for source_id, move_id in move_ids.items()})
+        native_sources = self._notice_native_stock_sources(sources)
+        if native_sources:
+            native_domain = (fields.Domain('source_id', 'in', native_sources.ids)
+                             & fields.Domain('source_id', 'not in', list(result))
+                             & fields.Domain('status', '=', 'saved')
+                             & fields.Domain('native_source_unit_id', '!=', False))
+            movements = inventory.sudo().search(domain & native_domain, order='id')
+            result.update({source.id: rows[:1] for source, rows in movements.grouped('source_id').items()})
         return result
 
     def _notice_allowed_stores(self, stores):
@@ -136,17 +137,17 @@ class NoticeBatches(models.Model):
             allowed = allowed.browse(allowed_ids)
         return allowed
 
-    def _notice_candidate_sources(self, invoice_only=False):
+    def _notice_source_domain(self):
         self.ensure_one()
-        domain = (fields.Domain('product_id', '!=', False) & fields.Domain('uom_id', '!=', False)
-                  & fields.Domain('basis_box_factor', '>', 0) & fields.Domain('basis_unit_factor', '>', 0)
-                  & fields.Domain('basis_physical_per_box', '>', 0))
-        if self.purchase_header_id and (invoice_only or self.notice_type != 'credit_notice'):
+        return fields.Domain('purchase_notice_selectable', '=', True)
+
+    def _notice_candidate_sources(self, invoice_only=False):
+        domain = self._notice_source_domain()
+        if self.purchase_header_id and invoice_only:
             self.purchase_header_id.check_access('read')
             domain &= fields.Domain('id', 'in', self.purchase_header_id.line_ids.source_id.ids)
-        inventories = self._notice_source_inventories(source_domain=domain)
         return self.env['ab_product_source'].search(
-            domain & fields.Domain('id', 'in', list(inventories)), order='exp_date, id')
+            domain, order='exp_date, id')
 
     def _notice_availability(self, sources):
         self.ensure_one()
@@ -159,19 +160,22 @@ class NoticeBatches(models.Model):
         inventories = self._notice_source_inventories(sources)
         movements = self.env['ab_inventory'].browse([move.id for move in inventories.values()])
         stores = self._notice_allowed_stores(movements.store_id)
-        native_sources = self._notice_native_stock_sources()
+        native_sources = self._notice_native_stock_sources(sources)
         unrelated_sources = self._unrelated_notice_sources(sources)
         domain = fields.Domain('store_id', 'in', stores.ids) & fields.Domain('source_id', 'in', sources.ids)
         stage_domain = fields.Domain('status', 'in', ('saved', 'pending_main', 'pending_store'))
-        if native_sources:
-            stage_domain = ((fields.Domain('source_id', 'not in', native_sources.ids) & stage_domain)
-                            | (fields.Domain('source_id', 'in', native_sources.ids)
-                               & fields.Domain('status', '=', 'saved')
-                               & fields.Domain('native_source_unit_id', '!=', False)))
         balances = defaultdict(lambda: defaultdict(float))
         for source, store, status, qty in self.env['ab_inventory']._read_group(
                 domain & stage_domain, ['source_id', 'store_id', 'status'], ['qty:sum']):
             balances[(source.id, store.id)][status] = qty
+        saved_balances = {}
+        if native_sources:
+            saved_domain = (domain & fields.Domain('source_id', 'in', native_sources.ids)
+                            & fields.Domain('status', '=', 'saved')
+                            & fields.Domain('native_source_unit_id', '!=', False))
+            saved_balances = {(source.id, store.id): qty for source, store, qty in
+                              self.env['ab_inventory']._read_group(
+                                  saved_domain, ['source_id', 'store_id'], ['qty:sum'])}
         prior = self.env['ab_purchase_notice_line'].sudo().search(
             fields.Domain('source_id', 'in', sources.ids) & fields.Domain('header_id.status', '=', 'saved')
             & fields.Domain('header_id', 'not in', self.ids if self.ids and isinstance(self.id, int) else []))
@@ -185,7 +189,8 @@ class NoticeBatches(models.Model):
             movement = inventories.get(source.id)
             stages = (balances[(source.id, movement.store_id.id)]
                       if movement and movement.store_id in stores else {})
-            physical = (stages.get('saved', 0) if source in native_sources
+            physical = (saved_balances.get((source.id, movement.store_id.id), 0)
+                        if movement and movement.status == 'saved' and source in native_sources
                         else min(stages.get('pending_main', 0), sum(stages.values())))
             quantity = max(0, source._from_physical(physical))
             bonus = min(quantity, max(0, source.bonus - returned[source.id][1]))
@@ -200,22 +205,13 @@ class NoticeBatches(models.Model):
         if any(not isfinite(line.qty) for line in self.line_ids):
             raise ValidationError(_('Notice quantities must be finite.'))
         self._notice_lines_to_post().source_id.check_access('read')
+        self._notice_lines_to_post()._check_return_batch_scope()
         lines = super()._validate_notice()
         stores = lines.last_inventory_id.store_id
         stores.check_access('read')
         if stores - self._notice_allowed_stores(stores):
             raise ValidationError(_('The return store must belong to an allowed company.'))
-        unrelated, needs_correction = self._notice_return_review(lines)
-        if needs_correction and not self.use_corrected_amounts:
-            raise ValidationError(_('Enter the corrected total and tax on the purchase notice before submitting.'))
-        if self.use_corrected_amounts and (
-                not unrelated or not isfinite(self.corrected_total) or not isfinite(self.corrected_tax)
-                or not 0 <= self.corrected_tax <= self.corrected_total):
-            raise ValidationError(_(
-                'Corrected amounts require an unrelated return batch and a nonnegative tax no greater than the corrected total.'))
-        if (self.use_corrected_amounts and not self.corrected_total
-                and any(line.qty and line.source_id.purchase_price > 0 for line in lines)):
-            raise ValidationError(_('Enter a positive corrected total for a return of paid stock.'))
+        self._validate_notice_amounts()
         return lines
 
 
@@ -224,6 +220,16 @@ class NoticeBatchLines(models.Model):
 
     @api.constrains('header_id', 'source_id')
     def _check_return_batch_scope(self):
+        sources = self.source_id
+        sources.check_access('read')
+        readable = self.env['ab_purchase_line']._read_group(
+            fields.Domain('product_id', 'in', sources.product_id.ids), ['product_id'], [])
+        products = {product.id for product, in readable}
+        for line in self.filtered('source_id'):
+            if line.product_id.id not in products:
+                raise ValidationError(_(
+                    'Batch %(batch)s for %(product)s has no readable purchase line.',
+                    batch=line.source_id.id, product=line.product_id.display_name))
         for header in self.header_id:
             header.constrains_ab_purchase_header()
 
@@ -240,3 +246,36 @@ class NoticeBatchLines(models.Model):
             available = header._notice_availability(lines.source_id) if header else {}
             for line in lines:
                 line.available_bonus = int(available.get(line.source_id.id, (0, 0))[1])
+
+
+class NoticeSelectableSource(models.Model):
+    _inherit = 'ab_product_source'
+
+    purchase_notice_selectable = fields.Boolean(
+        string='Eligible for Purchase Notice', store=False,
+        compute='_compute_purchase_notice_selectable', search='_search_purchase_notice_selectable')
+
+    @api.depends('product_id')
+    @api.depends_context('uid')
+    def _compute_purchase_notice_selectable(self):
+        readable = self.env['ab_purchase_line']._read_group(
+            fields.Domain('product_id', 'in', self.product_id.ids), ['product_id'], [])
+        products = {product.id for product, in readable}
+        for source in self:
+            source.purchase_notice_selectable = source.product_id.id in products
+
+    @api.model
+    def _search_purchase_notice_selectable(self, operator, value):
+        if operator not in ('=', '!=', 'in', 'not in'):
+            return NotImplemented
+        wanted = set(value) if operator in ('in', 'not in') else {value}
+        if operator in ('!=', 'not in'):
+            wanted = {True, False} - wanted
+        if wanted == {True, False}:
+            return fields.Domain.TRUE
+        if not wanted:
+            return fields.Domain.FALSE
+        readable = self.env['ab_purchase_line']._read_group(
+            fields.Domain('product_id', '!=', False), ['product_id'], [])
+        domain = fields.Domain('product_id', 'in', [product.id for product, in readable])
+        return domain if True in wanted else ~domain

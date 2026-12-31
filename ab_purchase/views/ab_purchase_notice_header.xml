@@ -114,7 +114,7 @@
                             <field name="purchase_header_id"
                                    context="{'ab_purchase_notice_invoice_label': True}"
                                    force_save="1"
-                                   domain="[('status', 'in', ['rejected','pending'])]"
+                                   domain="[('status', 'in', ['rejected','pending','saved'])]"
                                    readonly="(status == 'saved' or lines_count != 0)"/>
                             <field name="doc_code"/>
                             <field name="doc_date"/>
@@ -127,6 +127,12 @@
                                     string="Get All Lines"
                                     class="btn-warning"
                                     invisible="status == 'saved'"/>
+                            <button name="btn_remove_all_line_ids"
+                                    type="object"
+                                    string="Remove All Lines"
+                                    class="btn-danger"
+                                    confirm="Remove all lines from this draft notice?"
+                                    invisible="status != 'pending' or not line_ids"/>
                         </group>
                         <div class="alert alert-warning" role="alert"
                              invisible="status == 'saved' or not has_unrelated_return_batches">
@@ -135,10 +141,18 @@
                                 Enter the corrected total and tax for the entire notice. These amounts will be used in the journal entry.
                             </div>
                         </div>
-                        <group invisible="not needs_return_amount_correction and not use_corrected_amounts">
+                        <group>
                             <field name="use_corrected_amounts" readonly="status == 'saved'"/>
                             <field name="corrected_total" invisible="not use_corrected_amounts" readonly="status == 'saved'"/>
                             <field name="corrected_tax" invisible="not use_corrected_amounts" readonly="status == 'saved'"/>
+                            <field name="has_amount_suggestion" invisible="1"/>
+                            <field name="suggested_total" invisible="not has_amount_suggestion"/>
+                            <field name="suggested_tax" invisible="not has_amount_suggestion"/>
+                            <field name="amount_suggestion_message" invisible="not amount_suggestion_message"/>
+                            <button name="btn_use_suggested_amounts" type="object"
+                                    string="Use Suggested Amounts" class="btn-secondary"
+                                    confirm="Replace the entered total and tax with the suggested full notice amounts?"
+                                    invisible="status != 'pending' or not has_amount_suggestion"/>
                         </group>
                         <notebook>
                             <page string="Purchase Notice Lines">

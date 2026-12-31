@@ -51,6 +51,7 @@ msgstr "تتطلب المبالغ المصححة وجود دفعة مرتجع غ
 #. module: ab_purchase
 #. odoo-python
 #: code:addons/ab_purchase/models/notice_batches.py:0
+#: code:addons/ab_purchase/models/notice_amounts.py:0
 msgid "Enter a positive corrected total for a return of paid stock."
 msgstr "أدخل إجمالياً مصححاً أكبر من صفر لإرجاع مخزون مدفوع الثمن."
 
@@ -4209,3 +4210,159 @@ msgstr "البحث في أصناف المخزون المعلقة"
 #: model_terms:ir.ui.view,arch_db:ab_inventory.ab_product_source_pending_view_pivot
 msgid "ab_product_source_pending_pivot"
 msgstr "تحليل أصناف المخزون المعلقة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__has_amount_suggestion
+msgid "Amount Suggestion Available"
+msgstr "يتوفر اقتراح للمبالغ"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__suggested_total
+msgid "Suggested Total (Including Tax)"
+msgstr "الإجمالي المقترح (شامل الضريبة)"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__suggested_tax
+msgid "Suggested Tax"
+msgstr "الضريبة المقترحة"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_purchase_notice_header__amount_suggestion_message
+msgid "Amount Review"
+msgstr "مراجعة المبالغ"
+
+#. module: ab_purchase
+#: model:ir.model.fields,field_description:ab_purchase.field_ab_product_source__purchase_notice_selectable
+msgid "Eligible for Purchase Notice"
+msgstr "صالح للاختيار في إشعار المشتريات"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Remove All Lines"
+msgstr "حذف جميع البنود"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Remove all lines from this draft notice?"
+msgstr "هل تريد حذف جميع بنود هذا الإشعار المسودة؟"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Use Suggested Amounts"
+msgstr "استخدام المبالغ المقترحة"
+
+#. module: ab_purchase
+#: model_terms:ir.ui.view,arch_db:ab_purchase.ab_purchase_notice_header_view_form
+msgid "Replace the entered total and tax with the suggested full notice amounts?"
+msgstr "هل تريد استبدال الإجمالي والضريبة المدخلين بالمبالغ المقترحة للإشعار بالكامل؟"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_edit.py:0
+msgid "Only pending notices with an unposted journal can have their lines or amounts changed."
+msgstr "لا يمكن تعديل بنود أو مبالغ الإشعار إلا إذا كان قيد الانتظار وقيده غير مرحّل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_edit.py:0
+msgid "Notice lines with posted inventory cannot be changed or removed."
+msgstr "لا يمكن تعديل أو حذف بنود الإشعار التي سُجلت لها حركات مخزون."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_batches.py:0
+#, python-format
+msgid "Batch %(batch)s for %(product)s has no readable purchase line."
+msgstr "لا يوجد بند شراء مسموح لك بقراءته للصنف %(product)s الخاص بالدفعة %(batch)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "Line %(line)s, batch %(batch)s (%(product)s)"
+msgstr "البند %(line)s، الدفعة %(batch)s (%(product)s)"
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "%(line)s: no readable matching invoice line. Enter or confirm the full notice amounts."
+msgstr "%(line)s: لا يوجد بند فاتورة مطابق مسموح بقراءته. أدخل أو أكّد مبالغ الإشعار بالكامل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "%(line)s: matching invoice lines have different prices, discounts or taxes. Enter or confirm the full notice amounts."
+msgstr "%(line)s: بنود الفاتورة المطابقة لها أسعار أو خصومات أو ضرائب مختلفة. أدخل أو أكّد مبالغ الإشعار بالكامل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "%(line)s: the recorded prices or unit conversion cannot be verified. Enter or confirm the full notice amounts."
+msgstr "%(line)s: تعذّر التحقق من الأسعار أو تحويل الوحدة المسجّل. أدخل أو أكّد مبالغ الإشعار بالكامل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "The invoice amounts cannot be verified. Enter or confirm the full notice amounts."
+msgstr "تعذّر التحقق من مبالغ الفاتورة. أدخل أو أكّد مبالغ الإشعار بالكامل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Suggested amounts are unavailable. Enter or confirm the full notice amounts."
+msgstr "لا تتوفر مبالغ مقترحة. أدخل أو أكّد مبالغ الإشعار بالكامل."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "Entered total: %(total)s; entered tax: %(tax)s."
+msgstr "الإجمالي المدخل: %(total)s؛ الضريبة المدخلة: %(tax)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "Suggested full total: %(total)s; suggested tax: %(tax)s."
+msgstr "الإجمالي الكامل المقترح: %(total)s؛ الضريبة المقترحة: %(tax)s."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Enter the full credit amount including tax, not the unit-cost difference."
+msgstr "أدخل قيمة الإشعار الدائن بالكامل شاملة الضريبة، وليس فرق تكلفة الوحدة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Enable corrected amounts and enter or confirm the full notice total and tax."
+msgstr "فعّل استخدام المبالغ المصححة وأدخل أو أكّد إجمالي الإشعار بالكامل والضريبة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Corrected total and tax must be finite numbers."
+msgstr "يجب أن تكون قيم الإجمالي المصحح والضريبة أرقامًا محدودة وصالحة."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Corrected total must be nonnegative."
+msgstr "يجب ألا يكون الإجمالي المصحح سالبًا."
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+msgid "Corrected tax must be nonnegative and no greater than the corrected total."
+msgstr "يجب ألا تكون الضريبة المصححة سالبة أو أكبر من الإجمالي المصحح."
+
+
+#. module: ab_purchase
+#. odoo-python
+#: code:addons/ab_purchase/models/notice_amounts.py:0
+#, python-format
+msgid "%(line)s: more than one invoice line matches this batch. Enter or confirm the full notice amounts."
+msgstr "%(line)s: يوجد أكثر من بند فاتورة مطابق لهذه الدفعة. أدخل أو أكّد مبالغ الإشعار بالكامل."

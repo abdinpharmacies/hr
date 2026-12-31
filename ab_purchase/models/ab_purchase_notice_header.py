@@ -1,4 +1,5 @@
 import datetime
+from collections import Counter
 
 import re
 from odoo import api, fields, models, _
@@ -56,7 +57,7 @@ class PurchaseNoticeHeader(models.Model):
     )
 
     line_ids = fields.One2many(comodel_name='ab_purchase_notice_line',
-                               inverse_name='header_id', required=True)
+                               inverse_name='header_id')
 
     @api.depends('je_header_id')
     def _compute_related_claim_id(self):
@@ -136,12 +137,21 @@ class PurchaseNoticeHeader(models.Model):
             raise UserError(_("Only an unsubmitted purchase notice can be submitted."))
         if not self.purchase_header_id:
             return True
-        candidates = self._notice_candidate_sources(invoice_only=True)
-        available = self._notice_availability(candidates)
-        existing = set(self.line_ids.source_id.ids)
-        self.write({'line_ids': [fields.Command.create({'source_id': source.id})
-                                for source in candidates if source.id not in existing
-                                and sum(available[source.id]) > 0]})
+        self._check_notice_draft_editable()
+        originals = self.env['ab_purchase_line'].search([
+            ('header_id', '=', self.purchase_header_id.id),
+        ], order='id')
+        existing = Counter(line.source_id.id for line in self.line_ids)
+        values = []
+        for original in originals:
+            if existing[original.source_id.id]:
+                existing[original.source_id.id] -= 1
+            else:
+                values.append(fields.Command.create({
+                    'source_id': original.source_id.id, 'qty': 0, 'bonus': 0,
+                }))
+        if values:
+            self.write({'line_ids': values})
         return True
 
     @api.constrains('doc_code', 'purchase_header_id', 'line_ids')

@@ -9,3 +9,5 @@ from . import ab_product_supplier_origin
 from . import submitted_edit
 from . import price_confirmation
 from . import notice_batches
+from . import notice_amounts
+from . import notice_edit

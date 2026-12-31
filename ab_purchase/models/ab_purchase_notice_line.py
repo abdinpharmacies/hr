@@ -80,15 +80,9 @@ class PurchaseNoticeLine(models.Model):
                  'header_id.line_ids.source_id')
     def _compute_source_id_domain(self):
         for header, lines in self.grouped('header_id').items():
-            eligible = []
-            if header:
-                candidates = header._notice_candidate_sources()
-                available = header._notice_availability(candidates)
-                entered = set(header.line_ids.source_id.ids)
-                eligible = [source.id for source in candidates
-                            if source.id not in entered and sum(available[source.id]) > 0]
+            domain = header._notice_source_domain() if header else fields.Domain.FALSE
             for line in lines:
-                line.source_id_domain = json.dumps(list(fields.Domain('id', 'in', eligible)))
+                line.source_id_domain = json.dumps(list(domain))
 
     @api.depends('source_id', 'header_id.purchase_header_id.store_id')
     def _compute_last_inventory_id(self):
