@@ -4,6 +4,8 @@ import hashlib
 import hmac
 import shutil
 import time
+import ipaddress
+import logging
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import PlainTextResponse
@@ -13,9 +15,13 @@ from .config import settings
 from .observability import latency, logger
 from .providers import ContactCardsError, normalize, verify_signature
 from .storage import Conflict, Store
+from .telegram_pairing import pair, check_identity, check_odoo, activate
+from .telegram_setup import TelegramVerificationError
 
 
 def create_app(config=None, store=None, lifespan=None, loop_health=None):
+    logging.getLogger('httpx').setLevel(logging.CRITICAL)
+    logging.getLogger('httpcore').setLevel(logging.CRITICAL)
     config = config or settings(load_provider_tokens=False)
     store = store or Store(config.database_url.get_secret_value())
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -30,6 +36,59 @@ def create_app(config=None, store=None, lifespan=None, loop_health=None):
         if not account or account.provider != provider or not account.enabled:
             raise HTTPException(404, 'Account unavailable')
         return account
+
+    def pairing_access(request):
+        try:
+            loopback = ipaddress.ip_address(request.client.host).is_loopback
+        except (AttributeError, ValueError):
+            loopback = False
+        token = config.diagnostics_token
+        authorized = token and hmac.compare_digest(
+            request.headers.get('authorization', '').encode(),
+            ('Bearer ' + token.get_secret_value()).encode())
+        if config.service != 'fastelegram' or not loopback or not authorized:
+            raise HTTPException(403, 'Pairing unavailable')
+
+    @app.post('/telegram/pair')
+    async def pair_telegram(request: Request):
+        pairing_access(request)
+        raw = await request.body()
+        if len(raw) > 4096:
+            raise HTTPException(413, 'Payload too large')
+        try:
+            payload = json.loads(raw)
+            token = payload['token'] if set(payload) == {'token'} else None
+            import httpx
+            with httpx.Client(timeout=20, follow_redirects=False, trust_env=False) as client:
+                return await run_in_threadpool(pair, config, store, token, client)
+        except (ValueError, TypeError, KeyError, TelegramVerificationError) as error:
+            category = error.category if isinstance(error, TelegramVerificationError) else 'invalid_request'
+            raise HTTPException(400, category) from None
+        except Exception:
+            raise HTTPException(503, 'Pairing unavailable') from None
+
+    @app.post('/telegram/{code}/check/{kind}')
+    async def check_telegram(code: str, kind: str, request: Request):
+        pairing_access(request)
+        if code not in config.accounts:
+            raise HTTPException(404, 'Account unavailable')
+        try:
+            import httpx
+            with httpx.Client(timeout=20, follow_redirects=False, trust_env=False) as client:
+                if kind == 'identity':
+                    return await run_in_threadpool(check_identity, config, code, client)
+                if kind == 'odoo':
+                    return await run_in_threadpool(check_odoo, config, code, client)
+                if kind == 'activate':
+                    return await run_in_threadpool(activate, config, code, client,
+                                                   getattr(app.state, 'channel_supervisor', None))
+            raise HTTPException(404, 'Check unavailable')
+        except TelegramVerificationError as error:
+            raise HTTPException(409, error.category) from None
+        except HTTPException:
+            raise
+        except Exception:
+            raise HTTPException(503, 'Check unavailable') from None
 
     @app.get('/health')
     def health():

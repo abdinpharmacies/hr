@@ -59,6 +59,8 @@ class ChannelSupervisor:
         failures = 0
         while not self.stop.is_set():
             try:
+                if name == 'delivery' and self.config.service == 'fastelegram':
+                    worker.accounts = list(self.config.accounts)
                 progress = worker.tick()
                 failures = 0
                 self.heartbeat(name)
@@ -97,6 +99,13 @@ class ChannelSupervisor:
             Receiver(code, self.config.accounts[code], self.store, client).run(
                 stop=self.stop, heartbeat=lambda: self.heartbeat(name))
 
+    def start_polling(self, code):
+        name = 'polling:' + code
+        with self.guard:
+            if name in self.threads:
+                return
+        self.spawn(name, lambda loop_name: self.polling(loop_name, code))
+
     async def watch(self):
         while not self.stop.is_set():
             await asyncio.sleep(.25)
@@ -117,7 +126,7 @@ class ChannelSupervisor:
                 self.spawn('authentication', self.authentication)
             for code, account in self.config.accounts.items():
                 if account.provider == 'telegram' and account.enabled and account.reception == 'polling':
-                    self.spawn('polling:' + code, lambda name, code=code: self.polling(name, code))
+                    self.start_polling(code)
             watcher = asyncio.create_task(self.watch())
             yield
         finally:

@@ -163,6 +163,13 @@ class WebsiteWorker(Worker):
             except Exception as error:
                 log_failure(code, 'receiver_capabilities', 3, error)
                 supported = 0
+            if supported == 4:
+                try:
+                    if exchange(self.client, account, 'capabilities', version=4) != {'version': 4}:
+                        supported = 3
+                except WebsiteExchangeError as error:
+                    log_failure(code, 'capabilities', 4, error)
+                    supported = 3
             self.lifecycle_capability[code] = (supported, now + 60)
         capability_version = self.lifecycle_capability[code][0]
         versions = (1, 3, 4, 2) if capability_version >= 4 else (1, 3, 2) if capability_version >= 3 else (1, 2)

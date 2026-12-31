@@ -90,11 +90,26 @@ Telegram private contact updates now retain the sender and contact user IDs sepa
 
 `python -m app.telegram_setup ACCOUNT` verifies the configured bot identity and inspects webhook status without registering or removing a webhook. The same helper accepts `--webhook-url HTTPS_URL --activate` only after explicit operator activation approval, verifies identity first, and preserves pending updates. It reads the existing protected `CRM_MESSAGING_CONFIG`; it does not create another credential directory or send customer messages. Provider HTTP errors are sanitized.
 
+For the local FastTelegram service, administrators use **Messaging Accounts → Connect
+Telegram Bot**. Prepare the loopback service URL and diagnostics key in the
+separate **Advanced Telegram Settings** action. The Telegram account uses its
+mapped Odoo service user. The token is sent once to the
+loopback-only authenticated pairing endpoint. FastTelegram verifies `getMe`, derives
+the bot ID and stable `tg_<bot_id>` code, and atomically updates its private config.
+The Odoo record stores the identity and account mapping, never the token. Bot
+identity, service readiness and service-to-Odoo authorization are checked separately
+before enabling intake. Polling starts only after Odoo intake is enabled and does
+not drop pending updates. Sending has its own controls.
+
 Canonical WhatsApp history remains owned by `ab_whatsapp_api`. The optional `ab_crm_whatsapp_workspace` bridge queues both entry points only for explicitly migrated accounts. See [SQLite migration and WhatsApp integration](SQLITE.md); production cutover and webhook activation remain separate.
 
-## Odoo-managed Telegram token
+## Telegram credential ownership
 
-With Sales Chatter installed, save the bot token directly in **Settings → Technical → Parameters → System Parameters**, then use **Sales → Configurations → Telegram Connection** to prepare the disabled connection. No token field is provided outside System Parameters. Set the Telegram account to `token_source: "odoo"` and omit `token` from gateway JSON. The gateway authenticates with its dedicated Odoo key and retrieves only that account token at startup. Credentials remain in memory; restart supervised workers after rotation. `app.local_setup --from-odoo` prepares this mode and verifies `getMe` without copying the fetched token into the protected config. See [DEVELOPMENT.md](DEVELOPMENT.md) for the callcenter setup and remaining queue/reload/activation steps.
+New FastTelegram accounts use the Messaging Accounts pairing dialog described above.
+Do not create new `ab_crm_sales_workspace.telegram_token.*` System Parameters.
+Pairing removes the matching legacy parameter after the protected FastTelegram
+configuration and Odoo account are prepared. The previous Odoo-managed token mode
+remains for older gateway deployments only; it is not part of the new local flow.
 
 
 ## Media and voice prerequisites

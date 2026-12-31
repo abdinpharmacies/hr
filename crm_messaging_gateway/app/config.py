@@ -69,6 +69,7 @@ class Account(BaseModel):
         ) or (
             self.token_source == 'config'
             and (not self.token or not self.token.get_secret_value())
+            and (self.provider != 'telegram' or self.enabled or self.sending_enabled)
         ):
             raise ValueError('Protected provider credentials are required')
         if self.token_source == 'odoo' and (
@@ -88,6 +89,7 @@ class Account(BaseModel):
         if (
             self.provider == 'telegram'
             and self.token_source == 'config'
+            and self.token
             and self.token.get_secret_value().split(':')[0] != self.provider_account
         ):
             raise ValueError('Telegram bot identity does not match its token')
@@ -152,7 +154,7 @@ class Settings(BaseModel):
         if self.service:
             provider = {'fastwhatsapp': 'whatsapp', 'fastelegram': 'telegram',
                         'fastecommerce': 'website'}[self.service]
-            if db.scheme != 'sqlite' or not self.accounts:
+            if db.scheme != 'sqlite' or (not self.accounts and self.service != 'fastelegram'):
                 raise ValueError('Independent services require a local SQLite queue and accounts')
             if not self.diagnostics_token or len(self.diagnostics_token.get_secret_value()) < 32:
                 raise ValueError('Independent services require a protected diagnostics token')
