@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="rule_own_inventory_reports" model="ir.rule">
+        <field name="name">Branch inventory reports owned by the viewer</field>
+        <field name="model_id" ref="model_ab_inventory_report"/>
+        <field name="domain_force">[('create_uid', '=', user.id)]</field>
+    </record>
+    <record id="rule_own_inventory_report_lines" model="ir.rule">
+        <field name="name">Branch balances owned by the viewer</field>
+        <field name="model_id" ref="model_ab_inventory_report_line"/>
+        <field name="domain_force">[('create_uid', '=', user.id), ('report_id.create_uid', '=', user.id),
+            ('store_id', 'any', [('active', '=', True), ('store_type', '=', 'branch')])]</field>
+    </record>
+</odoo>
