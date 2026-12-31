@@ -18,6 +18,7 @@ msgstr ""
 
 #. module: ab_inventory_report
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report__balance__all
+#: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_template__balance__all
 msgid "All"
 msgstr "الكل"
 
@@ -32,33 +33,25 @@ msgid "Batch Balance"
 msgstr "رصيد التشغيلة"
 
 #. module: ab_inventory_report
-#. odoo-javascript
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
-#: code:addons/ab_inventory_report/static/src/batches.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__batch_number
 msgid "Batch Number"
 msgstr "رقم التشغيلة"
 
 #. module: ab_inventory_report
-#. odoo-javascript
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
-#: code:addons/ab_inventory_report/static/src/batches.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__batches
 msgid "Batches"
 msgstr "التشغيلات"
 
 #. module: ab_inventory_report
+#. odoo-javascript
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__store_id
 msgid "Branch"
 msgstr "الفرع"
 
 #. module: ab_inventory_report
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
 #: model:ir.actions.act_window,name:ab_inventory_report.action_branch_inventory
 #: model:ir.model,name:ab_inventory_report.model_ab_inventory_report
 #: model:ir.ui.menu,name:ab_inventory_report.menu_branch_inventory
@@ -78,18 +71,19 @@ msgstr "مستعرض تقرير مخزون الفروع"
 
 #. module: ab_inventory_report
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/report_template.py:0
 msgid "Branch Inventory Report Viewer access is required."
 msgstr "يلزم الحصول على صلاحية مستعرض تقرير مخزون الفروع."
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__store_ids
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__store_ids
 msgid "Branches"
 msgstr "الفروع"
 
 #. module: ab_inventory_report
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__generated_at
 msgid "Calculated At"
 msgstr "وقت احتساب الرصيد"
@@ -107,18 +101,21 @@ msgstr "التحويل متاح"
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__create_uid
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__create_uid
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__create_uid
 msgid "Created by"
 msgstr "أنشأه"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__create_date
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__create_date
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__create_date
 msgid "Created on"
 msgstr "تاريخ الإنشاء"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__display_name
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__display_name
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__display_name
 msgid "Display Name"
 msgstr "اسم العرض"
 
@@ -129,7 +126,7 @@ msgid "Enter a positive batch number."
 msgstr "أدخل رقم تشغيلة موجبًا."
 
 #. module: ab_inventory_report
-#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__workbook
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__workbook
 msgid "Excel File"
 msgstr "ملف إكسل"
 
@@ -143,28 +140,35 @@ msgstr "تاريخ الصلاحية"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__expiry_from
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__expiry_from
 msgid "Expiry From"
 msgstr "تاريخ الصلاحية من"
 
 #. module: ab_inventory_report
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/models/report_template.py:0
 msgid "Expiry From must be on or before Expiry To."
 msgstr "يجب ألا يتجاوز تاريخ بداية نطاق الصلاحية تاريخ نهايته."
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__expiry_to
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__expiry_to
 msgid "Expiry To"
 msgstr "تاريخ الصلاحية إلى"
 
 #. module: ab_inventory_report
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_list
 msgid "Export Excel"
 msgstr "تصدير إلى إكسل"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__id
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__id
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__id
 msgid "ID"
 msgstr "المعرّف"
 
@@ -177,17 +181,20 @@ msgstr "تقارير المخزون"
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__write_uid
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__write_uid
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__write_uid
 msgid "Last Updated by"
 msgstr "آخر تحديث بواسطة"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__write_date
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__write_date
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__write_date
 msgid "Last Updated on"
 msgstr "تاريخ آخر تحديث"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report__balance__negative
+#: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_template__balance__negative
 msgid "Negative"
 msgstr "سالب"
 
@@ -198,6 +205,7 @@ msgstr "لا توجد تشغيلات محفوظة تطابق عوامل التص
 
 #. module: ab_inventory_report
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report__balance__nonzero
+#: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_template__balance__nonzero
 msgid "Nonzero"
 msgstr "غير صفري"
 
@@ -212,19 +220,20 @@ msgstr ""
 
 #. module: ab_inventory_report
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report__balance__positive
+#: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_template__balance__positive
 msgid "Positive"
 msgstr "موجب"
 
 #. module: ab_inventory_report
+#. odoo-javascript
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__product_name
 msgid "Product"
 msgstr "الصنف"
 
 #. module: ab_inventory_report
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__product_code
 msgid "Product Code"
 msgstr "كود الصنف"
@@ -246,12 +255,16 @@ msgid "Product Totals"
 msgstr "إجماليات الأصناف"
 
 #. module: ab_inventory_report
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__product_ids
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__product_ids
 msgid "Products"
 msgstr "الأصناف"
 
 #. module: ab_inventory_report
-#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 msgid "Refresh"
 msgstr "تحديث"
 
@@ -261,24 +274,23 @@ msgid "Report"
 msgstr "التقرير"
 
 #. module: ab_inventory_report
-#. odoo-javascript
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
-#: code:addons/ab_inventory_report/static/src/batches.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__sales_qty
 msgid "Sales Qty"
 msgstr "الكمية بوحدة البيع"
 
 #. module: ab_inventory_report
+#. odoo-javascript
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__sales_unit
 msgid "Sales Unit"
 msgstr "وحدة البيع"
 
 #. module: ab_inventory_report
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/models/report_template.py:0
 msgid "Select active branches you are allowed to read."
 msgstr "اختر فروعًا نشطة مسموحًا لك بالاطلاع عليها."
 
@@ -288,17 +300,11 @@ msgid "Show Balances"
 msgstr "عرض الأرصدة"
 
 #. module: ab_inventory_report
-#. odoo-javascript
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
-#: code:addons/ab_inventory_report/static/src/batches.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__qty
 msgid "Smallest Qty"
 msgstr "الكمية بأصغر وحدة"
 
 #. module: ab_inventory_report
-#. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__smallest_unit
 msgid "Smallest Unit"
 msgstr "أصغر وحدة"
@@ -306,13 +312,14 @@ msgstr "أصغر وحدة"
 #. module: ab_inventory_report
 #. odoo-javascript
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
-#: code:addons/ab_inventory_report/static/src/batches.xml:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 msgid "Unavailable"
 msgstr "غير متاح"
 
 #. module: ab_inventory_report
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report__balance__zero
+#: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_template__balance__zero
 msgid "Zero"
 msgstr "صفر"
 
@@ -336,32 +343,166 @@ msgstr ""
 "الفروع فارغًا لعرض جميع الفروع النشطة المسموح لك بالاطلاع عليها."
 
 #. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__include_pending_main
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__include_pending_main
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_line__status__pending_main
 msgid "Pending Main"
 msgstr "معلق في المخزن الرئيسي"
 
 #. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__include_pending_store
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__include_pending_store
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_line__status__pending_store
 msgid "Pending Store"
 msgstr "معلق في الفرع"
 
 #. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__include_saved
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__include_saved
 #: model:ir.model.fields.selection,name:ab_inventory_report.selection__ab_inventory_report_line__status__saved
 msgid "Saved"
 msgstr "محفوظ"
 
 #. module: ab_inventory_report
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/models/report_template.py:0
 msgid "Select at least one inventory status."
 msgstr "اختر حالة مخزون واحدة على الأقل."
 
 #. module: ab_inventory_report
+#. odoo-javascript
 #. odoo-python
-#: code:addons/ab_inventory_report/models/inventory_report.py:0
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
 #: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_line__status
 msgid "Status"
 msgstr "الحالة"
+
+#. module: ab_inventory_report
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report__balance
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__balance
+msgid "Balance"
+msgstr "الرصيد"
+
+#. module: ab_inventory_report
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
+msgid "Flip Axes"
+msgstr "تبديل المحاور"
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+msgid "Invalid page offset."
+msgstr "موضع بداية الصفحة غير صالح."
+
+#. module: ab_inventory_report
+#. odoo-javascript
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
+msgid "No balances match these filters."
+msgstr "لا توجد أرصدة تطابق عوامل التصفية."
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+msgid "Quantity"
+msgstr "الكمية"
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+msgid "Sales"
+msgstr "البيع"
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+msgid "Smallest"
+msgstr "الأصغر"
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+msgid "Sum of Quantity"
+msgstr "مجموع الكمية"
+
+#. module: ab_inventory_report
+#. odoo-javascript
+#. odoo-python
+#: code:addons/ab_inventory_report/models/pivot.py:0
+#: code:addons/ab_inventory_report/static/src/pivot.xml:0
+msgid "Unit"
+msgstr "الوحدة"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_list
+msgid "View Pivot"
+msgstr "عرض الجدول المحوري"
+
+#. module: ab_inventory_report
+#: model:ir.model,name:ab_inventory_report.model_ab_inventory_report_template
+msgid "Branch Inventory Report"
+msgstr "تقرير مخزون الفروع"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_list
+msgid "Branch Inventory Reports"
+msgstr "تقارير مخزون الفروع"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+msgid "Delete Report"
+msgstr "حذف التقرير"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+msgid "Delete this saved report?"
+msgstr "هل تريد حذف هذا التقرير المحفوظ؟"
+
+#. module: ab_inventory_report
+#. odoo-python
+#: code:addons/ab_inventory_report/models/report_template.py:0
+msgid "Enter a report name."
+msgstr "أدخل اسم التقرير."
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_search
+msgid "My Reports"
+msgstr "تقاريري"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_list
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_search
+msgid "Owner"
+msgstr "المالك"
+
+#. module: ab_inventory_report
+#: model:ir.model.fields,field_description:ab_inventory_report.field_ab_inventory_report_template__name
+msgid "Report Name"
+msgstr "اسم التقرير"
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+msgid ""
+"Report viewers can see the saved filters. Each run uses current balances for"
+" the branches you can access."
+msgstr ""
+"يمكن لمستعرضي التقارير رؤية عوامل التصفية المحفوظة. يعرض التقرير عند كل "
+"تشغيل الأرصدة الحالية للفروع المسموح لك بالاطلاع عليها."
+
+#. module: ab_inventory_report
+#: model_terms:ir.ui.view,arch_db:ab_inventory_report.view_branch_inventory_form
+msgid ""
+"This report is read-only. Duplicate it to change the filters in your own "
+"copy."
+msgstr ""
+"هذا التقرير للقراءة فقط. أنشئ نسخة منه لتعديل عوامل التصفية في نسختك الخاصة."

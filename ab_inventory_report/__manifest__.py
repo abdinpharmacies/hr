@@ -1,6 +1,6 @@
 {
     'name': 'Branch Inventory Reports',
-    'version': '19.0.1.1.0',
+    'version': '19.0.1.3.1',
     'license': 'LGPL-3',
     'category': 'AbdinSupplyChain',
     'author': 'Abdin Pharmacies',
@@ -15,8 +15,9 @@
     ],
     'assets': {
         'web.assets_backend': [
-            'ab_inventory_report/static/src/batches.js',
-            'ab_inventory_report/static/src/batches.xml',
+            'ab_inventory_report/static/src/pivot.js',
+            'ab_inventory_report/static/src/pivot.xml',
+            'ab_inventory_report/static/src/pivot.scss',
         ],
     },
     'installable': True,

@@ -1,3 +1,4 @@
 id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_inventory_report_viewer,Branch inventory filters,model_ab_inventory_report,group_report_viewer,1,1,1,1
 access_inventory_report_line_viewer,Branch inventory balances,model_ab_inventory_report_line,group_report_viewer,1,0,0,0
+access_inventory_template_viewer,Branch inventory templates,model_ab_inventory_report_template,group_report_viewer,1,1,1,1

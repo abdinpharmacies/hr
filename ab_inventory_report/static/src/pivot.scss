@@ -1,0 +1,31 @@
+.o_ab_inventory_pivot {
+    .o_ab_pivot_value {
+        line-height: 1.65rem;
+        & + .o_ab_pivot_value { border-top: 1px solid var(--border-color, #e6e9ec); }
+    }
+    .table {
+        width: max-content;
+        min-width: 100%;
+        font-variant-numeric: tabular-nums;
+    }
+    .table > :not(caption) > * > * {
+        padding: .55rem .85rem;
+        border-inline-end: 1px solid var(--border-color, #e6e9ec);
+    }
+    .table th:first-child {
+        position: sticky;
+        inset-inline-start: 0;
+        background: var(--body-bg, white);
+        white-space: normal;
+        min-width: 14rem;
+        max-width: 30rem;
+        z-index: 1;
+    }
+    .table thead th, .table thead th:first-child {
+        background: #15585b;
+        color: white;
+    }
+    .table tbody th {
+        font-weight: 500;
+    }
+}

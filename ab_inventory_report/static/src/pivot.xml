@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="ab_inventory_report.InventoryPivot">
+        <t t-set="page" t-value="state.page"/>
+        <div class="o_action o_ab_inventory_pivot d-flex flex-column bg-white h-100">
+            <div class="d-flex flex-wrap align-items-center justify-content-between p-3 gap-3 border-bottom">
+                <div>
+                    <h3 class="mb-1" t-esc="page.name"/>
+                    <div class="text-muted small"><span>Calculated At</span> <t t-esc="timestamp"/></div>
+                </div>
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <button class="btn btn-secondary" t-on-click="() => this.load()" t-att-disabled="state.busy">
+                        <i class="fa fa-refresh me-1"/>Refresh
+                    </button>
+                    <button class="btn btn-secondary" t-on-click="() => state.flipped = !state.flipped"
+                            t-att-disabled="state.busy || !page.total">
+                        <i class="fa fa-exchange me-1"/>Flip Axes
+                    </button>
+                    <button class="btn btn-primary" t-on-click="exportExcel" t-att-disabled="state.busy || !page.total">
+                        <i class="fa fa-download me-1"/>Export Excel
+                    </button>
+                    <div t-if="page.total" class="d-flex align-items-center gap-2 ms-2">
+                        <span>Products</span>
+                        <Pager offset="page.offset" limit="100" total="page.total"
+                               isEditable="false" onUpdate.bind="changePage"/>
+                    </div>
+                </div>
+            </div>
+            <div class="overflow-auto flex-grow-1" t-ref="table" t-att-class="{'opacity-50': state.busy}">
+                <div t-if="!page.total" class="text-center p-5 text-muted">No balances match these filters.</div>
+                <table t-else="" class="table table-sm table-hover mb-0 align-middle text-nowrap">
+                    <thead class="sticky-top">
+                        <tr t-if="!state.flipped">
+                            <th>Product</th><th>Status</th><th>Sales Unit</th>
+                            <th t-foreach="page.branches" t-as="branch" t-key="branch.id" class="text-end" t-esc="branch.name"/>
+                        </tr>
+                        <tr t-else="">
+                            <th>Branch</th>
+                            <th t-foreach="page.rows" t-as="row" t-key="row_index" class="text-end">
+                                <div t-esc="row.product"/>
+                                <small><t t-esc="row.status"/> · <t t-esc="row.unit"/></small>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody t-if="!state.flipped">
+                        <tr t-foreach="products" t-as="item" t-key="item.product">
+                            <th scope="row" t-esc="item.product"/>
+                            <td>
+                                <div t-foreach="item.rows" t-as="row" t-key="row_index" class="o_ab_pivot_value" t-esc="row.status"/>
+                            </td>
+                            <td>
+                                <div t-foreach="item.rows" t-as="row" t-key="row_index" class="o_ab_pivot_value" t-esc="row.unit"/>
+                            </td>
+                            <td t-foreach="page.branches" t-as="branch" t-key="branch.id" class="text-end">
+                                <t t-foreach="item.rows" t-as="row" t-key="row_index">
+                                    <t t-call="ab_inventory_report.PivotCell"/>
+                                </t>
+                            </td>
+                        </tr>
+                    </tbody>
+                    <tbody t-else="">
+                        <tr t-foreach="page.branches" t-as="branch" t-key="branch.id">
+                            <th scope="row" t-esc="branch.name"/>
+                            <td t-foreach="page.rows" t-as="row" t-key="row_index" class="text-end">
+                                <t t-call="ab_inventory_report.PivotCell"/>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </t>
+    <t t-name="ab_inventory_report.PivotCell">
+        <t t-set="qty" t-value="row.values[branch.id]"/>
+        <div class="o_ab_pivot_value" t-att-class="{'text-danger': qty &lt; 0}">
+            <span t-if="qty === null" class="text-muted">Unavailable</span>
+            <span t-elif="qty !== undefined" t-esc="quantity(qty)"/>
+            <span t-else="" class="text-muted">—</span>
+        </div>
+    </t>
+</templates>
