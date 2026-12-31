@@ -24,6 +24,7 @@ def _sale_metadata(payload, mapped):
     except ValueError:
         raise _invalid() from None
 
+
 _HARDWARE_PREFIX = 'hdd:'
 _HARDWARE_PLACEHOLDERS = {
     '0', 'none', 'null', 'unknown', 'to be filled by o.e.m.', 'to be filled by oem',
@@ -61,7 +62,7 @@ def _number(value, positive=False):
         number = Decimal(str(value))
     except InvalidOperation:
         raise _invalid() from None
-    if not number.is_finite() or number < 0 or number > 10**12 or (positive and not number):
+    if not number.is_finite() or number < 0 or number > 10 ** 12 or (positive and not number):
         raise _invalid()
     return number
 
@@ -131,6 +132,9 @@ class SalesStockStore(models.Model):
 
     sales_company_id = fields.Many2one('res.company', string='Sales Stock Company',
                                        default=lambda self: self.env.company, groups='base.group_system')
+    company_id = fields.Many2one('res.company', string='Company',
+                                 default=lambda self: self.env.company, groups='base.group_system')
+
     sales_stock_revision = fields.Integer(groups='base.group_system', copy=False)
 
 
@@ -522,7 +526,8 @@ class SalesReceiver(models.Model):
     def reject_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, reason, employee):
         if not isinstance(reason, str) or not reason.strip() or not isinstance(employee, str) or not employee.strip():
             raise _invalid()
-        return self._decide_purchase_receipt(serial, origin, store, receipt_key, revision, token, employee, reason.strip())
+        return self._decide_purchase_receipt(serial, origin, store, receipt_key, revision, token, employee,
+                                             reason.strip())
 
     @api.model
     def _decide_purchase_receipt(self, serial, origin, store, receipt_key, revision, token, employee, reason=None):
@@ -630,7 +635,7 @@ class SalesReceiver(models.Model):
         store = stores.filtered(lambda record: record.code == event['store'])
         if len(store) != 1:
             raise AccessError(_('Branch sales stock access is unavailable.'))
-        if kind != event['kind'] or type(event['document']) is not int or not 0 < event['document'] < 2**31:
+        if kind != event['kind'] or type(event['document']) is not int or not 0 < event['document'] < 2 ** 31:
             raise _invalid()
         amount = float(_number(event['amount']))
         lines = event['lines']
@@ -664,7 +669,8 @@ class SalesReceiver(models.Model):
             model = 'ab_sales_return_header' if kind == 'refund' else 'ab_sales_header'
             original = self.env[model].sudo().search([('receipt_id', '=', parent.id), ('store_id', '=', store.id)])
             if (not original or parent.snapshot.get('schema') == 'branch-record-1'
-                    or (kind != 'return' and original['source_document' if kind == 'refund' else 'res_id'] != event['document'])):
+                    or (kind != 'return' and original['source_document' if kind == 'refund' else 'res_id'] != event[
+                        'document'])):
                 raise _invalid()
         elif event['parent']:
             raise _invalid()
@@ -739,7 +745,7 @@ class SalesReceiver(models.Model):
                     or original and row.keys() != _STOCK_LINE_FIELDS):
                 raise _invalid()
             number = row['line']
-            if (type(number) is not int or not 0 < number < 2**31 or number in seen
+            if (type(number) is not int or not 0 < number < 2 ** 31 or number in seen
                     or not isinstance(row['unit'], str) or not 0 < len(row['unit']) <= 128):
                 raise _invalid()
             seen.add(number)
@@ -800,14 +806,15 @@ class SalesReceiver(models.Model):
                 raise _invalid()
             units = sold_product.uom_category_id.uom_ids.with_context(lang='en_US')
             unit = units.filtered(lambda value: value.active and value.name == row['unit']
-                                  and abs(Decimal(str(value.factor)) - factor) <= Decimal('0.000001'))
+                                                and abs(Decimal(str(value.factor)) - factor) <= Decimal('0.000001'))
             if not local_owner and len(unit) != 1:
                 raise _invalid()
             values = dict(product_code=row['product'], unit=row['unit'], factor=float(factor), qty=float(qty))
             if original:
                 values.update(source_line=number, sale_line_id=sold.id)
             else:
-                values.update(res_id=number, sell_price=float(price), json_metadata=_sale_metadata(row, _STOCK_LINE_FIELDS))
+                values.update(res_id=number, sell_price=float(price),
+                              json_metadata=_sale_metadata(row, _STOCK_LINE_FIELDS))
             commands.append(fields.Command.create(values))
         model = 'ab_sales_return_header' if original else 'ab_sales_header'
         values = dict(receipt_id=request.id, replica_id=request.replica_id.id, store_id=store.id,
