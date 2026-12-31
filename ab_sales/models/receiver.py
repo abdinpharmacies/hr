@@ -200,6 +200,33 @@ class SalesReceiver(models.Model):
             raise AccessError(_('Sales stock requests are immutable.'))
         return super().write(vals)
 
+    def _update_inventory_review_result(self, *, movement=None, reason=None):
+        self.ensure_one()
+        self._check_journal()
+        snapshot = self.snapshot
+        result = dict(self.result)
+        row = snapshot.get('payload', {}).get('movement', {})
+        if (snapshot.get('schema') != 'branch-delivery-review-1' or snapshot.get('operation') != 'inventory.post'
+                or result.get('state') != 'needs_review' or (movement is None) == (reason is None)):
+            raise _invalid()
+        if movement is not None:
+            if (movement.status != 'saved' or movement.db_serial != self.replica_id.db_serial
+                    or (movement.store_id.id, movement.res_id, movement.model_ref, movement.source_id.id,
+                        stock_piece_quantity(movement.qty))
+                    != (snapshot['store_id'], row['res_id'], row['model_ref'], row['source'],
+                        stock_piece_quantity(row['qty']))):
+                raise _invalid()
+            result.update(state='posted', movement_id=movement.id)
+            result.pop('stock_reason', None)
+        elif reason == result.get('reason'):
+            result.pop('stock_reason', None)
+        else:
+            result['stock_reason'] = reason
+        if result != self.result:
+            # Preserve the original snapshot, identity, fingerprint, and review reason.
+            return super().write({'result': result})
+        return True
+
     def _check_journal(self):
         if not self.env.su or self.env.context.get('_sales_receiver') is not _RECEIVING:
             raise AccessError(_('Only the sales receiver can maintain its journal.'))
